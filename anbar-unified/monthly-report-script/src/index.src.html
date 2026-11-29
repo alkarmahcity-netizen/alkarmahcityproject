@@ -33,6 +33,7 @@ textarea{min-height:76px;resize:vertical}
 @media (max-width:520px){.photos{grid-template-columns:repeat(2,1fr)}}
 .ph{position:relative;aspect-ratio:4/3;border:1px dashed #9fb6a9;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f6f9f7;color:#5b6b63;font-size:12px;text-align:center;cursor:pointer}
 .ph img{width:100%;height:100%;object-fit:cover}.ph button{position:absolute;top:4px;left:4px;border:0;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer}
+#sigBox{border:1px dashed #c5d3cb;border-radius:10px;background:#fff;padding:10px;text-align:center;margin-top:4px}#sigBox img{max-width:100%;max-height:150px}
 #sig{width:100%;height:170px;border:1px solid #c5d3cb;border-radius:10px;background:#fff;touch-action:none;display:block;margin-top:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;background:#e7efe9;color:#1f6b45}
@@ -62,7 +63,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 8</small></div></header>
+<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 9</small></div></header>
 <div id="notLink" hidden style="background:#b42318;color:#fff;padding:14px 16px;font-weight:700;line-height:1.8;text-align:center">⚠ هذا ملف النموذج وليس الرابط — لا يُرسل منه التقرير ولا تُقرأ فيه الصور.<br><span style="font-weight:400">افتح <b>الرابط</b> الذي أرسله قسم الشؤون الهندسية (ينتهي بـ /exec) في متصفح Safari أو Chrome.</span></div>
 <main id="app">
 <form id="f" novalidate>
@@ -112,8 +113,8 @@ textarea{min-height:76px;resize:vertical}
  <div class="card"><h3>📝 التوصيات</h3><textarea name="recs"></textarea></div>
 
  <div class="card"><h3>✍ التوقيع والختم</h3>
-  <label>توقيع المهندس المقيم <i>*</i></label><canvas id="sig"></canvas>
-  <div class="row" style="margin-top:6px"><button type="button" class="btn sm" id="sigClr">مسح التوقيع</button><span class="hint">وقّع بإصبعك داخل المربع</span></div>
+  <label>توقيع المهندس المقيم <i>*</i></label><canvas id="sig"></canvas><div id="sigBox" hidden><img id="sigImg" alt="التوقيع"></div>
+  <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="sigUp">📷 تحميل صورة التوقيع</button><button type="button" class="btn sm" id="sigClr">مسح التوقيع</button><input type="file" id="sigIn" accept="image/*" hidden><span class="hint" id="sigHint">وقّع بإصبعك داخل المربع، أو حمّل صورة توقيعك (ورقي أو إلكتروني) — يظهر التوقيع وحده بلا خلفية ولا حدود</span></div>
   <label style="margin-top:10px">صورة ختم الدائرة <i>*</i></label>
   <div class="row"><button type="button" class="btn sm" id="stBtn">📷 تصوير / اختيار صورة الختم</button><img id="stImg" alt="" style="max-height:70px;display:none;border:1px solid #c5d3cb;border-radius:8px"></div>
   <input type="file" id="stIn" accept="image/*" hidden>
@@ -130,7 +131,7 @@ textarea{min-height:76px;resize:vertical}
 (function(){
 'use strict';
 var LOGO='data:image/png;base64,__LOGO__';
-var FORM_VER='8';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
+var FORM_VER='9';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
 /* فُتح الملف نفسه (معاينة الملفات / بريد) بدل رابط Apps Script: لا إرسال ولا قراءة صور — تنبيه واضح */
 var LINKED=!!(window.google&&google.script&&google.script.run);
 if(!LINKED&&!/[?&]test=1/.test(location.search)){var nl=document.getElementById('notLink');if(nl)nl.hidden=false;}
@@ -162,7 +163,7 @@ function keepStamp(d){try{if(d)localStorage.setItem(LSS,d);else localStorage.rem
   n.innerHTML='📌 <b>حُمّلت بيانات تقريرك السابق'+(S0._month?' (شهر '+esc(mLabel(S0._month))+')':'')+'</b> من هذا الهاتف — عدّل ما تغيّر فقط: <b>النسب والمبالغ والأعمال المنجزة</b>، ثم وقّع وأضف صور هذا الشهر.'+
     '<div style="margin-top:6px"><button type="button" id="clrSaved" style="font:inherit;font-size:13px;padding:4px 10px;border:1px solid #9fc5ad;border-radius:8px;background:#fff;color:#14402c">🗑 مسح المحفوظ والبدء من جديد</button></div>';
   n.hidden=false;
-  $('clrSaved').onclick=function(){if(!confirm('مسح كل البيانات المحفوظة في هذا الهاتف (ومنها صورة الختم) وتفريغ النموذج؟'))return;try{localStorage.removeItem(LS);localStorage.removeItem(LSS);}catch(_){}location.reload();};})();
+  $('clrSaved').onclick=function(){if(!confirm('مسح كل البيانات المحفوظة في هذا الهاتف (ومنها صورة الختم) وتفريغ النموذج؟'))return;try{localStorage.removeItem(LS);localStorage.removeItem(LSS);localStorage.removeItem('mr_resident_sig_v1');}catch(_){}location.reload();};})();
 (function(){var d=new Date();F.elements.month.value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);F.elements.reportDate.value=d.toISOString().slice(0,10);})();
 function bars(){var p=parseFloat(lat(val('plannedPct'))),a=parseFloat(lat(val('actualPct')));$('bp').style.width=(isNaN(p)?0:Math.min(100,p))+'%';$('ba').style.width=(isNaN(a)?0:Math.min(100,a))+'%';}
 F.addEventListener('input',function(){coCalc();bars();keep();});coCalc();bars();
@@ -210,8 +211,36 @@ function pt(e){var r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.c
 cv.addEventListener('pointerdown',function(e){down=true;cv.setPointerCapture(e.pointerId);var p=pt(e);cx.beginPath();cx.moveTo(p.x,p.y);});
 cv.addEventListener('pointermove',function(e){if(!down)return;var p=pt(e);cx.lineTo(p.x,p.y);cx.stroke();drawn=true;});
 ['pointerup','pointercancel','pointerleave'].forEach(function(t){cv.addEventListener(t,function(){down=false;});});
-$('sigClr').onclick=function(){cx.clearRect(0,0,cv.width,cv.height);drawn=false;};
-function sigPng(){if(!drawn)return '';var c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;var x=c.getContext('2d');x.drawImage(cv,0,0);return c.toDataURL('image/png');}
+/* قص الصورة على حدود الحبر (مع هامش صغير) — يُطبع التوقيع وحده بلا فراغ */
+function cropInk(c,pad){var x=c.getContext('2d'),W=c.width,H=c.height,d=x.getImageData(0,0,W,H).data,x0=W,y0=H,x1=-1,y1=-1;
+  for(var y=0;y<H;y++)for(var i=0;i<W;i++){if(d[(y*W+i)*4+3]>24){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y;}}
+  if(x1<0)return null;pad=pad||6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);
+  var o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o;}
+/* صورة توقيع (ورق أو إلكتروني): تُزال الخلفية (الورق) وما حول التوقيع من حدود وخطوط طويلة، ويبقى الحبر شفافاً حوله */
+function sigClean(src,w,h){var s=Math.min(1,900/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+  var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
+  var W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data,L=new Float32Array(W*H),i,k;
+  for(i=0;i<W*H;i++){k=i*4;L[i]=0.299*d[k]+0.587*d[k+1]+0.114*d[k+2];}
+  /* الخلفية: وسيط سطوع إطار الصورة؛ الحبر = أغمق منها بوضوح */
+  var B=[];for(i=0;i<W;i+=2){B.push(L[i]);B.push(L[(H-1)*W+i]);}for(i=0;i<H;i+=2){B.push(L[i*W]);B.push(L[i*W+W-1]);}B.sort(function(a,b){return a-b;});var bg=B[Math.floor(B.length/2)]||255,th=Math.max(40,(bg)*0.28);
+  var ink=new Uint8Array(W*H);for(i=0;i<W*H;i++)ink[i]=bg-L[i]>th?1:0;
+  /* خطوط طويلة مستقيمة (إطار، سطر الورقة، حافة الصورة): صف أو عمود أغلبه حبر يُحذف */
+  for(var y=0;y<H;y++){var n=0;for(i=0;i<W;i++)n+=ink[y*W+i];if(n>W*0.6)for(i=0;i<W;i++)ink[y*W+i]=0;}
+  for(i=0;i<W;i++){var m=0;for(var yy=0;yy<H;yy++)m+=ink[yy*W+i];if(m>H*0.6)for(yy=0;yy<H;yy++)ink[yy*W+i]=0;}
+  for(i=0;i<W*H;i++){k=i*4;if(!ink[i]){d[k+3]=0;continue;}var a=Math.min(1,(bg-L[i])/Math.max(1,bg*0.6));d[k]=Math.min(d[k],60);d[k+1]=Math.min(d[k+1],70);d[k+2]=Math.max(Math.min(d[k+2],140),90);d[k+3]=Math.round(255*Math.max(0.55,a));}
+  x.putImageData(im,0,0);var o=cropInk(c,8);if(!o)return '';
+  if(o.width>600){var r=600/o.width,z=document.createElement('canvas');z.width=600;z.height=Math.round(o.height*r);z.getContext('2d').drawImage(o,0,0,z.width,z.height);o=z;}
+  return o.toDataURL('image/png');}
+var SIGUP='',LSG='mr_resident_sig_v1';
+function showSig(){var b=$('sigBox');if(SIGUP){$('sigImg').src=SIGUP;b.hidden=false;cv.style.display='none';}else{b.hidden=true;cv.style.display='';}}
+try{var sg0=localStorage.getItem(LSG);if(sg0&&/^data:image\/png/.test(sg0)){SIGUP=sg0;showSig();}}catch(_){}
+$('sigUp').onclick=function(){$('sigIn').click();};
+$('sigIn').addEventListener('change',function(){var f=this.files&&this.files[0],inp=this;if(!f)return;msg('⏳ جارٍ تجهيز صورة التوقيع…','run');
+  decode_(f).then(function(r){try{var u=sigClean(r.src,r.w,r.h);if(!u){msg('لم يُعثر على توقيع واضح في الصورة — صوّره على ورقة بيضاء بإضاءة جيدة','err');return;}
+      SIGUP=u;try{localStorage.setItem(LSG,u);}catch(_){}showSig();msg('✔ أُضيف التوقيع (بلا خلفية ولا حدود) — يُحفظ في هذا الهاتف للتقارير القادمة','ok');}finally{if(r.done)r.done();inp.value='';}},
+    function(e){msg(failMsg_(f,e),'err');inp.value='';});});
+$('sigClr').onclick=function(){cx.clearRect(0,0,cv.width,cv.height);drawn=false;SIGUP='';try{localStorage.removeItem(LSG);}catch(_){}showSig();};
+function sigPng(){if(SIGUP)return SIGUP;if(!drawn)return '';var c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;var x=c.getContext('2d');x.drawImage(cv,0,0);var o=cropInk(c,6);return (o||c).toDataURL('image/png');}
 
 /* الختم */
 var STAMP='';
@@ -227,7 +256,7 @@ var REQ={project:'اسم المشروع',company:'الشركة المنفذة',d
 function check(){var miss=[];Object.keys(REQ).forEach(function(k){if(!val(k))miss.push(REQ[k]);});
   ['plannedPct','actualPct'].forEach(function(k){var n=parseFloat(lat(val(k)));if(val(k)&&(isNaN(n)||n<0||n>100))miss.push(REQ[k]+' (0–100)');});
   if(!/\d+\s*(?:\/|\\|-|لسنة|لسنه|ل)\s*\d{4}/.test(lat(val('contractNo'))))miss.push('رقم العقد مع سنته (مثال: 91 لسنة 2024)');
-  if(!drawn)miss.push('التوقيع');if(!STAMP)miss.push('صورة الختم');return miss;}
+  if(!drawn&&!SIGUP)miss.push('التوقيع');if(!STAMP)miss.push('صورة الختم');return miss;}
 
 /* صفحة التقرير */
 function row(a,b,c,d){return '<tr><th>'+a+'</th><td>'+(b||'—')+'</td>'+(c!=null?'<th>'+c+'</th><td>'+(d||'—')+'</td>':'')+'</tr>';}

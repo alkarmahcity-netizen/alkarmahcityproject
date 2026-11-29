@@ -108,15 +108,19 @@ function bars(title,map,color){const e=Object.entries(map).sort((a,b)=>b[1]-a[1]
 function charts(){const m=view(),by=f=>{const o={};m.comps.forEach(c=>{const k=f(c);o[k]=(o[k]||0)+1;});return o;};
   return bars('المكوّنات حسب نوع التمويل',by(c=>c.fund||'غير محدد'),'#b08a2e')+bars('حسب الحالة',by(c=>STL[stK(c.status)]),l=>STC[Object.keys(STL).find(k=>STL[k]===l)]||'#888')+bars('حسب القضاء',by(c=>String(c.district||'').trim()||'غير محدد'),'#2563a8')+bars('حسب الجهة المستفيدة (الدائرة)',by(c=>c.directorate||'غير محدد'),'#0f766e');}
 function opts(id,vals,all,cur){const s=$(id);if(!s)return;s.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');}
+/* فترات التوقف (سجل التوقفات في الموقف) لمشروع مرتبط: خانة في الجدول، ومدة التوقف تُكتب في الإكسل المصدَّر */
+function stopP(fn){if(!fn||!window.AnbarReg||!window.AnbarStops)return null;const p=AnbarReg.find(fn);return p&&AnbarStops.list(p).length?p:null;}
+function stopTd(fn){const p=stopP(fn);if(!p)return '<td></td>';const o=AnbarStops.open(p),t=AnbarStops.total(p);
+  return `<td class="n" title="${esc(AnbarStops.text(p))}">${o?`<span class="chip" style="background:#b4231822;color:#b42318">⏸ متوقف</span><div class="co">منذ ${esc(AnbarStops.dmy(o.from))}</div>`:''}<b>${t}</b> يوماً</td>`;}
 function tree(){const L=filtered(),mm=matchAll()||{byComp:{}},FV=finVis();const shown=L.slice(0,ui.limit);
   const comp=c=>{const o=mm.byComp[c.key];return `<tr class="plc${o?' ours':''}"><td class="pk">${o?`<button class="btn sm" data-plopen="${esc(o.fn)}" title="فتح في الموقف العام">اضبارة ${esc(o.fn)}</button>`:''}</td>
     <td><div class="pn">${esc(c.name)}</div>${c._live&&c._live.length?`<span class="chip" style="background:#2563a822;color:#2563a8;font-size:11px" title="محدَّث من الموقف العام (اضبارة ${esc(c._fn)}): ${esc(c._live.join('، '))}">↻ من الموقف</span>`:''}<div class="co">${esc(c.company||'')}${c.contractNo?' — عقد '+esc(c.contractNo):''}${c.contractDate?' / '+esc(dmy(c.contractDate)):''}${c.resident?' — المقيم: '+esc(c.resident):''}</div></td>
     <td>${esc(c.fund||'')}</td><td>${esc(c.directorate||'')}</td><td>${esc(String(c.district||'').trim())}</td><td><span class="chip" style="background:${STC[stK(c.status)]}22;color:${STC[stK(c.status)]}">${esc(c.status||'—')}</span></td>
-    <td class="n">${has(c.actPct)?num(c.actPct)+'%':''}</td><td class="n">${FV&&has(c.contractAfter||c.contract)?money(c.contractAfter||c.contract):FV?'':'🔒'}</td><td class="n">${FV&&has(c.approved)?money(c.approved):FV||!has(c.approved)?'':'🔒'}</td><td class="n">${FV&&has(c.spent)?money(c.spent):FV?'':'🔒'}</td></tr>`;};
-  return `<div class="tw"><table class="pltab"><thead><tr><th></th><th>المشروع التخطيطي / المكوّن</th><th>التمويل</th><th>الجهة المستفيدة</th><th>القضاء</th><th>الحالة</th><th>الإنجاز الفني</th><th>مبلغ العقد / الكلفة</th><th>الكلفة المصادقة</th><th>المصروف</th></tr></thead><tbody>
+    <td class="n">${has(c.actPct)?num(c.actPct)+'%':''}</td><td class="n">${FV&&has(c.contractAfter||c.contract)?money(c.contractAfter||c.contract):FV?'':'🔒'}</td><td class="n">${FV&&has(c.approved)?money(c.approved):FV||!has(c.approved)?'':'🔒'}</td><td class="n">${FV&&has(c.spent)?money(c.spent):FV?'':'🔒'}</td>${stopTd(o&&o.fn)}</tr>`;};
+  return `<div class="tw"><table class="pltab"><thead><tr><th></th><th>المشروع التخطيطي / المكوّن</th><th>التمويل</th><th>الجهة المستفيدة</th><th>القضاء</th><th>الحالة</th><th>الإنجاز الفني</th><th>مبلغ العقد / الكلفة</th><th>الكلفة المصادقة</th><th>المصروف</th><th>مدة التوقف</th></tr></thead><tbody>
     ${shown.map(({p,comps})=>{const op=ui.open.has(p.key)||!!ui.q||ui.ours;const nOurs=p.comps.filter(k=>mm.byComp[k]).length;
       return `<tr class="plp" data-plk="${esc(p.key)}"><td class="pk">${comps.length?(op?'▾':'▸'):''}</td><td colspan="2"><b>${esc(p.name)}</b><div class="co">${codeOf(p)?'الترميز '+esc(codeOf(p))+' — ':''}${esc(p.ministry||'')}${p.plan?' — '+esc(p.plan):''} — ${p.comps.length} مكوّن${nOurs?` — <b style="color:#2563a8">${nOurs} من لجاننا</b>`:''}</div></td>
-        <td colspan="3"></td><td class="n">${has(p.actPct)?num(p.actPct)+'%':''}</td><td class="n">${FV&&has(p.cost)?'<span title="الكلفة التخمينية">'+money(p.cost)+'</span>':''}</td><td class="n">${FV&&has(p.approved)?'<b title="الكلفة المصادقة للمشروع التخطيطي">'+money(p.approved)+'</b>':FV||!has(p.approved)?'':'🔒'}</td><td class="n">${FV&&has(p.spent)?money(p.spent):''}</td></tr>${op?comps.map(comp).join(''):''}`;}).join('')}</tbody></table></div>
+        <td colspan="3"></td><td class="n">${has(p.actPct)?num(p.actPct)+'%':''}</td><td class="n">${FV&&has(p.cost)?'<span title="الكلفة التخمينية">'+money(p.cost)+'</span>':''}</td><td class="n">${FV&&has(p.approved)?'<b title="الكلفة المصادقة للمشروع التخطيطي">'+money(p.approved)+'</b>':FV||!has(p.approved)?'':'🔒'}</td><td class="n">${FV&&has(p.spent)?money(p.spent):''}</td><td></td></tr>${op?comps.map(comp).join(''):''}`;}).join('')}</tbody></table></div>
     ${L.length>shown.length?`<div style="text-align:center;margin:8px"><button class="btn" data-plmore="1">عرض المزيد (${L.length-shown.length})</button></div>`:''}`;}
 /* قسم «المنافذ وإعادة الاستقرار»: صفوف الورقة + مشاريع الموقف بهذا التمويل — كل مشروع مرة واحدة */
 function s2Rows(){const m=view(),mm=matchAll()||{byComp:{},byFn:{},why:{}};if(!m)return [];const S=AnbarReg.state(),OV=window.SitOv||(p=>p),q=T(ui.q);const out=[];
@@ -130,13 +134,13 @@ function s2View(){const L=s2Rows(),FV=finVis(),n={both:0,file:0,sit:0,held:0};L.
   const pc=v=>has(v)?Math.round(num(v)*10)/10+'%':'—';
   const k=(l,v,s,cl)=>`<div class="kpi" style="${cl?'--kc:'+cl:''}"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
   return `<div class="kpis" style="margin:6px 0">${k('المنافذ وإعادة الاستقرار',L.length,'كل مشروع مرة واحدة')}${k('ملف + موقف',n.both,'مرتبطة','#2563a8')}${k('الملف فقط',n.file,'','#8a968f')}${k('الموقف فقط',n.sit,'تُضاف عند التصدير','#c2570c')}${n.held?k('للتأكيد',n.held,'لا تُضاف تلقائياً','#b42318'):''}</div>
-  <div class="tw"><table class="pltab"><thead><tr><th>المصدر</th><th>الاضبارة</th><th>المشروع والشركة</th><th>التمويل</th><th>القضاء</th><th>الحالة</th><th>المخطط / الفعلي</th><th>مبلغ العقد</th></tr></thead><tbody>
+  <div class="tw"><table class="pltab"><thead><tr><th>المصدر</th><th>الاضبارة</th><th>المشروع والشركة</th><th>التمويل</th><th>القضاء</th><th>الحالة</th><th>المخطط / الفعلي</th><th>مبلغ العقد</th><th>مدة التوقف</th></tr></thead><tbody>
   ${L.slice(0,ui.limit).map(r=>{const c=r.c||{},p=r.p||{},sc=SRC[r.src],st=p.status||c.status||'';
     return `<tr class="plc${r.fn?' ours':''}"><td><span class="chip" style="background:${sc[1]}22;color:${sc[1]}" title="${esc(sc[2])}">${sc[0]}</span>${r.src==='held'&&r.w&&r.w.a?`<div class="co">يشبه: ${esc(r.w.a.name||'')}</div>`:''}</td>
       <td class="pk">${r.fn?`<button class="btn sm" data-plopen="${esc(r.fn)}" title="فتح في الموقف العام">اضبارة ${esc(r.fn)}</button>`:''}</td>
       <td><div class="pn">${esc(c.name||p.name||'')}</div><div class="co">${esc(c.company||p.contractor||'')}${(c.contractNo||p.contractNo)?' — عقد '+esc(c.contractNo||p.contractNo):''}</div></td>
       <td>${esc(c.fund||s2Label(p.fund))}</td><td>${esc(String(c.district||p.district||'').trim())}</td><td><span class="chip" style="background:${STC[stK(st)]}22;color:${STC[stK(st)]}">${esc(st||'—')}</span></td>
-      <td class="n">${pc(has(p.planPct)?p.planPct:c.planPct)} / ${pc(has(p.actualPct)?p.actualPct:c.actPct)}</td><td class="n">${FV?(has(c.contractAfter||c.contract)?money(c.contractAfter||c.contract):has(p.total||p.orig)?money(p.total||p.orig):''):'🔒'}</td></tr>`;}).join('')}
+      <td class="n">${pc(has(p.planPct)?p.planPct:c.planPct)} / ${pc(has(p.actualPct)?p.actualPct:c.actPct)}</td><td class="n">${FV?(has(c.contractAfter||c.contract)?money(c.contractAfter||c.contract):has(p.total||p.orig)?money(p.total||p.orig):''):'🔒'}</td>${stopTd(r.fn)}</tr>`;}).join('')}
   </tbody></table></div>${L.length>ui.limit?`<div style="text-align:center;margin:8px"><button class="btn" data-plmore="1">عرض المزيد (${L.length-ui.limit})</button></div>`:''}`;}
 function body(){return ui.sec==='s2'?s2View():tree();}
 function render(){
@@ -165,6 +169,7 @@ function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=An
     const la=num(p.lat),ln=num(p.lng);if(la>29&&la<38&&ln>38&&ln<49){if(c.kind==='s2'){put('lat',la);put('lng',ln);}else put('coords',`N${la} E${ln}`);}
     if(L.co&&has(L.co.orders))put('coCount',num(L.co.orders));
     if(c.kind==='s2'&&has(p.total))put('contractAfter',num(p.total));
+    {const sp=stopP(fn);if(sp)put('stopDays',AnbarStops.total(sp));}
     if(c.kind==='main')put('updated',today);
     out.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set});});
   return out;}
@@ -190,7 +195,8 @@ function opData(acRecs){const m=model(),mm=matchAll();if(!m||!mm)return null;con
       put('ext',pos(p.extra),SIT);put('planPct',nn(p.planPct),SIT);put('actPct',nn(p.actualPct),SIT);put('district',String(p.district||'').trim(),SIT);put('contract',pos(p.orig),SIT);put('directorate',String(p.sector||'').trim(),SIT);
       const la=num(p.lat),ln=num(p.lng);if(la>29&&la<38&&ln>38&&ln<49){if(kind==='s2'){put('lat',la,SIT);put('lng',ln,SIT);}else put('coords',`N${la} E${ln}`,SIT);}
       if(kind==='s2'&&has(p.total))put('contractAfter',num(p.total),SIT);
-      if(L&&L.co&&has(L.co.orders))put('coCount',num(L.co.orders),'أوامر التغيير');}
+      if(L&&L.co&&has(L.co.orders))put('coCount',num(L.co.orders),'أوامر التغيير');
+      {const sp=stopP(String(p.fileNo));if(sp)put('stopDays',AnbarStops.total(sp),'سجل التوقفات');}}
     /* شهادات الاستلام: النهائي قبل الأولي */
     const A=(p&&AC[String(p.fileNo)])||[];A.forEach(r=>{const sr='شهادة '+(AC_T[r.t]||'الاستلام')+(r.serial?' '+r.serial:'');
       put('contractNo',String(r.cNo||'').trim(),sr);put('contractDate',iso(r.cDate),sr);put('start',iso(r.d2)||iso(r.d1),sr);put('end',iso(r.d4)||iso(r.doneProjDate),sr);

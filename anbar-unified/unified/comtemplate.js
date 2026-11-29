@@ -90,7 +90,8 @@ function info(buf) {
   const head = [...R.rows.get(main.hr).cells.entries()].map(([L, c]) => ({ c: L, text: textOf(bk, c).replace(/\s+/g, ' ').trim() })).filter(h => h.text);
   const staff = findSheet(bk, z, (t, s) => s !== main.s && t.includes('اسم المشروع') && t.some(x => /^مشرف 1$/.test(x)) && t.some(x => /^(جهه الانتساب|جهه انتساب المشرف|دائره المشرف) 1$/.test(x)));
   const sh = staff ? [...rowsOf(z.get(staff.s.path).toString('utf8')).rows.get(staff.hr).cells.entries()].map(([L, c]) => ({ c: L, text: textOf(bk, c).replace(/\s+/g, ' ').trim() })).filter(h => h.text) : [];
-  return { sheet: main.s.name, headRow: main.hr, head, staffSheet: staff ? staff.s.name : '', staffHead: sh };
+  const sto = findSheet(bk, z, (t, s) => s !== main.s && t.some(x => /^اسم المشروع/.test(x)) && t.some(x => /^التوقف من/.test(x)));
+  return { sheet: main.s.name, headRow: main.hr, head, staffSheet: staff ? staff.s.name : '', staffHead: sh, stopsSheet: sto ? sto.s.name : '' };
 }
 
 /* ---------- التعبئة ---------- */
@@ -108,10 +109,17 @@ function fill(buf, data) {
   /* أعمدة محسوبة دائماً: فيها معادلة في كل خلايا الصفوف المهيّأة */
   const calc = {}, dflt = {}; const lastRow = R.rows.get(tplLast);
   const cols = new Set(); for (let r = first; r <= tplLast; r++) { const row = R.rows.get(r); if (row) for (const L of row.cells.keys()) cols.add(L); }
-  for (const L of cols) { let has = 0, fx = 0; for (let r = first; r <= tplLast; r++) { const c = R.rows.get(r) && R.rows.get(r).cells.get(L); if (!c) continue; has++; if (/<f\b/.test(c.inner)) fx++; } calc[L] = has > 0 && fx === has; }
+  const fxShare = {};
+  for (const L of cols) { let has = 0, fx = 0; for (let r = first; r <= tplLast; r++) { const c = R.rows.get(r) && R.rows.get(r).cells.get(L); if (!c) continue; has++; if (/<f\b/.test(c.inner)) fx++; } calc[L] = has > 0 && fx === has; fxShare[L] = has ? fx / has : 0; }
   if (lastRow) for (const [L, c] of lastRow.cells) { const f = formulaOf(c, tplLast, L, M); if (f) dflt[L] = f; }
   const vof = L => VALUE_OVER_FORMULA.some(re => re.test(hText[L] || ''));
   const htC = {}; for (let r = first; r <= tplLast; r++) { const h = R.rows.get(r) && R.rows.get(r).a.ht; if (h) htC[h] = (htC[h] || 0) + 1; } const htMode = (Object.entries(htC).sort((a, b) => b[1] - a[1])[0] || [])[0];
+  /* تمديد مراجع نهاية الجدول (إن زادت المشاريع على صفوف النموذج): في صفوف البيانات المرجع المثبّت ($صف) فقط،
+     وفي الأوراق الأخرى المراجع المسبوقة باسم ورقة المشاريع فقط — لا تُمسّ مراجع الصف نفسه في «سجل التوقفات» و«الكادر» وغيرها */
+  const growAbs = f => f.replace(new RegExp(`(\\$?[A-Z]{1,3})\\$${tplLast}(?![0-9])`, 'g'), (m, a) => `${a}$${last}`);
+  const shq = main.s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "''");
+  const growMainRefs = f => f.replace(new RegExp(`((?:'${shq}'|${shq})!\\$?[A-Z]{1,3}\\$?\\d+:\\$?[A-Z]{1,3}\\$?)${tplLast}(?![0-9])`, 'g'), (m, a) => a + last)
+    .replace(new RegExp(`((?:'${shq}'|${shq})!\\$?[A-Z]{1,3}\\$?)${tplLast}(?![0-9])`, 'g'), (m, a) => a + last);
   /* بناء صفوف البيانات */
   const out = [];
   for (let r = first; r <= last; r++) {
@@ -125,9 +133,13 @@ function fill(buf, data) {
       const tplF = bc ? formulaOf(bc, Math.min(r, tplLast), L, M) : null;
       let f = tplF ? Object.assign({}, tplF, { f: shiftF(tplF.f, r - Math.min(r, tplLast), 0) }) : null;
       const hasV = v != null && v !== '';
+      /* عمود بيانات (ليس محسوباً في كل صفوف النموذج): معادلة صف النموذج كانت لمشروع آخر (نموذج من ملف لجنة) — القيمة من الموقف تغلب،
+         وبلا قيمة تبقى المعادلة فقط إن كانت غالبة في العمود (معادلة العمود العامة) */
+      if (f && !calc[L] && !vof(L) && (hasV || fxShare[L] < 0.5)) f = null;
       if (!f && dflt[L] && !hasV && vof(L)) f = Object.assign({}, dflt[L], { f: shiftF(dflt[L].f, r - tplLast, 0) });   /* «نسبة الإنجاز المخطط» الفارغة ← معادلة النموذج */
       if (f && hasV && vof(L) && !calc[L]) f = null;
       if (f && hasV && vof(L) && calc[L]) f = null;
+      if (f && last > tplLast) f.f = growAbs(f.f);   /* نهاية الجدول المثبّتة ($صف) تُمدّ؛ مراجع الصف نفسه أزاحتها shiftF */
       cells.set(L, cellX(L + r, s, f ? Object.assign(f, { v: hasV ? v : null }) : { v: hasV ? v : null }));
     }
     const sorted = [...cells.entries()].sort((a, b) => colN(a[0]) - colN(b[0])).map(x => x[1]).join('');
@@ -136,7 +148,8 @@ function fill(buf, data) {
   /* بقية الصفوف كما هي (العنوان والعدّادات فوق الجدول، وما بعد الجدول) + العنوان */
   const keep = R.order.filter(r => r < first || r > tplLast).map(r => { const row = R.rows.get(r); return { r, x: `<row${attrStr(row.a)}>${[...row.cells.entries()].map(([L, c]) => `<c${attrStr(c.a)}${c.inner ? `>${c.inner}</c>` : '/>'}`).join('')}</row>` }; });
   if (data.title) { const k = keep.find(x => x.r === 1); if (k) k.x = k.x.replace(/<c\b([^>]*?\br="A1"[^>]*?)(?:\/>|>[\s\S]*?<\/c>)/, (m, a) => { const o = attrsOf(a); delete o.t; return `<c${attrStr(o)} t="inlineStr"><is><t xml:space="preserve">${enc(data.title)}</t></is></c>`; }); }
-  const before = keep.filter(x => x.r < first).map(x => x.x).join(''), after = keep.filter(x => x.r > tplLast && x.r > last).map(x => x.x).join('');
+  const gFull = x => last > tplLast ? x.replace(/<f\b([^>]*)>([^<]*)<\/f>/g, (m, a, f) => `<f${a}>${f.replace(new RegExp(`(\\$?[A-Z]{1,3}\\$?)${tplLast}(?![0-9])`, 'g'), (mm, q) => q + last)}</f>`) : x;   /* صفوف العنوان والمجاميع خارج الجدول */
+  const before = keep.filter(x => x.r < first).map(x => gFull(x.x)).join(''), after = keep.filter(x => x.r > tplLast && x.r > last).map(x => gFull(x.x)).join('');
   xml = xml.replace(R.sd[0], () => `<sheetData>${before}${out.join('')}${after}</sheetData>`);
   /* روابط ارتباط الصفوف القديمة (مجلدات اللجنة على حاسبتها) تُزال؛ وروابط Google Earth لإحداثيات كل مشروع تُضاف */
   let rels = z.has(relPath(main.s.path)) ? z.get(relPath(main.s.path)).toString('utf8') : '';
@@ -155,11 +168,10 @@ function fill(buf, data) {
   /* تمديد النطاقات إن زادت الصفوف */
   const grow = s => last > tplLast ? s.replace(new RegExp(`(\\$?[A-Z]{1,3}\\$?)${tplLast}(?![0-9])`, 'g'), `$1${last}`) : s;
   if (last > tplLast) {
-    xml = xml.replace(/<dimension ref="([^"]+)"\/>/, (m, a) => `<dimension ref="${grow(a)}"/>`).replace(/sqref="([^"]+)"/g, (m, a) => `sqref="${grow(a)}"`)
-      .replace(/<f\b([^>]*)>([^<]*)<\/f>/g, (m, a, f) => `<f${a}>${grow(f)}</f>`);
+    xml = xml.replace(/<dimension ref="([^"]+)"\/>/, (m, a) => `<dimension ref="${grow(a)}"/>`).replace(/sqref="([^"]+)"/g, (m, a) => `sqref="${grow(a)}"`);
     if (tbl) z.set(tbl.k, Buffer.from(tbl.t.replace(/\bref="([^"]+)"/g, (m, a) => `ref="${grow(a)}"`), 'utf8'));
-    for (const s of bk.sheets) if (s.path !== main.s.path && z.has(s.path)) { const x = z.get(s.path).toString('utf8'); const nx = x.replace(/<f\b([^>]*)>([^<]*)<\/f>/g, (m, a, f) => /مشاريع|الجدول|'/.test(f) || true ? `<f${a}>${f.replace(new RegExp(`(\\$?[A-Z]{1,3}\\$?)${tplLast}(?![0-9])`, 'g'), `$1${last}`)}</f>` : m); if (nx !== x) z.set(s.path, Buffer.from(nx, 'utf8')); }
-    let wb = z.get('xl/workbook.xml').toString('utf8'); wb = wb.replace(/(<definedName\b[^>]*>)([^<]*)(<\/definedName>)/g, (m, a, f, b) => a + grow(f) + b); z.set('xl/workbook.xml', Buffer.from(wb, 'utf8'));
+    for (const s of bk.sheets) if (s.path !== main.s.path && z.has(s.path)) { const x = z.get(s.path).toString('utf8'); const nx = x.replace(/<f\b([^>]*)>([^<]*)<\/f>/g, (m, a, f) => `<f${a}>${enc(growMainRefs(dec(f)))}</f>`); if (nx !== x) z.set(s.path, Buffer.from(nx, 'utf8')); }
+    let wb = z.get('xl/workbook.xml').toString('utf8'); wb = wb.replace(/(<definedName\b[^>]*>)([^<]*)(<\/definedName>)/g, (m, a, f, b) => a + enc(growMainRefs(dec(f))) + b); z.set('xl/workbook.xml', Buffer.from(wb, 'utf8'));
   }
   z.set(main.s.path, Buffer.from(xml, 'utf8'));
   /* الكادر الهندسي */
@@ -168,6 +180,16 @@ function fill(buf, data) {
   /* قائمة المشرفين */
   const sup = findSheet(bk, z, (t, s) => s !== main.s && t.includes('الاسم الكامل') && t.some(x => /^الصفه$/.test(x)));
   if (sup) fillList(z, sup, data.engineers || []);
+  /* «المشرفون» (مشاريع ← المقيم ومشرف 1..N بلا دوائر): من الكادر نفسه — لا تبقى أسماء النموذج أو لجنة سابقة */
+  const sp2 = findSheet(bk, z, (t, s) => s !== main.s && t.includes('اسم المشروع') && t.some(x => /^مشرف 1$/.test(x)) && !t.some(x => /^(جهه الانتساب|جهه انتساب المشرف|دائره المشرف) 1$/.test(x)));
+  if (sp2) fillGrid(z, bk, sp2, (data.staff || []).map((sv, k) => H => { const t = H; if (/^ت$/.test(t)) return sv.name ? k + 1 : null; if (/^اسم المشروع$/.test(t)) return sv.name || null; if (/^المهندس المقيم/.test(t)) return sv.res || null;
+    const m = /^مشرف (\d+)$/.exec(t); if (m) { const q = (sv.sup || [])[+m[1] - 1]; return q ? q[0] || null : null; } return undefined; }));
+  /* «سجل التوقفات»: فترات توقف المشاريع المصدَّرة (الاسم كما في «مشاريع القضاء» لتعمل معادلات النموذج) */
+  const sto = findSheet(bk, z, (t, s) => s !== main.s && t.some(x => /^اسم المشروع/.test(x)) && t.some(x => /^التوقف من/.test(x)));
+  if (sto) fillGrid(z, bk, sto, (data.stops || []).map(x => H => { const t = H; if (/^اسم المشروع/.test(t)) return x.name || null; if (/^التوقف من/.test(t)) return x.from || null; if (/^لغايه/.test(t)) return x.to || null;
+    if (/^سبب/.test(t)) return x.reason || null; if (/^كتاب التوقف/.test(t)) return x.stopL || null; if (/^كتاب الاستئناف/.test(t)) return x.resL || null; if (/^رقم الاضبار/.test(t)) return x.fileNo || null; return undefined; }));
+  /* «تدقيق البيانات»: ملاحظات محفوظة عن بيانات لجنة سابقة — تُفرَّغ (المعادلات تبقى) */
+  { const au = bk.sheets.find(x => RN(x.name) === RN('تدقيق البيانات')); if (au && z.has(au.path)) clearValues(z, au.path, 2); }
   for (const nm of data.clearSheets || []) { const s = bk.sheets.find(x => x.name === nm); if (s && z.has(s.path)) clearValues(z, s.path, 2); }
   /* التواريخ يوم/شهر/سنة (كل صيغ التاريخ الكامل، والتنسيق المدمج 14) */
   require('./xlmerge').dmyDates(z);
@@ -206,10 +228,39 @@ function fillStaff(z, bk, st, staff, rowsIn, n) {
       const f0 = formulaOf(c, Math.min(r, lastT), L, M); const f = f0 ? Object.assign({}, f0, { f: shiftF(f0.f, r - Math.min(r, lastT), 0) }) : null;
       const pi = P.findIndex(p => p[0] === L || p[1] === L); let v = null;
       if (pi >= 0 && !f) { const q = sup[pi]; v = q ? (P[pi][0] === L ? q[0] : q[1]) : null; }
-      if (f) { const t = H[L] || ''; f.v = k < n ? (t === 'اسم المشروع' ? sv.name : /^المهندس المقيم/.test(t) ? sv.res : /^(جهه انتساب المقيم|دائره المقيم)/.test(t) ? sv.resDept : t === 'ت' ? (sv.name ? k + 1 : null) : null) : null; }
+      const t = H[L] || '', own = k < n ? (t === 'اسم المشروع' ? sv.name : /^المهندس المقيم/.test(t) ? sv.res : /^(جهه انتساب المقيم|دائره المقيم)/.test(t) ? sv.resDept : t === 'ت' ? (sv.name ? k + 1 : null) : null) : null;
+      if (f) f.v = own;
+      else if (pi < 0 && own != null && own !== '') v = own;   /* خلية بلا معادلة في صف النموذج (ثغرة في النموذج): تُكتب القيمة نفسها */
       cells.push([L, cellX(L + r, c.a.s, f || { v })]);
     }
     out.push(`<row${attrStr(at)}>${cells.sort((a, b) => colN(a[0]) - colN(b[0])).map(x => x[1]).join('')}</row>`);
+  }
+  const before = R.order.filter(r => r <= hr).map(r => { const row = R.rows.get(r); return `<row${attrStr(row.a)}>${[...row.cells.values()].map(c => `<c${attrStr(c.a)}${c.inner ? `>${c.inner}</c>` : '/>'}`).join('')}</row>`; }).join('');
+  xml = xml.replace(R.sd[0], () => `<sheetData>${before}${out.join('')}</sheetData>`);
+  if (last > lastT) xml = xml.replace(/<dimension ref="([^"]+)"\/>/, (m, a) => `<dimension ref="${a.replace(/\d+$/, String(last))}"/>`);
+  z.set(st.s.path, Buffer.from(xml, 'utf8'));
+}
+/* ورقة بجدول: صف k+1 بعد العنوان ← fns[k](عنوان العمود) = القيمة (undefined = عمود لا يخصّنا: يُفرَّغ إن لم يكن معادلة).
+   خلايا المعادلات تبقى (وتُزاح في الصفوف المضافة)، وما زاد من صفوف النموذج يُفرَّغ من القيم. */
+function fillGrid(z, bk, st, fns) {
+  let xml = z.get(st.s.path).toString('utf8'); const R = rowsOf(xml), M = sharedMasters(R.rows), hr = st.hr, n = fns.length;
+  const H = {}; for (const [L, c] of R.rows.get(hr).cells) { const t = RN(textOf(bk, c)).replace(/\s+/g, ' ').trim(); if (t) H[L] = t; }
+  const lastT = Math.max(hr + 1, ...R.order.filter(r => r > hr)), last = Math.max(lastT, hr + n), lastRow = R.rows.get(lastT) || R.rows.get(hr + 1);
+  const dt = v => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(v || '')); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569) : v; };
+  /* معادلة العمود الغالبة (من أول صف فيه معادلة): لصفوف كُتبت فيها قيمة يدوياً فوق المعادلة (مثل «مستمر» في عمود الحالة) */
+  const colF = {}, cnt = {}; for (let r = hr + 1; r <= lastT; r++) { const rw = R.rows.get(r); if (!rw) continue; for (const [L, c] of rw.cells) { const hasF = /<f\b/.test(c.inner); cnt[L] = cnt[L] || [0, 0]; cnt[L][hasF ? 0 : 1]++; if (hasF && !colF[L]) { const f = formulaOf(c, r, L, M); if (f && !f.array) colF[L] = { f, r }; } } }
+  const out = [];
+  for (let r = hr + 1; r <= last; r++) {
+    const b = R.rows.get(Math.min(r, lastT)) || lastRow; const at = Object.assign({}, b ? b.a : {}); at.r = String(r); const fn = fns[r - hr - 1];
+    const Ls = new Set([...(b ? b.cells.keys() : []), ...Object.keys(H)]); const cells = [];
+    for (const L of Ls) {
+      const c = b && b.cells.get(L); const f0 = c ? formulaOf(c, Math.min(r, lastT), L, M) : null; let f = f0 ? Object.assign({}, f0, { f: shiftF(f0.f, r - Math.min(r, lastT), 0) }) : null;
+      let v = fn && H[L] ? fn(H[L]) : undefined;
+      if (!f && v === undefined && colF[L] && cnt[L][0] > cnt[L][1]) f = Object.assign({}, colF[L].f, { f: shiftF(colF[L].f.f, r - colF[L].r, 0) }); if (v === undefined) v = null; if (typeof v === 'string' && /^\d{4}-\d{1,2}-\d{1,2}/.test(v)) v = dt(v);
+      if (!c && v == null) continue;
+      cells.push([L, cellX(L + r, c ? c.a.s : (b && b.cells.size ? [...b.cells.values()][0].a.s : undefined), f ? Object.assign(f, { v: null }) : { v })]);
+    }
+    out.push(`<row${attrStr(at)}>${cells.sort((a, b2) => colN(a[0]) - colN(b2[0])).map(x => x[1]).join('')}</row>`);
   }
   const before = R.order.filter(r => r <= hr).map(r => { const row = R.rows.get(r); return `<row${attrStr(row.a)}>${[...row.cells.values()].map(c => `<c${attrStr(c.a)}${c.inner ? `>${c.inner}</c>` : '/>'}`).join('')}</row>`; }).join('');
   xml = xml.replace(R.sd[0], () => `<sheetData>${before}${out.join('')}</sheetData>`);
@@ -259,4 +310,4 @@ function makeTemplate(buf, title) {
   compactStrings(z);
   return zip(z);
 }
-module.exports = { info, fill, shiftF, makeTemplate, compactStrings };
+module.exports = { info, fill, shiftF, makeTemplate, compactStrings, fillGrid };

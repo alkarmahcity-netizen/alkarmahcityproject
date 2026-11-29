@@ -140,6 +140,15 @@ function tlkOf(p){if(!p||!has(p.actualPct)||!has(p.planPct))return null;const la
   for(const [k,rx] of TLK_RX)if(rx.test(txt)){o.ex=k;o.exBy='auto';return o;}
   o.on=true;return o;}
 const tlkOn=p=>{const t=tlkOf(p);return !!(t&&t.on);};
+/* ===== فترات التوقف من ورقة «سجل التوقفات» في ملف الموقف ===== */
+const stopDays=(x,p)=>{let a=Date.parse(x.from);if(isNaN(a))return 0;{const s0=Date.parse(p&&p.start);if(!isNaN(s0)&&s0>a)a=s0;}if(num(x.days)>0&&x.to)return Math.round(num(x.days));const n=new Date(),b=x.to?Date.parse(x.to):Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());return isNaN(b)?0:Math.max(0,Math.round((b-a)/864e5));};
+const stopOpen=p=>(p&&p.stops||[]).find(x=>!x.to)||null;
+function stopsSec(p){const L=(p&&p.stops)||[];if(!L.length)return '';const tot=L.reduce((t,x)=>t+stopDays(x,p),0),op=stopOpen(p);
+  return `<h5>⏸ فترات التوقف <small class="co">(من ورقة «سجل التوقفات» في ملف الموقف — ${L.length} فترة، المجموع ${tot} يوماً)</small></h5>
+   ${op?`<div class="tlkbox" style="border-color:#b45309;background:#fff4e5;color:#7a3d00">⏸ <b>المشروع متوقف حالياً</b> منذ ${esc(DMY(op.from))} — ${stopDays(op,p)} يوماً حتى اليوم${op.reason?' — السبب: '+esc(op.reason):''}.</div>`:''}
+   <div class="dtw"><table class="dtb"><thead><tr><th>ت</th><th>التوقف من</th><th>لغاية (الاستئناف)</th><th>المدة (يوم)</th><th>السبب</th><th>كتاب التوقف</th><th>كتاب الاستئناف</th></tr></thead><tbody>
+   ${L.map((x,i)=>`<tr style="cursor:default"><td class="n">${i+1}</td><td>${esc(DMY(x.from))}</td><td>${x.to?esc(DMY(x.to)):'<b style="color:#b45309">مستمر</b>'}</td><td class="n">${stopDays(x,p)}${x.to?'':' <span class="co">حتى اليوم</span>'}</td><td>${esc(x.reason||'—')}</td><td>${esc(x.stopL||'—')}</td><td>${esc(x.resL||'—')}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td colspan="3"><b>المجموع</b></td><td class="n"><b>${tot}</b></td><td colspan="3"></td></tr></tfoot></table></div>`;}
 /* ===== نظام المدد ← الموقف العام: صدور توقف أو استئناف أو مدد إضافية — يعرض الفرق، والقسم يختار «تُعتمد» أو «لا تُعتمد» ===== */
 function duProp(p,L){const D=L&&L.du;if(!D)return null;const st=D.status==='stop'?'متوقف':/استئناف|مستأنف|مستانف/.test(String(D.last||''))?'مستأنف':'';
   const ext=num(D.ext)>0?Math.round(num(D.ext)):null,end=/^\d{4}-\d{2}-\d{2}$/.test(String(D.curEnd||''))?String(D.curEnd):'';
@@ -249,7 +258,7 @@ function table(f){
     <td><div class="pn">${esc(p.name)}</div><div class="co">${esc(p.contractor||'')}${p.contractNo?' — عقد '+esc(p.contractNo)+(p.year?'/'+esc(p.year):''):''}${p.sector?' — القطاع: '+esc(p.sector):''}${p.district?' — '+esc(p.district)+(p.sub?' / '+esc(p.sub):''):''}</div></td>
     <td class="n"><b>${money(r.total)}</b>${num(p.changeCost)?`<br><span class="co">أوامر التغيير ${num(p.changeCost)>0?'+':''}${money(p.changeCost)}</span>`:''}</td>
     <td style="min-width:130px">${progress(p)}${p.planEnd?`<div class="pdays${planDays(p)>0&&stKind(p.status)!=='ok'?' late':''}" title="تاريخ الإنجاز المخطط ${esc(planDate(p))}">المخطط ${esc(planDate(p))}${planDays(p)!=null?' — '+planDaysTxt(p,1):''}</div>`:''}</td>
-    <td><span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>${tlkOn(p)?'<span class="chip tlk" title="متلكئ حسب الضوابط — يجب إكمال الإجراءات القانونية بحق الشركة">متلكئ **</span>':''}${p.legal&&p.legal!=='-'?`<div class="co">${esc(p.legal)}</div>`:''}</td>
+    <td><span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>${stopOpen(p)?`<span class="chip" style="background:#b45309;color:#fff;margin-inline-start:4px" title="متوقف حالياً منذ ${esc(DMY(stopOpen(p).from))} (سجل التوقفات)">⏸ متوقف حالياً</span>`:''}${tlkOn(p)?'<span class="chip tlk" title="متلكئ حسب الضوابط — يجب إكمال الإجراءات القانونية بحق الشركة">متلكئ **</span>':''}${p.legal&&p.legal!=='-'?`<div class="co">${esc(p.legal)}</div>`:''}</td>
     <td class="n">${num(p.advRaised)||num(p.advPaid)?`مرفوعة ${money(p.advRaised)}<br>مصروفة ${money(p.advPaid)}${num(p.advRaised)?` <span class="co">(${pc(num(p.advPaid)/num(p.advRaised)*100)}%)</span>`:''}${finDiff(p)?`<br><span class="co" style="color:#b45309">المالية: ${p._finXl.raised!=null&&Math.round(p._finXl.raised)!==Math.round(num(p.advRaised))?'مرفوعة '+money(p._finXl.raised)+' ':''}${p._finXl.paid!=null&&Math.round(p._finXl.paid)!==Math.round(num(p.advPaid))?'مصروفة '+money(p._finXl.paid):''}</span>`:''}`:finCell(p)}</td>
     <td>${EVt?`<div>${esc(p.resident||'—')}</div>`:`<div class="co" data-finshow="1" style="cursor:pointer" title="كلمة سر المدير">🔒 مخفي</div>`}<div class="co">${esc(p.residentOffice||'')}</div>${EVt&&AnbarReg.supText(p.fileNo)?`<div class="co">المشرفون: ${esc(AnbarReg.supText(p.fileNo))}</div>`:''}</td>
     <td>${r.sys.length?r.sys.map(([a,t,k])=>`<span class="pill ${k}" data-app="${a}">${esc(t)}</span>`).join(''):'<span class="co">لا سجل</span>'}</td></tr>`;}).join('')}</tbody></table>`;}
@@ -284,7 +293,7 @@ function drawer0(fn){const S=AnbarReg.state(),p=ov(S.projects.find(x=>String(x.f
   const el=$q('drawer');
   el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2>${esc(p.name)}</h2><div class="co">اضبارة ${esc(p.fileNo)} — ${esc(p.contractor||'')}</div></div><div class="dact"><button class="btn sm" data-dp="print" title="طباعة موقف هذا المشروع">🖨 طباعة</button><button class="btn sm" data-dp="pdf" title="حفظ موقف هذا المشروع PDF">📄 PDF</button><button class="btn sm" data-dp="copy" title="نسخ موقف المشروع نصاً للصقه في واتساب أو Word">📋 نسخ</button><button class="btn sm" data-dp="pick" title="إضافة المشروع إلى المشاريع المحددة (لطباعة عدة مشاريع معاً)">${picked.has(String(fn))?'☑ محدد':'☐ تحديد'}</button><button class="btn sm" id="dClose">✕ إغلاق</button></div></div>
    ${(()=>{const PD=[],AK=[],I=issuesOf(p,L,total,PD,AK);return (AK.length?`<div class="issbox" style="border-color:#8a968f;background:rgba(138,150,143,.07)"><b style="color:#5b6660">✔ فروقات تحققتَ منها — لا تُعدّ خللاً (${AK.length})</b><ul>${AK.map(x=>`<li style="color:#5b6660">${esc(x[1])} <button class="btn sm" data-unack="${esc(p.fileNo)}" data-h="${issH(x)}">إلغاء</button></li>`).join('')}</ul></div>`:'')+(PD.length?`<div class="issbox" style="border-color:#1f4fa0;background:rgba(31,79,160,.06)"><b style="color:#1f4fa0">⏳ قيد الإنجاز — ليس خللاً (${PD.length})</b><ul>${PD.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`:'')+(I.length?`<div class="issbox"><b>⚠ خلل بين الموقف والأنظمة (${I.length})</b><ul>${I.map(x=>`<li>${esc(x[1])} <button class="btn sm" data-ack="${esc(p.fileNo)}" data-h="${issH(x)}" title="تحققتَ من الموقف والنظام ووجدت الرقمين صحيحين: يُخفى هذا الفرق لهذا المشروع، ويعود إن تغيّر أي رقم فيه">✔ تحققتُ — تجاهل هذا الفرق</button></li>`).join('')}</ul></div>`:`<div class="issok">✔ الموقف مطابق لما في لجنة السلف وأوامر التغيير والمدد والاستلام</div>`);})()}
-   ${tlkBox(p)}${duBox(p,L)}
+   ${tlkBox(p)}${duBox(p,L)}${stopsSec(p)}
    ${photosSec(p)}${mrPhSec(p)}
    <h5 class="vwsys">ملخص الأنظمة</h5><div class="dg vwsys">${d('سلف لجنة التدقيق',L.ad?L.ad.count+' سلفة — التراكمي '+money(L.ad.cumulative)+(((L.ad.files||[]).length>1)?` — ⚠ للمشروع ${(L.ad.files||[]).length} ملفات: `+(L.ad.files||[]).map(f=>`${f.count} سلفة آخر تراكمي ${money(f.cumulative)}${f.legacy?' (مستورد)':''}`).join('، '):''):(num(p.advRaised)>0?'لا ملف في لجنة التدقيق (لا يمكن مطابقة السلف المرفوعة)':'لا ملف'))}${L.ad?adSrc(fn,p):''}${d(p._finXl?'السلف المرفوعة / المصروفة (مصححة من ملف المالية)':'السلف المرفوعة / المصروفة (الموقف)',money(p.advRaised)+' / '+money(p.advPaid))}${d('أوامر التغيير',L.co?L.co.orders+' أمر — صافي '+money(L.co.changeCost)+((L.co.alts||[]).length?` — ⚠ للمشروع ${(L.co.alts||[]).length+1} ملفات: `+(L.co.alts||[]).map(a=>`${a.orders} أمر بصافي ${money(a.changeCost)}${a.legacy?' (مستورد)':''}`).join('، '):''):'لا ملف')}${d('المدد والتوقف',L.du?(DU_L[L.du.status]||L.du.status||'')+(L.du.ext?' — '+money(L.du.ext)+' يوم':''):'لا ملف')}${d('الاستلام',L.ac&&L.ac.records&&L.ac.records.length?L.ac.records.map(r=>r.typeLabel).join('، '):'لا محاضر')}${d('إطلاق التأمينات',L.in?(L.in.done?'صادرة':'مسودة'):'لا استمارة')}</div>
    <h5>بيانات المشروع والعقد</h5><div class="dg">${d('الشركة المنفذة',esc(p.contractor))}${d('برنامج التمويل',esc(p.fund))}${d('رقم العقد',esc(p.contractNo)+(p.year?' / '+esc(p.year):''))}${d('الجهة المستفيدة (القطاع)',esc(p.sector))}${d('القضاء / الناحية',esc([p.district,p.sub].filter(Boolean).join(' / ')))}${d('الحالة',`<span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>`)}${d('الإجراءات القانونية',esc(p.legal))}${d('الاحداثيات',has(p.lat)&&has(p.lng)?`<a href="https://www.google.com/maps?q=${encodeURIComponent(p.lat+','+p.lng)}" target="_blank" rel="noopener">${esc(p.lat)} , ${esc(p.lng)}</a>${routeBtn(p)}`:'')}</div>
@@ -653,21 +662,23 @@ function tplData(I,com,L){const S=AnbarReg.state();
     const m=p.more&&(p.more[h.text]!=null?p.more[h.text]:(Object.entries(p.more).find(([kk])=>RN(kk)===RN(h.text))||[])[1]);
     if(m==null||m==='')return null;if(xlSerial(m))return xlSerial(m);return /^\d+(\.\d+)?$/.test(String(m))?+m:String(m);};
   const latC=(I.head.find(h=>AnbarReg.fieldOf(h.text)==='lat')||{}).c;
-  const rowsOut=[],links=[],staff=[];const names=new Set();
+  const rowsOut=[],links=[],staff=[],stops=[];const names=new Set();
   L.forEach((r,i)=>{const p=r.p,cells={};I.head.forEach(h=>{const v=val(h,p,i);if(v!=null&&v!=='')cells[h.c]=v;});rowsOut.push({cells});
     const la=parseFloat(p.lat),ln=parseFloat(p.lng);if(latC&&isFinite(la)&&isFinite(ln))links.push({ref:latC+(I.headRow+1+i),url:`https://earth.google.com/web/search/${la},${ln}`});
     const st=p.staff||[],rs=st.filter(x=>/مقيم/.test(x.role||''));const res=rs.length?rs.map(x=>x.name).join(' / '):(p.resident||'');
     staff.push({name:p.name||'',res,resDept:(rs[0]&&rs[0].dept)||p.residentOffice||'',sup:st.filter(x=>!/مقيم/.test(x.role||'')).map(x=>[x.name||'',x.dept||''])});
-    String(res).split(' / ').forEach(n=>names.add(RN(n)));st.forEach(x=>names.add(RN(x.name)));});
+    String(res).split(' / ').forEach(n=>names.add(RN(n)));st.forEach(x=>names.add(RN(x.name)));
+    (Array.isArray(p.stops)?p.stops:[]).forEach(x=>stops.push({name:p.name||'',fileNo:numOrText(p.fileNo),from:x.from||'',to:x.to||'',reason:x.reason||'',stopL:x.stopL||'',resL:x.resL||''}));});
   const eng=(S.engineers||[]).filter(e=>names.has(RN(e.name))).map(e=>[e.name||'',e.role||'',e.dept||'',numOrText(e.phone),e.notes||'']);
-  return {title:`موقف مشاريع محافظة الأنبار - ${com}`,rows:rowsOut,staff,engineers:eng,links};}
+  return {title:`موقف مشاريع محافظة الأنبار - ${com}`,rows:rowsOut,staff,engineers:eng,links,stops};}
 async function comExport(){if(!engVis()){flash('ملف اللجان يحوي أسماء المهندسين المشرفين والمقيمين — أدخل كلمة سر المدير',true);finDlg();return;}const R0=rows();if(!R0.length){flash('لا مشاريع للتصدير',true);return;}
   /* على ملف نموذج اللجان نفسه (بمعادلاته ولوحته وترتيبه)؛ «كل اللجان» ← ملف لكل لجنة في مجلد يُختار */
   if(window.desktop&&window.desktop.comTpl){const I=await window.desktop.comTpl.info();
     if(I&&!I.error){const d=new Date().toISOString().slice(0,10);const g=new Map();R0.forEach(r=>{const c=sitCom||comOf(r.p);(g.get(c)||g.set(c,[]).get(c)).push(r);});
       const books=[...g.entries()].map(([c,L])=>({name:`الموقف-${c}-${d}`,data:tplData(I,c,L)}));
       const res=await window.desktop.comTpl.save(books);if(!res)return;if(res.error){flash(res.error,true);return;}
-      flash(res.files.length>1?`حُفظت مواقف ${res.files.length} لجان بنموذج اللجان`:'حُفظ الموقف بنموذج اللجان');return;}}
+      const nSt=books.reduce((t,b)=>t+((b.data.stops||[]).length),0);
+      flash((res.files.length>1?`حُفظت مواقف ${res.files.length} لجان بنموذج اللجان`:'حُفظ الموقف بنموذج اللجان')+(nSt?(I.stopsSheet?` — مع ${nSt} فترة توقف في «سجل التوقفات»`:` — تنبيه: النموذج المعتمد «${I.file}» بلا ورقة «سجل التوقفات» فلم تُصدَّر ${nSt} فترة توقف؛ اعتمد ملف الموقف الجديد بزر «📄 النموذج»`):''),!!(nSt&&!I.stopsSheet));return;}}
   if(!window.XLW){flash('التصدير غير متاح',true);return;}const R=R0;
   const nm=`الموقف-${sitCom||'كل-اللجان'}-${new Date().toISOString().slice(0,10)}.xlsx`.replace(/[\\/:*?"<>|]/g,'-');await saveXl(nm,comBook(R));}
 async function save(name,text){const r=await window.desktop.saveFile(name,text);if(r==='ok')flash('تم حفظ الملف');else if(r==='error')flash('تعذّر حفظ الملف',true);}

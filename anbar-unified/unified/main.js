@@ -533,7 +533,7 @@ ipcMain.handle('pl:export', async (_e, updates, eo) => {
   }
   /* «موقف الخطة التشغيلية» (eo.op === 'op'): ملء النواقص فقط + «فروقات للتدقيق»، ونسب الإنجاز والحالة تُكتب دائماً، ومشاريع المنافذ وإعادة الاستقرار من الموقف تُضاف صفوفاً */
   const OP = !!(eo && eo.op === 'op');
-  const xo = OP ? { fillOnly: true, always: ['planPct', 'actPct', 'status', 'status2', 'updated'], appends: Array.isArray(eo.appends) ? eo.appends : [] } : {};
+  const xo = OP ? { fillOnly: true, always: ['planPct', 'actPct', 'status', 'status2', 'updated', 'stopDays'], appends: Array.isArray(eo.appends) ? eo.appends : [] } : {};
   let res; try { res = await planWork({ op: 'export', buf: fs.readFileSync(src), model, updates: ups, opts: Object.assign({ lockPw, dash: !(eo && eo.dash === false) }, xo) }); } catch (e) { return { error: String(e.message || e) }; }
   const name = OP ? 'موقف الخطة التشغيلية-' + new Date().toISOString().slice(0, 10) + '.xlsx' : String(rec.file || 'خطة.xlsx').replace(/\.(xlsx|xlsm)$/i, '') + '-محدثة-' + new Date().toISOString().slice(0, 10) + '.xlsx';
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';

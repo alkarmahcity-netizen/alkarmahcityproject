@@ -137,16 +137,35 @@ function rowsToStaff(rows){
     Object.keys(h.m.sup).sort(function(a,b){return a-b;}).forEach(function(n){var sd=cleanDept(firstOf(r,h.m.sdept[n]||[]));parsePeople(r[h.m.sup[n]]).forEach(function(pp){if(!st.some(function(x){return RN(x.name)===RN(pp.name);}))st.push({name:pp.name,dept:sd||pp.dept,role:'مهندس مشرف'});});});
     if(!nm&&!sq)continue;if(!st.length&&!rd)continue;out.push({seq:sq,name:nm,staff:st,rdept:rd});}
   return out;}
+/* ورقة «سجل التوقفات» (ملف الموقف الموحد): سطر لكل فترة توقف — اسم المشروع، رقم الاضبارة، التوقف من، لغاية (الاستئناف؛ فارغ = مستمر)،
+   المدة، الحالة، السبب، كتابا التوقف والاستئناف. تُربط بالمشروع برقم الاضبارة وإلا باسمه، وتظهر في بطاقة المشروع */
+function rowsToStops(rows){
+  var h=findHeader(rows,function(r){var m={};r.forEach(function(c,j){var t=RN(c);if(!t)return;
+    if(m.from==null&&/^التوقف من/.test(t))m.from=j;else if(m.to==null&&/^لغايه تاريخ|^تاريخ الاستئناف|^الاستئناف/.test(t))m.to=j;else if(m.name==null&&/^اسم المشروع/.test(t))m.name=j;else if(m.fn==null&&/^رقم الاضباره/.test(t))m.fn=j;
+    else if(m.days==null&&/^مده التوقف/.test(t))m.days=j;else if(m.st==null&&/^الحاله$/.test(t))m.st=j;else if(m.why==null&&/^سبب التوقف/.test(t))m.why=j;else if(m.sl==null&&/^كتاب التوقف/.test(t))m.sl=j;else if(m.rl==null&&/^كتاب الاستئناف/.test(t))m.rl=j;});
+    return m.from!=null&&(m.name!=null||m.fn!=null)?m:null;});
+  if(!h)return null;var out=[],T=function(v){var t=String(v==null?'':v).replace(/\s+/g,' ').trim();return /^(nan|#.*|undefined|null)$/i.test(t)?'':t;};
+  for(var i=h.i+1;i<rows.length;i++){var r=rows[i]||[],g=function(k){return h.m[k]==null?'':r[h.m[k]];},from=iso(g('from'));if(!from)continue;
+    var fn=T(toEn(g('fn'))).replace(/\.0+$/,''),nm=T(g('name'));if(!fn&&!nm)continue;
+    out.push({fileNo:fn,name:nm,from:from,to:iso(g('to'))||'',days:num(g('days'))||'',status:T(g('st')),reason:T(g('why')),stopL:T(g('sl')),resL:T(g('rl'))});}
+  return out;}
+function attachStops(projects,stops){if(!stops||!stops.length)return 0;var byF={},byN={},n=0;projects.forEach(function(p){byF[String(p.fileNo)]=p;if(p.fileNoDup)byF[String(p.fileNoDup)]=byF[String(p.fileNoDup)]||p;byN[RN(p.name)]=p;});
+  projects.forEach(function(p){delete p.stops;});
+  stops.forEach(function(x){var p=(x.fileNo&&byF[x.fileNo])||byN[RN(x.name)];if(!p)return;(p.stops=p.stops||[]).push({from:x.from,to:x.to,days:x.days,status:x.status,reason:x.reason,stopL:x.stopL,resL:x.resL});n++;});
+  projects.forEach(function(p){if(p.stops)p.stops.sort(function(a,b){return a.from<b.from?-1:1;});});return n;}
 /* ورقة الكادر تُربط بالمشاريع باسم المشروع؛ وبالتسلسل «ت» فقط إن كانت الورقة على تسلسل الجدول الرئيسي نفسه
    (أغلب صفوفها المسمّاة تطابق اسم المشروع بالتسلسل نفسه)، لئلا تُنسب ورقة مشرفين لقضاء آخر إلى مشاريع هذا القضاء */
 function attachStaff(projects,staff){if(!staff||!staff.length)return;var lists=Array.isArray(staff[0])?staff:[staff],bySeqP={},byNameP={};
   projects.forEach(function(p){if(p.seq)bySeqP[String(p.seq)]=p;byNameP[RN(p.name)]=p;});
   var L=lists.map(function(list){var named=0,same=0,hits=0,byName={},bySeq={};list.forEach(function(x){var k=RN(x.name);if(k){byName[k]=x;if(byNameP[k])hits++;}if(x.seq)bySeq[x.seq]=x;
       if(k&&x.seq){named++;var q=bySeqP[x.seq];if(q&&RN(q.name)===k)same++;}});
-    return {byName:byName,bySeq:bySeq,seqOK:named>=3&&same/named>=0.6,score:hits+(named>=3&&same/named>=0.6?list.length:0)};}).sort(function(a,b){return b.score-a.score;});
+    var deps=0;list.forEach(function(x){(x.staff||[]).forEach(function(y){if(y.dept)deps++;});});
+    return {byName:byName,bySeq:bySeq,seqOK:named>=3&&same/named>=0.6,score:hits+(named>=3&&same/named>=0.6?list.length:0),deps:deps};}).sort(function(a,b){return b.score-a.score||b.deps-a.deps;});   /* تعادل: الورقة التي فيها دوائر المشرفين («الكادر الهندسي») قبل «المشرفون» بلا دوائر */
   projects.forEach(function(p){for(var i=0;i<L.length;i++){var x=L[i].byName[RN(p.name)]||(L[i].seqOK&&p.seq&&L[i].bySeq[String(p.seq)]);if(!x)continue;
     var st=(x.staff||[]).slice();if(!p.residentOffice&&x.rdept)p.residentOffice=x.rdept;
     if(p.resident){var rk=RN(p.resident);st.forEach(function(y){if(y.role==='مهندس مقيم'&&RN(y.name)===rk&&!y.dept)y.dept=cleanDept(p.residentOffice);});}
+    /* دائرة شخص ناقصة في هذه الورقة ← من ورقة أخرى للمشروع نفسه (بالاسم) */
+    st=st.map(function(y){if(y.dept)return y;for(var j=0;j<L.length;j++){if(j===i)continue;var z=L[j].byName[RN(p.name)];if(!z)continue;var w=(z.staff||[]).find(function(q){return q.dept&&RN(q.name)===RN(y.name);});if(w)return Object.assign({},y,{dept:w.dept});}return y;});
     if(st.length){p.staff=st;return;}}});}
 /* قاعدة المهندسين = «قائمة المشرفين» + أي مهندس يرد في الكادر ولم يرد في القائمة (بدائرته وصفته) */
 function buildEngineers(list,projects){var map={},out=[];
@@ -182,17 +201,18 @@ function sheetRows(xml,ss){xml=xml.replace(/(<f\b[^>]*?\/>)([^<]*?&lt;[^<]*)<\/f
 function parseXlsx(buf){return unzip(buf).then(function(z){var ss=[];
   if(z['xl/sharedStrings.xml']){var d=new DOMParser().parseFromString(z['xl/sharedStrings.xml'],'text/xml'),si=d.getElementsByTagName('si');
     for(var i=0;i<si.length;i++){var ts=si[i].getElementsByTagName('t'),s='';for(var j=0;j<ts.length;j++)if(ts[j].parentNode.nodeName!=='rPh')s+=ts[j].textContent;ss.push(s);}}
-  var keys=Object.keys(z).filter(function(k){return /worksheets\//.test(k);}).sort(function(a,b){return (parseInt(a.replace(/\D/g,''),10)||0)-(parseInt(b.replace(/\D/g,''),10)||0);}),projects=null,prs=null,engineers=[],staff=null;
+  var keys=Object.keys(z).filter(function(k){return /worksheets\//.test(k);}).sort(function(a,b){return (parseInt(a.replace(/\D/g,''),10)||0)-(parseInt(b.replace(/\D/g,''),10)||0);}),projects=null,prs=null,engineers=[],staff=null,stops=[];
   for(var q=0;q<keys.length;q++){var rows=sheetRows(z[keys[q]],ss);
     var pr=rowsToProjects(rows);if(pr&&pr.length)(prs=prs||[]).push(pr);
     var en=rowsToEngineers(rows);if(en&&en.length)engineers=engineers.concat(en);
-    var st=rowsToStaff(rows);if(st&&st.length)(staff=staff||[]).push(st);}
+    var st=rowsToStaff(rows);if(st&&st.length)(staff=staff||[]).push(st);
+    var sp=rowsToStops(rows);if(sp&&sp.length)stops=stops.concat(sp);}
   /* كل أوراق المشاريع (ورقة لكل قضاء مثلاً) لا ورقة واحدة: الأوراق ذات أكبر عدد أعمدة معروفة (ومَن يقاربها)، بلا تكرار للمشروع نفسه */
   if(prs){var best=Math.max.apply(null,prs.map(function(x){return x.score;}));projects=[];var have={};
     prs.filter(function(x){return x.score>=best-2&&x.score>=4;}).forEach(function(L){L.forEach(function(p){var raw=p.fileNoDup||p.fileNo,k=RN(p.name);
       var cur=have[raw];if(cur&&cur[k])return;if(cur&&!p.noFileNo){var n2=2;while(have[raw+'/'+n2])n2++;if(!p.fileNoDup){p.fileNoDup=raw;p.fileNo=raw+'/'+n2;}else{p.fileNo=raw+'/'+n2;}}
       (have[raw]=have[raw]||{})[k]=1;have[p.fileNo]=have[p.fileNo]||{};projects.push(p);});});projects.score=best;var L0=prs.filter(function(x){return x.score>=best-2&&x.score>=4;})[0];projects.layout=L0&&L0.layout||null;}
-  return {projects:projects,engineers:engineers,staff:staff};});}
+  return {projects:projects,engineers:engineers,staff:staff,stops:stops};});}
 /* كل أوراق الملف بأسمائها (لاستمارة أسماء القسم والدوائر وغيرها): [{name, rows}] */
 function readSheets(file){var nm=file.name.toLowerCase();
   if(/\.(csv|tsv|txt)$/.test(nm))return file.text().then(function(t){return [{name:file.name.replace(/\.[^.]+$/,''),rows:parseDelim(t)}];});
@@ -270,6 +290,7 @@ function importFile(file,opts){opts=opts||{};return readFile(file).then(function
   var pr=res&&res.projects;
   if(!pr||!pr.length)throw new Error('لم أجد جدول المشاريع. تأكد من وجود عمودي «رقم الاضبارة» و«اسم المشروع» في صف العناوين.');
   attachStaff(pr,res.staff);
+  attachStops(pr,res.stops);
   /* اللجنة (ملف الموقف): من عمود «اللجنة» في الموقف المدمج، وإلا من اسم الملف المستورد */
   var fileCom=committeeKey(file.name,pr);
   pr.forEach(function(p){if(!p.committee)p.committee=fileCom;});

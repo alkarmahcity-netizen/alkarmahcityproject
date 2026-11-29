@@ -2861,7 +2861,35 @@ window.AnbarReg={dropMetaKeys:dropMetaKeys,fundCanon:fundCanon,fieldOf:fieldOf,l
   RN:RN,cleanDept:cleanDept,_rowsToProjects:rowsToProjects,_parseDelim:parseDelim};
 })();
 
-</script><!--AR-END-->
+</script><!--AR-END--><!--ST-BEGIN--><script id="anbar-stops">
+/* فترات التوقف من ورقة «سجل التوقفات» في ملف الموقف (p.stops في سجل المشاريع) — مشتركة بين الموقف والسلف وأوامر التغيير والمدد والتخطيط.
+   للقراءة والعرض والتنبيه فقط: لا تكتب في السجل ولا تمس العدادات. */
+(function(){
+  var DMY=function(s){var m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s||''));return m?(+m[3])+'/'+(+m[2])+'/'+m[1]:String(s||'');};
+  var N=function(v){var x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);}).replace(/[^\d.\-]/g,''));return isFinite(x)?x:0;};
+  var E=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  function days(x,p){var a=Date.parse(x&&x.from);if(isNaN(a))return 0;var s0=Date.parse(p&&p.start);if(!isNaN(s0)&&s0>a)a=s0;   /* كما في معادلة «سجل التوقفات»: لا يُحتسب ما قبل تاريخ المباشرة */if(N(x.days)>0&&x.to)return Math.round(N(x.days));var n=new Date(),b=x.to?Date.parse(x.to):Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());return isNaN(b)?0:Math.max(0,Math.round((b-a)/864e5));}
+  function list(p){return p&&Array.isArray(p.stops)?p.stops:[];}
+  function open(p){var L=list(p);for(var i=0;i<L.length;i++)if(!L[i].to)return L[i];return null;}
+  function total(p){return list(p).reduce(function(t,x){return t+days(x,p);},0);}
+  /* مشروع السجل المقابل لمشروع البرنامج: بالاضبارة ثم الاسم ورقم العقد */
+  function proj(P){try{if(!P||!window.AnbarReg)return null;var p=P.fileNo?AnbarReg.find(P.fileNo):null;if(!p&&AnbarReg.matchProject)p=AnbarReg.matchProject(P.fileNo||'',P.name||'',P.contractNo||'');return p||null;}catch(_){return null;}}
+  function text(p){var L=list(p);if(!L.length)return '';var o=open(p),t=total(p);return o?'متوقف منذ '+DMY(o.from)+' ('+days(o,p)+' يوماً) — المجموع '+t+' يوماً':L.length+' فترة — '+t+' يوماً';}
+  /* شريط في الاستمارة: الفترات، وتنبيه أحمر إن لم يصدر الاستئناف */
+  function box(P,what){var p=proj(P),L=list(p);if(!L.length)return '';var o=open(p),t=total(p);
+    var rows=L.map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+E(DMY(x.from))+'</td><td>'+(x.to?E(DMY(x.to)):'<b style="color:#b42318">مستمر</b>')+'</td><td>'+days(x,p)+'</td><td>'+E(x.reason||'—')+'</td><td>'+E(x.stopL||'—')+'</td><td>'+E(x.resL||'—')+'</td></tr>';}).join('');
+    var th='style="border:1px solid #e0c9a6;padding:3px 6px;background:#fbf3e6"',tb='border:1px solid #e0c9a6;padding:3px 6px';
+    return '<div class="full stopbar" style="border:1.5px solid '+(o?'#b42318':'#b45309')+';background:'+(o?'#fdecea':'#fff8ec')+';color:'+(o?'#8e1b10':'#6b3a00')+';border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:13.5px">'
+      +(o?'⛔ <b>المشروع متوقف</b> منذ '+E(DMY(o.from))+' ('+days(o,p)+' يوماً) <b>ولم يصدر الاستئناف</b>'+(o.reason?' — السبب: '+E(o.reason):'')+(what?' — <b>لا يجوز '+E(what)+' لغاية صدور الاستئناف</b>':'')+'.':'⏸ للمشروع فترات توقف سابقة')
+      +' <small>(من «سجل التوقفات» في الموقف العام — '+L.length+' فترة، المجموع '+t+' يوماً)</small>'
+      +'<details style="margin-top:4px"><summary style="cursor:pointer">فترات التوقف</summary><table style="border-collapse:collapse;margin-top:4px;font-size:12.5px;width:100%"><thead><tr><th '+th+'>ت</th><th '+th+'>من</th><th '+th+'>لغاية (الاستئناف)</th><th '+th+'>المدة (يوم)</th><th '+th+'>السبب</th><th '+th+'>كتاب التوقف</th><th '+th+'>كتاب الاستئناف</th></tr></thead><tbody>'
+      +rows.replace(/<td>/g,'<td style="'+tb+'">')+'</tbody></table></details></div>';}
+  /* قبل ترويج سلفة أو أمر تغيير: المشروع المتوقف بلا استئناف يُمنع إلا بالتخطي */
+  function allow(P,what){var p=proj(P),o=open(p);if(!o)return true;
+    return confirm('⛔ المشروع متوقف منذ '+DMY(o.from)+' ('+days(o,p)+' يوماً) ولم يصدر الاستئناف — حسب «سجل التوقفات» في الموقف العام'+(o.reason?'\nالسبب: '+o.reason:'')+'.\n\nلا يجوز '+what+' لغاية صدور الاستئناف.\n\n«موافق» = التخطي والمتابعة رغم ذلك\n«إلغاء» = عدم الإضافة');}
+  window.AnbarStops={days:days,list:list,open:open,total:total,proj:proj,text:text,box:box,allow:allow,dmy:DMY};
+})();
+</script><!--ST-END-->
 <!--AX-BEGIN--><script id="anbar-annex">
 /* ملحق العقد — صفحة A4 على نموذج ديوان المحافظة، مشتركة بين نظامي أوامر التغيير والمدد.
    - في أوامر التغيير: يُصدر عند اكتمال الأمر (فقرة القيمة، ومعها فقرة المدة إن مُنحت مدة).
@@ -3232,7 +3260,7 @@ function renderForm(){const r=R();if(!r)return;const c=calc(r);if(r.order&&!Stri
     <div class="full mnmh"><b>أعضاء اللجنة في المحضر — الصفة والاسم</b> <small class="hint">(تُسحب من أعضاء لجنة استمارة السلفة؛ الاسم الفارغ يُطبع سطراً يملؤه المدقق، والتوقيع والتاريخ يدوياً)</small>
       <div class="row" style="gap:6px;margin-top:4px"><button class="btn sm" data-act="mnadd">+ إضافة اسم</button><button class="btn sm" data-act="mnpull" title="يستبدل القائمة بأعضاء اللجنة في استمارة السلفة ثم مدقق السلفة">⟲ سحب الأسماء من استمارة السلفة</button></div></div>
     <div class="full mnmem">${MN.members.length?MN.members.map((m,k)=>{const t=m.title||'';return `<div class="mnm-r"><span class="mnm-n">${k+1}</span><select data-b="minutes.members.${k}.title">${(MN_ROLES.includes(t)||!t?MN_ROLES:[t,...MN_ROLES]).map(x=>`<option${x===(t||'عضو')?' selected':''}>${esc(x)}</option>`).join('')}</select><input data-b="minutes.members.${k}.name" value="${esc(m.name||'')}" placeholder="الاسم — يُترك فارغاً ليملأه المدقق"><button class="btn sm" data-act="mndel" data-k="${k}" title="حذف هذا الاسم">✕</button></div>`;}).join(''):'<p class="hint">لا أسماء — اضغط «سحب الأسماء من استمارة السلفة» أو «+ إضافة اسم».</p>'}</div></div></details>`;
-  document.getElementById('form').innerHTML=`<details class="sec" open><summary>بيانات المشروع</summary><div class="sec-body grid2"><div class="full" id="arSlot"></div>
+  document.getElementById('form').innerHTML=`${window.AnbarStops?AnbarStops.box(r.project,'ترويج سلفة'):''}<details class="sec" open><summary>بيانات المشروع</summary><div class="sec-body grid2"><div class="full" id="arSlot"></div>
     <div class="full"><button class="btn sm" data-act="pullother" title="يسحب كلفة المشروع بعد أوامر التغيير من نظام أوامر التغيير، والمدد الإضافية من نظام المدد">سحب الكلفة والمدد من الأنظمة الأخرى</button></div>
     ${f('اسم المشروع','project.name','text','full')}${f('الشركة المنفذة','project.contractor')}${f('جهة التخصيص','project.fund')}
     ${f('رقم العقد','project.contractNo')}${f('سنة العقد','project.contractYear')}
@@ -3409,6 +3437,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
     case 'sersave':{const v=parseInt(toEn(document.getElementById('serIn').value),10)||0,mx=maxSerial();
       if(v<mx)flash(`أكبر رقم استمارة مستعمل في البرنامج ${mx}؛ لا يمكن أن يكون العداد أقل منه`,true);DB.settings.lastSerial=Math.max(v,mx);persist();renderHome();flash(`حُفظ: الاستمارة القادمة تأخذ الرقم ${DB.settings.lastSerial+1}`);break;}
     case 'addadv':{if(DB.settings.comDef&&!(r.committee||[]).some(m=>(m.name||'').trim())){r.committee=cpy(DB.settings.comDef);if(Array.isArray(DB.settings.appDef)&&!(r.approvals||[]).some(m=>(m.name||'').trim()))r.approvals=cpy(DB.settings.appDef);flash('عُبئت أسماء اللجنة المحفوظة');}
+      if(window.AnbarStops&&!AnbarStops.allow(r.project,'ترويج سلفة'))break;   /* قبل newAdvance: لا يُحجز رقم من العداد عند المنع */
       const na=newAdvance();r.advances.push(na);r.printIdx=r.advances.length-1;touch();renderForm();renderPreview(true);
       document.getElementById('adv-'+(r.advances.length-1)).scrollIntoView({block:'start',behavior:'smooth'});break;}
     case 'deladv':if(confirm(`حذف السلفة ${ord(i)}؟`)){r.advances.splice(i,1);r.printIdx=Math.min(r.printIdx,r.advances.length-1);touch();renderForm();renderPreview(true);}break;

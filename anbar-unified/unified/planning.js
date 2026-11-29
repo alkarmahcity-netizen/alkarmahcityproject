@@ -43,14 +43,14 @@ const MAIN = [['seq', /^ت/], ['bab', /^الباب$/], ['qism', /^القسم$/],
   ['contractAfter', /^مبلغ العقد بعد التغيير/], ['coSumH', /^مجموع اوامر التغيير/], ['coSum', /^س$/], ['coCount', /^عدد اوامر التغيير/], ['cost', /^الكلفه التخمينيه/], ['approved', /^الكلفه المصادقه$/],
   ['advRaised', /^السلف المرفوعه/], ['advPaid', /^السلف المصروفه/], ['planPct', /^نسبه الانجاز المخطط/], ['tech', /^نسبه الانجار الفني$/], ['actPct', /^نسبه الانجار الفني للجان/],
   ['spent', /^مجموع المصروف الكلي/], ['supSpent', /^مجموع مصروف الاشراف/], ['spentAll', /^المصروف الكلي \+ الاشراف/], ['commit', /^الالتزامات الواجبه/], ['remain', /^المبلغ المتبقي/],
-  ['district', /^القضاء/], ['phys', /^موقف المادي للجان/], ['status2', /^حاله المشروع$/, 2], ['sector', /^القطاع/], ['updated', /^تاريخ اخر تحديث/], ['actions', /^الاجراءات المتخذه/]];
+  ['district', /^القضاء/], ['phys', /^موقف المادي للجان/], ['status2', /^حاله المشروع$/, 2], ['sector', /^القطاع/], ['updated', /^تاريخ اخر تحديث/], ['actions', /^الاجراءات المتخذه/], ['stopDays', /^مده التوقف/]];
 /* ورقة منافذ حدودية + إعادة استقرار */
 const S2 = [['seq', /^ت$/], ['fund', /^نوع التمويل/], ['contractNo', /^رقم العقد/], ['contractDate', /^تاريخ العقد/], ['district', /^القضاء/], ['name', /^اسم المشروع/], ['company', /^اسم الشركه/],
   ['dur', /^مده العقد/], ['ext', /^المده الاضافيه/], ['contract', /^مبلغ العقد$/], ['contractAfter', /^مبلغ العقد بعد اوامر/], ['advPromo', /^السلف المروجه/], ['spent', /^المصروف$/],
   ['advRaised', /^السلف المرفوعه/], ['advPaid', /^السلف المصروفه/], ['resident', /^المهندس المقيم/], ['phone', /^رقم الهاتف/], ['start', /^تاريخ المباشره/], ['end', /^تاريخ الانجاز/],
-  ['planPct', /^نسبه الانجاز المخطط/], ['actPct', /^نسبه الانجاز الفعلي/], ['phys', /^موقف المادي/], ['directorate', /^الجهه المستفيده/], ['notes', /^ملاحظات/], ['lat', /^الاحداثيات N/i], ['lng', /^الاحداثيات E/i], ['status', /^حاله المشروع/]];
+  ['planPct', /^نسبه الانجاز المخطط/], ['actPct', /^نسبه الانجاز الفعلي/], ['phys', /^موقف المادي/], ['directorate', /^الجهه المستفيده/], ['notes', /^ملاحظات/], ['lat', /^الاحداثيات N/i], ['lng', /^الاحداثيات E/i], ['status', /^حاله المشروع/], ['stopDays', /^مده التوقف/]];
 const DATES = new Set(['contractDate', 'start', 'end', 'updated']);
-const NUMS = new Set(['dur', 'ext', 'referral', 'contract', 'contractAfter', 'coSum', 'coCount', 'cost', 'advRaised', 'advPaid', 'planPct', 'tech', 'actPct', 'spent', 'supSpent', 'spentAll', 'commit', 'remain', 'advPromo']);
+const NUMS = new Set(['dur', 'ext', 'referral', 'contract', 'contractAfter', 'coSum', 'coCount', 'cost', 'advRaised', 'advPaid', 'planPct', 'tech', 'actPct', 'spent', 'supSpent', 'spentAll', 'commit', 'remain', 'advPromo', 'stopDays']);
 const PCTS = ['planPct', 'actPct', 'tech'];
 /* ملف التخصيصات (ورقة Projects): عناوين بديلة — تُستعمل فقط للحقل الذي لم يُعثر على عنوانه الأصلي (فلا يتغير شيء في ملف الخطة العام) */
 const MAIN_ALT = [['ext', /^المدد الاضافيه/], ['contract', /^الكلفه الكليه \(مبلغ العقد\)/], ['cost', /^الكلفه المقره$/], ['spent', /^المصروف التراكمي للعقد$/],
@@ -205,13 +205,23 @@ function exportBook(buf, model, updates, opts = {}) {
   const changes = []; const bySheet = {};
   for (const u of updates) (bySheet[u.sheet] = bySheet[u.sheet] || []).push(u);
   for (const sh of book.sheets) {
-    const list = bySheet[sh.name]; const meta = model.sheets[sh.name]; if (!list || !meta || !z.has(sh.path)) continue;
+    const list = bySheet[sh.name]; let meta = model.sheets[sh.name]; if (!list || !meta || !z.has(sh.path)) continue;
+    const apS = (opts.appends || []).filter(x => x.sheet === sh.name);
+    const needStop = meta.cols && meta.cols.stopDays == null && list.concat(apS).some(u => u.set && u.set.stopDays != null);
+    let stopInfo = needStop ? sheetInfo(book, sh) : null; if (stopInfo && stopInfo.hr == null) stopInfo = null;
     let xml = z.get(sh.path).toString('utf8');
     const sd = /<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/.exec(xml); if (!sd) continue;
     /* تقطيع الصفوف مرة واحدة */
     const parts = []; const idx = new Map(); let last = 0;
     sd[1].replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, (m, a, inner, off) => { if (off > last) parts.push(sd[1].slice(last, off)); const r = +attrsOf(a).r; idx.set(r, parts.length); parts.push({ r, a, inner: inner || '' }); last = off + m.length; return m; });
     if (last < sd[1].length) parts.push(sd[1].slice(last));
+    /* عمود «مدة التوقف (يوم)» (من سجل التوقفات في الموقف): يُضاف بعد آخر عمود مستعمل إن لم يكن في الورقة — لا يُزاح أي عمود موجود */
+    let addedCol = false;
+    if (stopInfo) { let mx = 0; stopInfo.rows.forEach(rw => rw.cells.forEach(c => { if (c.c > mx && (c.f || T(cellText(book, c)))) mx = c.c; })); const col = mx + 1, H = 'مدة التوقف (يوم)', hpi = idx.get(stopInfo.hr);
+      if (hpi != null) { const hrw = parts[hpi], sm = [...hrw.inner.matchAll(/<c\b[^>]*?\bs="(\d+)"/g)].pop();
+        hrw.inner += `<c r="${colL(col)}${stopInfo.hr}"${sm ? ` s="${sm[1]}"` : ''} t="inlineStr"><is><t xml:space="preserve">${enc(H)}</t></is></c>`;
+        meta = Object.assign({}, meta, { cols: Object.assign({}, meta.cols, { stopDays: col }), head: Object.assign({}, meta.head, { stopDays: H }) }); addedCol = true;
+        changes.push({ sheet: sh.name, ref: colL(col) + stopInfo.hr, row: stopInfo.hr, label: '—', field: H, old: '', neu: H, note: 'عمود جديد — مدة التوقف من «سجل التوقفات» في الموقف العام' }); } }
     for (const u of list) {
       const pi = idx.get(u.row); if (pi == null) continue; const row = parts[pi];
       for (const [key, value] of Object.entries(u.set)) {
@@ -286,7 +296,7 @@ function exportBook(buf, model, updates, opts = {}) {
         parts[pi] = row; r++;
       }
     }
-    const newSd = parts.map(p => typeof p === 'string' ? p : `<row${p.a}>${p.inner}</row>`).join('');
+    const newSd = parts.map(p => typeof p === 'string' ? p : `<row${addedCol ? p.a.replace(/\sspans="[^"]*"/, '') : p.a}>${p.inner}</row>`).join('');
     xml = xml.replace(sd[0], () => sd[0].replace(sd[1], () => newSd));
     z.set(sh.path, Buffer.from(xml, 'utf8'));
   }

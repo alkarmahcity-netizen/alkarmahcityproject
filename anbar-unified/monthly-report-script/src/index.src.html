@@ -63,7 +63,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 9</small></div></header>
+<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 10</small></div></header>
 <div id="notLink" hidden style="background:#b42318;color:#fff;padding:14px 16px;font-weight:700;line-height:1.8;text-align:center">⚠ هذا ملف النموذج وليس الرابط — لا يُرسل منه التقرير ولا تُقرأ فيه الصور.<br><span style="font-weight:400">افتح <b>الرابط</b> الذي أرسله قسم الشؤون الهندسية (ينتهي بـ /exec) في متصفح Safari أو Chrome.</span></div>
 <main id="app">
 <form id="f" novalidate>
@@ -131,7 +131,7 @@ textarea{min-height:76px;resize:vertical}
 (function(){
 'use strict';
 var LOGO='data:image/png;base64,__LOGO__';
-var FORM_VER='9';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
+var FORM_VER='10';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
 /* فُتح الملف نفسه (معاينة الملفات / بريد) بدل رابط Apps Script: لا إرسال ولا قراءة صور — تنبيه واضح */
 var LINKED=!!(window.google&&google.script&&google.script.run);
 if(!LINKED&&!/[?&]test=1/.test(location.search)){var nl=document.getElementById('notLink');if(nl)nl.hidden=false;}
@@ -216,21 +216,38 @@ function cropInk(c,pad){var x=c.getContext('2d'),W=c.width,H=c.height,d=x.getIma
   for(var y=0;y<H;y++)for(var i=0;i<W;i++){if(d[(y*W+i)*4+3]>24){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y;}}
   if(x1<0)return null;pad=pad||6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);
   var o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o;}
-/* صورة توقيع (ورق أو إلكتروني): تُزال الخلفية (الورق) وما حول التوقيع من حدود وخطوط طويلة، ويبقى الحبر شفافاً حوله */
-function sigClean(src,w,h){var s=Math.min(1,900/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+/* معالجة صورة توقيع أو ختم: تُزال الخلفية (الورق) والخطوط الطويلة (إطار الورقة، السطر، حواف الصورة) ويُقص على الحبر بخلفية شفافة.
+   o.recolor: لون حبر موحّد (التوقيع)؛ o.keepHue: إن كان الحبر ملوّناً (ختم أزرق/بنفسجي/أحمر) تُزال الألوان الأخرى (كتابة سوداء…)؛
+   o.lineFrac: نسبة امتداد الخط ليُعدّ إطاراً (الختم أعلى حتى لا يُحذف إطاره هو) */
+function inkClean(src,w,h,o){o=o||{};var s=Math.min(1,(o.work||900)/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
   var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
   var W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data,L=new Float32Array(W*H),i,k;
   for(i=0;i<W*H;i++){k=i*4;L[i]=0.299*d[k]+0.587*d[k+1]+0.114*d[k+2];}
-  /* الخلفية: وسيط سطوع إطار الصورة؛ الحبر = أغمق منها بوضوح */
-  var B=[];for(i=0;i<W;i+=2){B.push(L[i]);B.push(L[(H-1)*W+i]);}for(i=0;i<H;i+=2){B.push(L[i*W]);B.push(L[i*W+W-1]);}B.sort(function(a,b){return a-b;});var bg=B[Math.floor(B.length/2)]||255,th=Math.max(40,(bg)*0.28);
-  var ink=new Uint8Array(W*H);for(i=0;i<W*H;i++)ink[i]=bg-L[i]>th?1:0;
-  /* خطوط طويلة مستقيمة (إطار، سطر الورقة، حافة الصورة): صف أو عمود أغلبه حبر يُحذف */
-  for(var y=0;y<H;y++){var n=0;for(i=0;i<W;i++)n+=ink[y*W+i];if(n>W*0.6)for(i=0;i<W;i++)ink[y*W+i]=0;}
-  for(i=0;i<W;i++){var m=0;for(var yy=0;yy<H;yy++)m+=ink[yy*W+i];if(m>H*0.6)for(yy=0;yy<H;yy++)ink[yy*W+i]=0;}
-  for(i=0;i<W*H;i++){k=i*4;if(!ink[i]){d[k+3]=0;continue;}var a=Math.min(1,(bg-L[i])/Math.max(1,bg*0.6));d[k]=Math.min(d[k],60);d[k+1]=Math.min(d[k+1],70);d[k+2]=Math.max(Math.min(d[k+2],140),90);d[k+3]=Math.round(255*Math.max(0.55,a));}
-  x.putImageData(im,0,0);var o=cropInk(c,8);if(!o)return '';
-  if(o.width>600){var r=600/o.width,z=document.createElement('canvas');z.width=600;z.height=Math.round(o.height*r);z.getContext('2d').drawImage(o,0,0,z.width,z.height);o=z;}
-  return o.toDataURL('image/png');}
+  var B=[];for(i=0;i<W;i+=2){B.push(L[i]);B.push(L[(H-1)*W+i]);}for(i=0;i<H;i+=2){B.push(L[i*W]);B.push(L[i*W+W-1]);}B.sort(function(a,b){return a-b;});var bg=B[Math.floor(B.length/2)]||255,th=Math.max(o.minTh||40,bg*(o.thK||0.28));
+  var ink=new Uint8Array(W*H);for(i=0;i<W*H;i++){k=i*4;var mx=Math.max(d[k],d[k+1],d[k+2]),mn=Math.min(d[k],d[k+1],d[k+2]);ink[i]=(bg-L[i]>th||(o.keepHue&&mx-mn>70&&bg-L[i]>th*0.45))?1:0;}
+  var LF=o.lineFrac||0.6;
+  for(var y=0;y<H;y++){var n=0;for(i=0;i<W;i++)n+=ink[y*W+i];if(n>W*LF)for(i=0;i<W;i++)ink[y*W+i]=0;}
+  for(i=0;i<W;i++){var m=0;for(var yy=0;yy<H;yy++)m+=ink[yy*W+i];if(m>H*LF)for(yy=0;yy<H;yy++)ink[yy*W+i]=0;}
+  /* لون الختم الغالب: تُحذف نقاط الحبر الرمادية/السوداء أو البعيدة اللون عنه */
+  if(o.keepHue){var hb=new Array(36).fill(0),sat=0,tot=0,hue=new Float32Array(W*H),sv=new Float32Array(W*H);
+    for(i=0;i<W*H;i++){if(!ink[i])continue;tot++;k=i*4;var r=d[k]/255,g=d[k+1]/255,b2=d[k+2]/255,M=Math.max(r,g,b2),N=Math.min(r,g,b2),C=M-N,hh=0;
+      if(C>0){hh=M===r?((g-b2)/C)%6:M===g?(b2-r)/C+2:(r-g)/C+4;hh*=60;if(hh<0)hh+=360;}hue[i]=hh;sv[i]=M?C/M:0;if(sv[i]>0.25){sat++;hb[Math.floor(hh/10)%36]++;}}
+    var top=0;for(i=0;i<36;i++){var t3=hb[i]+hb[(i+1)%36]+hb[(i+35)%36];if(t3>(hb[(top+1)%36]+hb[top]+hb[(top+35)%36]))top=i;}
+    var share=(hb[top]+hb[(top+1)%36]+hb[(top+35)%36])/Math.max(1,sat),hc=top*10+5;
+    if(sat>tot*0.35&&share>0.5)for(i=0;i<W*H;i++){if(!ink[i])continue;var dh=Math.abs(hue[i]-hc);dh=Math.min(dh,360-dh);if(sv[i]<0.15||dh>40)ink[i]=0;}}
+  for(i=0;i<W*H;i++){k=i*4;if(!ink[i]){d[k+3]=0;continue;}var a=Math.min(1,(bg-L[i])/Math.max(1,bg*0.6));
+    if(o.recolor){d[k]=Math.min(d[k],60);d[k+1]=Math.min(d[k+1],70);d[k+2]=Math.max(Math.min(d[k+2],140),90);}
+    d[k+3]=Math.round(255*Math.max(o.recolor?0.55:0.7,a));}
+  x.putImageData(im,0,0);var out=cropInk(c,8);if(!out)return '';
+  var maxW=o.maxW||600;if(out.width>maxW||out.height>maxW){var r2=maxW/Math.max(out.width,out.height),z=document.createElement('canvas');z.width=Math.round(out.width*r2);z.height=Math.round(out.height*r2);z.getContext('2d').drawImage(out,0,0,z.width,z.height);out=z;}
+  var u=out.toDataURL('image/png');
+  /* حد الحجم (الختم 200 كيلوبايت): يُصغَّر حتى يدخل */
+  for(var tries=0;o.maxBytes&&bytes_(u)>o.maxBytes&&tries<6;tries++){var z2=document.createElement('canvas');z2.width=Math.round(out.width*0.8);z2.height=Math.round(out.height*0.8);z2.getContext('2d').drawImage(out,0,0,z2.width,z2.height);out=z2;u=out.toDataURL('image/png');}
+  return o.maxBytes&&bytes_(u)>o.maxBytes?'':u;}
+/* صورة توقيع (ورق أو إلكتروني): الحبر وحده بلون موحّد */
+function sigClean(src,w,h){return inkClean(src,w,h,{recolor:true,lineFrac:0.6,maxW:600});}
+/* صورة الختم: الختم وحده بلونه، بلا خلفية ولا حدود ولا كتابة بلون آخر؛ ≤ 200 كيلوبايت */
+function stampClean(src,w,h){return inkClean(src,w,h,{recolor:false,keepHue:true,lineFrac:0.85,maxW:520,maxBytes:200*1024,thK:0.18,minTh:28});}
 var SIGUP='',LSG='mr_resident_sig_v1';
 function showSig(){var b=$('sigBox');if(SIGUP){$('sigImg').src=SIGUP;b.hidden=false;cv.style.display='none';}else{b.hidden=true;cv.style.display='';}}
 try{var sg0=localStorage.getItem(LSG);if(sg0&&/^data:image\/png/.test(sg0)){SIGUP=sg0;showSig();}}catch(_){}
@@ -248,7 +265,9 @@ var STAMP='';
 try{var st0=localStorage.getItem('mr_resident_stamp_v1');if(st0&&/^data:image\//.test(st0)){STAMP=st0;setTimeout(function(){var im=document.getElementById('stImg');if(im){im.src=st0;im.style.display='';}var b=document.getElementById('stBtn');if(b)b.textContent='📷 تغيير صورة الختم';},0);}}catch(_){}
 $('stBtn').onclick=function(){$('stIn').click();};
 $('stIn').addEventListener('change',function(){var inp=this,f=inp.files&&inp.files[0];if(!f)return;msg('⏳ جارٍ تجهيز صورة الختم…','run');$('stBtn').disabled=true;
-  shrinkMax(f,200*1024).then(function(d){STAMP=d;keepStamp(d);$('stImg').src=d;$('stImg').style.display='';$('stBtn').textContent='📷 تغيير صورة الختم';msg('✔ أُضيفت صورة الختم ('+Math.max(1,Math.round(bytes_(d)/1024))+' كيلوبايت)','ok');})
+  /* الختم وحده (بلا خلفية ولا حدود ولا ألوان أخرى)؛ إن تعذّر استخراجه تُستعمل الصورة كما هي مصغّرة الى 200 كيلوبايت */
+  decode_(f).then(function(r){var u='';try{u=stampClean(r.src,r.w,r.h);}catch(_){u='';}finally{if(r.done)r.done();}return u?{d:u,clean:1}:shrinkMax(f,200*1024).then(function(d){return {d:d,clean:0};});},function(){return shrinkMax(f,200*1024).then(function(d){return {d:d,clean:0};});})
+  .then(function(o){var d=o.d;STAMP=d;keepStamp(d);$('stImg').src=d;$('stImg').style.display='';$('stBtn').textContent='📷 تغيير صورة الختم';msg('✔ أُضيفت صورة الختم'+(o.clean?' (الختم وحده بلا خلفية ولا حدود)':'')+' ('+Math.max(1,Math.round(bytes_(d)/1024))+' كيلوبايت)','ok');})
   .catch(function(e){msg(e.message,'err');}).then(function(){$('stBtn').disabled=false;inp.value='';});});
 
 /* التحقق */

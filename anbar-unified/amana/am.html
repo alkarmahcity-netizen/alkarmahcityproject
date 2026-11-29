@@ -45,7 +45,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#fbf6ec}
 tr.flag td{background:#fff3f1}
 .sub{font-size:12px;color:#6b6457}
 .pill{display:inline-block;padding:0 9px;border-radius:10px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;background:#8a7f6b}
-.p-run{background:#2563a8}.p-done{background:#1f7a3d}.p-recv{background:#0f766e}.p-stop{background:#b42318}.p-new{background:#8a7f6b}.p-add{background:#7c3aed}
+.p-run{background:#2563a8}.p-done{background:#1f7a3d}.p-recv{background:#0f766e}.p-stop{background:#b42318}.p-new{background:#8a7f6b}.p-add{background:#7c3aed}.p-cancel{background:#3f3f46}
 .bad{color:#b42318;font-weight:700}.ok{color:#1f7a3d}.warn{color:#a15c00;font-weight:700}
 .bars .hb{display:grid;grid-template-columns:150px 1fr 120px;gap:8px;align-items:center;margin:3px 0;font-size:13px}
 .bars .t{height:12px;background:#f1ebe0;border-radius:3px;position:relative;overflow:hidden}
@@ -272,7 +272,7 @@ const pc=v=>(Math.round(num(v)*10)/10).toLocaleString('en-US')+'%';
 /* التاريخ يوم/شهر/سنة يُقرأ من اليمين: اليوم يميناً والسنة يساراً (علامة RLM بعد اليوم والشهر تمنع قلب الترتيب في النص العربي وفي Excel) */
 const dmy=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?`${+m[3]}\u200F/${+m[2]}\u200F/${m[1]}`:'';};
 const today=()=>new Date().toISOString().slice(0,10);
-const STATUS={new:['لم يباشر','p-new'],run:['قيد التنفيذ','p-run'],done:['منجز','p-done'],recv:['مستلم (صدرت شهادة الإنجاز)','p-recv'],stop:['متوقف / متلكئ','p-stop']};
+const STATUS={new:['لم يباشر','p-new'],run:['قيد التنفيذ','p-run'],done:['منجز','p-done'],recv:['مستلم (صدرت شهادة الإنجاز)','p-recv'],stop:['متوقف / متلكئ','p-stop'],cancel:['ملغى','p-cancel']};
 const DEF_SET={id:'am-settings',type:'s',maxCom:3,ceiling:500000000,advMax:100000000,recvMonths:3,
   memoTo:'السيد نائب المحافظ للشؤون الفنية المحترم',orderSign:{hon:'المهندس',name:'عمر مشعان دبوس',title:'محافظ الأنبار'},memoSign:{hon:'المهندس',name:'',title:'مدير قسم الشؤون الهندسية'},
   sectors:[],audSerial:0,certSerial:0,audOrder:{no:'',date:''},
@@ -314,7 +314,7 @@ function memberInfo(raw){const m=PFX.exec(raw),p=m?m[1].replace(/\s/g,''):'';con
 /* الجهة المستفيدة موحَّدة للتجميع والتصفية */
 const benOf=p=>String(p.beneficiary||'').replace(/\s+/g,' ').trim();
 const yearOf=p=>+p.year||(p.orderDate?+p.orderDate.slice(0,4):0);
-const isProj=p=>p.kind!=='add'&&!p.dupOf;
+const isProj=p=>p.kind!=='add'&&!p.dupOf&&p.status!=='cancel';
 /* ---------- المشاريع المكررة: الأمر الإداري نفسه يُعاد (إعادة تشكيل، تعديل الكشف، أو يرد في سنتين) ----------
    مفتاح التشابه: اسم المشروع بعد توحيد الإملاء وحذف المسافات والرموز؛ وتشابه كلمات ≥ 85% في القضاء نفسه.
    المجموعة يبقى منها الأمر الأحدث «رئيسياً»، والبقية dupOf = معرّفه (تُعرض «أوامر سابقة لنفس المشروع») ولا تُحسب مرة ثانية في المبالغ ولا على المهندسين.
@@ -332,7 +332,7 @@ function simGroups(){const L=P().filter(p=>p.kind!=='add'&&!p.notDup&&simKey(p).
   const G=new Map();L.forEach(p=>{const r=f(p.id);(G.get(r)||G.set(r,[]).get(r)).push(p);});
   return [...G.values()].filter(g=>g.length>1);}
 function dedupe(){let moved=0,n=0;P().forEach(p=>{if(p.dupOf&&!P().some(x=>x.id===p.dupOf))delete p.dupOf;});
-  simGroups().forEach(g=>{g.sort((a,b)=>(b.orderDate||'').localeCompare(a.orderDate||'')||num(b.orderNo)-num(a.orderNo));const m=g[0];
+  simGroups().forEach(g=>{g.sort((a,b)=>(a.status==='cancel')-(b.status==='cancel')||(b.orderDate||'').localeCompare(a.orderDate||'')||num(b.orderNo)-num(a.orderNo));const m=g[0];
     if(m.dupOf){delete m.dupOf;}g.slice(1).forEach(d=>{if(d.dupOf!==m.id){d.dupOf=m.id;d.updated=Date.now();n++;}
       /* ملف التخصيصات يكرر السلفة التشغيلية نفسها على كل أوامر المشروع: السلفة المطابقة (الرقم والمبلغان والتاريخ) لا تُنقل مرة ثانية */
       if((d.advances||[]).length){const add=d.advances.filter(a=>a.audit||!(m.advances||[]).some(b=>sameAdv(a,b)));m.advances=(m.advances||[]).concat(add.map(a=>Object.assign(a,{note:[a.note,'من الأمر '+(d.orderNo||'')].filter(Boolean).join(' — ')})));d.advances=[];if(add.length)moved++;m.updated=Date.now();}
@@ -349,10 +349,10 @@ function calc(p){const adv=Array.isArray(p.advances)?p.advances:[];const raised=
 /* قيد «لا يتكرر عضو لجنة التنفيذ في أكثر من 3 مشاريع» = سقف للمشاريع الجارية في آن واحد لا في السنة:
    المشروع يُحسب على العضو ما دام قيد التنفيذ (لم يباشر، قيد التنفيذ، متوقف)، ويخرج من حسابه حين يصبح «منجزاً» أو «مستلماً»؛
    فيجوز إشراكه في مشروع رابع بعد إنجاز أحد الثلاثة. «لم يباشر» يُحسب قيد التنفيذ (اللجنة مكلّفة به)؛ يمكن استثناؤه من الإعدادات (countNew=false). */
-const isActive=p=>{const st=p.status||'new';if(st==='done'||st==='recv')return false;if(st==='new'&&S().countNew===false)return false;return true;};
+const isActive=p=>{const st=p.status||'new';if(st==='done'||st==='recv'||st==='cancel')return false;if(st==='new'&&S().countNew===false)return false;return true;};
 function people(){const map=new Map(),seen=new Set(),byId=new Map(P().map(p=>[p.id,p]));
   /* كل أوامر المشروع الواحد (الرئيسي وأوامره السابقة المكررة) مشروع واحد؛ حالته حالة الأمر الأحدث */
-  for(const p of P()){if(p.kind==='add')continue;const gid=p.dupOf||p.id,g=byId.get(gid)||p,gs=g.status||'new',bk=isActive(g)?'act':(gs==='done'||gs==='recv')?'fin':'idle';
+  for(const p of P()){if(p.kind==='add'||p.status==='cancel')continue;const gid=p.dupOf||p.id,g=byId.get(gid)||p,gs=g.status||'new',bk=isActive(g)?'act':(gs==='done'||gs==='recv')?'fin':'idle';
     for(const [k,list] of [['exec',p.exec],['recv',p.recv]])(list||[]).forEach(raw=>{const mi=memberInfo(raw);if(!mi.key)return;
       let e=map.get(mi.key);if(!e){e={key:mi.key,name:mi.name,role:mi.role,act:[],fin:[],idle:[],recv:[]};map.set(mi.key,e);}if(!e.role&&mi.role)e.role=mi.role;if(mi.role==='eng')e.role='eng';
       const sk=mi.key+'|'+k+'|'+gid;if(seen.has(sk))return;seen.add(sk);
@@ -393,9 +393,9 @@ function grpTable(title,rows,label){const t=rows.reduce((a,g)=>({n:a.n+g.n,amt:a
   <tfoot><tr><td>المجموع</td><td class="n">${t.n}</td><td class="m">${fm(t.amt)}</td><td class="m">${fm(t.raised)}</td><td class="m">${fm(t.paid)}</td><td class="m">${fm(t.amt-t.paid)}</td><td class="n">${pc(t.amt?t.paid/t.amt*100:0)}</td><td></td><td></td><td></td></tr></tfoot></table></div></div>`;}
 /* مطابقة عدد المشاريع مع سجل الأوامر الإدارية: لماذا يختلف العدد عن صفوف Excel */
 function reconHtml(){const rs=S().regStats||{},ys=years().filter(y=>YEAR==='all'||String(y)===String(YEAR));if(!Object.keys(rs).length)return '';
-  const row=y=>{const L=P().filter(p=>yearOf(p)===+y),r=rs[y]||{rows:0,twice:0},alc=L.filter(p=>p.src==='ملف التخصيصات'||p.src==='ملف الموقف').length,man=L.filter(p=>!p.src).length,add=L.filter(p=>p.kind==='add').length,dup=L.filter(p=>p.dupOf&&p.kind!=='add').length,pr=L.filter(isProj).length;
-    if(!r.rows&&!L.length)return '';return `<tr><td class="n"><b>${y}</b></td><td class="n">${r.rows}</td><td class="n">${r.twice?'− '+r.twice:'0'}</td><td class="n">${alc?'+ '+alc:'0'}</td><td class="n">${man?'+ '+man:'0'}</td><td class="n">${add?'− '+add:'0'}</td><td class="n">${dup?'− '+dup:'0'}</td><td class="n"><b>${pr}</b></td></tr>`;};
-  return `<div class="card"><h4>مطابقة عدد المشاريع مع سجل الأوامر الإدارية (Excel)</h4><div class="tw" style="max-height:none"><table><thead><tr><th class="n">السنة</th><th class="n">صفوف السجل</th><th class="n">صف مكرر في السجل نفسه</th><th class="n">من ملف التخصيصات أو الموقف فقط</th><th class="n">مضاف يدوياً</th><th class="n">ملاحق وتعديل لجان وإلغاء</th><th class="n">أوامر سابقة لنفس المشروع</th><th class="n">المشاريع في البرنامج</th></tr></thead>
+  const row=y=>{const L=P().filter(p=>yearOf(p)===+y),r=rs[y]||{rows:0,twice:0},alc=L.filter(p=>p.src==='ملف التخصيصات'||p.src==='ملف الموقف').length,man=L.filter(p=>!p.src).length,add=L.filter(p=>p.kind==='add').length,dup=L.filter(p=>p.dupOf&&p.kind!=='add').length,can=L.filter(p=>p.status==='cancel'&&p.kind!=='add'&&!p.dupOf).length,pr=L.filter(isProj).length;
+    if(!r.rows&&!L.length)return '';return `<tr><td class="n"><b>${y}</b></td><td class="n">${r.rows}</td><td class="n">${r.twice?'− '+r.twice:'0'}</td><td class="n">${alc?'+ '+alc:'0'}</td><td class="n">${man?'+ '+man:'0'}</td><td class="n">${add?'− '+add:'0'}</td><td class="n">${dup?'− '+dup:'0'}</td><td class="n">${can?'− '+can:'0'}</td><td class="n"><b>${pr}</b></td></tr>`;};
+  return `<div class="card"><h4>مطابقة عدد المشاريع مع سجل الأوامر الإدارية (Excel)</h4><div class="tw" style="max-height:none"><table><thead><tr><th class="n">السنة</th><th class="n">صفوف السجل (أو ورقة الموقف)</th><th class="n">صف مكرر في السجل نفسه</th><th class="n">من ملف التخصيصات أو الموقف فقط</th><th class="n">مضاف يدوياً</th><th class="n">ملاحق وتعديل لجان وإلغاء</th><th class="n">أوامر سابقة لنفس المشروع</th><th class="n">ملغاة</th><th class="n">المشاريع في البرنامج</th></tr></thead>
    <tbody>${ys.map(row).join('')}</tbody></table></div><p class="hint">الملاحق (اسم يبدأ بـ«ملحق» أو لجنة فيها «اعفاء/بديلاً/الغاء») والأوامر السابقة لنفس المشروع تبقى في البرنامج لكن لا تُعدّ مشاريع جديدة؛ تُعرض من «📁 المشاريع» ← قائمة النوع.</p></div>`;}
 function rDash(){const all=P().filter(isProj),ps=all.filter(inYear);if(!all.length)return `<div class="card empty"><h3>لا توجد مشاريع بعد</h3><p>ابدأ بـ «📥 استيراد Excel» واختر سجل الأوامر الإدارية (الصادر 2024 / 2025 / 2026) وملف التخصيصات معاً، أو أضف مشروعاً يدوياً بـ «＋ مشروع جديد».</p><button class="pri" data-a="import">📥 استيراد Excel</button></div>`;
   const pm=people(),ov=overSet(pm),mx=S().maxCom;let amt=0,raised=0,paid=0,prog=0,coords=0,flagged=0;const mem=new Set();
@@ -423,20 +423,20 @@ function rDash(){const all=P().filter(isProj),ps=all.filter(inYear);if(!all.leng
   ${grpTable('حسب القضاء',groupBy(ps,p=>p.district),'القضاء')}
   ${grpTable('حسب الجهة المستفيدة',groupBy(ps,p=>benOf(p)),'الجهة المستفيدة')}`;}
 function filtered(){const ov=overSet(people()),q=nk(F.q);
-  return {ov,list:P().filter(p=>inYear(p)&&(F.kind==='all'||(F.kind==='p'?isProj(p):F.kind==='dup'?!!p.dupOf:p.kind==='add'))&&(!F.dist||p.district===F.dist)&&(!F.sector||benOf(p)===F.sector)&&(!F.status||(p.status||'new')===F.status)
+  return {ov,list:P().filter(p=>inYear(p)&&(F.kind==='all'||(F.kind==='p'?isProj(p):F.kind==='dup'?!!p.dupOf:F.kind==='cancel'?p.status==='cancel':p.kind==='add'))&&(!F.dist||p.district===F.dist)&&(!F.sector||benOf(p)===F.sector)&&(!F.status||(p.status||'new')===F.status)
     &&(!q||nk([p.name,p.orderNo,p.beneficiary,p.district,p.sector,(p.exec||[]).join(' '),(p.recv||[]).join(' ')].join(' ')).includes(q))&&(!F.flag||projFlags(p,ov).length))
     .sort((a,b)=>(b.orderDate||'').localeCompare(a.orderDate||'')||num(b.orderNo)-num(a.orderNo))};}
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ar'));
 function rProj(){const {ov,list}=filtered(),all=P();let t={amt:0,raised:0,paid:0};
   const rows=list.map((p,i)=>{const c=calc(p),f=projFlags(p,ov);t.amt+=c.amt;t.raised+=c.raised;t.paid+=c.paid;const s=STATUS[p.status||'new'];
-    return `<tr class="clk${f.length?' flag':''}" data-open="${p.id}"><td class="n">${i+1}</td><td class="n">${yearOf(p)||''}</td><td class="n">${esc(p.orderNo)}<div class="sub">${dmy(p.orderDate)}</div></td><td>${!isProj(p)?'<span class="pill p-add">ملحق</span> ':''}${esc(p.name)}${f.length?`<div class="sub bad">⚠ ${f.map(esc).join(' — ')}</div>`:''}</td>
+    return `<tr class="clk${f.length?' flag':''}" data-open="${p.id}"><td class="n">${i+1}</td><td class="n">${yearOf(p)||''}</td><td class="n">${esc(p.orderNo)}<div class="sub">${dmy(p.orderDate)}</div></td><td>${!isProj(p)?'<span class="pill p-add">ملحق</span> ':''}${esc(p.name)}${p.sitNote?`<div class="sub">📋 ${esc(p.sitNote)}</div>`:''}${f.length?`<div class="sub bad">⚠ ${f.map(esc).join(' — ')}</div>`:''}</td>
     <td>${esc(p.district)}</td><td>${esc(benOf(p))}</td><td class="m">${fm(c.amt)}</td><td class="m">${fm(c.raised)}</td><td class="m">${fm(c.paid)}</td><td class="n">${c.n}</td><td class="n">${pc(c.prog)}</td><td class="n">${p.lat&&p.lng?'📍':'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td></tr>`;}).join('');
   return `<div class="card"><div class="row">
    <input id="fq" placeholder="بحث: اسم المشروع، رقم الأمر، عضو لجنة، الجهة…" value="${esc(F.q)}" style="flex:1;min-width:220px">
    <select id="fDist"><option value="">كل الأقضية</option>${uniq(all.map(p=>p.district)).map(d=>`<option${d===F.dist?' selected':''}>${esc(d)}</option>`).join('')}</select>
    <select id="fSector"><option value="">كل الجهات المستفيدة</option>${uniq(all.map(benOf)).map(d=>`<option${d===F.sector?' selected':''}>${esc(d)}</option>`).join('')}</select>
    <select id="fStatus"><option value="">كل الحالات</option>${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${k===F.status?' selected':''}>${v[0]}</option>`).join('')}</select>
-   <select id="fKind"><option value="p"${F.kind==='p'?' selected':''}>المشاريع</option><option value="add"${F.kind==='add'?' selected':''}>ملاحق الأوامر</option><option value="dup"${F.kind==='dup'?' selected':''}>أوامر مكررة (سابقة لنفس المشروع)</option><option value="all"${F.kind==='all'?' selected':''}>الكل</option></select>
+   <select id="fKind"><option value="p"${F.kind==='p'?' selected':''}>المشاريع</option><option value="add"${F.kind==='add'?' selected':''}>ملاحق الأوامر</option><option value="dup"${F.kind==='dup'?' selected':''}>أوامر مكررة (سابقة لنفس المشروع)</option><option value="cancel"${F.kind==='cancel'?' selected':''}>أوامر ملغاة</option><option value="all"${F.kind==='all'?' selected':''}>الكل</option></select>
    <label><input type="checkbox" id="fFlag"${F.flag?' checked':''}> عليها ملاحظات فقط</label>
    <button data-a="dups" title="يكشف أوامر المشروع الواحد المكررة فلا تُحسب مرتين في المبالغ ولا على المهندسين">🔁 فحص التكرار</button><button class="pri" data-a="new">＋ مشروع</button></div>${P().some(p=>p.dupOf)?`<p class="hint" style="margin:6px 0 0">${P().filter(p=>p.dupOf).length} أمراً مكرراً لمشاريع موجودة مخفية من القائمة والمجاميع (اختر «أوامر مكررة» لعرضها).</p>`:''}</div>
   <div class="tw"><table><thead><tr><th class="n">ت</th><th class="n">السنة</th><th class="n">الأمر الإداري</th><th>اسم المشروع</th><th>القضاء</th><th>الجهة المستفيدة</th><th>مبلغ الأمر الإداري</th><th>المبلغ المرفوع</th><th>المبلغ المصروف</th><th class="n">السلف</th><th class="n">الإنجاز الفعلي</th><th class="n">إحداثيات</th><th>الحالة</th></tr></thead>
@@ -662,7 +662,12 @@ const REPL=/اعفاء|إعفاء|بديلا|بديلاً|استبدال|الغ�
 function parseRegister(sh){const f=findCols(sh.rows,['عدد الصادر','اسم المشروع']);if(!f||!f.r.some(c=>/لجنة التنفيذ/.test(c)))return null;const r=f.r;
   const C={no:ci(r,'عدد الصادر'),date:ci(r,'تاريخة','تاريخه','التاريخ'),name:ci(r,'اسم المشروع'),amt:ci(r,'مبلغ الامر الإداري','مبلغ الأمر الإداري','مبلغ'),ex:ci(r,'لجنة التنفيذ'),rc:ci(r,'لجنة الاستلام','لجنة التسلم'),dist:ci(r,'القضاء'),note:ci(r,'الملاحظات'),ben:ci(r,'الجهة المستفيدة','الجهه المستفيدة')};
   const sy=+(/(20\d\d)/.exec(sh.name)||[])[1]||0,out=[];
+  /* ورقة «موقف مشاريع السنة»: أعمدة الموقف / نسبة الإنجاز / الملاحظات / تاريخ المباشرة */
+  const isSit=/موقف/.test(sh.name)||r.some(c=>/^(الموقف|نسبة الإنجاز|نسبة الانجاز|تاريخ المباشرة)/.test(c));C.st=ci(r,'الموقف');C.pr=ci(r,'نسبة الإنجاز','نسبة الانجاز');C.start=ci(r,'تاريخ المباشرة');
+  const txt=v=>typeof v==='number'?(v>20000&&v<80000?dmy(xDate(v)):String(v)):hn(v);
   for(let i=f.hdr+1;i<sh.rows.length;i++){const x=sh.rows[i]||[];const no=hn(x[C.no]),name=hn(x[C.name]);if(!no||!name)continue;const date=xDate(x[C.date]);let dist=hn(x[C.dist]),note=C.note>=0?hn(x[C.note]):'';
+    if(isSit){const sv=C.start>=0?x[C.start]:'',st=typeof sv==='number'&&sv>20000&&sv<80000?xDate(sv):'';const t=[C.st>=0?txt(x[C.st]):'',C.pr>=0?(typeof x[C.pr]==='number'&&x[C.pr]<=1?Math.round(x[C.pr]*100)+'%':txt(x[C.pr])):'',note,st?'':txt(sv)].map(v=>String(v||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' | ');
+      out.push({fromSit:true,orderNo:no.replace(/\.0$/,''),orderDate:date,year:sy||(date?+date.slice(0,4):0),name,amount:num(x[C.amt]),exec:splitMembers(x[C.ex]),recv:splitMembers(x[C.rc]),district:fixDist(/ملحق/.test(dist)?'':dist),beneficiary:C.ben>=0?hn(x[C.ben]):'',notes:'',sitText:t,start:st,kind:/^ملحق/.test(name)||REPL.test(hn(x[C.ex]))?'add':'p'});continue;}
     if(/ملحق/.test(dist)){note=[dist,note].filter(Boolean).join(' — ');dist='';}
     out.push({orderNo:no.replace(/\.0$/,''),orderDate:date,year:sy||(date?+date.slice(0,4):0),name,amount:num(x[C.amt]),exec:splitMembers(x[C.ex]),recv:splitMembers(x[C.rc]),district:fixDist(dist),notes:note,beneficiary:C.ben>=0?hn(x[C.ben]):'',kind:/^ملحق/.test(name)||REPL.test(hn(x[C.ex]))?'add':'p'});}
   return out;}
@@ -706,6 +711,26 @@ function applySit(sit,advx){const now=Date.now(),byId=new Map(P().map(p=>[p.id,p
     /* سلفة مستوردة من ملف التخصيصات تبقى كذلك ما لم يتغير مبلغها (فإعادة استيراد التخصيصات تستبدلها بلا تكرار) */if(a.src==='xl'&&(a.raised!==r0||a.paid!==p0))delete a.src;
     if(p.status==='new'&&(a.paid||a.raised))p.status='run';p.updated=now;});
   return st;}
+/* نص الموقف → الحالة: «منجز/العمل منجز/منجز 100%» منجز (ومعه تاريخ الإنجاز إن كُتب)، «مستمر» قيد التنفيذ، «متوقف/بانتظار صرف السلفة» متوقف، «لم يباشر»،
+   «ملغى/الغي/تم الغاءه» ملغى؛ «بدل الأمر N» الأمر N سابق لهذا المشروع، «استبدل بالأمر N» هذا سابق لـN؛ «ملحق الأمر N» ملحق إن كان N أقدم (وإلا ملاحظة). */
+function applySitStatus(list,cur,key){const st={n:0,done:0,run:0,stop:0,new:0,cancel:0,repl:0,add:0,start:0};if(!list.length)return st;
+  const find=(n,y)=>cur.get(key(y,n))||P().find(x=>String(x.orderNo).replace(/\D/g,'')===String(n)&&x.kind!=='add');
+  list.forEach(it=>{const p=cur.get(key(it.year,it.orderNo));if(!p)return;st.n++;const t=it.sitText||'',T=t.replace(/[إأآ]/g,'ا').replace(/ة/g,'ه');p.sitNote=t;
+    if(it.start){p.startDate=it.start;st.start++;}
+    const refs=(re)=>{const m=re.exec(T);return m?m[1]:'';};
+    const repl=refs(/بدل\s+(?:ال)?امر[^\d]{0,30}(\d{3,6})/),replBy=refs(/استبدل\s+بال?امر[^\d]{0,20}(\d{3,6})/),addOf=refs(/(?:ملحق|مححق|الحاقا\s*ب)\S*\s*(?:(?:ال|لل|ل|ب|بال)?(?:امر|اوامر)\S*|امرنا)[^\d]{0,30}(\d{3,6})/),cancelOther=/^الغاء\s+(?:ال)?(?:امر|اوامر)/.test(T.split('|').map(x=>x.trim()).find(x=>/الغاء/.test(x))||'');
+    if(repl){const o=find(repl,it.year);if(o&&o!==p){o.dupOf=p.id;o.notDup=false;o.updated=Date.now();st.repl++;}}
+    if(replBy){const o=find(replBy,it.year);if(o&&o!==p){p.dupOf=o.id;st.repl++;}}
+    if(addOf){const o=find(addOf,it.year);if(o&&o!==p&&((o.orderDate||'')<(p.orderDate||'')||(+addOf<+String(p.orderNo).replace(/\D/g,'')&&yearOf(o)===yearOf(p)))){p.kind='add';st.add++;}}
+    let s=null,prog=null;const pm=/(\d{1,3}(?:\.\d+)?)\s*%/.exec(T);if(pm)prog=Math.min(100,+pm[1]);
+    if(/ملغ[يى]|الغي|تم\s+الغاء|ملغاه/.test(T)&&!cancelOther)s='cancel';
+    else if(/منجز/.test(T)){s='done';if(prog==null)prog=100;const dm=/(\d{1,2})\/(\d{1,2})\/(20\d\d)/.exec(t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(dm)p.doneDate=`${dm[3]}-${String(dm[2]).padStart(2,'0')}-${String(dm[1]).padStart(2,'0')}`;}
+    else if(/لم\s+(يباشر|تتم\s+المباشره)/.test(T))s='new';
+    else if(/متوقف|بانتظار\s+صرف|بانتظار\s+السلف/.test(T))s='stop';
+    else if(/مستمر|قيد\s+التنفيذ|جاري/.test(T)||prog!=null)s='run';
+    if(!s&&it.start)s='run';
+    if(s&&!(p.status==='recv'&&s==='done')){p.status=s;st[s]++;}if(prog!=null)p.progress=prog;p.updated=Date.now();});
+  return st;}
 async function importFiles(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil=[];
   for(const file of files){let book;try{book=await readBook(file);}catch(e){flash(file.name+': '+(e.message||e),true);continue;}
     for(const sh of book){const s0=parseFill(sh);if(s0){fil.push(...s0);seen.push(`${file.name} ← «${sh.name}»: ${s0.length} مشروع (استمارة إكمال النواقص)`);continue;}
@@ -727,17 +752,18 @@ async function importFiles(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil
   if(!reg.length&&!alc.length)return flash('لم يُعثر على ورقة معروفة (سجل الأوامر الإدارية: «عدد الصادر، اسم المشروع، لجنة التنفيذ» أو التخصيصات: «رقم الصادر، اسم المشروع، اسم اللجنة»)',true);
   const key=(y,no)=>y+'|'+String(no).replace(/\D/g,'');const cur=new Map(P().map(p=>[key(yearOf(p),p.orderNo),p]));let add=0,adv=0,sec=0;const now=Date.now();
   const get=(it,src)=>{const k=key(it.year,it.orderNo);let p=cur.get(k);if(!p){p={id:uid(),type:'p',kind:it.kind||'p',year:it.year,orderNo:it.orderNo,orderDate:it.orderDate,name:it.name,district:'',sector:'',beneficiary:'',amount:0,exec:[],recv:[],advances:[],progress:0,status:'new',lat:'',lng:'',notes:'',src};DB.records.push(p);cur.set(k,p);add++;}p.updated=now;return p;};
-  {const rs={},seen=new Set();reg.forEach(it=>{const y=it.year||0,k=y+'|'+String(it.orderNo).replace(/\D/g,'')+'|'+nk(it.name);const o=rs[y]=rs[y]||{rows:0,twice:0};o.rows++;if(seen.has(k))o.twice++;else seen.add(k);});
+  {const sitY=new Set(reg.filter(it=>it.fromSit).map(it=>it.year||0));const rs={},seen=new Set();reg.filter(it=>!sitY.has(it.year||0)||it.fromSit).forEach(it=>{const y=it.year||0,k=y+'|'+String(it.orderNo).replace(/\D/g,'')+'|'+nk(it.name);const o=rs[y]=rs[y]||{rows:0,twice:0};o.rows++;if(seen.has(k))o.twice++;else seen.add(k);});
    if(reg.length){const s0=DB.records.find(r=>r.id==='am-settings');s0.regStats=Object.assign({},s0.regStats||{},rs);s0.updated=Date.now();}}
-  reg.forEach(it=>{const p=get(it,'سجل الأوامر الإدارية');Object.assign(p,{name:it.name,orderDate:it.orderDate||p.orderDate,kind:it.kind,amount:it.amount||p.amount});if(it.exec.length)p.exec=it.exec;if(it.recv.length)p.recv=it.recv;if(it.district)p.district=it.district;if(it.beneficiary)p.beneficiary=it.beneficiary;if(it.notes&&!(p.notes||'').includes(it.notes))p.notes=[p.notes,it.notes].filter(Boolean).join(' — ');});
+  reg.sort((a,b)=>(a.fromSit?1:0)-(b.fromSit?1:0)).forEach(it=>{const p=get(it,'سجل الأوامر الإدارية');Object.assign(p,{name:it.name,orderDate:it.orderDate||p.orderDate,kind:it.fromSit&&p.kind==='add'?'add':it.kind,amount:it.amount||p.amount});if(it.exec.length)p.exec=it.exec;if(it.recv.length)p.recv=it.recv;if(it.district)p.district=it.district;if(it.beneficiary)p.beneficiary=it.beneficiary;if(it.notes&&!(p.notes||'').includes(it.notes))p.notes=[p.notes,it.notes].filter(Boolean).join(' — ');});
   alc.forEach(it=>{const p=get(it,'ملف التخصيصات');if(!p.name)p.name=it.name;if(!p.amount)p.amount=it.amount;if(!p.exec.length&&it.exec.length)p.exec=it.exec;if(it.sector){p.sector=it.sector.replace(/\s+/g,' ').trim();sec++;}if(!p.district)p.district=distOfSector(it.sector);if(!p.beneficiary&&it.beneficiary)p.beneficiary=it.beneficiary;
     if(it.notes&&!(p.notes||'').includes(it.notes))p.notes=[p.notes,it.notes].filter(Boolean).join(' — ');if(it.prog&&!p.progress)p.progress=it.prog>1?it.prog:it.prog*100;
     p.advances=(p.advances||[]).filter(a=>a.src!=='xl');const xl=[];if(it.adv>0)xl.push({id:uid(),src:'xl',no:'1',date:'',raised:it.adv,paid:it.adv,cheque:'',note:'السلف التشغيلية (ملف التخصيصات)'});
     if(it.spent>it.adv)xl.push({id:uid(),src:'xl',no:String(xl.length+1),date:'',raised:it.spent-it.adv,paid:it.spent-it.adv,cheque:'',note:'فرق مجموع المصروف الكلي (ملف التخصيصات)'});
     if(xl.length){p.advances=xl.concat(p.advances);adv+=xl.length;if(p.status==='new')p.status='run';}});
+  const sst=applySitStatus(reg.filter(it=>it.fromSit),cur,key);
   const dd=dedupe();cleanAdvDups();persist(true);render();
   const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="box" style="width:min(700px,100%)"><h3>✔ تم الاستيراد</h3>${seen.map(s=>`<div class="sub">• ${esc(s)}</div>`).join('')}
-   <p>مشاريع جديدة: <b>${add}</b> — سلف من ملف التخصيصات: <b>${adv}</b> — مشاريع حُدِّد قطاعها: <b>${sec}</b></p><p class="hint">الربط بين الملفين برقم الأمر الإداري (عدد الصادر = رقم الصادر) وسنته. إعادة الاستيراد تحدّث الأسماء والمبالغ والسلف المستوردة، ولا تمسّ الإحداثيات ونسب الإنجاز والسلف المضافة يدوياً.</p><button class="pri" data-x="1">موافق</button></div>`;
+   ${sst.n?`<p>من أوراق «موقف المشاريع»: منجز <b>${sst.done}</b> — قيد التنفيذ <b>${sst.run}</b> — متوقف <b>${sst.stop}</b> — لم يباشر <b>${sst.new}</b> — ملغى <b>${sst.cancel}</b> — «بدل الأمر» <b>${sst.repl}</b> — ملاحق <b>${sst.add}</b> — تواريخ مباشرة <b>${sst.start}</b></p>`:''}<p>مشاريع جديدة: <b>${add}</b> — سلف من ملف التخصيصات: <b>${adv}</b></p><p class="hint">الربط بين الملفين برقم الأمر الإداري (عدد الصادر = رقم الصادر) وسنته. إعادة الاستيراد تحدّث الأسماء والمبالغ والسلف المستوردة، ولا تمسّ الإحداثيات ونسب الإنجاز والسلف المضافة يدوياً.</p><button class="pri" data-x="1">موافق</button></div>`;
   document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target.closest('[data-x]'))d.remove();});}
 
 /* ---------- Excel: الموقف ---------- */

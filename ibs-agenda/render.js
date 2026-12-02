@@ -40,7 +40,7 @@ html,body{margin:0;padding:0;background:${opt.print ? '#fff' : '#e9edf3'}}
 body{font-family:${family};color:${c.text};-webkit-print-color-adjust:exact;print-color-adjust:exact;line-height:1.45}
 [dir=ltr],.en{font-family:${enF}, Arial, sans-serif}
 .page{width:210mm;margin:${opt.print ? '0' : '12px auto'};background:#fff;padding:${opt.print ? '0 2mm' : '16mm 17mm 18mm'};${opt.print ? '' : 'box-shadow:0 2px 14px rgba(0,0,0,.18);'}}
-.hdr{background:${c.navy};color:#fff;text-align:center;padding:${pt(16)} 12px ${pt(13)}}
+.hdr{position:relative;background:${c.navy};color:#fff;text-align:center;padding:${pt(16)} 12px ${pt(13)}}
 .hdr .top{color:${c.gold === '#B8902F' ? '#E3B94F' : c.gold};font-weight:700;font-size:${pt(sz.top)};letter-spacing:.3px;font-family:${enF}, Arial, sans-serif}
 .hdr .title{font-weight:700;font-size:${pt(sz.title)};line-height:1.25;margin-top:2px}
 .hdr .sub{font-size:${pt(sz.subtitle)};opacity:.95}
@@ -87,6 +87,10 @@ li .tt{color:${c.gold};font-weight:700;margin-${rtl ? 'left' : 'right'}:8px;font
 .mod{font-size:${pt(sz.body)};margin-top:${pt(5)}}
 .mod .lbl{color:${c.gold};font-weight:700;margin-${rtl ? 'left' : 'right'}:5px}
 .mod .nm{font-weight:700}.mod .rl{color:${c.muted}}.mod .dash{color:${c.muted};margin:0 6px}
+.hqr{position:absolute;top:50%;transform:translateY(-50%);${rtl ? 'left' : 'right'}:10px;background:#fff;padding:3px;border-radius:4px;width:${pt(58)};text-align:center}
+.hqr svg{display:block;width:100%;height:auto}.hqr small{display:block;color:${c.navy};font-size:${pt(5)};line-height:1.1;margin-top:1px}
+.endqr{margin-top:${pt(16)};display:flex;align-items:center;gap:12px;justify-content:center;break-inside:avoid}
+.endqr svg{width:26mm;height:26mm}.endqr span{color:${c.navy};font-weight:700;font-size:${pt(sz.body)}}
 .pgfoot{text-align:center;color:${c.muted};font-size:${pt(8)};margin-top:${pt(18)};border-top:1px solid #e4e6ea;padding-top:6px}
 `;
 }
@@ -156,12 +160,14 @@ function bodyHTML(doc, opt) {
   const st = doc.style || {};
   const H = doc.header || {};
   const enSub = (o) => (lang !== 'en' && st.showEnSections && o && o.en) ? `<small dir="ltr">${esc(o.en)}</small>` : '';
-  let h = `<div class="hdr">${L(H.top, lang) ? `<div class="top" dir="ltr">${esc(L(H.top, lang))}</div>` : ''}<div class="title">${bdi(L(H.title, lang))}</div>${L(H.subtitle, lang) ? `<div class="sub">${bdi(L(H.subtitle, lang))}</div>` : ''}</div>`;
+  const qr = opt.qrSvg && doc.qr && doc.qr.inAgenda && !opt.noHeaderQr ? `<div class="hqr">${opt.qrSvg}</div>` : '';
+  let h = `<div class="hdr">${qr}${L(H.top, lang) ? `<div class="top" dir="ltr">${esc(L(H.top, lang))}</div>` : ''}<div class="title">${bdi(L(H.title, lang))}</div>${L(H.subtitle, lang) ? `<div class="sub">${bdi(L(H.subtitle, lang))}</div>` : ''}</div>`;
   const band = (doc.band || []).filter(b => L(b, lang) || (b && b.en));
   if (band.length) h += `<div class="band">${band.map(b => `<div>${bdi(L(b, lang))}${enSub(b)}</div>`).join('')}</div>`;
   if (L(doc.theme, lang)) h += `<div class="theme"><b>${bdi(L(doc.theme, lang))}</b>${(lang !== 'en' && st.showEnSections && doc.theme.en) ? `<small dir="ltr">${esc(doc.theme.en)}</small>` : ''}</div>`;
   let n = 0;
   (doc.sections || []).forEach(s => { h += sectionHTML(s, s.noNum ? -1 : n, lang, doc); if (!s.noNum) n++; });
+  if (opt.qrSvg && doc.qr && doc.qr.atEnd && !opt.noHeaderQr) h += `<div class="endqr">${opt.qrSvg}<span>${bdi(L(doc.qr.caption, lang))}</span></div>`;
   if (!opt.print && st.footer !== false && L(doc.footer, lang)) h += `<div class="pgfoot">${bdi(L(doc.footer, lang))}  |  ${lang === 'en' ? 'Page' : 'صفحة'} 1…</div>`;
   return h;
 }
@@ -169,6 +175,99 @@ function renderHTML(doc, opt) {
   opt = opt || {};
   const lang = doc.lang === 'en' ? 'en' : 'ar';
   return `<!doctype html><html lang="${lang}" dir="${lang === 'en' ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><title>${esc(L(doc.header && doc.header.title, lang))}</title><style>${css(doc, opt)}</style></head><body><div class="page">${bodyHTML(doc, opt)}</div></body></html>`;
+}
+
+/* ===== رابط Google Drive ===== */
+// يحوّل رابط الملف في Drive إلى رابط تحميل مباشر (المجلدات تبقى كما هي)
+function driveDirect(u) {
+  u = String(u || '').trim(); let m;
+  if ((m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)) || (m = u.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([\w-]+)/))) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+  if ((m = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]+)/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/export?format=${m[1] === 'spreadsheets' ? 'xlsx' : 'pdf'}`;
+  return u;
+}
+function qrLink(doc) { const q = doc.qr || {}; return q.url ? (q.direct ? driveDirect(q.url) : String(q.url).trim()) : ''; }
+
+/* ===== البروشور ===== */
+const PAGE = { A4: [210, 297], A5: [148, 210] };
+function renderBrochure(doc, days, opt) {
+  opt = opt || {};
+  const lang = doc.lang === 'en' ? 'en' : 'ar', rtl = lang !== 'en';
+  const B = doc.brochure || {}, Q = doc.qr || {};
+  const size = PAGE[B.size] ? B.size : 'A4', [PW, PH] = PAGE[size];
+  const st = JSON.parse(JSON.stringify(doc.style || {}));
+  if (size === 'A5') st.scale = Math.round((st.scale || 100) * 0.74);
+  const base = Object.assign({}, doc, { style: st });
+  const c = st.colors || {}, k = (st.scale || 100) / 100, pt = v => (v * k).toFixed(2) + 'pt';
+  const goldL = c.gold === '#B8902F' ? '#E3B94F' : c.gold;
+  const navyRGB = (() => { const h = String(c.navy || '#0E2744').replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) || 0).join(','); })();
+  const shade = Math.max(0, Math.min(100, B.shade == null ? 55 : B.shade)) / 100;
+  const H = doc.header || {};
+  const qr = opt.qrSvg || '', link = qrLink(doc), cap = L(Q.caption, lang);
+  const mg = size === 'A5' ? '12mm 12mm 14mm' : '16mm 17mm 18mm';
+  const bcss = `
+@page{size:${size}}
+${opt.part === 'cover' || opt.part === 'back' ? `html,body{background:${c.navy}!important}` : ''}
+.bro{width:${opt.print ? 'auto' : PW + 'mm'};margin:${opt.print ? '0' : '12px auto'}}
+.sheet{background:#fff;${opt.print ? '' : `padding:${mg};box-shadow:0 2px 14px rgba(0,0,0,.18);margin-bottom:14px;`}}
+.cover,.back{page:cover;position:relative;width:${opt.print ? '100%' : PW + 'mm'};height:${opt.print ? (PH - 1) : PH}mm;overflow:hidden;color:#fff;background:${c.navy};break-after:page;page-break-after:always;${opt.print ? '' : 'box-shadow:0 2px 14px rgba(0,0,0,.18);margin-bottom:14px;'}}
+.back{page:back;${opt.part ? '' : 'break-before:page;page-break-before:always;'}break-after:auto}
+${opt.part === 'cover' ? '.cover{break-after:auto;page-break-after:auto}' : ''}
+.cv-img{position:absolute;inset:0;background-size:cover;background-position:center}
+.cv-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(${navyRGB},${(shade * 0.55).toFixed(2)}) 0%,rgba(${navyRGB},${(shade * 0.35).toFixed(2)}) 35%,rgba(${navyRGB},${Math.min(1, shade + 0.35).toFixed(2)}) 72%,rgba(${navyRGB},.97) 100%)}
+.cv-lines{position:absolute;inset:0;opacity:.18;background:repeating-linear-gradient(135deg,transparent 0 22mm,${c.gold} 22mm 22.6mm)}
+.cv-in{position:absolute;inset:0;display:flex;flex-direction:column;padding:${size === 'A5' ? '11mm 11mm 12mm' : '16mm 16mm 18mm'}}
+.cv-top{display:flex;align-items:center;gap:6mm}
+.cv-top img{max-height:${size === 'A5' ? 13 : 18}mm;max-width:55mm;object-fit:contain}
+.cv-top .tp{color:${goldL};font-weight:700;font-size:${pt(11)};letter-spacing:.6px}
+.cv-mid{margin-top:auto}
+.cv-rule{width:26mm;height:1.6mm;background:${c.gold};margin-bottom:5mm}
+.cv-title{font-size:${pt(36)};font-weight:700;line-height:1.15}
+.cv-sub{font-size:${pt(17)};margin-top:2mm;opacity:.95}
+.cv-tag{font-size:${pt(12)};margin-top:4mm;color:${goldL}}
+.cv-band{display:flex;flex-wrap:wrap;gap:3mm;margin-top:7mm}
+.cv-band div{background:${c.gold};padding:2mm 4mm;font-weight:700;font-size:${pt(11)};line-height:1.25}
+.cv-band small{display:block;font-weight:400;font-size:${pt(8)};opacity:.95}
+.cv-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:6mm;margin-top:9mm}
+.qrbox{background:#fff;border-radius:2.5mm;padding:2.2mm;width:${size === 'A5' ? 27 : 34}mm;color:${c.navy};text-align:center;flex:0 0 auto}
+.qrbox svg{display:block;width:100%;height:auto}
+.qrbox small{display:block;font-size:${pt(6.3)};line-height:1.2;margin-top:1mm;font-weight:700}
+.cv-days{font-size:${pt(9.5)};opacity:.9;line-height:1.6}
+.welcome{break-after:page;page-break-after:always}
+.welcome h2{color:${c.navy};font-size:${pt(20)};margin:0 0 3mm;border-bottom:2px solid ${c.gold};padding-bottom:2mm}
+.welcome .tx{font-size:${pt(11.5)};line-height:1.9;white-space:pre-line;color:${c.text}}
+.day+.day{break-before:page;page-break-before:always}
+.bk-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16mm}
+.bk-in .qrbox{width:${size === 'A5' ? 52 : 70}mm;padding:4mm}
+.bk-in .qrbox small{font-size:${pt(9)}}
+.bk-link{margin-top:5mm;font-family:Arial,sans-serif;font-size:${pt(8)};color:#c9d3e2;word-break:break-all;max-width:150mm}
+.bk-ct{margin-top:10mm;font-size:${pt(11)};line-height:1.9;white-space:pre-line}
+.bk-in img{max-height:22mm;max-width:70mm;object-fit:contain;margin-bottom:9mm}
+.bk-tt{color:${goldL};font-weight:700;font-size:${pt(13)};margin-bottom:6mm}
+`;
+  const coverImg = opt.coverUrl ? `<div class="cv-img" style="background-image:url('${opt.coverUrl}')"></div><div class="cv-shade"></div>` : '<div class="cv-lines"></div>';
+  const band = (doc.band || []).filter(b => L(b, lang));
+  const daysList = days.length > 1 ? `<div class="cv-days">${days.map(d => esc([L((d.band || [])[0], lang), L((d.band || [])[1], lang)].filter(Boolean).join(' — ') + (L(d.header && d.header.title, lang) && d !== days[0] ? ' · ' + L(d.header.title, lang) : ''))).join('<br>')}</div>` : '<div></div>';
+  const qrBox = (show) => show && qr ? `<div class="qrbox">${qr}${cap ? `<small>${bdi(cap)}</small>` : ''}</div>` : '';
+  const part = opt.part || 'all';
+  let h = '';
+  if (part === 'all' || part === 'cover') h += `<section class="cover">${coverImg}<div class="cv-in">
+    <div class="cv-top">${opt.logoUrl ? `<img src="${opt.logoUrl}">` : ''}${L(H.top, lang) ? `<span class="tp" dir="ltr">${esc(L(H.top, lang))}</span>` : ''}</div>
+    <div class="cv-mid"><div class="cv-rule"></div><div class="cv-title">${bdi(L(B.title, lang) || L(H.title, lang))}</div>
+      ${L(B.subtitle, lang) || L(H.subtitle, lang) ? `<div class="cv-sub">${bdi(L(B.subtitle, lang) || L(H.subtitle, lang))}</div>` : ''}
+      ${L(B.tagline, lang) ? `<div class="cv-tag">${bdi(L(B.tagline, lang))}</div>` : ''}
+      ${band.length ? `<div class="cv-band">${band.map(b => `<div>${bdi(L(b, lang))}${rtl && st.showEnSections && b.en ? `<small dir="ltr">${esc(b.en)}</small>` : ''}</div>`).join('')}</div>` : ''}</div>
+    <div class="cv-foot">${daysList}${qrBox(B.qrCover !== false)}</div></div></section>`;
+  if (part === 'all' || part === 'inner') {
+  if (L(B.welcome, lang)) h += `<div class="sheet welcome"><h2>${bdi(L(B.welcomeTitle, lang) || (rtl ? 'كلمة ترحيبية' : 'Welcome'))}</h2><div class="tx">${esc(L(B.welcome, lang))}</div></div>`;
+  for (const d of days) {
+    const dd = Object.assign({}, d, { lang, style: st });
+    h += `<div class="sheet day">${bodyHTML(dd, { print: true, noHeaderQr: true })}</div>`;
+  }
+  }
+  if ((part === 'all' || part === 'back') && B.back !== false) h += `<section class="back"><div class="bk-in">${opt.logoUrl ? `<img src="${opt.logoUrl}">` : ''}
+    ${qr && B.qrBack !== false ? `<div class="bk-tt">${bdi(cap || (rtl ? 'امسح الرمز' : 'Scan me'))}</div><div class="qrbox">${qr}</div>${link ? `<div class="bk-link" dir="ltr">${esc(link)}</div>` : ''}` : `<div class="cv-title">${bdi(L(H.title, lang))}</div>`}
+    ${L(B.contact, lang) ? `<div class="bk-ct">${esc(L(B.contact, lang))}</div>` : ''}</div></section>`;
+  return `<!doctype html><html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(L(H.title, lang))}</title><style>${css(base, opt).replace(/@page\{size:A4\}/, '')}${bcss}</style></head><body><div class="bro">${h}</div></body></html>`;
 }
 // تذييل الصفحات (رقم الصفحة) لتصدير PDF
 function footerTemplate(doc) {
@@ -179,6 +278,6 @@ function footerTemplate(doc) {
   const pg = lang === 'en' ? 'Page' : 'صفحة';
   return `<div dir="${lang === 'en' ? 'ltr' : 'rtl'}" style="width:100%;text-align:center;font-size:7.5pt;color:#6B7280;font-family:${f};padding:0 15mm">${txt ? txt + '&nbsp;&nbsp;|&nbsp;&nbsp;' : ''}${pg} <span class="pageNumber" style="font-size:10pt;color:#14243B"></span></div>`;
 }
-const api = { renderHTML, footerTemplate, sectionNum, roman };
+const api = { renderHTML, renderBrochure, footerTemplate, sectionNum, roman, driveDirect, qrLink, PAGE };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IBSRender = api;
 })(this);

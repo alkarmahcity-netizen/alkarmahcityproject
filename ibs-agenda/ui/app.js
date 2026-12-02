@@ -18,7 +18,7 @@ const el = (tag, attrs, ...kids) => {
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-let settings = {}, faces = [], doc = null, sysFonts = null;
+let settings = {}, faces = [], doc = null, sysFonts = null, info = {}, qrSvg = '', qrFor = '', pvMode = 'agenda', incDocs = {};
 const opened = new WeakSet();          // البطاقات المفتوحة في المحرر
 
 function toast(msg, ms, actions) {
@@ -89,25 +89,25 @@ $('#btnImport').onclick = async () => { const ids = await api.importJson(); if (
 let hist = [], hpos = -1, saveT = null, pvT = null, lastSaved = '';
 async function openDoc(id) {
   const d = await api.get(id); if (!d) return toast('تعذّر فتح الأجندة');
-  doc = d; doc.style = Object.assign(clone(TPL.STYLE_DEFAULT), doc.style || {});
+  doc = d; incDocs = {}; doc.style = Object.assign(clone(TPL.STYLE_DEFAULT), doc.style || {});
   doc.style.sizes = Object.assign(clone(TPL.STYLE_DEFAULT.sizes), doc.style.sizes || {});
   doc.style.colors = Object.assign(clone(TPL.STYLE_DEFAULT.colors), doc.style.colors || {});
   hist = [JSON.stringify(doc)]; hpos = 0; lastSaved = hist[0];
   $('#board').hidden = true; $('#editor').hidden = false;
   $('#docName').value = doc.name || '';
-  setLangSeg(); buildContent(); buildStyle(); preview(true); setSave('محفوظ ✓');
+  ensureBro(); setLangSeg(); buildContent(); buildStyle(); buildBro(); await refreshQr(); await loadIncluded(); preview(true); setSave('محفوظ ✓');
 }
 $('#btnBack').onclick = async () => { await saveNow(); showBoard(); };
 $('#docName').oninput = e => { doc.name = e.target.value; changed(); };
 function setLangSeg() { $$('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.lang === (doc.lang || 'ar'))); }
 $$('#langSeg button').forEach(b => b.onclick = () => { doc.lang = b.dataset.lang; setLangSeg(); changed(true); });
-$$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('#tab-content').hidden = b.dataset.tab !== 'content'; $('#tab-style').hidden = b.dataset.tab !== 'style'; });
+$$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); for (const t of ['content', 'style', 'bro']) $('#tab-' + t).hidden = b.dataset.tab !== t; if (b.dataset.tab === 'bro') { buildBro(); setPv('brochure'); } });
 
 function setSave(s) { $('#saveState').textContent = s; }
 function changed(structural) {
   setSave('… غير محفوظ');
   clearTimeout(saveT); saveT = setTimeout(saveNow, 700);
-  clearTimeout(pvT); pvT = setTimeout(preview, structural ? 0 : 220);
+  clearTimeout(pvT); pvT = setTimeout(() => refreshQr().then(preview), structural ? 0 : 260);
   if (structural) snapshot(); else { clearTimeout(changed._h); changed._h = setTimeout(snapshot, 900); }
 }
 function snapshot() {
@@ -122,7 +122,7 @@ async function saveNow() {
 function restore(i) {
   if (i < 0 || i >= hist.length) return; hpos = i;
   const keepId = doc.id; doc = JSON.parse(hist[i]); doc.id = keepId;
-  $('#docName').value = doc.name || ''; setLangSeg(); buildContent(); buildStyle(); preview(); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); setSave('… غير محفوظ');
+  ensureBro(); $('#docName').value = doc.name || ''; setLangSeg(); buildContent(); buildStyle(); buildBro(); refreshQr().then(preview); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); setSave('… غير محفوظ');
 }
 $('#btnUndo').onclick = () => { snapshot(); restore(hpos - 1); };
 $('#btnRedo').onclick = () => restore(hpos + 1);
@@ -140,10 +140,21 @@ function preview() {
   if (!doc) return;
   const f = $('#pv'); const z = +$('#pvZoom').value / 100;
   let y = 0; try { y = f.contentWindow.scrollY; } catch (_) {}
-  const html = R.renderHTML(doc, { fontFaces: faces }).replace('</style>', `body{zoom:${z}}</style>`);
+  const iu = n => n ? info.imagesUrl + encodeURIComponent(n) : '';
+  const html = (pvMode === 'brochure'
+    ? R.renderBrochure(doc, [doc, ...((doc.brochure.include || []).filter(id => id !== doc.id).map(id => incDocs[id]).filter(Boolean))], { fontFaces: faces, qrSvg, coverUrl: iu(doc.brochure.cover), logoUrl: iu(doc.brochure.logo) })
+    : R.renderHTML(doc, { fontFaces: faces, qrSvg })).replace('</style>', `body{zoom:${z}}</style>`);
   f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (_) {} };
   f.srcdoc = html;
 }
+function setPv(m) { pvMode = m; $$('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === m)); preview(); }
+$$('#pvSeg button').forEach(b => b.onclick = () => setPv(b.dataset.pv));
+async function refreshQr() {
+  const l = R.qrLink(doc); const key = l + '|' + doc.style.colors.navy;
+  if (key === qrFor) return; qrFor = key; qrSvg = l ? await api.qrSvg(doc) : '';
+  const p = $('#qrPrev'); if (p) p.innerHTML = qrSvg || 'أدخل الرابط ليظهر الرمز';
+}
+async function loadIncluded() { for (const id of doc.brochure.include || []) if (!incDocs[id] && id !== doc.id) incDocs[id] = await api.get(id); }
 $('#pvZoom').oninput = e => { $('#pvZoomVal').textContent = e.target.value + '%'; settings.pvZoom = +e.target.value; api.setSettings({ pvZoom: settings.pvZoom }); preview(); };
 
 /* ----- حقول ثنائية اللغة ----- */
@@ -390,12 +401,70 @@ function buildStyle() {
   upd();
 }
 
+
+/* ----- البروشور و QR ----- */
+function ensureBro() {
+  const T = TPL.T;
+  doc.qr = Object.assign({ url: '', direct: false, caption: T('امسح الرمز لتحميل البرنامج والعروض التقديمية', 'Scan to download the programme & presentations'), inAgenda: false, atEnd: false }, doc.qr || {});
+  doc.brochure = Object.assign({ size: 'A4', cover: '', logo: '', shade: 55, title: T(), subtitle: T(), tagline: T(), welcomeTitle: T('كلمة ترحيبية', 'Welcome'), welcome: T(), contact: T(), include: [], qrCover: true, qrBack: true, back: true }, doc.brochure || {});
+}
+async function buildBro() {
+  if (!doc) return; ensureBro();
+  const C = $('#tab-bro'), Q = doc.qr, B = doc.brochure; const sc = C.scrollTop; C.innerHTML = '';
+  const chk = (o, k, label, struct) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!o[k], onchange: e => { o[k] = e.target.checked; if (struct) buildBro(); changed(true); } }), label);
+  // QR
+  const url = el('input', { class: 'en', dir: 'ltr', value: Q.url, placeholder: 'https://drive.google.com/…' });
+  const out = el('div', { class: 'link-out' });
+  const showOut = () => { const l = R.qrLink(doc); out.textContent = l && l !== Q.url.trim() ? 'الرابط في الرمز: ' + l : ''; };
+  url.oninput = () => { Q.url = url.value.trim(); showOut(); changed(); };
+  showOut();
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'رمز QR من رابط Google Drive' }),
+    el('div', { class: 'hint', text: 'ارفع الملفات (البرنامج، العروض التقديمية، الصور…) إلى Google Drive، واجعل المشاركة «أي شخص لديه الرابط»، ثم الصق الرابط هنا ليتولد الرمز فوراً.' }),
+    el('div', { class: 'qr-wrap' }, el('div', { class: 'qr-prev', id: 'qrPrev', html: qrSvg || 'أدخل الرابط ليظهر الرمز' }),
+      el('div', { style: { flex: 1 } },
+        el('div', { class: 'f' }, el('label', { text: 'رابط Drive (ملف أو مجلد) أو أي رابط' }), url), out,
+        chk(Q, 'direct', 'تحويل رابط الملف إلى رابط تحميل مباشر (يبدأ التنزيل عند المسح)'),
+        el('div', { class: 'addbar' },
+          el('button', { class: 'sm', text: 'فتح الرابط للتجربة', onclick: () => R.qrLink(doc) ? api.openUrl(R.qrLink(doc)) : toast('أدخل الرابط أولاً') }),
+          el('button', { class: 'sm', text: 'حفظ الرمز صورة (PNG / SVG)', onclick: async () => { const f = await api.saveQr(doc); if (f) toast('حُفظ: ' + f.split(/[\\/]/).pop()); } })))),
+    bi(Q.caption, 'العبارة تحت الرمز'),
+    el('div', { class: 'f' }, el('label', { text: 'أين يظهر الرمز' })),
+    chk(B, 'qrCover', 'على غلاف البروشور'), chk(B, 'qrBack', 'على الغلاف الخلفي للبروشور (كبيراً مع الرابط)'),
+    chk(Q, 'inAgenda', 'في ترويسة الأجندة العادية (PDF)'), chk(Q, 'atEnd', 'في نهاية الأجندة العادية (PDF و Word)')));
+  // الغلاف
+  const iu = n => n ? info.imagesUrl + encodeURIComponent(n) : '';
+  const pick = (k, label, cls) => el('div', { class: 'img-pick' },
+    el('div', { class: 'thumb ' + (cls || ''), style: { backgroundImage: B[k] ? `url('${iu(B[k])}')` : '' }, text: B[k] ? '' : 'لا توجد صورة' }),
+    el('div', {}, el('div', { style: { fontWeight: 700, fontSize: '.9em' }, text: label }),
+      el('div', { class: 'addbar' }, el('button', { class: 'sm', text: B[k] ? 'تغيير الصورة' : 'اختيار صورة…', onclick: async () => { const n = await api.pickImage(k); if (n) { B[k] = n; buildBro(); changed(true); } } }),
+        B[k] ? el('button', { class: 'sm danger', text: 'إزالة', onclick: () => { B[k] = ''; buildBro(); changed(true); } }) : null)));
+  const shade = el('input', { type: 'range', min: 0, max: 90, value: B.shade, style: { flex: 1 } });
+  shade.oninput = () => { B.shade = +shade.value; changed(); };
+  const size = el('select', { onchange: e => { B.size = e.target.value; changed(true); } }, el('option', { value: 'A4', text: 'A4 (210×297 ملم)', selected: B.size === 'A4' }), el('option', { value: 'A5', text: 'A5 كتيّب (148×210 ملم)', selected: B.size === 'A5' }));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'غلاف البروشور' }),
+    pick('cover', 'صورة الغلاف (تملأ الصفحة كاملة)'), pick('logo', 'الشعار (أعلى الغلاف وعلى الغلاف الخلفي)', 'logo'),
+    el('div', { class: 'f' }, el('label', { text: 'تعتيم الصورة لوضوح النص' }), el('div', { class: 'scale-row' }, 'فاتح', shade, 'داكن')),
+    el('div', { class: 'f' }, el('label', { text: 'حجم البروشور' }), size),
+    bi(B.title, 'عنوان الغلاف (يُترك فارغاً ليؤخذ من الترويسة)'), bi(B.subtitle, 'العنوان الفرعي للغلاف (اختياري)'), bi(B.tagline, 'شعار / عبارة القمة (ذهبي)')));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'صفحات إضافية' }),
+    bi(B.welcomeTitle, 'عنوان الصفحة الترحيبية'), bi(B.welcome, 'نص الكلمة الترحيبية (اتركه فارغاً لإلغاء الصفحة)'),
+    chk(B, 'back', 'غلاف خلفي'), bi(B.contact, 'معلومات التواصل على الغلاف الخلفي (هاتف، بريد، موقع…)')));
+  // دمج الأيام
+  const list = (await api.list()).filter(p => p.id !== doc.id);
+  const inc = el('div', { class: 'inc-list' }, el('label', {}, el('input', { type: 'checkbox', checked: true, disabled: true }), (doc.name || 'هذه الأجندة') + ' (الأولى)'));
+  for (const p of list) inc.append(el('label', {}, el('input', { type: 'checkbox', checked: B.include.includes(p.id), onchange: async e => {
+    B.include = B.include.filter(x => x !== p.id); if (e.target.checked) B.include.push(p.id); await loadIncluded(); changed(true); } }), p.name || 'بلا اسم'));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'أيام البروشور' }), el('div', { class: 'hint', text: 'اختر الأجندات التي تُضم بعد هذه الأجندة (مثلاً اليوم الثاني) لتصبح كلها بروشوراً واحداً بتنسيق هذه الأجندة ولغتها.' }), inc));
+  C.append(el('div', { class: 'addbar' }, el('button', { class: 'primary navy', text: '⬇ تصدير البروشور PDF', onclick: () => exportAs('brochure') })));
+  requestAnimationFrame(() => { $$('textarea', C).forEach(autosize); C.scrollTop = sc; });
+}
+
 /* ===== التصدير ===== */
 async function exportAs(kind, d) {
   d = d || doc; if (doc && d === doc) await saveNow();
   document.body.classList.add('busy'); toast('جارٍ التصدير…', 60000);
   try {
-    const f = kind === 'pdf' ? await api.exportPdf(d) : await api.exportDocx(d);
+    const f = kind === 'pdf' ? await api.exportPdf(d) : kind === 'brochure' ? await api.exportBrochure(d) : await api.exportDocx(d);
     if (!f) { $('#toast').hidden = true; return; }
     toast('تم الحفظ: ' + f.split(/[\\/]/).pop(), 9000, [{ label: 'فتح الملف', fn: () => api.openFile(f) }, { label: 'إظهار في المجلد', fn: () => api.showFile(f) }]);
   } catch (e) { toast('تعذّر التصدير: ' + (e.message || e), 8000); }
@@ -403,12 +472,13 @@ async function exportAs(kind, d) {
 }
 $('#btnPdf').onclick = () => exportAs('pdf');
 $('#btnDocx').onclick = () => exportAs('docx');
+$('#btnBro').onclick = () => exportAs('brochure');
 $('#btnJson').onclick = async () => { await saveNow(); const f = await api.exportJson(doc); if (f) toast('حُفظت نسخة: ' + f.split(/[\\/]/).pop()); };
 window.addEventListener('beforeunload', () => { if (doc) api.save(doc); });
 
 /* ===== البدء ===== */
 (async () => {
-  settings = await api.settings(); faces = await api.fontFaces();
+  settings = await api.settings(); faces = await api.fontFaces(); info = await api.info();
   applyUiZoom();
   if (settings.pvZoom) { $('#pvZoom').value = settings.pvZoom; $('#pvZoomVal').textContent = settings.pvZoom + '%'; }
   const list = await api.list();

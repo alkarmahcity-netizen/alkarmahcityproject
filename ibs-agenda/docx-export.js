@@ -9,7 +9,8 @@ const hex = c => String(c || '#000000').replace('#', '').toUpperCase();
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 const NOB = { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE };
 
-function buildDocx(doc) {
+function buildDocx(doc, xopt) {
+  xopt = xopt || {};
   const lang = doc.lang === 'en' ? 'en' : 'ar', rtl = lang !== 'en';
   const st = doc.style || {}, sz = st.sizes || {}, C = st.colors || {}, k = (st.scale || 100) / 100;
   const L = o => (o && o[lang]) || '';
@@ -113,6 +114,11 @@ function buildDocx(doc) {
       } else rows.push(itemRow(b));
     }
     flush();
+  }
+  if (xopt.qrPng) {
+    const cap = ((doc.qr || {}).caption || {})[lang] || '';
+    out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 40 }, keepNext: true, children: [new D.ImageRun({ data: xopt.qrPng, transformation: { width: 105, height: 105 } })] }));
+    if (cap) out.push(para([run(cap, { bold: true, color: C.navy })], { center: true }));
   }
   out.push(gap(1));
 

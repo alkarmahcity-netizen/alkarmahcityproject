@@ -3,7 +3,8 @@
    البيانات تُحفظ بجانب البرنامج في «بيانات-لوحة-المشاريع» (النسخة المحمولة) فتنتقل معه إلى أي حاسبة. */
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os'), https = require('https');
-const { renderHTML, footerTemplate } = require('./render');
+const { renderHTML, renderBrochure, footerTemplate, qrLink } = require('./render');
+const QRCode = require('qrcode');
 const { buildDocx } = require('./docx-export');
 const TR = require('./translate');
 const Templates = require('./templates');
@@ -15,8 +16,8 @@ const DATA_DIR = (() => {
   try { fs.mkdirSync(want, { recursive: true }); fs.accessSync(want, fs.constants.W_OK); return want; }
   catch (_) { const d = path.join(app.getPath('userData'), 'data'); fs.mkdirSync(d, { recursive: true }); return d; }
 })();
-const PROJ = path.join(DATA_DIR, 'projects'), UFONTS = path.join(DATA_DIR, 'fonts'), SETTINGS = path.join(DATA_DIR, 'settings.json');
-fs.mkdirSync(PROJ, { recursive: true }); fs.mkdirSync(UFONTS, { recursive: true });
+const PROJ = path.join(DATA_DIR, 'projects'), UFONTS = path.join(DATA_DIR, 'fonts'), IMAGES = path.join(DATA_DIR, 'images'), SETTINGS = path.join(DATA_DIR, 'settings.json');
+fs.mkdirSync(PROJ, { recursive: true }); fs.mkdirSync(UFONTS, { recursive: true }); fs.mkdirSync(IMAGES, { recursive: true });
 const BUNDLED = path.join(__dirname, 'fonts');
 const FAMILY_OF = { NotoNaskhArabic: 'Noto Naskh Arabic', Cairo: 'Cairo', Tajawal: 'Tajawal', Amiri: 'Amiri' };
 
@@ -70,18 +71,23 @@ ipcMain.handle('projects:duplicate', (_e, id) => {
 });
 ipcMain.handle('projects:export', async (_e, doc) => {
   const r = await dialog.showSaveDialog(win, { title: 'تصدير نسخة من الأجندة', defaultPath: fileBase(doc) + '.ibs.json', filters: [{ name: 'أجندة IBS', extensions: ['json'] }] });
-  if (r.canceled) return null; writeJSON(r.filePath, doc); return r.filePath;
+  if (r.canceled) return null;
+  const out = JSON.parse(JSON.stringify(doc)); out._images = {};
+  for (const k of ['cover', 'logo']) { const n = out.brochure && out.brochure[k]; if (n && fs.existsSync(imgPath(n))) out._images[n] = fs.readFileSync(imgPath(n)).toString('base64'); }
+  writeJSON(r.filePath, out); return r.filePath;
 });
 ipcMain.handle('projects:import', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'استيراد أجندة', properties: ['openFile', 'multiSelections'], filters: [{ name: 'أجندة IBS', extensions: ['json'] }] });
   if (r.canceled) return []; const ids = [];
-  for (const f of r.filePaths) { const d = readJSON(f, null); if (!d || !Array.isArray(d.sections)) continue; d.id = newId(); d.created = d.updated = Date.now(); writeJSON(pfile(d.id), d); ids.push(d.id); }
+  for (const f of r.filePaths) { const d = readJSON(f, null); if (!d || !Array.isArray(d.sections)) continue;
+    for (const n in d._images || {}) { const safe = path.basename(n); if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(safe)) fs.writeFileSync(imgPath(safe), Buffer.from(d._images[n], 'base64')); }
+    delete d._images; d.id = newId(); d.created = d.updated = Date.now(); writeJSON(pfile(d.id), d); ids.push(d.id); }
   return ids;
 });
 ipcMain.handle('templates:list', () => Templates.TEMPLATES.map(t => ({ id: t.id, name: t.name })));
 ipcMain.handle('settings:get', () => readJSON(SETTINGS, {}));
 ipcMain.handle('settings:set', (_e, s) => { writeJSON(SETTINGS, Object.assign(readJSON(SETTINGS, {}), s || {})); return true; });
-ipcMain.handle('app:info', () => ({ version: app.getVersion(), dataDir: DATA_DIR }));
+ipcMain.handle('app:info', () => ({ version: app.getVersion(), dataDir: DATA_DIR, imagesUrl: fileUrl(IMAGES) + '/' }));
 ipcMain.handle('app:openData', () => shell.openPath(DATA_DIR));
 
 /* ===== الخطوط ===== */
@@ -161,15 +167,8 @@ ipcMain.handle('fonts:install', (_e, family) => {
 /* ===== التصدير ===== */
 const fileBase = d => String((d.name || (d.header && d.header.title && d.header.title.ar) || 'أجندة')).replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + (d.lang === 'en' ? ' - EN' : '');
 async function makePdf(doc) {
-  const html = renderHTML(doc, { print: true, fontFaces: fontFaces() });
-  const tmp = path.join(os.tmpdir(), 'ibs-print-' + process.pid + '.html'); fs.writeFileSync(tmp, html);
-  const w = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { offscreen: false, contextIsolation: true } });
-  try {
-    await w.loadFile(tmp);
-    await w.webContents.executeJavaScript('document.fonts.ready.then(() => new Promise(r => setTimeout(r, 150)))');
-    return await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<div></div>', footerTemplate: footerTemplate(doc),
-      margins: { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 }, preferCSSPageSize: false });
-  } finally { w.destroy(); try { fs.unlinkSync(tmp); } catch (_) {} }
+  const html = renderHTML(doc, { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc) });
+  return printHtml(html, { pageSize: 'A4', footerTemplate: footerTemplate(doc), margins: { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 }, preferCSSPageSize: false });
 }
 ipcMain.handle('export:pdf', async (_e, doc) => {
   const r = await dialog.showSaveDialog(win, { title: 'تصدير PDF', defaultPath: fileBase(doc) + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
@@ -179,10 +178,67 @@ ipcMain.handle('export:pdf', async (_e, doc) => {
 ipcMain.handle('export:docx', async (_e, doc) => {
   const r = await dialog.showSaveDialog(win, { title: 'تصدير Word', defaultPath: fileBase(doc) + '.docx', filters: [{ name: 'Word', extensions: ['docx'] }] });
   if (r.canceled) return null;
-  fs.writeFileSync(r.filePath, await buildDocx(doc)); return r.filePath;
+  const q = doc.qr || {}, l = qrLink(doc);
+  const qrPng = l && (q.inAgenda || q.atEnd) ? await QRCode.toBuffer(l, Object.assign({ width: 600 }, qrOpts(doc))) : null;
+  fs.writeFileSync(r.filePath, await buildDocx(doc, { qrPng })); return r.filePath;
 });
 ipcMain.handle('export:open', (_e, f) => shell.openPath(f));
 ipcMain.handle('export:show', (_e, f) => shell.showItemInFolder(f));
+
+
+/* ===== الصور ورمز QR ===== */
+const imgPath = n => path.join(IMAGES, path.basename(String(n || '')));
+const imgUrl = n => n && fs.existsSync(imgPath(n)) ? fileUrl(imgPath(n)) : '';
+ipcMain.handle('images:pick', async (_e, kind) => {
+  const r = await dialog.showOpenDialog(win, { title: kind === 'logo' ? 'اختيار الشعار' : 'اختيار صورة الغلاف', properties: ['openFile'], filters: [{ name: 'الصور', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'] }] });
+  if (r.canceled) return null;
+  const src = r.filePaths[0], name = kind + '-' + Date.now().toString(36) + path.extname(src).toLowerCase();
+  fs.copyFileSync(src, imgPath(name)); return name;
+});
+const qrOpts = doc => ({ margin: 1, errorCorrectionLevel: 'M', color: { dark: ((doc.style || {}).colors || {}).navy || '#0E2744', light: '#ffffff' } });
+async function qrSvg(doc) { const l = qrLink(doc); return l ? (await QRCode.toString(l, Object.assign({ type: 'svg' }, qrOpts(doc)))).replace(/<\?xml[^>]*>/, '') : ''; }
+ipcMain.handle('qr:svg', (_e, doc) => qrSvg(doc));
+ipcMain.handle('qr:save', async (_e, doc) => {
+  const l = qrLink(doc); if (!l) return null;
+  const r = await dialog.showSaveDialog(win, { title: 'حفظ رمز QR', defaultPath: 'QR-' + fileBase(doc) + '.png', filters: [{ name: 'PNG', extensions: ['png'] }, { name: 'SVG', extensions: ['svg'] }] });
+  if (r.canceled) return null;
+  if (/\.svg$/i.test(r.filePath)) fs.writeFileSync(r.filePath, await qrSvg(doc));
+  else await QRCode.toFile(r.filePath, l, Object.assign({ width: 1200 }, qrOpts(doc)));
+  return r.filePath;
+});
+ipcMain.handle('open:url', (_e, u) => { if (/^https?:\/\//i.test(String(u))) shell.openExternal(u); });
+async function printHtml(html, pdfOpt) {
+  const tmp = path.join(os.tmpdir(), 'ibs-print-' + process.pid + '-' + Date.now() + '.html'); fs.writeFileSync(tmp, html);
+  const w = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { contextIsolation: true } });
+  try {
+    await w.loadFile(tmp);
+    await w.webContents.executeJavaScript('Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))]).then(() => new Promise(r => setTimeout(r, 250)))');
+    return await w.webContents.printToPDF(Object.assign({ printBackground: true, displayHeaderFooter: true, headerTemplate: '<div></div>' }, pdfOpt));
+  } finally { w.destroy(); try { fs.unlinkSync(tmp); } catch (_) {} }
+}
+async function makeBrochure(doc) {
+  const { PDFDocument } = require('pdf-lib');
+  const B = doc.brochure || {};
+  const days = [doc];
+  for (const id of B.include || []) { if (id === doc.id) continue; const d = readJSON(pfile(id), null); if (d) days.push(d); }
+  const o = { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), coverUrl: imgUrl(B.cover), logoUrl: imgUrl(B.logo) };
+  const size = B.size === 'A5' ? 'A5' : 'A4', zero = { marginType: 'custom', top: 0, bottom: 0, left: 0, right: 0 };
+  const mm = v => v / 25.4;
+  const inner = size === 'A5' ? { marginType: 'custom', top: mm(12), bottom: mm(15), left: mm(12), right: mm(12) } : { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 };
+  // الغلاف والغلاف الخلفي بلا هوامش ولا ترقيم، والصفحات الداخلية بهوامش وترقيم، ثم تُدمج في ملف واحد
+  const parts = [await printHtml(renderBrochure(doc, days, Object.assign({ part: 'cover' }, o)), { pageSize: size, displayHeaderFooter: false, margins: zero }),
+    await printHtml(renderBrochure(doc, days, Object.assign({ part: 'inner' }, o)), { pageSize: size, footerTemplate: footerTemplate(doc), margins: inner })];
+  if (B.back !== false) parts.push(await printHtml(renderBrochure(doc, days, Object.assign({ part: 'back' }, o)), { pageSize: size, displayHeaderFooter: false, margins: zero }));
+  const outPdf = await PDFDocument.create();
+  for (const buf of parts) { const src = await PDFDocument.load(buf); const pages = await outPdf.copyPages(src, src.getPageIndices()); pages.forEach(p => outPdf.addPage(p)); }
+  outPdf.setTitle(((doc.header || {}).title || {})[doc.lang === 'en' ? 'en' : 'ar'] || 'IBS');
+  return Buffer.from(await outPdf.save());
+}
+ipcMain.handle('export:brochure', async (_e, doc) => {
+  const r = await dialog.showSaveDialog(win, { title: 'تصدير البروشور', defaultPath: 'بروشور - ' + fileBase(doc) + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled) return null;
+  fs.writeFileSync(r.filePath, await makeBrochure(doc)); return r.filePath;
+});
 
 /* ===== الترجمة ===== */
 function memoryPairs() {

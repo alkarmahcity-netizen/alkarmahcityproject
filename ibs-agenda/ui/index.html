@@ -49,16 +49,18 @@
     <button id="btnRedo" class="ghost" title="إعادة (Ctrl+Y)">↷</button>
     <button id="btnPdf" class="primary">⬇ PDF</button>
     <button id="btnDocx" class="primary blue">⬇ Word</button>
+    <button id="btnBro" class="primary navy">⬇ بروشور</button>
     <button id="btnJson" class="ghost" title="تصدير نسخة ‎.json‎ لنقلها أو مشاركتها">⇪ نسخة</button>
   </div>
   <div class="ed-body">
     <section class="side">
-      <div class="tabs"><button data-tab="content" class="on">المحتوى</button><button data-tab="style">الخطوط والتنسيق</button></div>
+      <div class="tabs"><button data-tab="content" class="on">المحتوى</button><button data-tab="style">الخطوط والتنسيق</button><button data-tab="bro">البروشور و QR</button></div>
       <div id="tab-content" class="tab"></div>
       <div id="tab-style" class="tab" hidden></div>
+      <div id="tab-bro" class="tab" hidden></div>
     </section>
     <section class="preview">
-      <div class="pv-bar"><span>المعاينة الحية</span><span class="spacer"></span>
+      <div class="pv-bar"><span>المعاينة الحية</span><div class="seg" id="pvSeg"><button data-pv="agenda" class="on">الأجندة</button><button data-pv="brochure">البروشور</button></div><span class="spacer"></span>
         <label>تكبير المعاينة <input id="pvZoom" type="range" min="40" max="160" value="80"></label><span id="pvZoomVal">80%</span></div>
       <iframe id="pv" title="معاينة"></iframe>
     </section>

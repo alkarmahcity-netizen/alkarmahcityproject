@@ -18,7 +18,7 @@ const el = (tag, attrs, ...kids) => {
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-let settings = {}, faces = [], doc = null, sysFonts = null, info = {}, qrSvg = '', qrFor = '', pvMode = 'agenda', incDocs = {};
+let settings = {}, faces = [], doc = null, sysFonts = null, info = {}, qrSvg = '', qrFor = '', pvMode = 'agenda', incDocs = {}, qrMap = {}, qrMapFor = '';
 const opened = new WeakSet();          // البطاقات المفتوحة في المحرر
 
 function toast(msg, ms, actions) {
@@ -142,14 +142,17 @@ function preview() {
   let y = 0; try { y = f.contentWindow.scrollY; } catch (_) {}
   const iu = n => n ? info.imagesUrl + encodeURIComponent(n) : '';
   const html = (pvMode === 'brochure'
-    ? R.renderBrochure(doc, [doc, ...((doc.brochure.include || []).filter(id => id !== doc.id).map(id => incDocs[id]).filter(Boolean))], { fontFaces: faces, qrSvg, coverUrl: iu(doc.brochure.cover), logoUrl: iu(doc.brochure.logo), imgUrl: iu })
-    : R.renderHTML(doc, { fontFaces: faces, qrSvg })).replace('</style>', `body{zoom:${z}}</style>`);
+    ? R.renderBrochure(doc, broDays(), { fontFaces: faces, qrSvg, coverUrl: iu(doc.brochure.cover), logoUrl: iu(doc.brochure.logo), imgUrl: iu, qrMap })
+    : R.renderHTML(doc, { fontFaces: faces, qrSvg, qrMap, imgUrl: iu })).replace('</style>', `body{zoom:${z}}</style>`);
   f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (_) {} };
   f.srcdoc = html;
 }
 function setPv(m) { pvMode = m; $$('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === m)); preview(); }
 $$('#pvSeg button').forEach(b => b.onclick = () => setPv(b.dataset.pv));
+const broDays = () => [doc, ...((doc.brochure.include || []).filter(id => id !== doc.id).map(id => incDocs[id]).filter(Boolean))];
 async function refreshQr() {
+  const days = broDays(), links = R.itemQrLinks(days), mk = links.join('|') + '|' + doc.style.colors.navy;
+  if (mk !== qrMapFor) { qrMapFor = mk; qrMap = links.length ? await api.qrMany(JSON.parse(JSON.stringify(days)), doc.style.colors.navy) : {}; }
   const l = R.qrLink(doc); const key = l + '|' + doc.style.colors.navy;
   if (key === qrFor) return; qrFor = key; qrSvg = l ? await api.qrSvg(doc) : '';
   const p = $('#qrPrev'); if (p) p.innerHTML = qrSvg || 'أدخل الرابط ليظهر الرمز';
@@ -220,6 +223,18 @@ function buildContent() {
     bi(doc.theme, 'محور اليوم (تحت الشريط) — اتركه فارغاً لإخفائه'),
     bi(doc.footer, 'تذييل الصفحات (يُضاف إليه رقم الصفحة تلقائياً)')), true));
 
+  doc.tracks = doc.tracks || [];
+  C.append(box(doc.tracks, 'box', el('span', { class: 'ttl', text: 'المسارات وألوان الجلسات' + (doc.tracks.length ? ' (' + doc.tracks.length + ')' : '') }), () => {
+    const w = el('div', {}, el('div', { class: 'hint', text: 'أنشئ مسارات (مثل: الطاقة، المال، التقنية) ولكل مسار لون. ثم اختر مسار كل جلسة من داخلها، فيظهر وسم ملوّن وشريط جانبي بلونه، ومفتاح ألوان تحت الترويسة.' }));
+    doc.tracks.forEach((t, i) => {
+      const col = el('input', { type: 'color', value: t.color || '#1B6584', class: 'trk-col', oninput: e => { t.color = e.target.value; changed(); } });
+      w.append(el('div', { class: 'trk-ed' }, col, el('div', { style: { flex: 1 } }, bi(t.name)), tools(doc.tracks, i, () => { const seen = new Set(); doc.tracks.forEach((x, j) => { if (seen.has(x.id)) x.id = 't' + Date.now().toString(36) + j; seen.add(x.id); }); rebuild(); })));
+    });
+    w.append(el('div', { class: 'addbar' },
+      el('button', { text: '＋ مسار', onclick: () => { const used = doc.tracks.map(t => t.color); const c = TRACK_COLORS.find(x => !used.includes(x)) || TRACK_COLORS[doc.tracks.length % TRACK_COLORS.length]; doc.tracks.push({ id: 't' + Date.now().toString(36), name: TPL.T(), color: c }); opened.add(doc.tracks); rebuild(); } })),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: doc.style.trackLegend !== false, onchange: e => { doc.style.trackLegend = e.target.checked; changed(true); } }), 'إظهار مفتاح الألوان تحت الترويسة'));
+    return w;
+  }));
   let n = 0;
   doc.sections.forEach((s, si) => {
     const num = s.noNum ? '' : R.sectionNum(n++, 'ar');
@@ -254,6 +269,7 @@ const GROUP_PRESETS = [
   ['المتحدثون', 'Speakers', 'list'], ['المتحدث', 'Speaker', 'list'], ['يدير الجلسة', 'Moderator', 'moderator'], ['المشاركون', 'Participants', 'list'],
   ['يقدّمه', 'Presented by', 'list'], ['يقدّمها', 'Presented by', 'list'], ['الكلمات', 'Addresses', 'list'], ['', 'Programme', 'timed'], ['العقود', 'Contracts', 'list']
 ];
+const TRACK_COLORS = ['#1B6584', '#C0392B', '#1E8449', '#8E44AD', '#D35400', '#2471A3', '#B7950B', '#17A589', '#A93226', '#5D6D7E'];
 function itemBox(s, b, i) {
   ['startText', 'kicker', 'title', 'desc', 'place'].forEach(k => b[k] = b[k] || TPL.T()); b.groups = b.groups || [];
   const tm = () => (b.start || tx(b.startText) || '—') + (b.end ? '–' + b.end : '');
@@ -270,6 +286,21 @@ function itemBox(s, b, i) {
       bi(b.title, 'عنوان الجلسة / الفقرة', { onch: () => head[1].textContent = tx(b.title) || 'جلسة جديدة' }),
       bi(b.desc, 'وصف مختصر (اختياري)'),
       bi(b.place, 'المكان / القاعة (اختياري)'));
+    // المسار (ج)
+    const trs = doc.tracks || [];
+    const tsel = el('select', { onchange: e => { b.track = e.target.value; changed(true); } },
+      el('option', { value: '', text: trs.length ? '— بلا مسار —' : '— أضف المسارات من «المسارات وألوان الجلسات» —' }),
+      trs.map(t => el('option', { value: t.id, text: '● ' + (t.name.ar || t.name.en || 'مسار'), selected: b.track === t.id, style: { color: t.color } })));
+    // رمز QR للجلسة (و)
+    b.qr = b.qr || { url: '', direct: true, label: TPL.T('العرض التقديمي', 'Presentation') };
+    const qu = el('input', { class: 'en', dir: 'ltr', value: b.qr.url || '', placeholder: 'رابط Drive للعرض أو الملف (اختياري)' });
+    qu.oninput = () => { b.qr.url = qu.value.trim(); changed(); };
+    w.append(el('div', { class: 'row2' },
+      el('div', { class: 'f' }, el('label', { text: 'المسار (لون الجلسة)' }), tsel),
+      el('div', { class: 'f' }, el('label', { text: 'رمز QR للجلسة — رابط العرض / الملف' }), qu)),
+      el('div', { class: 'row2' },
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!b.qr.direct, onchange: e => { b.qr.direct = e.target.checked; changed(true); } }), 'رابط تحميل مباشر لملف Drive'),
+        bi(b.qr.label, 'العبارة تحت رمز الجلسة')));
     b.groups.forEach((g, gi) => w.append(groupBox(b, g, gi)));
     w.append(el('div', { class: 'addbar' },
       el('button', { text: '＋ المتحدثون', onclick: () => { b.groups.push(mkGroup(0)); rebuild(); } }),
@@ -321,12 +352,12 @@ function pasteList(g) {
 
 /* ----- الترجمة الشاملة ----- */
 const kindOf = new WeakMap();
-const KIND = { title: 'session title or heading', name: 'person name', role: 'job title and organisation', desc: 'session description', kicker: 'session type label', place: 'venue', hall: 'hall / venue', label: 'label', sub: 'subtitle', top: 'header line', subtitle: 'subtitle', theme: 'theme of the day', footer: 'footer', welcome: 'welcome message', welcomeTitle: 'heading', tagline: 'tagline', contact: 'contact details', caption: 'caption', startText: 'time text' };
+const KIND = { title: 'session title or heading', name: 'person name', role: 'job title and organisation', desc: 'session description', kicker: 'session type label', place: 'venue', hall: 'hall / venue', label: 'label', sub: 'subtitle', top: 'header line', subtitle: 'subtitle', theme: 'theme of the day', footer: 'footer', welcome: 'welcome message', welcomeTitle: 'heading', tagline: 'tagline', contact: 'contact details', caption: 'caption', startText: 'time text', tier: 'sponsorship tier' };
 function allBi(o, out, key) {
   if (!o || typeof o !== 'object') return out;
   if (Array.isArray(o)) { o.forEach(x => allBi(x, out, key)); return out; }
   if (typeof o.ar === 'string' && typeof o.en === 'string') { kindOf.set(o, KIND[key] || key || 'text'); out.push(o); return out; }
-  for (const k in o) if (k !== 'style') allBi(o[k], out, k === 'band' ? 'date / place line' : ('logo' in o && k === 'name') ? 'sponsor company name' : k === 'tier' ? 'sponsorship tier' : k);
+  for (const k in o) if (k !== 'style') allBi(o[k], out, k === 'band' ? 'date / place line' : ('logo' in o && k === 'name') ? 'sponsor company name' : ('color' in o && k === 'name') ? 'track / topic name' : k === 'tier' ? 'sponsorship tier' : k);
   return out;
 }
 const docContext = () => { const h = doc && doc.header; const L = o => o && (o.en || o.ar); return h ? [L(h.top), L(h.title), L(h.subtitle)].filter(Boolean).join(' — ') : ''; };
@@ -409,8 +440,31 @@ function fontSelect(cur, common, onPick) {
   if (![...s.options].some(o => o.value === cur)) s.prepend(el('option', { value: cur, text: cur, selected: true }));
   s.onchange = () => onPick(s.value); return s;
 }
+const PALETTES = [
+  ['IBS كحلي وذهبي', { navy: '#0E2744', gold: '#B8902F', teal: '#1B6584', text: '#14243B', muted: '#6B7280', timeBg: '#F1F3F7' }],
+  ['زمردي', { navy: '#0B3D2E', gold: '#C9A227', teal: '#1E7A5A', text: '#13261F', muted: '#66736D', timeBg: '#EEF5F1' }],
+  ['عنابي', { navy: '#4A1020', gold: '#C08A3E', teal: '#8C2F39', text: '#2A1418', muted: '#76666A', timeBg: '#F7EFF0' }],
+  ['أزرق ملكي', { navy: '#123C8C', gold: '#E0A526', teal: '#1F6FD1', text: '#14213D', muted: '#647089', timeBg: '#EEF3FB' }],
+  ['فحمي وبرتقالي', { navy: '#22262E', gold: '#E07B24', teal: '#2E86AB', text: '#1C1F24', muted: '#6E737B', timeBg: '#F2F3F5' }],
+  ['تركوازي', { navy: '#0F4C5C', gold: '#E36414', teal: '#0E7C86', text: '#102A30', muted: '#5F7479', timeBg: '#EDF5F6' }]
+];
 function buildStyle() {
   const S = doc.style, C = $('#tab-style'); C.innerHTML = '';
+  // التصميم (ز)
+  const dz = el('div', { class: 'design-grid' });
+  for (const k in R.DESIGNS) dz.append(el('button', { class: 'design-card d-' + k + (((S.design || 'classic') === k) ? ' on' : ''), onclick: () => { S.design = k; buildStyle(); changed(true); } },
+    el('div', { class: 'dc-prev', style: '--n:' + S.colors.navy + ';--g:' + S.colors.gold }, el('i', { class: 'h' }), el('i', { class: 'b' }), el('i', { class: 'r' }), el('i', { class: 'r' })), el('span', { text: R.DESIGNS[k] })));
+  const pz = el('div', { class: 'pal-row' });
+  for (const [nm, cols] of PALETTES) pz.append(el('button', { class: 'pal', title: nm, onclick: () => { Object.assign(S.colors, cols); buildStyle(); changed(true); } },
+    el('i', { style: { background: cols.navy } }), el('i', { style: { background: cols.gold } }), el('i', { style: { background: cols.teal } }), el('span', { text: nm })));
+  doc.glance = Object.assign({ agenda: false, title: TPL.T('البرنامج في لمحة', 'Programme at a Glance') }, doc.glance || {});
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'التصميم' }), dz,
+    el('div', { class: 'hint', text: 'يغيّر شكل الترويسة والأقسام والجلسات في المعاينة وPDF والبروشور. ملف Word يبقى بالتصميم الكلاسيكي مع ألوانك.' }),
+    el('div', { class: 'f' }, el('label', { text: 'مجموعات ألوان جاهزة (يمكن تعديل كل لون من «الألوان» أدناه)' }), pz)));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'البرنامج في لمحة' }),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!doc.glance.agenda, onchange: e => { doc.glance.agenda = e.target.checked; changed(true); } }), 'صفحة «البرنامج في لمحة» في أول الأجندة (PDF و Word)'),
+    el('div', { class: 'hint', text: 'جدول مختصر: الوقت وعنوان كل جلسة ولون مسارها، ثم يبدأ البرنامج التفصيلي في صفحة جديدة. وللبروشور خيار مستقل في تبويب «البروشور و QR».' }),
+    bi(doc.glance.title, 'عنوان الصفحة')));
   const sample = el('div', { class: 'font-sample' });
   const upd = () => { sample.innerHTML = `<div style="font-family:'${S.arFont}',serif;font-size:${1.1 * S.scale / 100}em"><b>قمة الأعمال العراقية الثالثة</b> — الجلسة الوزارية العليا ١٢٣</div><div dir="ltr" style="font-family:'${S.enFont}',sans-serif;font-size:${S.scale / 100}em"><b>Iraq Business Summit III</b> — High-Level Ministerial Session 09:30</div>`; };
   const ch = (rebuildStyle) => { upd(); changed(); if (rebuildStyle) buildStyle(); };
@@ -455,7 +509,7 @@ function buildStyle() {
 function ensureBro() {
   const T = TPL.T;
   doc.qr = Object.assign({ url: '', direct: false, caption: T('امسح الرمز لتحميل البرنامج والعروض التقديمية', 'Scan to download the programme & presentations'), inAgenda: false, atEnd: false }, doc.qr || {});
-  doc.brochure = Object.assign({ size: 'A4', cover: '', logo: '', shade: 55, title: T(), subtitle: T(), tagline: T(), welcomeTitle: T('كلمة ترحيبية', 'Welcome'), welcome: T(), contact: T(), include: [], qrCover: true, qrBack: true, back: true, sponsors: [], spTitle: T('الرعاة والشركاء', 'Sponsors & Partners'), spCover: true, spBack: false, spNames: true }, doc.brochure || {});
+  doc.brochure = Object.assign({ size: 'A4', cover: '', logo: '', shade: 55, title: T(), subtitle: T(), tagline: T(), welcomeTitle: T('كلمة ترحيبية', 'Welcome'), welcome: T(), contact: T(), include: [], qrCover: true, qrBack: true, back: true, sponsors: [], spTitle: T('الرعاة والشركاء', 'Sponsors & Partners'), spCover: true, spBack: false, spNames: true, spPage: false, spAgenda: false, glance: false }, doc.brochure || {});
 }
 async function buildBro() {
   if (!doc) return; ensureBro();
@@ -512,11 +566,14 @@ async function buildBro() {
     el('div', { class: 'hint', text: 'تظهر شعارات الرعاة وأسماؤهم على واجهة البروشور. الرعاة بالفئة نفسها يُجمعون معاً بترتيب القائمة، فضع الأعلى رعاية أولاً.' }),
     bi(B.spTitle, 'عنوان شريط الرعاة'),
     chk(B, 'spCover', 'على الغلاف (الواجهة)'), chk(B, 'spBack', 'على الغلاف الخلفي أيضاً'), chk(B, 'spNames', 'إظهار الاسم تحت الشعار'),
+    chk(B, 'spPage', 'صفحة كاملة للرعاة في البروشور (شعارات كبيرة حسب الفئة، قبل الغلاف الخلفي)'),
+    chk(B, 'spAgenda', 'صفحة الرعاة في نهاية الأجندة العادية (PDF)'),
     spList,
     el('div', { class: 'addbar' },
       el('button', { class: 'sm primary', text: '＋ تحميل شعارات عدة رعاة دفعة واحدة…', onclick: async () => { const r = await api.pickImage('sponsors', true); if (r) { r.forEach(f => SP.push(newSp(f.name, f.base))); buildBro(); changed(true); toast('أُضيف ' + r.length + ' راعياً — اكتب أسماءهم وفئاتهم'); } } }),
       el('button', { class: 'sm', text: '＋ راعٍ واحد', onclick: () => { SP.push(newSp()); buildBro(); changed(true); } }))));
   C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'صفحات إضافية' }),
+    chk(B, 'glance', 'صفحة «البرنامج في لمحة» لكل أيام البروشور (بعد الكلمة الترحيبية)'),
     bi(B.welcomeTitle, 'عنوان الصفحة الترحيبية'), bi(B.welcome, 'نص الكلمة الترحيبية (اتركه فارغاً لإلغاء الصفحة)'),
     chk(B, 'back', 'غلاف خلفي'), bi(B.contact, 'معلومات التواصل على الغلاف الخلفي (هاتف، بريد، موقع…)')));
   // دمج الأيام

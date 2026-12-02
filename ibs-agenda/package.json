@@ -1,7 +1,7 @@
 {
   "name": "ibs-projects-board",
   "productName": "لوحة مشاريع IBS",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "لوحة مشاريع — إعداد أجندات وبرامج فعاليات شركة أعمال (IBS) بالعربية والإنكليزية مع تصدير PDF و Word",
   "author": "EMAAL Group - IBS",
   "main": "main.js",

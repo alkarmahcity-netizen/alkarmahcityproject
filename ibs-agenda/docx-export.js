@@ -2,7 +2,7 @@
 /* تصدير الأجندة إلى Word (.docx) بنفس تصميم القالب: ترويسة كحلية، شريط ذهبي، جداول الجلسات وعمود الوقت */
 const D = require('docx');
 const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, AlignmentType, BorderStyle, Footer, PageNumber, VerticalAlign, TableLayoutType, HeightRule } = D;
-const { sectionNum } = require('./render');
+const { sectionNum, itemQrLink } = require('./render');
 
 const hasAr = s => /[؀-ۿ]/.test(String(s || ''));
 const hex = c => String(c || '#000000').replace('#', '').toUpperCase();
@@ -49,6 +49,38 @@ function buildDocx(doc, xopt) {
     if (rtl && st.showEnSections && doc.theme.en) out.push(para([run(doc.theme.en, { size: sz.body, color: C.muted })], { center: true, after: 60 }));
   }
 
+  /* مفتاح المسارات (ج) */
+  const trackOf = b => b && b.track ? (doc.tracks || []).find(t => t.id === b.track) : null;
+  if (st.trackLegend !== false) {
+    const used = new Set(); for (const s of doc.sections || []) for (const b of s.blocks || []) if (b.track) used.add(b.track);
+    const tr = (doc.tracks || []).filter(t => used.has(t.id) && L(t.name));
+    if (tr.length) out.push(para(tr.flatMap((t, i) => [run((i ? '      ' : '') + '● ', { size: sz.body * 1.1, color: t.color }), run(L(t.name), { size: sz.body * 0.92 })]), { center: true, before: 120, after: 60 }));
+  }
+  /* البرنامج في لمحة (د) */
+  if (doc.glance && doc.glance.agenda) {
+    out.push(para([run(L(doc.glance.title) || (rtl ? 'البرنامج في لمحة' : 'Programme at a Glance'), { size: sz.section, bold: true, color: C.navy })], { center: true, before: 260, after: 120,
+      border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: hex(C.gold), space: 4 } } }));
+    const gw = Math.round(W * 0.22), rows = [];
+    for (const s of doc.sections || []) {
+      if (L(s.title)) rows.push(new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: 2, width: { size: W, type: WidthType.DXA }, margins: { top: 110, bottom: 30, left: 80, right: 80 },
+        borders: { top: NONE, left: NONE, right: NONE, bottom: { style: BorderStyle.SINGLE, size: 6, color: hex(C.gold) } },
+        children: [para([run(L(s.title), { size: sz.body * 0.95, bold: true, color: C.gold })], { after: 0, keepNext: true })] })] }));
+      for (const b of s.blocks || []) {
+        if (b.type === 'sector') continue;
+        const tm = b.start ? b.start + (b.end ? ' – ' + b.end : '') : L(b.startText);
+        const ttl = L(b.title) || L(b.kicker); if (!ttl && !tm) continue;
+        const t = trackOf(b);
+        const r = []; if (t) r.push(run('● ', { color: t.color, size: sz.body * 0.9 }));
+        r.push(run(ttl, { bold: true, size: sz.body * 0.9 }));
+        if (L(b.title) && L(b.kicker)) r.push(run('   ' + L(b.kicker), { color: C.muted, size: sz.body * 0.82 }));
+        const o = { mt: 40, mb: 40, ml: 80, mr: 80, fill: b.hl ? C.timeBg : undefined };
+        rows.push(new TableRow({ cantSplit: true, children: [cell([para([run(tm || ' ', { bold: true, color: C.navy, size: sz.body * 0.9 })], { after: 0, ltr: true })], Object.assign({ w: gw }, o)), cell([para(r, { after: 0 })], Object.assign({ w: W - gw }, o))] }));
+      }
+    }
+    if (rows.length) out.push(new Table({ rows, width: { size: W, type: WidthType.DXA }, columnWidths: [gw, W - gw], layout: TableLayoutType.FIXED, visuallyRightToLeft: rtl, borders: NOB }));
+    out.push(new Paragraph({ children: [new D.PageBreak()] }));
+  }
+
   /* الأقسام */
   const entryPara = (e, g) => {
     const name = L(e.name), role = L(e.role); if (!name && !role) return null;
@@ -63,7 +95,11 @@ function buildDocx(doc, xopt) {
     const ps = [];
     let kick = L(b.kicker); const place = L(b.place);
     if (place && !rtl) kick = kick ? kick + '  ·  ' + place : place;
-    if (kick) ps.push(para([run(kick, { size: sz.kicker, bold: true, color: b.hl ? C.gold : C.teal })], { after: 10 }));
+    const trk = trackOf(b);
+    const kr = [];
+    if (trk && L(trk.name)) kr.push(run('● ' + L(trk.name) + (kick ? '   ' : ''), { size: sz.kicker, bold: true, color: trk.color }));
+    if (kick) kr.push(run(kick, { size: sz.kicker, bold: true, color: b.hl ? C.gold : C.teal }));
+    if (kr.length) ps.push(para(kr, { after: 10 }));
     if (L(b.title)) ps.push(para([run(L(b.title), { size: sz.itemTitle, bold: true, color: C.navy })], { after: 30 }));
     if (rtl && st.showEnItems && b.title && b.title.en && b.title.en !== L(b.title)) ps.push(para([run(b.title.en, { color: C.teal })], { after: 30, ltr: true }));
     if (place && rtl) ps.push(para([run('المكان: ' + place, { color: C.muted })], { after: 30 }));
@@ -81,6 +117,11 @@ function buildDocx(doc, xopt) {
     const start = b.start || L(b.startText);
     const tm = [para([run(start || ' ', { size: sz.time, bold: true, color: b.hl ? '#FFFFFF' : C.navy })], { center: true, after: 0 })];
     if (b.end) tm.push(para([run(b.end, { size: sz.time * 0.78, color: b.hl ? '#FFFFFF' : C.muted })], { center: true, after: 0 }));
+    const ql = itemQrLink(b);
+    if (ql && xopt.itemQr && xopt.itemQr[ql]) {
+      tm.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 80, after: 0 }, children: [new D.ImageRun({ data: xopt.itemQr[ql], transformation: { width: 62, height: 62 } })] }));
+      if (L(b.qr.label)) tm.push(para([run(L(b.qr.label), { size: 6, bold: true, color: b.hl ? '#FFFFFF' : C.navy })], { center: true, after: 0 }));
+    }
     const tw = Math.round(W * 0.17);
     return new TableRow({ cantSplit: true, children: [cell(tm, { fill: b.hl ? C.gold : C.timeBg, w: tw, ml: 60, mr: 60 }), cell(ps, { w: W - tw, ml: 260, mr: 260 })] });
   };

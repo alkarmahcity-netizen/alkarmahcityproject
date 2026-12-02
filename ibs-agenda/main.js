@@ -3,7 +3,7 @@
    البيانات تُحفظ بجانب البرنامج في «بيانات-لوحة-المشاريع» (النسخة المحمولة) فتنتقل معه إلى أي حاسبة. */
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, session } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os'), https = require('https');
-const { renderHTML, renderBrochure, footerTemplate, qrLink } = require('./render');
+const { renderHTML, renderBrochure, footerTemplate, qrLink, itemQrLinks } = require('./render');
 const QRCode = require('qrcode');
 const { buildDocx } = require('./docx-export');
 const TR = require('./translate');
@@ -168,8 +168,14 @@ ipcMain.handle('fonts:install', (_e, family) => {
 
 /* ===== التصدير ===== */
 const fileBase = d => String((d.name || (d.header && d.header.title && d.header.title.ar) || 'أجندة')).replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + (d.lang === 'en' ? ' - EN' : '');
+async function qrMap(docs, navy) {
+  const m = {};
+  for (const l of itemQrLinks(docs)) m[l] = (await QRCode.toString(l, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: navy || '#0E2744', light: '#ffffff' } })).replace(/<\?xml[^>]*>/, '');
+  return m;
+}
+ipcMain.handle('qr:many', (_e, docs, navy) => qrMap(docs, navy));
 async function makePdf(doc) {
-  const html = renderHTML(doc, { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc) });
+  const html = renderHTML(doc, { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), qrMap: await qrMap([doc], ((doc.style || {}).colors || {}).navy), imgUrl });
   return printHtml(html, { pageSize: 'A4', footerTemplate: footerTemplate(doc), margins: { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 }, preferCSSPageSize: false });
 }
 ipcMain.handle('export:pdf', async (_e, doc) => {
@@ -182,7 +188,9 @@ ipcMain.handle('export:docx', async (_e, doc) => {
   if (r.canceled) return null;
   const q = doc.qr || {}, l = qrLink(doc);
   const qrPng = l && (q.inAgenda || q.atEnd) ? await QRCode.toBuffer(l, Object.assign({ width: 600 }, qrOpts(doc))) : null;
-  fs.writeFileSync(r.filePath, await buildDocx(doc, { qrPng })); return r.filePath;
+  const itemQr = {};
+  for (const x of itemQrLinks([doc])) itemQr[x] = await QRCode.toBuffer(x, Object.assign({ width: 360 }, qrOpts(doc)));
+  fs.writeFileSync(r.filePath, await buildDocx(doc, { qrPng, itemQr })); return r.filePath;
 });
 ipcMain.handle('export:open', (_e, f) => shell.openPath(f));
 ipcMain.handle('export:show', (_e, f) => shell.showItemInFolder(f));
@@ -227,7 +235,7 @@ async function makeBrochure(doc) {
   const B = doc.brochure || {};
   const days = [doc];
   for (const id of B.include || []) { if (id === doc.id) continue; const d = readJSON(pfile(id), null); if (d) days.push(d); }
-  const o = { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), coverUrl: imgUrl(B.cover), logoUrl: imgUrl(B.logo), imgUrl };
+  const o = { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), coverUrl: imgUrl(B.cover), logoUrl: imgUrl(B.logo), imgUrl, qrMap: await qrMap(days, ((doc.style || {}).colors || {}).navy) };
   const size = B.size === 'A5' ? 'A5' : 'A4', zero = { marginType: 'custom', top: 0, bottom: 0, left: 0, right: 0 };
   const mm = v => v / 25.4;
   const inner = size === 'A5' ? { marginType: 'custom', top: mm(12), bottom: mm(15), left: mm(12), right: mm(12) } : { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 };

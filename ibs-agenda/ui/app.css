@@ -156,3 +156,21 @@ button.primary.navy{background:var(--navy);border-color:var(--navy)}
 .sp-ed{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff}
 .sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sp-ed .thumb.logo{width:110px;height:60px}
+
+.trk-ed{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
+.trk-col{width:42px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;flex:0 0 auto;cursor:pointer}
+.design-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.design-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px;border:2px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+.design-card.on{border-color:var(--gold);background:#fffaf0}
+.design-card span{font-weight:700;font-size:.9em;text-align:center}
+.dc-prev{height:70px;display:flex;flex-direction:column;gap:3px;padding:4px;background:#f6f7f9;border-radius:6px}
+.dc-prev i{display:block;border-radius:2px}
+.dc-prev .h{height:18px;background:var(--n)}.dc-prev .b{height:6px;background:var(--g)}.dc-prev .r{height:12px;background:#fff;border-bottom:1px solid #dde1e7;position:relative}
+.dc-prev .r:before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:22%;background:#e9ecf1}
+.d-modern .dc-prev .h{border-radius:6px 6px 0 0}.d-modern .dc-prev .b{width:50%;border-radius:4px}.d-modern .dc-prev .r{border-radius:4px;border:1px solid #dde1e7}
+.d-minimal .dc-prev .h{background:#fff;border-top:4px solid var(--g);border-bottom:1px solid #dde1e7}.d-minimal .dc-prev .b{background:#fff;border-bottom:2px solid var(--g)}.d-minimal .dc-prev .r:before{background:transparent;border-inline-end:2px solid var(--g)}
+.d-elegant .dc-prev .h{box-shadow:inset 0 0 0 2px var(--n),inset 0 0 0 3px var(--g)}.d-elegant .dc-prev .r:before{background:transparent;border-inline-end:1px solid var(--g)}
+.pal-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pal{display:flex;align-items:center;gap:3px;padding:4px 8px;border-radius:16px;font-size:.85em}
+.pal i{display:inline-block;width:12px;height:12px;border-radius:50%}
+.pal span{margin-inline-start:4px}

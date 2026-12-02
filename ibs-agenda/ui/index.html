@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:; img-src 'self' file: data: blob:; frame-src 'self' about: data: blob:; script-src 'self'">
+<title>لوحة مشاريع IBS</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">IBS</span><div><b>لوحة مشاريع</b><small>أجندات وبرامج الفعاليات — عربي / English</small></div></div>
+  <div class="top-actions">
+    <span class="ui-zoom" title="حجم خط واجهة البرنامج"><button id="uiMinus">A−</button><span id="uiZoomVal">100%</span><button id="uiPlus">A+</button></span>
+    <button id="btnData" class="ghost" title="فتح مجلد البيانات">📁 مجلد البيانات</button>
+  </div>
+</header>
+
+<!-- ===== لوحة المشاريع ===== -->
+<main id="board" class="view">
+  <div class="board-bar">
+    <h1>لوحة المشاريع</h1>
+    <input id="search" type="search" placeholder="بحث باسم الأجندة أو التاريخ أو المكان…">
+    <button id="btnNew" class="primary">＋ أجندة جديدة</button>
+    <button id="btnImport">⤓ استيراد</button>
+  </div>
+  <div id="cards" class="cards"></div>
+  <div id="empty" class="empty" hidden>لا توجد أجندات بعد — اضغط «أجندة جديدة» واختر أحد القوالب.</div>
+</main>
+
+<!-- ===== المحرر ===== -->
+<main id="editor" class="view" hidden>
+  <div class="ed-bar">
+    <button id="btnBack" class="ghost">→ لوحة المشاريع</button>
+    <input id="docName" class="doc-name" placeholder="اسم الأجندة">
+    <div class="seg" id="langSeg" title="لغة النموذج (المعاينة والتصدير)"><button data-lang="ar">عربي</button><button data-lang="en">English</button></div>
+    <div class="menu-wrap">
+      <button id="btnTr">🌐 ترجمة ▾</button>
+      <div class="menu" id="trMenu" hidden>
+        <button data-tr="ar-en">ترجمة كل الحقول الإنكليزية الفارغة (عربي ← إنكليزي)</button>
+        <button data-tr="en-ar">ترجمة كل الحقول العربية الفارغة (إنكليزي ← عربي)</button>
+        <hr>
+        <button data-tr="ar-en!">إعادة ترجمة كل النصوص إلى الإنكليزية (يستبدل الموجود)</button>
+        <button data-tr="en-ar!">إعادة ترجمة كل النصوص إلى العربية (يستبدل الموجود)</button>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <span id="saveState" class="save-state"></span>
+    <button id="btnUndo" class="ghost" title="تراجع (Ctrl+Z)">↶</button>
+    <button id="btnRedo" class="ghost" title="إعادة (Ctrl+Y)">↷</button>
+    <button id="btnPdf" class="primary">⬇ PDF</button>
+    <button id="btnDocx" class="primary blue">⬇ Word</button>
+    <button id="btnJson" class="ghost" title="تصدير نسخة ‎.json‎ لنقلها أو مشاركتها">⇪ نسخة</button>
+  </div>
+  <div class="ed-body">
+    <section class="side">
+      <div class="tabs"><button data-tab="content" class="on">المحتوى</button><button data-tab="style">الخطوط والتنسيق</button></div>
+      <div id="tab-content" class="tab"></div>
+      <div id="tab-style" class="tab" hidden></div>
+    </section>
+    <section class="preview">
+      <div class="pv-bar"><span>المعاينة الحية</span><span class="spacer"></span>
+        <label>تكبير المعاينة <input id="pvZoom" type="range" min="40" max="160" value="80"></label><span id="pvZoomVal">80%</span></div>
+      <iframe id="pv" title="معاينة"></iframe>
+    </section>
+  </div>
+</main>
+
+<div id="modal" class="modal" hidden><div class="modal-box"><div id="modalBody"></div></div></div>
+<div id="toast" class="toast" hidden></div>
+<script src="../templates.js"></script>
+<script src="../render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

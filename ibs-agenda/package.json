@@ -1,0 +1,49 @@
+{
+  "name": "ibs-projects-board",
+  "productName": "لوحة مشاريع IBS",
+  "version": "1.0.0",
+  "description": "لوحة مشاريع — إعداد أجندات وبرامج فعاليات شركة أعمال (IBS) بالعربية والإنكليزية مع تصدير PDF و Word",
+  "author": "EMAAL Group - IBS",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable --x64"
+  },
+  "dependencies": {
+    "docx": "8.5.0"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "iq.emaal.ibs.board",
+    "directories": {
+      "output": "dist",
+      "buildResources": "buildres"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!test-*.js",
+      "!samples/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "IBS-ProjectsBoard-${version}-Windows-x64.exe"
+    },
+    "executableName": "IBSProjectsBoard",
+    "compression": "maximum"
+  }
+}

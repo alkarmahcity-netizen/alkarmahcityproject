@@ -1,0 +1,420 @@
+'use strict';
+/* واجهة «لوحة مشاريع IBS»: لوحة الأجندات + المحرر ثنائي اللغة + الخطوط والتنسيق + التصدير */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const api = window.ibs;
+const TPL = window.IBSTemplates, R = window.IBSRender;
+const el = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k]; if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let settings = {}, faces = [], doc = null, sysFonts = null;
+const opened = new WeakSet();          // البطاقات المفتوحة في المحرر
+
+function toast(msg, ms, actions) {
+  const t = $('#toast'); t.innerHTML = esc(msg); t.hidden = false;
+  for (const a of actions || []) { const x = el('a', { text: a.label, onclick: () => { a.fn(); t.hidden = true; } }); t.append(x); }
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms || 3500);
+}
+function modal(build) {
+  const m = $('#modal'), b = $('#modalBody'); b.innerHTML = '';
+  const close = () => { m.hidden = true; };
+  build(b, close); m.hidden = false;
+  m.onclick = e => { if (e.target === m) close(); };
+  return close;
+}
+
+/* ===== حجم خط الواجهة ===== */
+function applyUiZoom() { const z = settings.uiZoom || 100; document.documentElement.style.setProperty('--fs', (14 * z / 100) + 'px'); $('#uiZoomVal').textContent = z + '%'; }
+$('#uiPlus').onclick = () => { settings.uiZoom = Math.min(170, (settings.uiZoom || 100) + 10); applyUiZoom(); api.setSettings({ uiZoom: settings.uiZoom }); };
+$('#uiMinus').onclick = () => { settings.uiZoom = Math.max(70, (settings.uiZoom || 100) - 10); applyUiZoom(); api.setSettings({ uiZoom: settings.uiZoom }); };
+$('#btnData').onclick = () => api.openData();
+
+/* ===== لوحة المشاريع ===== */
+async function showBoard() {
+  doc = null; $('#editor').hidden = true; $('#board').hidden = false;
+  const list = await api.list(); const q = $('#search').value.trim();
+  const C = $('#cards'); C.innerHTML = '';
+  const shown = list.filter(p => !q || JSON.stringify([p.name, p.header, p.band]).includes(q));
+  $('#empty').hidden = list.length > 0;
+  for (const p of shown) {
+    const L = o => (o && (o.ar || o.en)) || '';
+    const band = (p.band || []).map(L).filter(Boolean);
+    const card = el('div', { class: 'pcard', ondblclick: () => openDoc(p.id) },
+      el('div', { class: 'ph' }, el('small', { text: (p.header && (p.header.top.en || p.header.top.ar)) || '' }), el('b', { text: L(p.header && p.header.title) || 'بلا عنوان' })),
+      band.length ? el('div', { class: 'pb' }, band.map(b => el('span', { text: b }))) : null,
+      el('div', { class: 'pm' }, el('div', { class: 'nm', text: p.name || '' }),
+        el('span', { class: 'chip', text: p.sections + ' أقسام' }), el('span', { class: 'chip', text: p.sessions + ' جلسة' }), el('span', { class: 'chip', text: p.people + ' متحدث/مشارك' }),
+        el('div', { style: { marginTop: '6px', fontSize: '.85em' }, text: 'آخر تعديل: ' + new Date(p.updated || 0).toLocaleString('ar-IQ') })),
+      el('div', { class: 'pa' },
+        el('button', { class: 'primary sm', text: 'فتح', onclick: e => { e.stopPropagation(); openDoc(p.id); } }),
+        el('button', { class: 'sm', text: 'نسخ مكرر', title: 'إنشاء أجندة جديدة من هذه (لتغيير المتغيرات فقط)', onclick: async e => { e.stopPropagation(); await api.duplicate(p.id); showBoard(); } }),
+        el('button', { class: 'sm', text: '⬇ PDF', onclick: async e => { e.stopPropagation(); exportAs('pdf', await api.get(p.id)); } }),
+        el('button', { class: 'sm', text: '⬇ Word', onclick: async e => { e.stopPropagation(); exportAs('docx', await api.get(p.id)); } }),
+        el('span', { class: 'spacer' }),
+        el('button', { class: 'sm danger ghost', text: 'حذف', onclick: e => { e.stopPropagation(); confirmBox(`حذف «${p.name}»؟ (تُنقل إلى مجلد المحذوفات ويمكن استرجاعها)`, async () => { await api.remove(p.id); showBoard(); }); } })));
+    card.addEventListener('click', () => openDoc(p.id));
+    C.append(card);
+  }
+}
+function confirmBox(msg, yes) {
+  modal((b, close) => { b.append(el('h2', { text: 'تأكيد' }), el('div', { text: msg }), el('div', { class: 'mfoot' }, el('button', { text: 'إلغاء', onclick: close }), el('button', { class: 'primary', text: 'نعم', onclick: () => { close(); yes(); } }))); });
+}
+$('#search').oninput = () => showBoard();
+$('#btnNew').onclick = async () => {
+  const tpls = await api.templates();
+  modal((b, close) => {
+    b.append(el('h2', { text: 'أجندة جديدة — اختر القالب' }));
+    for (const t of tpls) b.append(el('button', { class: 'tpl', onclick: async () => {
+      close(); const id = await api.create(t.id);
+      if (settings.defaultStyle) { const d = await api.get(id); d.style = Object.assign(d.style || {}, clone(settings.defaultStyle), { showEnItems: d.style.showEnItems }); await api.save(d); }
+      openDoc(id);
+    } }, el('b', { text: t.name }), el('small', { text: t.id === 'blank' ? 'ابدأ من الصفر بنفس التصميم' : 'نفس القالب ببياناته — غيّر المتغيرات فقط (الأسماء، الأوقات، العناوين…)' })));
+    b.append(el('div', { class: 'mfoot' }, el('button', { text: 'إلغاء', onclick: close })));
+  });
+};
+$('#btnImport').onclick = async () => { const ids = await api.importJson(); if (ids.length) { toast('تم استيراد ' + ids.length + ' أجندة'); showBoard(); } };
+
+/* ===== المحرر ===== */
+let hist = [], hpos = -1, saveT = null, pvT = null, lastSaved = '';
+async function openDoc(id) {
+  const d = await api.get(id); if (!d) return toast('تعذّر فتح الأجندة');
+  doc = d; doc.style = Object.assign(clone(TPL.STYLE_DEFAULT), doc.style || {});
+  doc.style.sizes = Object.assign(clone(TPL.STYLE_DEFAULT.sizes), doc.style.sizes || {});
+  doc.style.colors = Object.assign(clone(TPL.STYLE_DEFAULT.colors), doc.style.colors || {});
+  hist = [JSON.stringify(doc)]; hpos = 0; lastSaved = hist[0];
+  $('#board').hidden = true; $('#editor').hidden = false;
+  $('#docName').value = doc.name || '';
+  setLangSeg(); buildContent(); buildStyle(); preview(true); setSave('محفوظ ✓');
+}
+$('#btnBack').onclick = async () => { await saveNow(); showBoard(); };
+$('#docName').oninput = e => { doc.name = e.target.value; changed(); };
+function setLangSeg() { $$('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.lang === (doc.lang || 'ar'))); }
+$$('#langSeg button').forEach(b => b.onclick = () => { doc.lang = b.dataset.lang; setLangSeg(); changed(true); });
+$$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('#tab-content').hidden = b.dataset.tab !== 'content'; $('#tab-style').hidden = b.dataset.tab !== 'style'; });
+
+function setSave(s) { $('#saveState').textContent = s; }
+function changed(structural) {
+  setSave('… غير محفوظ');
+  clearTimeout(saveT); saveT = setTimeout(saveNow, 700);
+  clearTimeout(pvT); pvT = setTimeout(preview, structural ? 0 : 220);
+  if (structural) snapshot(); else { clearTimeout(changed._h); changed._h = setTimeout(snapshot, 900); }
+}
+function snapshot() {
+  const s = JSON.stringify(doc); if (s === hist[hpos]) return;
+  hist = hist.slice(0, hpos + 1); hist.push(s); if (hist.length > 150) hist.shift(); hpos = hist.length - 1;
+}
+async function saveNow() {
+  clearTimeout(saveT); if (!doc) return;
+  const s = JSON.stringify(doc); if (s === lastSaved) { setSave('محفوظ ✓'); return; }
+  await api.save(doc); lastSaved = JSON.stringify(doc); setSave('محفوظ ✓');
+}
+function restore(i) {
+  if (i < 0 || i >= hist.length) return; hpos = i;
+  const keepId = doc.id; doc = JSON.parse(hist[i]); doc.id = keepId;
+  $('#docName').value = doc.name || ''; setLangSeg(); buildContent(); buildStyle(); preview(); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); setSave('… غير محفوظ');
+}
+$('#btnUndo').onclick = () => { snapshot(); restore(hpos - 1); };
+$('#btnRedo').onclick = () => restore(hpos + 1);
+document.addEventListener('keydown', e => {
+  if (!doc || !e.ctrlKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); saveNow(); }
+  else if ((k === 'z' || k === 'y') && !e.target.matches('input,textarea')) {   // داخل الحقل: تراجع الكتابة المعتاد
+    e.preventDefault(); if (k === 'z') { snapshot(); restore(hpos - 1); } else restore(hpos + 1);
+  }
+});
+
+/* ----- المعاينة ----- */
+function preview() {
+  if (!doc) return;
+  const f = $('#pv'); const z = +$('#pvZoom').value / 100;
+  let y = 0; try { y = f.contentWindow.scrollY; } catch (_) {}
+  const html = R.renderHTML(doc, { fontFaces: faces }).replace('</style>', `body{zoom:${z}}</style>`);
+  f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (_) {} };
+  f.srcdoc = html;
+}
+$('#pvZoom').oninput = e => { $('#pvZoomVal').textContent = e.target.value + '%'; settings.pvZoom = +e.target.value; api.setSettings({ pvZoom: settings.pvZoom }); preview(); };
+
+/* ----- حقول ثنائية اللغة ----- */
+function autosize(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+function ta(obj, key, cls, ph) {
+  const t = el('textarea', { class: cls || '', rows: 1, placeholder: ph || '', dir: cls === 'en' ? 'ltr' : 'rtl' });
+  t.value = obj[key] || '';
+  t.addEventListener('input', () => { obj[key] = t.value; autosize(t); changed(); if (t._onch) t._onch(); });
+  requestAnimationFrame(() => autosize(t));
+  return t;
+}
+function bi(o, label, opt) {
+  opt = opt || {};
+  if (!o) return el('div');
+  const a = ta(o, 'ar', 'ar', opt.phAr || 'بالعربية'), e = ta(o, 'en', 'en', opt.phEn || 'In English');
+  if (opt.onch) a._onch = e._onch = opt.onch;
+  const tr = async (from, to) => {
+    const src = o[from]; if (!src || !src.trim()) return toast('اكتب النص ' + (from === 'ar' ? 'العربي' : 'الإنكليزي') + ' أولاً');
+    const r = await api.translate({ texts: [src], from, to });
+    const x = r.results[0];
+    if (!x.text) return toast(r.offline ? 'تعذّر الاتصال بخدمة الترجمة — تحقق من الإنترنت' : 'لم تُترجم');
+    o[to] = x.text; const t = to === 'ar' ? a : e; t.value = x.text; autosize(t); changed(); if (opt.onch) opt.onch();
+    if (x.src === 'online') toast('تُرجم آلياً — راجع النص', 2000);
+  };
+  const g = el('div', { class: 'bi' }, a, el('div', { class: 'trb' }, el('button', { title: 'ترجمة النص العربي إلى الإنكليزية', text: 'إلى EN', dir: 'rtl', onclick: () => tr('ar', 'en') }), el('button', { title: 'ترجمة النص الإنكليزي إلى العربية', text: 'إلى ع', dir: 'rtl', onclick: () => tr('en', 'ar') })), e);
+  return label ? el('div', { class: 'f' }, el('label', { text: label }), g) : g;
+}
+const tx = o => (o && ((doc.lang === 'en' ? o.en : o.ar) || o.ar || o.en)) || '';
+function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
+function tools(arr, i, onDone, extra) {
+  return el('span', { class: 'tools', onclick: e => e.stopPropagation() },
+    extra || null,
+    el('button', { title: 'تحريك للأعلى', text: '▲', onclick: () => { move(arr, i, -1); onDone(); } }),
+    el('button', { title: 'تحريك للأسفل', text: '▼', onclick: () => { move(arr, i, 1); onDone(); } }),
+    el('button', { title: 'تكرار', text: '⧉', onclick: () => { const c = clone(arr[i]); arr.splice(i + 1, 0, c); opened.add(c); onDone(); } }),
+    el('button', { title: 'حذف', text: '✕', onclick: () => confirmBox('حذف هذا العنصر؟', () => { arr.splice(i, 1); onDone(); }) }));
+}
+function box(obj, cls, head, bodyFn, defaultOpen) {
+  if (defaultOpen && !box._seen.has(obj)) { opened.add(obj); }
+  box._seen.add(obj);
+  const b = el('div', { class: cls + (opened.has(obj) ? '' : ' closed') });
+  const h = el('div', { class: 'bh', onclick: () => { if (opened.has(obj)) opened.delete(obj); else opened.add(obj); b.classList.toggle('closed'); if (!b._built && opened.has(obj)) { b._built = true; bb.append(bodyFn()); requestAnimationFrame(() => $$('textarea', bb).forEach(autosize)); } } },
+    el('span', { class: 'caret', text: '▾' }), head);
+  const bb = el('div', { class: 'bb' });
+  if (opened.has(obj)) { b._built = true; bb.append(bodyFn()); }
+  b.append(h, bb); return b;
+}
+box._seen = new WeakSet();
+
+function rebuild() { const sc = $('#tab-content').scrollTop; buildContent(); $('#tab-content').scrollTop = sc; changed(true); }
+
+function buildContent() {
+  const C = $('#tab-content'); C.innerHTML = '';
+  const H = doc.header = doc.header || { top: TPL.T(), title: TPL.T(), subtitle: TPL.T() };
+  doc.band = doc.band || []; doc.theme = doc.theme || TPL.T(); doc.footer = doc.footer || TPL.T();
+  C.append(box(doc.header, 'box', el('span', { class: 'ttl', text: 'الترويسة، الشريط الذهبي، والتذييل' }), () => el('div', {},
+    bi(H.top, 'السطر العلوي (ذهبي)'), bi(H.title, 'العنوان الرئيسي'), bi(H.subtitle, 'العنوان الفرعي'),
+    el('div', { class: 'f' }, el('label', { text: 'الشريط الذهبي (اليوم — التاريخ — المكان)' }),
+      ...doc.band.map((b, i) => el('div', { style: { display: 'flex', gap: '4px', alignItems: 'start', marginTop: '4px' } }, el('div', { style: { flex: 1 } }, bi(b)), tools(doc.band, i, rebuild))),
+      el('div', { class: 'addbar' }, el('button', { text: '＋ خانة في الشريط', onclick: () => { doc.band.push(TPL.T()); rebuild(); } }))),
+    bi(doc.theme, 'محور اليوم (تحت الشريط) — اتركه فارغاً لإخفائه'),
+    bi(doc.footer, 'تذييل الصفحات (يُضاف إليه رقم الصفحة تلقائياً)')), true));
+
+  let n = 0;
+  doc.sections.forEach((s, si) => {
+    const num = s.noNum ? '' : R.sectionNum(n++, 'ar');
+    C.append(box(s, 'box sec-box' + (s.style === 'banner' ? ' banner' : ''),
+      [el('span', { class: 'num', text: num }), el('span', { class: 'ttl', text: tx(s.title) || 'قسم بلا عنوان' }), tools(doc.sections, si, rebuild)],
+      () => sectionBody(s), si === 0));
+  });
+  C.append(el('div', { class: 'addbar' }, el('button', { class: 'primary', text: '＋ قسم جديد', onclick: () => { const s = TPL.newSection(); s.blocks.push(TPL.newItem()); doc.sections.push(s); opened.add(s); rebuild(); } })));
+}
+function sectionBody(s) {
+  s.hall = s.hall || TPL.T();
+  const st = el('select', { onchange: e => { s.style = e.target.value; rebuild(); } },
+    el('option', { value: 'plain', text: 'عنوان بخط ذهبي (كالقالب الأول)', selected: s.style !== 'banner' }),
+    el('option', { value: 'banner', text: 'شريط كحلي مع القاعة (كقالب THE HOUSE)', selected: s.style === 'banner' }));
+  const wrap = el('div', {},
+    bi(s.title, 'عنوان القسم'),
+    el('div', { class: 'row2' }, el('div', { class: 'f' }, el('label', { text: 'شكل عنوان القسم' }), st), bi(s.hall, 'القاعة / المكان (اختياري)')),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!s.noNum, onchange: e => { s.noNum = e.target.checked; rebuild(); } }), 'بلا ترقيم (أولاً، ثانياً…)'));
+  s.blocks.forEach((b, bi_) => wrap.append(b.type === 'sector' ? sectorBox(s, b, bi_) : itemBox(s, b, bi_)));
+  wrap.append(el('div', { class: 'addbar' },
+    el('button', { text: '＋ جلسة / فقرة', onclick: () => { const it = TPL.newItem(); const last = [...s.blocks].reverse().find(x => x.type !== 'sector'); if (last && last.end) it.start = last.end; s.blocks.push(it); opened.add(it); rebuild(); } }),
+    el('button', { text: '＋ شريط قطاع / قاعة', onclick: () => { const it = TPL.newSector(); s.blocks.push(it); opened.add(it); rebuild(); } })));
+  return wrap;
+}
+function sectorBox(s, b, i) {
+  b.sub = b.sub || TPL.T(); b.hall = b.hall || TPL.T();
+  return box(b, 'blk sector', [el('span', { class: 'tm', dir: 'auto', text: tx(b.label) }), el('span', { class: 'ttl', text: tx(b.title) || 'شريط قطاع' }), tools(s.blocks, i, rebuild)], () => el('div', {},
+    el('div', { class: 'row2' }, bi(b.label, 'التسمية (ذهبية)'), bi(b.title, 'عنوان القطاع / الشريك')),
+    el('div', { class: 'row2' }, bi(b.sub, 'سطر فرعي (اختياري)'), bi(b.hall, 'القاعة (اختياري)'))));
+}
+const GROUP_PRESETS = [
+  ['المتحدثون', 'Speakers', 'list'], ['المتحدث', 'Speaker', 'list'], ['يدير الجلسة', 'Moderator', 'moderator'], ['المشاركون', 'Participants', 'list'],
+  ['يقدّمه', 'Presented by', 'list'], ['يقدّمها', 'Presented by', 'list'], ['الكلمات', 'Addresses', 'list'], ['', 'Programme', 'timed'], ['العقود', 'Contracts', 'list']
+];
+function itemBox(s, b, i) {
+  ['startText', 'kicker', 'title', 'desc', 'place'].forEach(k => b[k] = b[k] || TPL.T()); b.groups = b.groups || [];
+  const tm = () => (b.start || tx(b.startText) || '—') + (b.end ? '–' + b.end : '');
+  const head = [el('span', { class: 'tm', dir: 'ltr', text: tm() }), el('span', { class: 'ttl', text: tx(b.title) || tx(b.kicker) || 'جلسة جديدة' }), tools(s.blocks, i, rebuild)];
+  const bx = box(b, 'blk' + (b.hl ? ' hl' : ''), head, () => {
+    const timeIn = (k, ph) => { const x = el('input', { class: 'en', value: b[k] || '', placeholder: ph, dir: 'ltr' }); x.oninput = () => { b[k] = x.value.trim(); head[0].textContent = tm(); changed(); }; return x; };
+    const w = el('div', {},
+      el('div', { class: 'row3' },
+        el('div', { class: 'f' }, el('label', { text: 'من' }), timeIn('start', '09:00')),
+        el('div', { class: 'f' }, el('label', { text: 'إلى' }), timeIn('end', '09:30')),
+        el('label', { class: 'check', style: { marginBottom: '6px' } }, el('input', { type: 'checkbox', checked: !!b.hl, onchange: e => { b.hl = e.target.checked; bx.classList.toggle('hl', b.hl); changed(true); } }), 'تمييز الوقت بالذهبي (افتتاح، توقيع، جلسة رئيسية…)')),
+      bi(b.startText, 'بدل الوقت نصاً (يظهر إن ترك «من» فارغاً، مثل: بالتوازي)'),
+      bi(b.kicker, 'نوع الجلسة (السطر الصغير فوق العنوان)'),
+      bi(b.title, 'عنوان الجلسة / الفقرة', { onch: () => head[1].textContent = tx(b.title) || 'جلسة جديدة' }),
+      bi(b.desc, 'وصف مختصر (اختياري)'),
+      bi(b.place, 'المكان / القاعة (اختياري)'));
+    b.groups.forEach((g, gi) => w.append(groupBox(b, g, gi)));
+    w.append(el('div', { class: 'addbar' },
+      el('button', { text: '＋ المتحدثون', onclick: () => { b.groups.push(mkGroup(0)); rebuild(); } }),
+      el('button', { text: '＋ يدير الجلسة', onclick: () => { b.groups.push(mkGroup(2)); rebuild(); } }),
+      el('button', { text: '＋ المشاركون', onclick: () => { b.groups.push(mkGroup(3)); rebuild(); } }),
+      el('button', { text: '＋ قائمة أخرى', onclick: () => { b.groups.push(mkGroup(6)); rebuild(); } })));
+    return w;
+  });
+  return bx;
+}
+function mkGroup(p) { const [a, e, k] = GROUP_PRESETS[p]; return { kind: k, label: TPL.T(a, e), entries: [TPL.newEntry()] }; }
+function groupBox(b, g, gi) {
+  const sel = el('select', { onchange: e => { const v = e.target.value; if (v === '') return; const [a, en, k] = GROUP_PRESETS[+v]; g.label = TPL.T(a, en); g.kind = k; rebuild(); } },
+    el('option', { value: '', text: '— تسمية جاهزة —' }), GROUP_PRESETS.map((p, i) => el('option', { value: i, text: (p[0] || '(بلا تسمية عربية)') + ' / ' + p[1] })));
+  const w = el('div', { class: 'grp' },
+    el('div', { class: 'grp-h' }, sel, bi(g.label), tools(b.groups, gi, rebuild)),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: g.kind === 'moderator', onchange: e => { g.kind = e.target.checked ? 'moderator' : 'list'; changed(true); } }), 'بصيغة «يدير الجلسة: الاسم — الصفة» في سطر واحد (بالعربية)'),
+    el('div'));
+  g.entries.forEach((en, ei) => {
+    const t = el('input', { class: 't', value: en.t || '', placeholder: '—', dir: 'ltr', title: 'وقت الفقرة (اختياري)' }); t.oninput = () => { en.t = t.value.trim(); changed(); };
+    w.append(el('div', { class: 'ent' }, t, el('div', { class: 'ent-txt' }, el('div', { class: 'ent-l', text: 'الاسم / الجهة' }), bi(en.name), el('div', { class: 'ent-l', text: 'الصفة / المنصب' }), bi(en.role)),
+      el('div', { class: 'opts' },
+        el('label', { title: 'الاسم بخط غامق', style: { fontSize: '.75em' } }, el('input', { type: 'checkbox', checked: en.strong !== false, onchange: e => { en.strong = e.target.checked; changed(); } }), 'غامق'),
+        tools(g.entries, ei, rebuild))));
+  });
+  w.append(el('div', { class: 'addbar' },
+    el('button', { class: 'sm', text: '＋ اسم', onclick: () => { g.entries.push(TPL.newEntry()); rebuild(); } }),
+    el('button', { class: 'sm', text: '📋 لصق قائمة أسماء', onclick: () => pasteList(g) })));
+  return w;
+}
+// لصق عدة أسماء دفعة واحدة: كل سطر «الاسم — الصفة»
+function pasteList(g) {
+  modal((b, close) => {
+    const lang = el('select', {}, el('option', { value: 'ar', text: 'النصوص عربية' }), el('option', { value: 'en', text: 'النصوص إنكليزية' }));
+    const t = el('textarea', { rows: 10, style: { height: '220px', overflow: 'auto' }, placeholder: 'كل سطر: الاسم — الصفة\nمثال:\nالأستاذ زياد الجمل — المدير المفوض للمصرف العربي – العراق\nد. علي علوان — رئيس مصرف TBI' });
+    const tr = el('input', { type: 'checkbox', checked: true });
+    b.append(el('h2', { text: 'لصق قائمة أسماء' }), lang, el('div', { style: { height: '8px' } }), t, el('label', { class: 'check' }, tr, 'ترجمة القائمة إلى اللغة الأخرى تلقائياً'),
+      el('div', { class: 'mfoot' }, el('button', { text: 'إلغاء', onclick: close }), el('button', { class: 'primary', text: 'إضافة', onclick: async () => {
+        const L = lang.value, O = L === 'ar' ? 'en' : 'ar';
+        const rows = t.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.split(/\s+[—–-]{1,2}\s+|\t/); return { n: m[0].trim(), r: m.slice(1).join(' – ').trim() }; });
+        if (!rows.length) return close();
+        g.entries = g.entries.filter(e => (e.name.ar || e.name.en || e.role.ar || e.role.en));
+        const ents = rows.map(r => { const e = TPL.newEntry(); e.name[L] = r.n; e.role[L] = r.r; return e; });
+        g.entries.push(...ents); close(); rebuild();
+        if (tr.checked) await translateObjs(ents.flatMap(e => [e.name, e.role]), L, O, false);
+      } })));
+  });
+}
+
+/* ----- الترجمة الشاملة ----- */
+function allBi(o, out) {
+  if (!o || typeof o !== 'object') return out;
+  if (Array.isArray(o)) { o.forEach(x => allBi(x, out)); return out; }
+  if (typeof o.ar === 'string' && typeof o.en === 'string') { out.push(o); return out; }
+  for (const k in o) if (k !== 'style') allBi(o[k], out);
+  return out;
+}
+async function translateObjs(objs, from, to, overwrite) {
+  const todo = objs.filter(o => o[from] && o[from].trim() && (overwrite || !o[to] || !o[to].trim()));
+  if (!todo.length) { toast('لا توجد حقول تحتاج ترجمة'); return; }
+  document.body.classList.add('busy'); toast('جارٍ ترجمة ' + todo.length + ' حقلاً…', 60000);
+  try {
+    const r = await api.translate({ texts: todo.map(o => o[from]), from, to });
+    let ok = 0, loc = 0, fail = 0;
+    r.results.forEach((x, i) => { if (x.text) { todo[i][to] = x.text; ok++; if (x.src === 'local') loc++; } else fail++; });
+    buildContent(); changed(true);
+    toast(`تمت ترجمة ${ok} حقلاً (${loc} من ذاكرة الترجمة، ${ok - loc} آلياً)` + (fail ? ` — لم تُترجم ${fail} ${r.offline ? '(لا يوجد اتصال بالإنترنت)' : ''}` : '') + '. راجع النصوص قبل التصدير.', 6000);
+  } finally { document.body.classList.remove('busy'); }
+}
+$('#btnTr').onclick = e => { e.stopPropagation(); $('#trMenu').hidden = !$('#trMenu').hidden; };
+document.addEventListener('click', () => $('#trMenu').hidden = true);
+$$('#trMenu button').forEach(b => b.onclick = () => {
+  $('#trMenu').hidden = true;
+  const v = b.dataset.tr, ow = v.endsWith('!'), [from, to] = v.replace('!', '').split('-');
+  const go = () => translateObjs(allBi(doc, []), from, to, ow);
+  if (ow) confirmBox('سيتم استبدال كل النصوص ' + (to === 'en' ? 'الإنكليزية' : 'العربية') + ' بترجمة جديدة. متابعة؟', go); else go();
+});
+
+/* ----- الخطوط والتنسيق ----- */
+const COMMON_AR = ['Simplified Arabic', 'Traditional Arabic', 'Sakkal Majalla', 'Arabic Typesetting', 'Arial', 'Tahoma', 'Segoe UI', 'Times New Roman', 'Dubai', 'Calibri', 'Andalus', 'Microsoft Uighur', 'PT Bold Heading', 'AL-Mohanad', 'Droid Arabic Kufi', 'GE SS Two'];
+const COMMON_EN = ['Arial', 'Calibri', 'Segoe UI', 'Times New Roman', 'Georgia', 'Cambria', 'Verdana', 'Tahoma', 'Garamond', 'Century Gothic', 'Helvetica', 'Book Antiqua'];
+const SIZE_LABELS = { top: 'السطر العلوي', title: 'العنوان الرئيسي', subtitle: 'العنوان الفرعي', band: 'الشريط الذهبي', theme: 'محور اليوم', section: 'عناوين الأقسام', sector: 'شريط القطاع', time: 'الوقت', kicker: 'نوع الجلسة', itemTitle: 'عنوان الجلسة', body: 'الأسماء والنصوص' };
+const COLOR_LABELS = { navy: 'الكحلي (الترويسة)', gold: 'الذهبي', teal: 'الأزرق (نوع الجلسة)', text: 'النص', muted: 'الرمادي (الصفات)', timeBg: 'خلفية الوقت' };
+function fontSelect(cur, common, onPick) {
+  const own = [...new Set(faces.map(f => f.family))];
+  const s = el('select', {});
+  const add = (label, list) => { const og = el('optgroup', { label }); list.forEach(f => og.append(el('option', { value: f, text: f, selected: f === cur, style: { fontFamily: `'${f}'` } }))); s.append(og); };
+  add('خطوط مضمّنة في البرنامج', own); add('خطوط شائعة', common.filter(f => !own.includes(f)));
+  if (sysFonts) add('كل خطوط الحاسبة', sysFonts.filter(f => !own.includes(f) && !common.includes(f)));
+  if (![...s.options].some(o => o.value === cur)) s.prepend(el('option', { value: cur, text: cur, selected: true }));
+  s.onchange = () => onPick(s.value); return s;
+}
+function buildStyle() {
+  const S = doc.style, C = $('#tab-style'); C.innerHTML = '';
+  const sample = el('div', { class: 'font-sample' });
+  const upd = () => { sample.innerHTML = `<div style="font-family:'${S.arFont}',serif;font-size:${1.1 * S.scale / 100}em"><b>قمة الأعمال العراقية الثالثة</b> — الجلسة الوزارية العليا ١٢٣</div><div dir="ltr" style="font-family:'${S.enFont}',sans-serif;font-size:${S.scale / 100}em"><b>Iraq Business Summit III</b> — High-Level Ministerial Session 09:30</div>`; };
+  const ch = (rebuildStyle) => { upd(); changed(); if (rebuildStyle) buildStyle(); };
+  const scale = el('input', { type: 'range', min: 60, max: 170, step: 5, value: S.scale });
+  const scaleN = el('input', { type: 'number', min: 60, max: 170, step: 5, value: S.scale, style: { width: '70px' } });
+  const setScale = v => { S.scale = Math.max(50, Math.min(200, +v || 100)); scale.value = scaleN.value = S.scale; ch(); };
+  scale.oninput = () => setScale(scale.value); scaleN.onchange = () => setScale(scaleN.value);
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'الخطوط' }),
+    el('div', { class: 'row2' },
+      el('div', { class: 'f' }, el('label', { text: 'الخط العربي' }), fontSelect(S.arFont, COMMON_AR, v => { S.arFont = v; ch(); })),
+      el('div', { class: 'f' }, el('label', { text: 'الخط الإنكليزي (والأرقام)' }), fontSelect(S.enFont, COMMON_EN, v => { S.enFont = v; ch(); }))),
+    sample,
+    el('div', { class: 'addbar' },
+      el('button', { text: '＋ إضافة خط من ملف (.ttf / .otf)', onclick: async () => { const a = await api.addFont(); if (a.length) { faces = await api.fontFaces(); S.arFont = /[؀-ۿ]|arab|naskh|kufi|thuluth|ruqaa/i.test(a[0]) ? a[0] : S.arFont; toast('أُضيف: ' + a.join('، ')); ch(true); } } }),
+      el('button', { text: sysFonts ? 'خطوط الحاسبة محمّلة ✓' : 'عرض كل خطوط الحاسبة', onclick: async () => { toast('جارٍ قراءة خطوط الحاسبة…'); sysFonts = await api.systemFonts(); buildStyle(); } }),
+      el('button', { text: 'تثبيت الخط العربي في ويندوز (لـ Word)', title: 'الخطوط المضمّنة تظهر في PDF دائماً؛ أما Word فيحتاج الخط مثبتاً على الحاسبة', onclick: async () => { const n = await api.installFont(S.arFont); toast(n ? 'فُتح مثبّت الخطوط — اضغط «تثبيت» في كل نافذة' : 'هذا الخط من خطوط الحاسبة أصلاً'); } })),
+    el('div', { class: 'hint', text: 'PDF يحمل الخطوط معه دائماً. ملف Word يستعمل الخطوط المثبّتة على الحاسبة التي يُفتح عليها — اختر خطاً من خطوط ويندوز (مثل Simplified Arabic أو Sakkal Majalla) أو ثبّت الخط المضمّن.' })));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'تكبير / تصغير كل الخطوط' }),
+    el('div', { class: 'scale-row' }, el('button', { text: 'A−', onclick: () => setScale(S.scale - 5) }), scale, el('button', { text: 'A+', onclick: () => setScale(S.scale + 5) }), scaleN, '%'),
+    el('div', { class: 'hint', text: 'يكبّر أو يصغّر كل نصوص الأجندة بنسبة واحدة. لضبط عنصر بعينه استعمل الأحجام أدناه (بالنقطة pt قبل النسبة).' })));
+  const sg = el('div', { class: 'st-grid' });
+  for (const k in SIZE_LABELS) { const x = el('input', { type: 'number', min: 5, max: 60, step: 0.5, value: S.sizes[k] }); x.oninput = () => { S.sizes[k] = +x.value || TPL.STYLE_DEFAULT.sizes[k]; ch(); }; sg.append(el('label', {}, SIZE_LABELS[k], x)); }
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'حجم كل عنصر (pt)' }), sg));
+  const cg = el('div', { class: 'st-grid' });
+  for (const k in COLOR_LABELS) { const x = el('input', { type: 'color', value: S.colors[k] }); x.oninput = () => { S.colors[k] = x.value.toUpperCase(); ch(); }; cg.append(el('label', {}, COLOR_LABELS[k], x)); }
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'الألوان' }), cg));
+  const ck = (k, label) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S[k] !== false && !!S[k], onchange: e => { S[k] = e.target.checked; ch(); } }), label);
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'عرض النموذج العربي' }),
+    ck('showEnSections', 'إظهار السطر الإنكليزي المساعد تحت الشريط وعناوين الأقسام'),
+    ck('showEnItems', 'إظهار العنوان الإنكليزي تحت عنوان كل جلسة (كقالب THE HOUSE)'),
+    ck('footer', 'تذييل الصفحات مع رقم الصفحة')));
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'الافتراضي' }),
+    el('div', { class: 'addbar' },
+      el('button', { text: 'استعادة تنسيق القالب الأصلي', onclick: () => confirmBox('إرجاع الخطوط والأحجام والألوان إلى تنسيق القالب الأصلي؟', () => { const keep = { showEnItems: S.showEnItems }; doc.style = Object.assign(clone(TPL.STYLE_DEFAULT), keep); buildStyle(); changed(true); }) }),
+      el('button', { text: 'اعتماد هذا التنسيق للأجندات الجديدة', onclick: async () => { settings.defaultStyle = clone(S); await api.setSettings({ defaultStyle: settings.defaultStyle }); toast('سيُطبّق هذا التنسيق على كل أجندة جديدة'); } }),
+      settings.defaultStyle ? el('button', { text: 'تطبيق التنسيق المعتمد هنا', onclick: () => { doc.style = Object.assign(clone(settings.defaultStyle), { showEnItems: S.showEnItems }); buildStyle(); changed(true); } }) : null)));
+  upd();
+}
+
+/* ===== التصدير ===== */
+async function exportAs(kind, d) {
+  d = d || doc; if (doc && d === doc) await saveNow();
+  document.body.classList.add('busy'); toast('جارٍ التصدير…', 60000);
+  try {
+    const f = kind === 'pdf' ? await api.exportPdf(d) : await api.exportDocx(d);
+    if (!f) { $('#toast').hidden = true; return; }
+    toast('تم الحفظ: ' + f.split(/[\\/]/).pop(), 9000, [{ label: 'فتح الملف', fn: () => api.openFile(f) }, { label: 'إظهار في المجلد', fn: () => api.showFile(f) }]);
+  } catch (e) { toast('تعذّر التصدير: ' + (e.message || e), 8000); }
+  finally { document.body.classList.remove('busy'); }
+}
+$('#btnPdf').onclick = () => exportAs('pdf');
+$('#btnDocx').onclick = () => exportAs('docx');
+$('#btnJson').onclick = async () => { await saveNow(); const f = await api.exportJson(doc); if (f) toast('حُفظت نسخة: ' + f.split(/[\\/]/).pop()); };
+window.addEventListener('beforeunload', () => { if (doc) api.save(doc); });
+
+/* ===== البدء ===== */
+(async () => {
+  settings = await api.settings(); faces = await api.fontFaces();
+  applyUiZoom();
+  if (settings.pvZoom) { $('#pvZoom').value = settings.pvZoom; $('#pvZoomVal').textContent = settings.pvZoom + '%'; }
+  const list = await api.list();
+  if (!list.length && !settings.seeded) {
+    // أول تشغيل: تُنشأ أجندتا القالبين لتكونا نقطة البداية
+    await api.create('day1'); await api.create('day2'); await api.setSettings({ seeded: true });
+  }
+  showBoard();
+})();

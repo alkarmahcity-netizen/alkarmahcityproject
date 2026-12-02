@@ -1,7 +1,7 @@
 {
   "name": "ibs-projects-board",
   "productName": "لوحة مشاريع IBS",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "لوحة مشاريع — إعداد أجندات وبرامج فعاليات شركة أعمال (IBS) بالعربية والإنكليزية مع تصدير PDF و Word",
   "author": "EMAAL Group - IBS",
   "main": "main.js",
@@ -10,9 +10,11 @@
     "build:win": "electron-builder --win portable --x64"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "docx": "8.5.0",
     "pdf-lib": "^1.17.1",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "undici": "^5.29.0"
   },
   "devDependencies": {
     "electron": "22.3.27",

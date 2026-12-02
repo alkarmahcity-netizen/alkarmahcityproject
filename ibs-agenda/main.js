@@ -1,12 +1,13 @@
 'use strict';
 /* لوحة مشاريع IBS — البرنامج الرئيسي (Electron)
    البيانات تُحفظ بجانب البرنامج في «بيانات-لوحة-المشاريع» (النسخة المحمولة) فتنتقل معه إلى أي حاسبة. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, session } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os'), https = require('https');
 const { renderHTML, renderBrochure, footerTemplate, qrLink } = require('./render');
 const QRCode = require('qrcode');
 const { buildDocx } = require('./docx-export');
 const TR = require('./translate');
+const AI = require('./ai-translate');
 const Templates = require('./templates');
 
 const DATA_DIR = (() => {
@@ -85,8 +86,8 @@ ipcMain.handle('projects:import', async () => {
   return ids;
 });
 ipcMain.handle('templates:list', () => Templates.TEMPLATES.map(t => ({ id: t.id, name: t.name })));
-ipcMain.handle('settings:get', () => readJSON(SETTINGS, {}));
-ipcMain.handle('settings:set', (_e, s) => { writeJSON(SETTINGS, Object.assign(readJSON(SETTINGS, {}), s || {})); return true; });
+ipcMain.handle('settings:get', () => { const s = readJSON(SETTINGS, {}); delete s.tr; return s; });
+ipcMain.handle('settings:set', (_e, s) => { s = Object.assign({}, s || {}); delete s.tr; writeJSON(SETTINGS, Object.assign(readJSON(SETTINGS, {}), s)); return true; });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), dataDir: DATA_DIR, imagesUrl: fileUrl(IMAGES) + '/' }));
 ipcMain.handle('app:openData', () => shell.openPath(DATA_DIR));
 
@@ -245,29 +246,65 @@ function memoryPairs() {
   const docs = fs.readdirSync(PROJ).filter(f => f.endsWith('.json')).map(f => readJSON(path.join(PROJ, f), null)).filter(Boolean);
   return docs.concat(Templates.TEMPLATES.map(t => t.make()));
 }
-function httpGet(url) {
-  return new Promise((res, rej) => {
-    const rq = https.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 12000 }, r => {
-      if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
-      let s = ''; r.setEncoding('utf8'); r.on('data', c => s += c); r.on('end', () => res(s));
-    });
-    rq.on('timeout', () => rq.destroy(new Error('timeout'))); rq.on('error', rej);
-  });
+/* إعدادات المترجم: المحرك + المفاتيح مشفّرة (لا تُرسل إلى الواجهة) */
+function trCfg() { const s = readJSON(SETTINGS, {}); return Object.assign({ engine: 'google', keys: {} }, s.tr || {}); }
+function trSave(c) { const s = readJSON(SETTINGS, {}); s.tr = c; writeJSON(SETTINGS, s); }
+function getKey(engine) {
+  const k = trCfg().keys[engine]; if (!k) return '';
+  try { return k.enc ? safeStorage.decryptString(Buffer.from(k.v, 'base64')) : Buffer.from(k.v, 'base64').toString('utf8'); } catch (_) { return ''; }
 }
-async function online(text, from, to) {
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${encodeURIComponent(text)}`;
-  const j = JSON.parse(await httpGet(url));
-  return (j[0] || []).map(x => x[0]).join('').trim();
+function setKey(engine, key) {
+  const c = trCfg(); key = String(key || '').trim();
+  if (!key) delete c.keys[engine];
+  else { const enc = safeStorage.isEncryptionAvailable(); c.keys[engine] = { enc, v: (enc ? safeStorage.encryptString(key) : Buffer.from(key, 'utf8')).toString('base64'), tail: key.slice(-4) }; }
+  trSave(c);
 }
-ipcMain.handle('translate', async (_e, { texts, from, to }) => {
+async function proxyFor(url) {
+  const env = process.env.HTTPS_PROXY || process.env.https_proxy; if (env) return env;
+  try { const p = await session.defaultSession.resolveProxy(url); const m = /^(?:PROXY|HTTPS)\s+([^;\s]+)/.exec(p || ''); return m ? 'http://' + m[1] : null; } catch (_) { return null; }
+}
+ipcMain.handle('tr:config', () => {
+  const c = trCfg();
+  return { engine: c.engine, encrypted: safeStorage.isEncryptionAvailable(), keys: Object.fromEntries(Object.entries(c.keys).map(([k, v]) => [k, '••••' + (v.tail || '')])), engines: Object.fromEntries(Object.entries(AI.ENGINES).map(([k, v]) => [k, v.label])) };
+});
+ipcMain.handle('tr:set', (_e, { engine, key, keyFor }) => {
+  if (keyFor) setKey(keyFor, key);
+  if (engine && AI.ENGINES[engine]) { const c = trCfg(); c.engine = engine; trSave(c); }
+  return true;
+});
+async function runEngine(engine, items, from, to, context, pairs) {
+  const key = engine === 'google' ? '' : getKey(engine);
+  if (engine !== 'google' && !key) throw Object.assign(new Error('nokey'), { friendly: 'لم يُدخل مفتاح ' + AI.ENGINES[engine].label });
+  const proxy = engine === 'claude' ? await proxyFor('https://api.anthropic.com') : null;
+  try { return await AI.ENGINES[engine].run(items, from, to, { key, context, pairs, proxy }); }
+  catch (e) { throw Object.assign(e, { friendly: e.friendly || AI.ENGINES[engine].err(e) }); }
+}
+ipcMain.handle('tr:test', async (_e, engine) => {
+  try {
+    const r = await runEngine(engine, [{ id: 1, kind: 'session title', text: 'الجلسة الافتتاحية: فرص الاستثمار في قطاع الطاقة' }], 'ar', 'en', 'IBS business summit agenda', []);
+    return { ok: !!r[0], text: r[0] };
+  } catch (e) { return { ok: false, error: e.friendly || e.message }; }
+});
+ipcMain.handle('translate', async (_e, { texts, kinds, from, to, context, engine }) => {
   const mem = TR.buildMemory(memoryPairs());
-  const out = []; let offline = false, usedOnline = 0;
-  for (const t of texts) {
+  const out = texts.map(() => ({ text: '', src: 'none' }));
+  const pending = [];
+  texts.forEach((t, i) => {
     const local = TR.local(t, from, to, mem);
-    if (local != null) { out.push({ text: local, src: 'local' }); continue; }
-    if (offline) { out.push({ text: '', src: 'none' }); continue; }
-    try { out.push({ text: TR.post(await online(t, from, to), from, to), src: 'online' }); usedOnline++; }
-    catch (_) { offline = true; out.push({ text: '', src: 'none' }); }
+    if (local != null) out[i] = { text: local, src: 'local' };
+    else pending.push({ id: i, text: String(t).trim(), kind: (kinds && kinds[i]) || 'text' });
+  });
+  let used = null, error = null, offline = false;
+  if (pending.length) {
+    const chain = [...new Set([engine || trCfg().engine, 'google'])];
+    for (const eng of chain) {
+      try {
+        const r = await runEngine(eng, pending, from, to, context, mem.pairs);
+        pending.forEach((p, k) => { if (r[k]) out[p.id] = { text: TR.post(r[k], from, to), src: eng }; });
+        used = eng; break;
+      } catch (e) { if (!error) error = e.friendly || e.message; if (eng === 'google') offline = true; }
+    }
   }
-  return { results: out, offline, usedOnline };
+  const usedOnline = out.filter(x => x.src !== 'local' && x.src !== 'none').length;
+  return { results: out, offline, usedOnline, engine: used, engineLabel: used ? AI.ENGINES[used].label : null, error };
 });

@@ -2,7 +2,7 @@
 /* الترجمة بين العربية والإنكليزية:
    1) ذاكرة الترجمة: كل نص سبق إدخاله باللغتين في القوالب أو في أي أجندة محفوظة يُترجَم فوراً وبلا إنترنت
    2) قاموس المصطلحات الثابتة (التسميات، الأيام، الأشهر، القطاعات، التواريخ)
-   3) ما لا يوجد فيهما يُترجم آلياً عبر الإنترنت (Google) ثم يُراجَع يدوياً */
+   3) ما لا يوجد فيهما يُترجم عبر الإنترنت بالمحرك المختار (Claude أو DeepL أو Google) — انظر ai-translate.js */
 const norm = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
 
 const GLOSSARY = [
@@ -18,8 +18,8 @@ const MONTHS = [['كانون الثاني', 'January'], ['شباط', 'February']
 const ORD = [['الأول', 'One', 'I'], ['الثاني', 'Two', 'II'], ['الثالث', 'Three', 'III'], ['الرابع', 'Four', 'IV'], ['الخامس', 'Five', 'V'], ['السادس', 'Six', 'VI'], ['السابع', 'Seven', 'VII'], ['الثامن', 'Eight', 'VIII'], ['التاسع', 'Nine', 'IX'], ['العاشر', 'Ten', 'X']];
 
 function buildMemory(docs) {
-  const ar2en = new Map(), en2ar = new Map();
-  const add = (a, e) => { if (!a || !e || a === e) return; if (!ar2en.has(norm(a))) ar2en.set(norm(a), e); if (!en2ar.has(norm(e))) en2ar.set(norm(e), a); };
+  const ar2en = new Map(), en2ar = new Map(), pairs = [];
+  const add = (a, e) => { if (!a || !e || a === e) return; if (!ar2en.has(norm(a))) { ar2en.set(norm(a), e); pairs.push([a, e]); } if (!en2ar.has(norm(e))) en2ar.set(norm(e), a); };
   for (const [a, e] of GLOSSARY) add(a, e);
   (function walk(o) {
     if (!o || typeof o !== 'object') return;
@@ -27,7 +27,7 @@ function buildMemory(docs) {
     if (typeof o.ar === 'string' && typeof o.en === 'string' && Object.keys(o).length <= 2) { add(o.ar.trim(), o.en.trim()); return; }
     for (const k in o) walk(o[k]);
   })(docs);
-  return { ar2en, en2ar };
+  return { ar2en, en2ar, pairs };
 }
 function dateAr2En(s) {
   const m = s.trim().match(/^(\S+)\s+(\d{1,2})\s+(.+?)\s+(\d{4})$/); if (!m) return null;

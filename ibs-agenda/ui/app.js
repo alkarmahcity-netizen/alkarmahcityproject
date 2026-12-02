@@ -173,11 +173,13 @@ function bi(o, label, opt) {
   if (opt.onch) a._onch = e._onch = opt.onch;
   const tr = async (from, to) => {
     const src = o[from]; if (!src || !src.trim()) return toast('اكتب النص ' + (from === 'ar' ? 'العربي' : 'الإنكليزي') + ' أولاً');
-    const r = await api.translate({ texts: [src], from, to });
+    allBi(doc, []);
+    document.body.classList.add('busy');
+    let r; try { r = await api.translate({ texts: [src], kinds: [kindOf.get(o) || 'text'], from, to, context: docContext() }); } finally { document.body.classList.remove('busy'); }
     const x = r.results[0];
-    if (!x.text) return toast(r.offline ? 'تعذّر الاتصال بخدمة الترجمة — تحقق من الإنترنت' : 'لم تُترجم');
+    if (!x.text) return toast(r.error || (r.offline ? 'تعذّر الاتصال بخدمة الترجمة — تحقق من الإنترنت' : 'لم تُترجم'), 5000);
     o[to] = x.text; const t = to === 'ar' ? a : e; t.value = x.text; autosize(t); changed(); if (opt.onch) opt.onch();
-    if (x.src === 'online') toast('تُرجم آلياً — راجع النص', 2000);
+    if (x.src !== 'local') toast('تُرجم عبر ' + r.engineLabel + (r.error ? ' (' + r.error + ')' : '') + ' — راجع النص', 3500);
   };
   const g = el('div', { class: 'bi' }, a, el('div', { class: 'trb' }, el('button', { title: 'ترجمة النص العربي إلى الإنكليزية', text: 'إلى EN', dir: 'rtl', onclick: () => tr('ar', 'en') }), el('button', { title: 'ترجمة النص الإنكليزي إلى العربية', text: 'إلى ع', dir: 'rtl', onclick: () => tr('en', 'ar') })), e);
   return label ? el('div', { class: 'f' }, el('label', { text: label }), g) : g;
@@ -318,29 +320,76 @@ function pasteList(g) {
 }
 
 /* ----- الترجمة الشاملة ----- */
-function allBi(o, out) {
+const kindOf = new WeakMap();
+const KIND = { title: 'session title or heading', name: 'person name', role: 'job title and organisation', desc: 'session description', kicker: 'session type label', place: 'venue', hall: 'hall / venue', label: 'label', sub: 'subtitle', top: 'header line', subtitle: 'subtitle', theme: 'theme of the day', footer: 'footer', welcome: 'welcome message', welcomeTitle: 'heading', tagline: 'tagline', contact: 'contact details', caption: 'caption', startText: 'time text' };
+function allBi(o, out, key) {
   if (!o || typeof o !== 'object') return out;
-  if (Array.isArray(o)) { o.forEach(x => allBi(x, out)); return out; }
-  if (typeof o.ar === 'string' && typeof o.en === 'string') { out.push(o); return out; }
-  for (const k in o) if (k !== 'style') allBi(o[k], out);
+  if (Array.isArray(o)) { o.forEach(x => allBi(x, out, key)); return out; }
+  if (typeof o.ar === 'string' && typeof o.en === 'string') { kindOf.set(o, KIND[key] || key || 'text'); out.push(o); return out; }
+  for (const k in o) if (k !== 'style') allBi(o[k], out, k === 'band' ? 'date / place line' : k);
   return out;
 }
+const docContext = () => { const h = doc && doc.header; const L = o => o && (o.en || o.ar); return h ? [L(h.top), L(h.title), L(h.subtitle)].filter(Boolean).join(' — ') : ''; };
 async function translateObjs(objs, from, to, overwrite) {
+  allBi(doc, []);
   const todo = objs.filter(o => o[from] && o[from].trim() && (overwrite || !o[to] || !o[to].trim()));
   if (!todo.length) { toast('لا توجد حقول تحتاج ترجمة'); return; }
-  document.body.classList.add('busy'); toast('جارٍ ترجمة ' + todo.length + ' حقلاً…', 60000);
+  document.body.classList.add('busy'); toast('جارٍ ترجمة ' + todo.length + ' حقلاً…', 600000);
   try {
-    const r = await api.translate({ texts: todo.map(o => o[from]), from, to });
+    const r = await api.translate({ texts: todo.map(o => o[from]), kinds: todo.map(o => kindOf.get(o) || 'text'), from, to, context: docContext() });
     let ok = 0, loc = 0, fail = 0;
     r.results.forEach((x, i) => { if (x.text) { todo[i][to] = x.text; ok++; if (x.src === 'local') loc++; } else fail++; });
     buildContent(); changed(true);
-    toast(`تمت ترجمة ${ok} حقلاً (${loc} من ذاكرة الترجمة، ${ok - loc} آلياً)` + (fail ? ` — لم تُترجم ${fail} ${r.offline ? '(لا يوجد اتصال بالإنترنت)' : ''}` : '') + '. راجع النصوص قبل التصدير.', 6000);
+    toast(`تمت ترجمة ${ok} حقلاً (${loc} من ذاكرة الترجمة` + (ok - loc ? `، ${ok - loc} عبر ${r.engineLabel}` : '') + ')' + (r.error ? ` — ملاحظة: ${r.error}` : '') + (fail ? ` — لم تُترجم ${fail} ${r.offline ? '(لا يوجد اتصال بالإنترنت)' : ''}` : '') + '. راجع النصوص قبل التصدير.', 8000);
   } finally { document.body.classList.remove('busy'); }
+}
+/* ----- إعدادات المترجم ----- */
+const ENGINE_INFO = {
+  claude: { name: 'Claude — الأدق (موصى به)', desc: 'نموذج ذكاء اصطناعي من Anthropic. يترجم الأجندة كلها دفعة واحدة ويفهم السياق: يميّز الاسم من الصفة وعنوان الجلسة، ويلتزم بألقاب البروتوكول (معالي ← H.E.) وبالأسماء الرسمية للوزارات، ويستعمل ترجماتك السابقة مرجعاً. يحتاج مفتاح API مدفوعاً.', keyUrl: 'https://console.anthropic.com/settings/keys', keyPh: 'sk-ant-…' },
+  deepl: { name: 'DeepL', desc: 'مترجم آلي احترافي، جيد في الجمل العامة، لكنه لا يعرف مصطلحات الأجندة وألقاب البروتوكول. يحتاج مفتاح DeepL API (المجاني ينتهي بـ ‎:fx‎).', keyUrl: 'https://www.deepl.com/your-account/keys', keyPh: 'xxxxxxxx-…:fx' },
+  google: { name: 'Google — مجاني', desc: 'دون مفتاح. ترجمة حرفية تحتاج مراجعة أكثر. يُستعمل تلقائياً احتياطاً إذا تعذّر المحرك المختار.' }
+};
+async function trSettings() {
+  const cfg = await api.trConfig();
+  modal((b, close) => {
+    let sel = cfg.engine;
+    const keyBox = el('div'), optBox = el('div');
+    const drawOpts = () => {
+      optBox.innerHTML = '';
+      for (const k of Object.keys(ENGINE_INFO)) optBox.append(el('label', { class: 'eng' + (k === sel ? ' on' : '') },
+        el('input', { type: 'radio', name: 'eng', value: k, checked: k === sel, onchange: () => { sel = k; drawOpts(); draw(); } }),
+        el('div', {}, el('b', { text: ENGINE_INFO[k].name + (cfg.keys[k] ? '   ✓ مفتاح محفوظ' : '') + (k === cfg.engine ? '   (المعتمد الآن)' : '') }), el('div', { class: 'hint', text: ENGINE_INFO[k].desc }))));
+    };
+    const refresh = async () => { Object.assign(cfg, await api.trConfig()); drawOpts(); draw(); };
+    const draw = () => {
+      keyBox.innerHTML = '';
+      const I = ENGINE_INFO[sel];
+      if (sel === 'google') return;
+      const inp = el('input', { type: 'password', dir: 'ltr', class: 'key-in', placeholder: cfg.keys[sel] ? 'المفتاح محفوظ ' + cfg.keys[sel] + ' — اكتب مفتاحاً جديداً لاستبداله' : I.keyPh });
+      const res = el('div', { class: 'hint test-res' });
+      keyBox.append(el('div', { class: 'f' }, el('label', { text: 'مفتاح ' + cfg.engines[sel] }), inp),
+        el('div', { class: 'row-btns' },
+          el('button', { class: 'sm primary', text: 'حفظ المفتاح', onclick: async () => { if (!inp.value.trim()) return toast('اكتب المفتاح'); await api.trSet({ keyFor: sel, key: inp.value.trim() }); await refresh(); toast('حُفظ المفتاح على هذه الحاسبة'); } }),
+          el('button', { class: 'sm', text: 'اختبار', onclick: async () => { res.textContent = 'جارٍ الاختبار…'; const t = await api.trTest(sel); res.textContent = t.ok ? '✓ يعمل: «الجلسة الافتتاحية: فرص الاستثمار في قطاع الطاقة» ← ' + t.text : '✕ ' + t.error; } }),
+          cfg.keys[sel] ? el('button', { class: 'sm danger ghost', text: 'حذف المفتاح', onclick: async () => { await api.trSet({ keyFor: sel, key: '' }); await refresh(); } }) : null,
+          el('button', { class: 'sm ghost', text: 'الحصول على مفتاح ↗', onclick: () => api.openUrl(I.keyUrl) })),
+        res,
+        el('div', { class: 'hint', text: cfg.encrypted ? 'يُحفظ المفتاح مشفّراً بحساب ويندوز الحالي، ولا يُنقل مع نسخ الأجندات.' : 'تنبيه: التشفير غير متاح على هذا النظام، فالمفتاح يُحفظ في ملف الإعدادات.' }));
+    };
+    b.append(el('h2', { text: 'إعدادات المترجم' }),
+      el('div', { class: 'hint', text: 'ترتيب الترجمة: ذاكرة الترجمة أولاً (ترجماتك المعتمدة، دون إنترنت)، ثم المحرك المختار، ثم Google احتياطاً إذا تعذّر.' }),
+      optBox, keyBox,
+      el('div', { class: 'mfoot' }, el('button', { text: 'إغلاق', onclick: close }), el('button', { class: 'primary', text: 'اعتماد المحرك المختار', onclick: async () => {
+        if (sel !== 'google' && !cfg.keys[sel]) return toast('احفظ مفتاح ' + cfg.engines[sel] + ' أولاً');
+        await api.trSet({ engine: sel }); close(); toast('المترجم الآن: ' + ENGINE_INFO[sel].name); } })));
+    drawOpts(); draw();
+  });
 }
 $('#btnTr').onclick = e => { e.stopPropagation(); $('#trMenu').hidden = !$('#trMenu').hidden; };
 document.addEventListener('click', () => $('#trMenu').hidden = true);
 $$('#trMenu button').forEach(b => b.onclick = () => {
   $('#trMenu').hidden = true;
+  if (b.dataset.tr === 'cfg') return trSettings();
   const v = b.dataset.tr, ow = v.endsWith('!'), [from, to] = v.replace('!', '').split('-');
   const go = () => translateObjs(allBi(doc, []), from, to, ow);
   if (ow) confirmBox('سيتم استبدال كل النصوص ' + (to === 'en' ? 'الإنكليزية' : 'العربية') + ' بترجمة جديدة. متابعة؟', go); else go();

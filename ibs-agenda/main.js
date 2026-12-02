@@ -74,14 +74,15 @@ ipcMain.handle('projects:export', async (_e, doc) => {
   const r = await dialog.showSaveDialog(win, { title: 'تصدير نسخة من الأجندة', defaultPath: fileBase(doc) + '.ibs.json', filters: [{ name: 'أجندة IBS', extensions: ['json'] }] });
   if (r.canceled) return null;
   const out = JSON.parse(JSON.stringify(doc)); out._images = {};
-  for (const k of ['cover', 'logo']) { const n = out.brochure && out.brochure[k]; if (n && fs.existsSync(imgPath(n))) out._images[n] = fs.readFileSync(imgPath(n)).toString('base64'); }
+  const names = ['cover', 'logo'].map(k => out.brochure && out.brochure[k]).concat(((out.brochure || {}).sponsors || []).map(x => x.logo));
+  for (const n of names) if (n && fs.existsSync(imgPath(n))) out._images[n] = fs.readFileSync(imgPath(n)).toString('base64');
   writeJSON(r.filePath, out); return r.filePath;
 });
 ipcMain.handle('projects:import', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'استيراد أجندة', properties: ['openFile', 'multiSelections'], filters: [{ name: 'أجندة IBS', extensions: ['json'] }] });
   if (r.canceled) return []; const ids = [];
   for (const f of r.filePaths) { const d = readJSON(f, null); if (!d || !Array.isArray(d.sections)) continue;
-    for (const n in d._images || {}) { const safe = path.basename(n); if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(safe)) fs.writeFileSync(imgPath(safe), Buffer.from(d._images[n], 'base64')); }
+    for (const n in d._images || {}) { const safe = path.basename(n); if (/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(safe)) fs.writeFileSync(imgPath(safe), Buffer.from(d._images[n], 'base64')); }
     delete d._images; d.id = newId(); d.created = d.updated = Date.now(); writeJSON(pfile(d.id), d); ids.push(d.id); }
   return ids;
 });
@@ -190,11 +191,15 @@ ipcMain.handle('export:show', (_e, f) => shell.showItemInFolder(f));
 /* ===== الصور ورمز QR ===== */
 const imgPath = n => path.join(IMAGES, path.basename(String(n || '')));
 const imgUrl = n => n && fs.existsSync(imgPath(n)) ? fileUrl(imgPath(n)) : '';
-ipcMain.handle('images:pick', async (_e, kind) => {
-  const r = await dialog.showOpenDialog(win, { title: kind === 'logo' ? 'اختيار الشعار' : 'اختيار صورة الغلاف', properties: ['openFile'], filters: [{ name: 'الصور', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'] }] });
-  if (r.canceled) return null;
-  const src = r.filePaths[0], name = kind + '-' + Date.now().toString(36) + path.extname(src).toLowerCase();
-  fs.copyFileSync(src, imgPath(name)); return name;
+ipcMain.handle('images:pick', async (_e, kind, multi) => {
+  const title = { logo: 'اختيار الشعار', sponsor: 'اختيار شعار الراعي', sponsors: 'اختيار شعارات الرعاة (يمكن تحديد عدة صور)' }[kind] || 'اختيار صورة الغلاف';
+  const r = await dialog.showOpenDialog(win, { title, properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: [{ name: 'الصور', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'svg'] }] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const out = r.filePaths.map((src, i) => {
+    const name = kind + '-' + Date.now().toString(36) + i + path.extname(src).toLowerCase();
+    fs.copyFileSync(src, imgPath(name)); return { name, base: path.basename(src, path.extname(src)) };
+  });
+  return multi ? out : out[0].name;
 });
 const qrOpts = doc => ({ margin: 1, errorCorrectionLevel: 'M', color: { dark: ((doc.style || {}).colors || {}).navy || '#0E2744', light: '#ffffff' } });
 async function qrSvg(doc) { const l = qrLink(doc); return l ? (await QRCode.toString(l, Object.assign({ type: 'svg' }, qrOpts(doc)))).replace(/<\?xml[^>]*>/, '') : ''; }
@@ -222,7 +227,7 @@ async function makeBrochure(doc) {
   const B = doc.brochure || {};
   const days = [doc];
   for (const id of B.include || []) { if (id === doc.id) continue; const d = readJSON(pfile(id), null); if (d) days.push(d); }
-  const o = { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), coverUrl: imgUrl(B.cover), logoUrl: imgUrl(B.logo) };
+  const o = { print: true, fontFaces: fontFaces(), qrSvg: await qrSvg(doc), coverUrl: imgUrl(B.cover), logoUrl: imgUrl(B.logo), imgUrl };
   const size = B.size === 'A5' ? 'A5' : 'A4', zero = { marginType: 'custom', top: 0, bottom: 0, left: 0, right: 0 };
   const mm = v => v / 25.4;
   const inner = size === 'A5' ? { marginType: 'custom', top: mm(12), bottom: mm(15), left: mm(12), right: mm(12) } : { marginType: 'custom', top: 0.63, bottom: 0.72, left: 0.67, right: 0.67 };

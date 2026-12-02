@@ -243,12 +243,33 @@ ${opt.part === 'cover' ? '.cover{break-after:auto;page-break-after:auto}' : ''}
 .bk-ct{margin-top:10mm;font-size:${pt(11)};line-height:1.9;white-space:pre-line}
 .bk-in img{max-height:22mm;max-width:70mm;object-fit:contain;margin-bottom:9mm}
 .bk-tt{color:${goldL};font-weight:700;font-size:${pt(13)};margin-bottom:6mm}
+.sp{background:rgba(255,255,255,.96);color:${c.navy};border-radius:2.5mm;padding:${size === 'A5' ? '2.2mm 3mm' : '3mm 4.5mm'};margin-top:${size === 'A5' ? 5 : 7}mm;border-top:1.2mm solid ${c.gold}}
+.sp-tt{font-weight:700;font-size:${pt(8.5)};color:${c.gold};text-align:center;margin-bottom:1.6mm;letter-spacing:.3px}
+.sp-g+.sp-g{margin-top:2mm;padding-top:1.8mm;border-top:.3mm solid #e2e6ec}
+.sp-t{font-size:${pt(7)};font-weight:700;color:${c.navy};text-align:center;margin-bottom:1.3mm;opacity:.8}
+.sp-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:${size === 'A5' ? '2.5mm 5mm' : '3mm 7mm'}}
+.sp-i{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:44mm}
+.sp-i img{object-fit:contain;max-width:40mm;display:block}
+.sp-i span{font-size:${pt(6.5)};line-height:1.25;margin-top:.8mm;color:${c.text}}
+.sp-i.nologo span{font-size:${pt(9)};font-weight:700;color:${c.navy};margin:0}
+.back .sp{width:100%;max-width:${PW - 40}mm;margin-top:10mm}
 `;
   const coverImg = opt.coverUrl ? `<div class="cv-img" style="background-image:url('${opt.coverUrl}')"></div><div class="cv-shade"></div>` : '<div class="cv-lines"></div>';
   const band = (doc.band || []).filter(b => L(b, lang));
   const daysList = days.length > 1 ? `<div class="cv-days">${days.map(d => esc([L((d.band || [])[0], lang), L((d.band || [])[1], lang)].filter(Boolean).join(' — ') + (L(d.header && d.header.title, lang) && d !== days[0] ? ' · ' + L(d.header.title, lang) : ''))).join('<br>')}</div>` : '<div></div>';
   const qrBox = (show) => show && qr ? `<div class="qrbox">${qr}${cap ? `<small>${bdi(cap)}</small>` : ''}</div>` : '';
   const part = opt.part || 'all';
+  const sps = (B.sponsors || []).filter(x => x.logo || (x.name && (x.name.ar || x.name.en)));
+  const spHTML = () => {
+    if (!sps.length) return '';
+    const n = sps.length, base = n <= 3 ? 15 : n <= 6 ? 12 : n <= 10 ? 9.5 : 7.5, lh = (size === 'A5' ? base * 0.75 : base).toFixed(1);
+    const groups = []; for (const x of sps) { const t = L(x.tier, lang) || ''; let g = groups.find(g => g.t === t); if (!g) groups.push(g = { t, items: [] }); g.items.push(x); }
+    const url = n => (opt.imgUrl ? opt.imgUrl(n) : '') || '';
+    return `<div class="sp">${L(B.spTitle, lang) ? `<div class="sp-tt">${bdi(L(B.spTitle, lang))}</div>` : ''}${groups.map(g => `<div class="sp-g">${g.t ? `<div class="sp-t">${bdi(g.t)}</div>` : ''}<div class="sp-row">${g.items.map(x => {
+      const u = x.logo ? url(x.logo) : '', nm = L(x.name, lang) || (x.name && (x.name.en || x.name.ar)) || '';
+      return u ? `<div class="sp-i"><img src="${u}" style="max-height:${lh}mm">${nm && B.spNames !== false ? `<span>${bdi(nm)}</span>` : ''}</div>` : `<div class="sp-i nologo"><span>${bdi(nm)}</span></div>`;
+    }).join('')}</div></div>`).join('')}</div>`;
+  };
   let h = '';
   if (part === 'all' || part === 'cover') h += `<section class="cover">${coverImg}<div class="cv-in">
     <div class="cv-top">${opt.logoUrl ? `<img src="${opt.logoUrl}">` : ''}${L(H.top, lang) ? `<span class="tp" dir="ltr">${esc(L(H.top, lang))}</span>` : ''}</div>
@@ -256,6 +277,7 @@ ${opt.part === 'cover' ? '.cover{break-after:auto;page-break-after:auto}' : ''}
       ${L(B.subtitle, lang) || L(H.subtitle, lang) ? `<div class="cv-sub">${bdi(L(B.subtitle, lang) || L(H.subtitle, lang))}</div>` : ''}
       ${L(B.tagline, lang) ? `<div class="cv-tag">${bdi(L(B.tagline, lang))}</div>` : ''}
       ${band.length ? `<div class="cv-band">${band.map(b => `<div>${bdi(L(b, lang))}${rtl && st.showEnSections && b.en ? `<small dir="ltr">${esc(b.en)}</small>` : ''}</div>`).join('')}</div>` : ''}</div>
+    ${B.spCover !== false ? spHTML() : ''}
     <div class="cv-foot">${daysList}${qrBox(B.qrCover !== false)}</div></div></section>`;
   if (part === 'all' || part === 'inner') {
   if (L(B.welcome, lang)) h += `<div class="sheet welcome"><h2>${bdi(L(B.welcomeTitle, lang) || (rtl ? 'كلمة ترحيبية' : 'Welcome'))}</h2><div class="tx">${esc(L(B.welcome, lang))}</div></div>`;
@@ -266,7 +288,7 @@ ${opt.part === 'cover' ? '.cover{break-after:auto;page-break-after:auto}' : ''}
   }
   if ((part === 'all' || part === 'back') && B.back !== false) h += `<section class="back"><div class="bk-in">${opt.logoUrl ? `<img src="${opt.logoUrl}">` : ''}
     ${qr && B.qrBack !== false ? `<div class="bk-tt">${bdi(cap || (rtl ? 'امسح الرمز' : 'Scan me'))}</div><div class="qrbox">${qr}</div>${link ? `<div class="bk-link" dir="ltr">${esc(link)}</div>` : ''}` : `<div class="cv-title">${bdi(L(H.title, lang))}</div>`}
-    ${L(B.contact, lang) ? `<div class="bk-ct">${esc(L(B.contact, lang))}</div>` : ''}</div></section>`;
+    ${L(B.contact, lang) ? `<div class="bk-ct">${esc(L(B.contact, lang))}</div>` : ''}${B.spBack ? spHTML() : ''}</div></section>`;
   return `<!doctype html><html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(L(H.title, lang))}</title><style>${css(base, opt).replace(/@page\{size:A4\}/, '')}${bcss}</style></head><body><div class="bro">${h}</div></body></html>`;
 }
 // تذييل الصفحات (رقم الصفحة) لتصدير PDF

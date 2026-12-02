@@ -142,7 +142,7 @@ function preview() {
   let y = 0; try { y = f.contentWindow.scrollY; } catch (_) {}
   const iu = n => n ? info.imagesUrl + encodeURIComponent(n) : '';
   const html = (pvMode === 'brochure'
-    ? R.renderBrochure(doc, [doc, ...((doc.brochure.include || []).filter(id => id !== doc.id).map(id => incDocs[id]).filter(Boolean))], { fontFaces: faces, qrSvg, coverUrl: iu(doc.brochure.cover), logoUrl: iu(doc.brochure.logo) })
+    ? R.renderBrochure(doc, [doc, ...((doc.brochure.include || []).filter(id => id !== doc.id).map(id => incDocs[id]).filter(Boolean))], { fontFaces: faces, qrSvg, coverUrl: iu(doc.brochure.cover), logoUrl: iu(doc.brochure.logo), imgUrl: iu })
     : R.renderHTML(doc, { fontFaces: faces, qrSvg })).replace('</style>', `body{zoom:${z}}</style>`);
   f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (_) {} };
   f.srcdoc = html;
@@ -326,7 +326,7 @@ function allBi(o, out, key) {
   if (!o || typeof o !== 'object') return out;
   if (Array.isArray(o)) { o.forEach(x => allBi(x, out, key)); return out; }
   if (typeof o.ar === 'string' && typeof o.en === 'string') { kindOf.set(o, KIND[key] || key || 'text'); out.push(o); return out; }
-  for (const k in o) if (k !== 'style') allBi(o[k], out, k === 'band' ? 'date / place line' : k);
+  for (const k in o) if (k !== 'style') allBi(o[k], out, k === 'band' ? 'date / place line' : ('logo' in o && k === 'name') ? 'sponsor company name' : k === 'tier' ? 'sponsorship tier' : k);
   return out;
 }
 const docContext = () => { const h = doc && doc.header; const L = o => o && (o.en || o.ar); return h ? [L(h.top), L(h.title), L(h.subtitle)].filter(Boolean).join(' — ') : ''; };
@@ -455,7 +455,7 @@ function buildStyle() {
 function ensureBro() {
   const T = TPL.T;
   doc.qr = Object.assign({ url: '', direct: false, caption: T('امسح الرمز لتحميل البرنامج والعروض التقديمية', 'Scan to download the programme & presentations'), inAgenda: false, atEnd: false }, doc.qr || {});
-  doc.brochure = Object.assign({ size: 'A4', cover: '', logo: '', shade: 55, title: T(), subtitle: T(), tagline: T(), welcomeTitle: T('كلمة ترحيبية', 'Welcome'), welcome: T(), contact: T(), include: [], qrCover: true, qrBack: true, back: true }, doc.brochure || {});
+  doc.brochure = Object.assign({ size: 'A4', cover: '', logo: '', shade: 55, title: T(), subtitle: T(), tagline: T(), welcomeTitle: T('كلمة ترحيبية', 'Welcome'), welcome: T(), contact: T(), include: [], qrCover: true, qrBack: true, back: true, sponsors: [], spTitle: T('الرعاة والشركاء', 'Sponsors & Partners'), spCover: true, spBack: false, spNames: true }, doc.brochure || {});
 }
 async function buildBro() {
   if (!doc) return; ensureBro();
@@ -495,6 +495,27 @@ async function buildBro() {
     el('div', { class: 'f' }, el('label', { text: 'تعتيم الصورة لوضوح النص' }), el('div', { class: 'scale-row' }, 'فاتح', shade, 'داكن')),
     el('div', { class: 'f' }, el('label', { text: 'حجم البروشور' }), size),
     bi(B.title, 'عنوان الغلاف (يُترك فارغاً ليؤخذ من الترويسة)'), bi(B.subtitle, 'العنوان الفرعي للغلاف (اختياري)'), bi(B.tagline, 'شعار / عبارة القمة (ذهبي)')));
+  // الرعاة
+  const SP = B.sponsors;
+  const newSp = (logo, base) => (base = (base || '').replace(/[_]+/g, ' ').trim(), { name: TPL.T(base && /[\u0600-\u06FF]/.test(base) ? base : '', base && !/[\u0600-\u06FF]/.test(base) ? base : ''), tier: TPL.T(), logo: logo || '' });
+  const spList = el('div', { class: 'sp-list' });
+  SP.forEach((x, i) => {
+    spList.append(el('div', { class: 'sp-ed' },
+      el('div', { class: 'sp-head' }, el('b', { text: (i + 1) + '. ' + (x.name.ar || x.name.en || 'راعٍ بلا اسم') }), tools(SP, i, () => { buildBro(); changed(true); })),
+      el('div', { class: 'img-pick' },
+        el('div', { class: 'thumb logo', style: { backgroundImage: x.logo ? `url('${iu(x.logo)}')` : '' }, text: x.logo ? '' : 'بلا شعار' }),
+        el('div', { class: 'addbar' }, el('button', { class: 'sm', text: x.logo ? 'تغيير الشعار' : 'تحميل الشعار…', onclick: async () => { const n = await api.pickImage('sponsor'); if (n) { x.logo = n; buildBro(); changed(true); } } }),
+          x.logo ? el('button', { class: 'sm danger', text: 'إزالة الشعار', onclick: () => { x.logo = ''; buildBro(); changed(true); } }) : null)),
+      bi(x.name, 'اسم الراعي', { onch: () => {} }), bi(x.tier, 'فئة الرعاية (اختياري — مثل: الراعي الماسي، الراعي الذهبي، الشريك الإعلامي)')));
+  });
+  C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'الرعاة (السبونسرات)' }),
+    el('div', { class: 'hint', text: 'تظهر شعارات الرعاة وأسماؤهم على واجهة البروشور. الرعاة بالفئة نفسها يُجمعون معاً بترتيب القائمة، فضع الأعلى رعاية أولاً.' }),
+    bi(B.spTitle, 'عنوان شريط الرعاة'),
+    chk(B, 'spCover', 'على الغلاف (الواجهة)'), chk(B, 'spBack', 'على الغلاف الخلفي أيضاً'), chk(B, 'spNames', 'إظهار الاسم تحت الشعار'),
+    spList,
+    el('div', { class: 'addbar' },
+      el('button', { class: 'sm primary', text: '＋ تحميل شعارات عدة رعاة دفعة واحدة…', onclick: async () => { const r = await api.pickImage('sponsors', true); if (r) { r.forEach(f => SP.push(newSp(f.name, f.base))); buildBro(); changed(true); toast('أُضيف ' + r.length + ' راعياً — اكتب أسماءهم وفئاتهم'); } } }),
+      el('button', { class: 'sm', text: '＋ راعٍ واحد', onclick: () => { SP.push(newSp()); buildBro(); changed(true); } }))));
   C.append(el('div', { class: 'st-sec' }, el('h3', { text: 'صفحات إضافية' }),
     bi(B.welcomeTitle, 'عنوان الصفحة الترحيبية'), bi(B.welcome, 'نص الكلمة الترحيبية (اتركه فارغاً لإلغاء الصفحة)'),
     chk(B, 'back', 'غلاف خلفي'), bi(B.contact, 'معلومات التواصل على الغلاف الخلفي (هاتف، بريد، موقع…)')));

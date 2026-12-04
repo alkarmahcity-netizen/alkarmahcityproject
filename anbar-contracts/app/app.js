@@ -364,7 +364,7 @@
   ACT.ltForm = d => {
     const c = byId(S.cid), F = CD.FORMS[d.k], v = Object.assign({}, CD.FORM_DEFAULTS(c)[d.k], ((c.doc || {}).forms || {})[d.k]), G = docG();
     openDlg('<h3>' + esc(F.label) + ': ' + esc(c.title || '') + '</h3><div class="reasons">يُكتب النص من ملف العقد (الشركة والمشروع والعقد والمبلغ والمدة). ما يُترك فارغاً يُطبع نقاطاً.</div>' +
-      '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t]) => inp(k, l, v[k], t, { wide: t === 'textarea' })).join('') +
+      '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t, opts]) => t === 'select' ? selF(k, l, opts, v[k]) : inp(k, l, v[k], t, { wide: t === 'textarea' })).join('') +
       inp('signHon', 'لقب الموقّع', v.signHon != null ? v.signHon : G.firstParty.hon) + inp('signName', 'الموقّع', v.signName || G.firstParty.name) + inp('signTitle', 'عنوانه الوظيفي', v.signTitle || G.firstParty.title) + '</div>' +
       '<div class="row"><button class="btn gold" data-act="ltFormDo" data-k="' + d.k + '">فتح في المخاطبات</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };

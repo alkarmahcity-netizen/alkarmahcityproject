@@ -93,4 +93,14 @@ L = D.formLetter('urge', c, { party: p }, Object.assign(D.FORM_DEFAULTS(c).urge,
 assert.ok(L.subject === 'حث' && L.to === 'شركة (النور) للمقاولات' && L.body.startsWith('بناءً على ما جاء بمطالعة لجنة المتابعة لمشاريع قضاء (الكرمة) المؤرخة في ٢٠٢٦/١٠/٢٧'));
 assert.ok(L.body.includes('نحثكم على تكثيف الجهود') && L.closing === '' && L.sign.name === 'جاسم محمد عسل' && L.sign.hon === '');
 assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
-console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث');
+{ const wc = Object.assign({}, c, { contractNo: '130/2025' });
+  const W = lv => D.formLetter('warn', wc, { party: p }, Object.assign(D.FORM_DEFAULTS(wc).warn, { level: lv }, lv === 'final' ? { prev1No: '2901', prev1Date: '2026-08-02', prev2No: '3100', prev2Date: '2026-09-01' } : {}));
+  const w1 = W('1'), w2 = W('2'), wf = W('final');
+  assert.deepStrictEqual([w1.subject, w2.subject, wf.subject], ['إنذار', 'إنذار ثاني', 'إنذار نهائي']);
+  assert.ok(w1.body.startsWith('بالنظر لعدم ايفائكم بالتزاماتكم التعاقدية') && w1.body.includes('العقد المرقم ١٣٠ لسنة ٢٠٢٥') && w1.body.includes('خلال مدة (١٤) يوم'));
+  assert.ok(!w1.body.includes('نهائياً') && w1.body.endsWith('سيتم اتخاذ الإجراءات القانونية بحقكم.'));
+  assert.ok(wf.body.includes('بإنذارينا المرقمين ٢٩٠١ في ٢٠٢٦/٨/٢ و٣١٠٠ في ٢٠٢٦/٩/١') && wf.body.includes('ننذركم إنذاراً نهائياً') && wf.body.includes('سيتم سحب العمل منكم'));
+  assert.ok(w1.sign.name === 'جاسم محمد عسل' && w1.sign.hon === '' && w1.closing === '');
+  assert.ok(/^شعبة التعاقدات \/ إضبارة .* \/ العقد المرقم \(١٣٠ لسنة ٢٠٢٥\) \.$/.test(w1.cc[w1.cc.length - 1]));
+  assert.strictEqual(D.FORMS.warn.fields[0][2], 'select'); }
+console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

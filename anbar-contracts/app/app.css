@@ -100,3 +100,13 @@ input[type=date], input.num { direction: ltr; text-align: end; }
   .tw { max-block-size: none; overflow: visible; border: 0; }
   tr, .dl, .card { break-inside: avoid; }
 }
+.dot.grey { background: #a3abb8; }
+.filters { margin-block-start: 8px; }
+.filters select { inline-size: auto; }
+.sumline { color: var(--muted); font-size: 12px; margin-block: 8px 6px; }
+.card.legacy { border-inline-start: 4px solid #7a8494; margin-block-end: 10px; background: #f8f9fb; }
+.card.legacy .msg { margin-block: 4px 0; }
+.kpi.click { cursor: pointer; border-inline-start-color: #7a8494; }
+.kpi.click:hover { background: #f6f8fb; }
+details summary { cursor: pointer; }
+#prf, #stf, #yrf, #dlfw, #bankf { inline-size: auto; }

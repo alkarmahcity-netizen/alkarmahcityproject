@@ -131,7 +131,7 @@
   const liveGuarantee = g => !['released', 'liquidated'].includes(g.status);
 
   /* ---------------- آلة الحالات ---------------- */
-  function allowedTransitions(c) { return Object.keys(TRANSITIONS[c.status || 'pending'] || {}); }
+  function allowedTransitions(c) { return c.legacy ? [] : Object.keys(TRANSITIONS[c.status || 'pending'] || {}); }
   function transitionFields(from, to) { return ((TRANSITIONS[from] || {})[to] || []).map(f => Object.assign({}, f, f.options === 'TERM_TYPES' ? { options: TERM_TYPES } : {})); }
   /* شروط الانتقال: «منع» يوقف الانتقال، «تنبيه» يُعرض ويُسمح بالمتابعة */
   function checkTransition(c, to, data, rules) {
@@ -168,11 +168,26 @@
     return c;
   }
   const isLocked = c => c.status === 'closed';
+  /* مراجعة سجل مستورد: يحدد الموظف الحالة الفعلية مباشرة (دون المرور بالانتقالات)، فتبدأ متابعة مهله */
+  function reviewLegacy(c, to, data, user, now) {
+    if (!c.legacy) throw new Error('العقد ليس سجلاً مستورداً');
+    if (!STATUSES[to]) throw new Error('حالة غير معروفة');
+    const d = Object.assign({}, data || {});
+    c.history = (c.history || []).concat([{ from: 'legacy', to, at: now || new Date().toISOString(), by: user || '', data: Object.assign({ note: 'مراجعة سجل مستورد' }, d) }]);
+    c.status = to; c.legacy = false; c.reviewedAt = now || new Date().toISOString();
+    if (d.startDate) c.startDate = d.startDate;
+    if (to === 'prelim' || to === 'final') c.prelimDate = d.prelimDate || c.prelimDate || d.docDate;
+    if (to === 'final') c.finalDate = d.docDate || c.finalDate;
+    if (to === 'closed') c.closedAt = c.reviewedAt;
+    return c;
+  }
+
 
   /* ---------------- التحقق عند الإدخال ---------------- */
   function validateContract(c, rules) {
     const R = rules || RULES_DEFAULT, errors = [], warnings = [];
-    if (!String(c.fileNo || '').trim()) errors.push('رقم الاضبارة مطلوب (مفتاح الربط مع النظام الموحد)');
+    if (!String(c.fileNo || '').trim() && !String(c.contractNo || '').trim()) errors.push('رقم الاضبارة أو رقم العقد مطلوب');
+    else if (!String(c.fileNo || '').trim()) warnings.push('رقم الاضبارة فارغ: لن يرتبط العقد بالنظام الموحد حتى يُدخل');
     if (!String(c.title || '').trim()) errors.push('اسم المشروع / موضوع العقد مطلوب');
     if (c.penaltyPct !== '' && c.penaltyPct != null) { const p = num(c.penaltyPct); if (p < R.penalty.min || p > R.penalty.max) errors.push('سقف الغرامة ' + p + '٪ خارج الحدود ' + R.penalty.min + '–' + R.penalty.max + '٪ (' + R.penalty.ref + ')'); }
     if (c.overheadPct !== '' && c.overheadPct != null && num(c.overheadPct) > R.overhead.max) errors.push('التحميلات الإدارية ' + num(c.overheadPct) + '٪ تتجاوز ' + R.overhead.max + '٪ (' + R.overhead.ref + ')');
@@ -247,7 +262,7 @@
   function contractDeadlines(c, rules, today) {
     const R = rules || RULES_DEFAULT, T = today || todayISO(), out = [], fw = c.framework, st = c.status || 'pending';
     const push = o => { o.contractId = c.id; o.state = o.state || deadlineState(o.due, o.metDate, T); out.push(o); };
-    if (st === 'closed' || st === 'cancelled') return manualDeadlines(c, T);
+    if (st === 'closed' || st === 'cancelled' || c.legacy) return manualDeadlines(c, T);   // المستورد لا تُحسب مهله حتى يُراجع
     // مهلة التوقيع (من التبلغ بالإحالة)
     const notif = c.award && (c.award.notifyDate || c.award.date);
     if (fw && R.sign[fw] && notif) { const r = R.sign[fw]; push({ id: c.id + ':sign', subject: 'contract', kind: 'sign', title: 'توقيع العقد', start: notif, due: addPeriod(notif, r.days, r.work, R), metDate: c.signDate || '', ref: r.ref + ' — ' + r.days + (r.work ? ' يوم عمل' : ' يوماً'), action: 'إنذار الفائز بالتوقيع، وإلا يُلغى وتُصادر التأمينات الأولية' }); }
@@ -299,6 +314,7 @@
   function health(c, rules, today) {
     const R = rules || RULES_DEFAULT, T = today || todayISO(), reasons = []; let score = 0;
     const add = (n, why) => { score += n; reasons.push(why); };
+    if (c.legacy) return { score: 0, level: 'grey', reasons: ['سجل مستورد لم يُراجع بعد'] };
     if (['lagging', 'withdrawn'].includes(c.status)) add(40, 'العقد ' + STATUSES[c.status].label);
     if (c.status === 'stopped') { const sd = stoppedDays(c, T); add(sd >= R.stop90.days ? 30 : 15, 'متوقف منذ ' + sd + ' يوماً'); }
     const end = completionDate(c, T); if (end && end < T && ['active', 'lagging', 'stopped'].includes(c.status)) add(25, 'متجاوز المدة بـ ' + diffDays(end, T) + ' يوماً');
@@ -326,7 +342,7 @@
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,
     currentAmount, currentDuration, addedDuration, stoppedDays, stopPeriods, completionDate, suggestFramework,
-    allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked,
+    allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
     contractDeadlines, bucket, health, linkSummary, uid, newContract
   };

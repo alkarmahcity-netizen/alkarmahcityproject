@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('ct', {
   openFolder: () => ipcRenderer.invoke('ct:openFolder'),
   exportFile: (name, text) => ipcRenderer.invoke('ct:export', name, text),
   pdf: name => ipcRenderer.invoke('ct:pdf', name),
-  print: () => ipcRenderer.invoke('ct:print')
+  print: () => ipcRenderer.invoke('ct:print'),
+  pickXlsx: () => ipcRenderer.invoke('ct:pickXlsx')
 });

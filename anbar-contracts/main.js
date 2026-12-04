@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const createStore = require('./store');
+const { readXlsx } = require('./xlsx-read');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
 let win = null, store = null;
@@ -66,6 +67,12 @@ ipcMain.handle('ct:pdf', async (_e, name) => {
   if (r.canceled || !r.filePath) return null;
   const buf = await win.webContents.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } });
   fs.writeFileSync(r.filePath, buf); return r.filePath;
+});
+/* اختيار ملفات Excel (سجل العقود السنوي) وقراءتها إلى صفوف؛ التحليل والتصحيح في الصفحة (importer.js) */
+ipcMain.handle('ct:pickXlsx', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'اختر ملفات سجل العقود', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }] });
+  if (r.canceled || !r.filePaths.length) return [];
+  return r.filePaths.map(f => { try { return { fileName: path.basename(f), sheets: readXlsx(fs.readFileSync(f)).sheets }; } catch (e) { return { fileName: path.basename(f), error: e.message }; } });
 });
 ipcMain.handle('ct:print', () => new Promise(res => win.webContents.print({ printBackground: true }, ok => res(ok))));
 

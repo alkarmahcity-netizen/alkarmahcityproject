@@ -20,6 +20,8 @@ const os = require('os');
 const crypto = require('crypto');
 const dgram = require('dgram');
 
+/* منافذ النظام الموحد (مزامنته 47900 واكتشافه 47901): إن كتبها المستخدم مع عنوان الخادم المشترك بين القسمين فالمقصود الحاسبة نفسها بمنفذ قسم العقود */
+const UNI_PORTS = [47900, 47901];
 const PORT = +process.env.CT_SYNC_PORT || 47920, DISC = +process.env.CT_DISC_PORT || 47921, EVERY = +process.env.CT_SYNC_MS || 30000;
 const MODES = { off: 'معطلة (حاسبة واحدة)', server: 'حاسبة الخادم', client: 'حاسبة في القسم (تتصل بالخادم)', folder: 'مجلد مشترك (Google Drive أو مجلد شبكة)' };
 
@@ -148,7 +150,7 @@ function createSync(ctx) {
     });
   }
   function target() {
-    const t = String(cfg.server || '').trim(); if (t) { const m = /^([^:\s/]+)(?::(\d+))?$/.exec(t); if (m) return { host: m[1], port: +m[2] || cfg.port || PORT }; }
+    const t = String(cfg.server || '').trim(); if (t) { const m = /^([^:\s/]+)(?::(\d+))?$/.exec(t); if (m) return { host: m[1], port: (+m[2] && !UNI_PORTS.includes(+m[2])) ? +m[2] : cfg.port || PORT }; }
     if (st.found) { const [h, p] = st.found.split(':'); return { host: h, port: +p || PORT }; }
     return null;
   }

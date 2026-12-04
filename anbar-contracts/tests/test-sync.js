@@ -51,6 +51,9 @@ t('الخادم والعميل على الشبكة: الإضافة والتعد�
   assert.ok(A.s.state().peers.some(p => p.name === 'حاسبة 2'));
   const X = pc('دخيل'); X.s.set({ mode: 'client', key: 'رمز-خطأ', server: '127.0.0.1:' + port, port });
   await X.s.now(); assert.strictEqual(X.s.state().ok, false); assert.ok(/رمز القسم/.test(X.s.state().error), X.s.state().error);
+  // عنوان الخادم المشترك بين القسمين كما يكتبه المستخدم من النظام الموحد (المنفذ 47900): يُقصد به منفذ قسم العقود على الحاسبة نفسها
+  const W = pc('بمنفذ الموحد'); W.s.set({ mode: 'client', key: 'قسم-العقود', name: 'حاسبة 3', server: '127.0.0.1:47900', port });
+  await W.s.now(); assert.ok(W.s.state().ok, W.s.state().error); assert.ok(W.D.ct.some(r => r.id === 'c1'), 'اتصل بمنفذ قسم العقود'); W.s.stop();
   const found = await B.s.discover('قسم-العقود'); assert.ok(found.some(f => f.port === port && f.name === 'الخادم'), 'اكتشاف حاسبة الخادم برمز القسم');
   assert.strictEqual((await B.s.discover('رمز-آخر')).length, 0);
   [A, B, X].forEach(p => p.s.stop());

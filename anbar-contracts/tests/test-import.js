@@ -67,6 +67,21 @@ t('التواريخ غير المتسقة تُترك فارغة', () => {
   const r = I.resolveDates(I.dateCands({ t: 's', v: '20/12/2024' }), I.dateCands({ t: 's', v: '3/1/2024' }), 2024);
   assert.strictEqual(r.ok, false);
 });
+t('صيغة العقد: إشراف واستشارة وخدمات وتجهيز ومقاولة', () => {
+  const ty = (t, m) => I.typeOf(t, m || '').type;
+  assert.strictEqual(ty('انشاء دار القضاء', 'عقد اشراف'), 'supervision');
+  assert.strictEqual(ty('الاشراف على انشاء مطار تجريبي'), 'supervision');
+  assert.strictEqual(ty('يلتزم الطرف الثاني بالاشراف الهندسي على تنفيذ مشروع'), 'supervision');
+  assert.strictEqual(ty('اعداد الدراسات والتصاميم لطريق تجريبي'), 'consult');
+  assert.strictEqual(ty('تقديم خدمات الاستشارية لصالح الديوان'), 'consult');
+  assert.strictEqual(ty('تنضيف بناية الديوان'), 'services');
+  assert.strictEqual(ty('مشروع تجريبي', 'عقد خدمات'), 'services');
+  assert.strictEqual(ty('تجهيز محولات كهربائية'), 'supply');
+  assert.strictEqual(ty('تجهيز ونصب وحدة ماء'), 'works');
+  assert.strictEqual(ty('مد شبكة مجاري وفق التصاميم المعدة'), 'works');
+  assert.strictEqual(ty('اضافة مقر حراسة لبناية'), 'works');
+  assert.strictEqual(byNo('1').type, 'works');
+});
 t('العقد المستورد بلا اضبارة يُقبل برقم العقد', () => {
   const v = C.validateContract({ title: 'x', contractNo: '1/2024' }); assert.strictEqual(v.errors.length, 0); assert.ok(v.warnings.some(w => w.includes('الاضبارة')));
 });

@@ -180,6 +180,8 @@ const shots = process.argv[2] || '';
   assert.strictEqual(await page.locator('#main tbody tr').count(), 2);
   await page.locator('tr:has-text("نهر التجربة +") [data-act=coContracts]').click(); await page.waitForTimeout(60);
   assert.strictEqual(await page.locator('tbody tr.click').count(), 2);
+  assert.strictEqual(await page.locator('#typf option').count(), 2);   // كل الصيغ + المقاولة
+  await page.selectOption('#typf', 'works'); assert.strictEqual(await page.locator('tbody tr.click').count(), 2);
   await page.selectOption('#yrf', '2024');
   assert.ok(await page.isVisible('.sumline >> text=2 عقداً'));
 

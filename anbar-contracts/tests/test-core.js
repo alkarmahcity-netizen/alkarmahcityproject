@@ -192,6 +192,13 @@ t('أساس المباشرة: الحالات الأربع حسب بنود الع
   assert.strictEqual(C.contractDeadlines(eng, null, '2026-03-01').find(d => d.kind === 'end').start, '2026-02-05');
   assert.strictEqual(C.startOf(Object.assign({}, k, { startDate: '2026-01-15' })), '2026-01-15');   // دون أساس: المكتوب يدوياً
 });
+t('عقد الإشراف والاستشارة والخدمات بلا صيانة ولا قبول نهائي', () => {
+  assert.deepStrictEqual(Object.values(C.CONTRACT_TYPES), ['عقد مقاولة (أشغال)', 'عقد تجهيز', 'عقد إشراف', 'عقد استشارة', 'عقد خدمات']);
+  const base = { status: 'prelim', prelimDate: '2026-01-01', framework: '2014', amendments: [], history: [], guarantees: [] };
+  const kinds = t => C.contractDeadlines(Object.assign({ type: t }, base), null, '2026-02-01').map(d => d.kind);
+  assert.ok(kinds('works').includes('maintenance'));
+  for (const t of ['supervision', 'consult', 'services']) assert.ok(!kinds(t).includes('maintenance') && !kinds(t).includes('finalAccept'), t);
+});
 t('مراجعة المستورد بأساس المباشرة', () => {
   const c = { legacy: true, status: 'pending', signDate: '2024-01-08', history: [] };
   C.reviewLegacy(c, 'active', { startBasis: 'site', siteDate: '2024-02-03', startDate: '2024-09-09' }, 'u');

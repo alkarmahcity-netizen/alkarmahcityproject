@@ -19,7 +19,9 @@
     sbd_consult: 'الوثيقة القياسية — خدمات استشارية',
     other: 'أخرى'
   };
-  const CONTRACT_TYPES = { works: 'أشغال', supply: 'تجهيز', consult: 'خدمات استشارية', services: 'خدمات' };
+  /* صيغة العقد. الإشراف والاستشارة والخدمات بلا مدة صيانة ولا قبول نهائي بعدها */
+  const CONTRACT_TYPES = { works: 'عقد مقاولة (أشغال)', supply: 'عقد تجهيز', supervision: 'عقد إشراف', consult: 'عقد استشارة', services: 'عقد خدمات' };
+  const hasMaintenance = c => !['supervision', 'consult', 'services'].includes(c.type);
   /* أساس المباشرة حسب بنود العقد: تبدأ مدة العقد من تاريخ الحدث المذكور في العقد */
   const START_BASES = {
     sign: { label: 'مباشرة بعد توقيع العقد', field: 'signDate', event: 'توقيع العقد' },
@@ -294,7 +296,7 @@
       push({ id: c.id + ':stop90', subject: 'contract', kind: 'stop90', title: 'بلوغ التوقف ' + R.stop90.days + ' يوماً', start: p.from, due: addDays(p.from, R.stop90.days), metDate: '', ref: R.stop90.ref, action: 'بحث الاستئناف أو الإنهاء' });
     } }
     // الصيانة والقبول النهائي
-    if (st === 'prelim' && c.prelimDate) {
+    if (st === 'prelim' && c.prelimDate && hasMaintenance(c)) {
       const months = num(c.maintenanceMonths) || R.maintenance.months, mEnd = addMonths(c.prelimDate, months);
       push({ id: c.id + ':maint', subject: 'contract', kind: 'maintenance', title: 'نهاية مدة الصيانة (' + months + ' شهراً)', start: c.prelimDate, due: mEnd, metDate: '', ref: R.maintenance.ref, action: 'تبليغ العيوب خلالها أو خلال 14 يوماً بعدها' });
       push({ id: c.id + ':finalacc', subject: 'contract', kind: 'finalAccept', title: 'القبول النهائي', start: mEnd, due: addDays(mEnd, R.finalAccept.days), metDate: c.finalDate || '', ref: R.finalAccept.ref, action: 'تشكيل لجنة الاستلام النهائي' });
@@ -362,6 +364,6 @@
     currentAmount, currentDuration, addedDuration, stoppedDays, stopPeriods, completionDate, startOf, startWaiting, syncStart, suggestFramework,
     allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
-    contractDeadlines, bucket, health, linkSummary, uid, newContract
+    contractDeadlines, hasMaintenance, bucket, health, linkSummary, uid, newContract
   };
 });

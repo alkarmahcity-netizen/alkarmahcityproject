@@ -88,8 +88,21 @@
     if (/مناقصه|مناقضه/.test(t)) return { method: 'open', tenderNo: T(v) };
     if (/دعوه/.test(t)) return { method: 'direct_inv' };
     if (/محدوده/.test(t)) return { method: 'limited' };
+    if (/^عقد (اشراف|استشار|خدمات)/.test(t)) return { method: '' };   // صيغة عقد لا أسلوب تعاقد
     if (/تعاقد/.test(t)) return { method: 'direct' };
     return { method: '', note: 'أسلوب التعاقد في السجل «' + T(v) + '» غير معروف — تُرك فارغاً' };
+  }
+  /* صيغة العقد من عمود الأسلوب («عقد اشراف»، «عقد خدمات») أو من اسم المشروع. ما لا يُعرف يبقى عقد مقاولة */
+  function typeOf(title, methodCell) {
+    const m = RN(methodCell), t = RN(title);
+    if (/عقد اشراف/.test(m)) return { type: 'supervision', from: 'أسلوب التعاقد' };
+    if (/عقد استشار/.test(m)) return { type: 'consult', from: 'أسلوب التعاقد' };
+    if (/عقد خدمات/.test(m)) return { type: 'services', from: 'أسلوب التعاقد' };
+    if (/(^|\s)(ب?الاشراف|اشراف)(\s|$)/.test(t)) return { type: 'supervision', from: 'اسم المشروع' };
+    if (/^(اعداد|اعاده|تدقيق|اجراء|اعمال مسح|تقديم)/.test(t) && /خدمات (ال)?استشاري|دراس|تصاميم|تحريات|مسح|مسوحات/.test(t)) return { type: 'consult', from: 'اسم المشروع' };
+    if (/^(تنظيف|تنضيف)|خدمات (التنظيف|الحراسه)/.test(t)) return { type: 'services', from: 'اسم المشروع' };
+    if (/^تجهيز/.test(t) && !/نصب|انشاء|تنفيذ/.test(t)) return { type: 'supply', from: 'اسم المشروع' };
+    return { type: 'works' };
   }
   /* مفتاح الشركة: دون «شركة» والمسافات والهمزات */
   const companyKey = s => RN(s).replace(/^شركه\s+/, '').replace(/\s*\+\s*/g, '+').replace(/[\s.،,\-–_()]/g, '');
@@ -126,6 +139,7 @@
       else if (am.v === '') notes.push('لا مبلغ في السجل');
       if (du.bad) notes.push('المدة في السجل «' + du.bad + '» ليست عدد أيام — تُركت فارغة');
       const mt = methodOf(cellV(get(row, 'method'))); if (mt.note) notes.push(mt.note);
+      const ty = typeOf(title, cellV(get(row, 'method'))); if (ty.from) fix.push('صيغة العقد: ' + C.CONTRACT_TYPES[ty.type] + ' (من ' + ty.from + ') — تُؤكَّد عند المراجعة');
       const st = T(cellV(get(row, 'status'))); if (st) notes.push('حالة العقد في السجل: ' + st);
       const ck = company ? companyKey(company) : '';
       if (ck) {
@@ -136,7 +150,7 @@
       } else notes.push('لا اسم شركة في السجل');
       const c = {
         id: 'imp-' + key.replace(/#/g, '-'), legacy: true, status: 'pending', fileNo: '', title: title || '(بلا اسم مشروع)', contractNo: noOk ? no + '/' + year : '',
-        supplierKey: ck, supplierName: company, buyer: 'ديوان محافظة الأنبار', type: 'works', method: mt.method, startBasis: '', conditions: '',
+        supplierKey: ck, supplierName: company, buyer: 'ديوان محافظة الأنبار', type: ty.type, method: mt.method, startBasis: '', conditions: '',
         amount: am.v, duration: du.v, award: { date: rd.award ? rd.award.v : '', letterNo: T(cellV(get(row, 'awardNo'))), tenderNo: mt.tenderNo || '' }, signDate: rd.sign ? rd.sign.v : '',
         funding: T(cellV(get(row, 'funding'))), beneficiary: T(cellV(get(row, 'beneficiary'))), afforest: !!T(cellV(get(row, 'afforest'))),
         source: { key, year, no, file: fileName, sheet: sh.name, row: rowNo }, importNotes: notes, importFixes: fix,
@@ -178,5 +192,5 @@
     }
     return res;
   }
-  return { parseBook, mergeInto, companyKey, dateCands, resolveDates, parseAmount, parseDuration, findTable, RN };
+  return { parseBook, mergeInto, typeOf, companyKey, dateCands, resolveDates, parseAmount, parseDuration, findTable, RN };
 });

@@ -29,7 +29,7 @@
   if (boot.error) document.body.innerHTML = '<div class="empty">تعذّرت قراءة البيانات: ' + esc(boot.error) + '</div>';
   const DB = boot.data; let RULES = mergeRules(boot.settings);
   const TODAY = C.todayISO();
-  const S = { view: 'deadlines', cid: null, tab: 'info', q: '', st: '', bank: '', showWhy: {}, dlFw: '', year: '', fund: '', ben: '', co: '', pq: '', prole: '', imp: null };
+  const S = { view: 'deadlines', cid: null, tab: 'info', q: '', st: '', bank: '', showWhy: {}, dlFw: '', year: '', fund: '', ben: '', co: '', typ: '', pq: '', prole: '', imp: null };
   const chipC = c => c.legacy ? chip('legacy') : chip(c.status);
 
   async function persist(audit) {
@@ -103,7 +103,7 @@
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
-    const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
+    const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole', typf: 'typ' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
     if (['startBasis', 'ratifyDate', 'siteDate', 'engineerDate', 'signDate'].includes(e.target.dataset.k)) syncStartUI(e.target.closest('#cform,#rvform'), byId(S.cid) || {});
   });
 
@@ -154,24 +154,25 @@
   function filtered() {
     const q = S.q.trim(), H = new Map();
     const list = DB.records.filter(c => (!S.st || (S.st === 'legacy' ? c.legacy : !c.legacy && c.status === S.st)) && (!S.year || yearOfC(c) === S.year) && (!S.co || c.supplierId === S.co) &&
-      (!S.fund || c.funding === S.fund) && (!S.ben || c.beneficiary === S.ben) && (!q || [c.fileNo, c.title, c.contractNo, supplierName(c), c.funding, c.beneficiary].join(' ').includes(q)));
+      (!S.fund || c.funding === S.fund) && (!S.typ || (c.type || 'works') === S.typ) && (!S.ben || c.beneficiary === S.ben) && (!q || [c.fileNo, c.title, c.contractNo, supplierName(c), c.funding, c.beneficiary].join(' ').includes(q)));
     list.forEach(c => H.set(c.id, C.health(c, RULES, TODAY)));
     return list.sort((a, b) => (H.get(b.id).score - H.get(a.id).score) || (yearOfC(b) > yearOfC(a) ? 1 : yearOfC(b) < yearOfC(a) ? -1 : 0) || String(a.contractNo || a.fileNo).localeCompare(String(b.contractNo || b.fileNo), 'ar', { numeric: true })).map(c => (c._h = H.get(c.id), c));
   }
   const distinct = f => { const m = {}; DB.records.forEach(c => { const v = f(c); if (v) m[v] = (m[v] || 0) + 1; }); return m; };
   function viewContracts() {
     const list = filtered(), total = list.reduce((s, c) => s + C.currentAmount(c), 0), nLeg = DB.records.filter(c => c.legacy).length;
-    const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary);
+    const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary), typN = distinct(c => c.type || 'works');
     const opt = (m, v, blank) => '<option value="">' + blank + '</option>' + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(k.length > 60 ? k.slice(0, 60) + '…' : k) + ' (' + n + ')</option>').join('');
     const stMap = Object.assign({ legacy: 'مستوردة لم تُراجع' + (nLeg ? ' (' + nLeg + ')' : '') }, Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label])));
     return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="row filters"><input id="q" placeholder="بحث: اضبارة، مشروع، رقم عقد، شركة، تخصيص، جهة" style="inline-size:280px" value="' + esc(S.q) + '">' +
       '<select id="stf">' + sel(stMap, S.st, 'كل الحالات') + '</select>' +
       '<select id="yrf"><option value="">كل السنوات</option>' + years.map(y => '<option' + (y === S.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select>' +
+      '<select id="typf"><option value="">كل صيغ العقود</option>' + Object.entries(C.CONTRACT_TYPES).filter(([k]) => typN[k]).map(([k, l]) => '<option value="' + k + '"' + (k === S.typ ? ' selected' : '') + '>' + esc(l) + ' (' + typN[k] + ')</option>').join('') + '</select>' +
       '<select id="fundf" style="max-inline-size:260px">' + opt(funds, S.fund, 'كل التخصيصات') + '</select>' +
       '<select id="benf" style="max-inline-size:260px">' + opt(bens, S.ben, 'كل الجهات المستفيدة') + '</select>' +
       (S.co ? '<span class="chip" style="background:var(--navy)">الشركة: ' + esc((party(S.co) || {}).name || '') + ' <a href="#" data-act="clearCo" style="color:var(--gold2)">✕</a></span>' : '') +
-      ((S.q || S.st || S.year || S.fund || S.ben || S.co) ? '<button class="btn sm ghost" data-act="clearF">مسح التصفية</button>' : '') + '</div>' +
+      ((S.q || S.st || S.year || S.fund || S.ben || S.co || S.typ) ? '<button class="btn sm ghost" data-act="clearF">مسح التصفية</button>' : '') + '</div>' +
       '<div class="sumline">' + list.length + ' عقداً · المجموع ' + money(total) + (list.length > LIMIT ? ' · يُعرض أول ' + LIMIT + '، ضيّق بالبحث أو التصفية' : '') + '</div>' +
       '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th class="n">المؤشر</th><th>رقم العقد</th><th>الاضبارة</th><th>المشروع</th><th>الشركة</th><th>المبلغ الحالي</th><th>المدة</th><th>تاريخ التوقيع</th><th>الجهة المستفيدة</th><th>الحالة</th></tr></thead><tbody>' +
       (list.slice(0, LIMIT).map((c, i) => { const h = c._h;
@@ -179,10 +180,10 @@
        '<tr><td colspan="11" class="empty">لا توجد نتائج</td></tr>') + '</tbody></table></div>';
   }
   ACT.clearCo = () => { S.co = ''; render(); };
-  ACT.clearF = () => { Object.assign(S, { q: '', st: '', year: '', fund: '', ben: '', co: '' }); render(); };
+  ACT.clearF = () => { Object.assign(S, { q: '', st: '', year: '', fund: '', ben: '', co: '', typ: '' }); render(); };
   ACT.csv = async () => {
-    const rows = [['ت', 'السنة', 'رقم العقد', 'رقم الاضبارة', 'المشروع', 'الشركة', 'الإطار', 'المبلغ الأصلي', 'المبلغ الحالي', 'المدة الأصلية', 'المدة الحالية', 'تاريخ الإحالة', 'رقم كتاب الإحالة', 'تاريخ التوقيع', 'أساس المباشرة', 'تاريخ المباشرة', 'تاريخ الإنجاز', 'التخصيص', 'الجهة المستفيدة', 'أسلوب التعاقد', 'الحالة', 'ملاحظات الاستيراد']];
-    filtered().forEach((c, i) => rows.push([i + 1, yearOfC(c), c.contractNo, c.fileNo, c.title, supplierName(c), c.framework, C.num(c.amount), C.currentAmount(c), C.num(c.duration), C.currentDuration(c), (c.award || {}).date, (c.award || {}).letterNo, c.signDate, (C.START_BASES[c.startBasis] || {}).label || '', C.startOf(c) || (C.startWaiting(c) ? 'بانتظار ' + C.startWaiting(c) : ''), C.completionDate(c, TODAY), c.funding, c.beneficiary, C.METHODS[c.method] || '', c.legacy ? 'مستورد لم يُراجع' : C.STATUSES[c.status].label, (c.importNotes || []).join(' · ')]));
+    const rows = [['ت', 'السنة', 'رقم العقد', 'رقم الاضبارة', 'المشروع', 'الشركة', 'الإطار', 'المبلغ الأصلي', 'المبلغ الحالي', 'المدة الأصلية', 'المدة الحالية', 'تاريخ الإحالة', 'رقم كتاب الإحالة', 'تاريخ التوقيع', 'صيغة العقد', 'أساس المباشرة', 'تاريخ المباشرة', 'تاريخ الإنجاز', 'التخصيص', 'الجهة المستفيدة', 'أسلوب التعاقد', 'الحالة', 'ملاحظات الاستيراد']];
+    filtered().forEach((c, i) => rows.push([i + 1, yearOfC(c), c.contractNo, c.fileNo, c.title, supplierName(c), c.framework, C.num(c.amount), C.currentAmount(c), C.num(c.duration), C.currentDuration(c), (c.award || {}).date, (c.award || {}).letterNo, c.signDate, C.CONTRACT_TYPES[c.type || 'works'] || '', (C.START_BASES[c.startBasis] || {}).label || '', C.startOf(c) || (C.startWaiting(c) ? 'بانتظار ' + C.startWaiting(c) : ''), C.completionDate(c, TODAY), c.funding, c.beneficiary, C.METHODS[c.method] || '', c.legacy ? 'مستورد لم يُراجع' : C.STATUSES[c.status].label, (c.importNotes || []).join(' · ')]));
     const text = '﻿' + rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
     const p = await host.exportFile('العقود_' + TODAY + '.csv', text); if (p) toast('صُدّر: ' + p);
   };
@@ -215,7 +216,7 @@
     const ok = S.imp.filter(b => !b.error); ok.forEach(b => delete b._sheets);
     const r = Importer.mergeInto(DB, ok);
     await persist({ action: 'استيراد سجل العقود', detail: ok.map(b => b.year + ': ' + b.contracts.length).join('، ') + ' — جديدة ' + r.added + '، محدَّثة ' + r.updated + '، شركات جديدة ' + r.partiesAdded });
-    S.imp = null; closeDlg(); Object.assign(S, { q: '', st: 'legacy', year: '', fund: '', ben: '', co: '' }); go('contracts', null);
+    S.imp = null; closeDlg(); Object.assign(S, { q: '', st: 'legacy', year: '', fund: '', ben: '', co: '', typ: '' }); go('contracts', null);
     toast('استُورد ' + r.added + ' عقداً جديداً و' + r.partiesAdded + ' شركة');
   };
   ACT.newC = async () => {
@@ -262,7 +263,7 @@
     await persist({ action: 'مراجعة سجل مستورد', fileNo: c.fileNo || c.contractNo, detail: C.STATUSES[f.status].label });
     closeDlg(); render(); toast('بدأت متابعة العقد: ' + C.STATUSES[f.status].label);
   };
-  ACT.legacyList = () => { Object.assign(S, { q: '', st: 'legacy', year: '', fund: '', ben: '', co: '' }); go('contracts', null); };
+  ACT.legacyList = () => { Object.assign(S, { q: '', st: 'legacy', year: '', fund: '', ben: '', co: '', typ: '' }); go('contracts', null); };
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
@@ -279,7 +280,7 @@
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
-      selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'نوع العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
+      selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
       '<h2>المناقصة والإحالة والمنصة</h2><div class="form">' +
       inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +

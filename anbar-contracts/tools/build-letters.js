@@ -62,6 +62,14 @@ rep("run('قسم العقود - شهادة صحيحة'", "run(lhName(r)+' - شه
 const DEPTS = { legal: { n: 'قسم الشؤون القانونية', t: jpg('letterhead-top-legal.jpg'), b: jpg('letterhead-bottom-legal.jpg') }, eng: { n: 'قسم الشؤون الهندسية', t: ENG_T, b: ENG_B } };
 rep("',IMG_LOGO=", "',CT_DEPTS=" + JSON.stringify(DEPTS) + ",lhImg=(r,b)=>{const d=r&&CT_DEPTS[r.dept];return d?(b?d.b:d.t):(b?IMG_LHB:IMG_LHT);},lhName=r=>{const d=r&&CT_DEPTS[r.dept];return d?d.n:'قسم العقود';},IMG_LOGO=", 1);
 
+/* سطر الجهة الرافعة تحت الترويسة في المطالعة: لا يُطبع افتراضياً (بلا)، ويُختار عند الحاجة شعبة من شعب القسم أو لجنة أو نص حر */
+rep("committee:'',raise:'لجنة'}", "committee:'',raise:'none'}", 1);
+rep("raise||'لجنة'", "raise||'none'", 5);
+rep("const RAISE=[['لجنة','لجنة'],['شعبة','شعبة'],['مكتب مدير القسم','مكتب مدير القسم'],['custom','نص حر'],['none','بلا (لا يُطبع)']];",
+    "const RAISE=[['none','بلا (لا يُطبع)'],['شعبة','شعبة'],['لجنة','لجنة'],['مكتب مدير القسم','مكتب مدير القسم'],['custom','نص حر']];", 1);
+rep("const DEF_COMMS=['المتابعة لمشاريع قضاء الكرمة','المتابعة','أوامر الغيار','المدد الإضافية والتوقفات','تدقيق السلف','الاستلام الأولي','الاستلام النهائي','إطلاق التأمينات','الذرعة للأعمال المخفية','الكشف الموقعي'];",
+    "const DEF_COMMS=['التعاقدات'];", 1);
+
 // مخزن المتصفح منفصل عن مخاطبات الموحد
 rep("'anbar_letters_v1'", "'anbar_ct_letters_v1'", 1);
 rep('<title>المخاطبات والمطالعات</title>', '<title>المخاطبات والمطالعات — قسم العقود</title>', 1);

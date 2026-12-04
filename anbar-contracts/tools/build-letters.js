@@ -33,9 +33,9 @@ rep("'قسم الشؤون الهندسية / للتفضل بالاطلاع.'", "
 const KEEP2 = '\u0000SP_ENG\u0000';
 rep('همزة على واو — «قسم الشؤون الهندسية»', KEEP2, 1);
 
-// مدير القسم: الاسم يُكتب في الإعدادات (صاحب التوقيع)
-rep("{name:'قاسم محمد رشيد',title:'مدير قسم الشؤون الهندسية'}", "{name:'',title:'مدير قسم العقود'}", 1);
-rep("name:x?x.name:'قاسم محمد رشيد'", "name:x?x.name:''", 1);
+// مدير قسم العقود ومدير شعبة التعاقدات (يُغيَّران من إعدادات المخاطبات)
+rep("{name:'قاسم محمد رشيد',title:'مدير قسم الشؤون الهندسية'}", "{name:'مصطفى نازك نواف',title:'مدير قسم العقود'},{name:'وهب محمد كناص',title:'مدير شعبة التعاقدات'}", 1);
+rep("name:x?x.name:'قاسم محمد رشيد'", "name:x?x.name:'مصطفى نازك نواف'", 1);
 rep("'مدير قسم الشؤون الهندسية','مدير القسم الهندسي',", "'مدير قسم العقود',", 1);
 rep('بترويسة القسم الهندسي', 'بترويسة قسم العقود', 1);
 rep('/* لجان القسم الهندسي', '/* اللجان', 1);
@@ -43,6 +43,10 @@ rep('/* لجان القسم الهندسي', '/* اللجان', 1);
 // كل ما بقي: الترويسة، والعنوان، ورمز QR وشهادة التحقق، ووورد
 rep('قسم الشؤون الهندسية', 'قسم العقود');
 s = s.split(KEEP).join('قسم الشؤون الهندسية / للتفضل بالاطلاع.').split(KEEP2).join('همزة على واو — «قسم الشؤون الهندسية»');
+
+// كتاب بلا جهة مخاطَبة (إعلان المناقصة): لا يُطبع سطر «الى /» في المعاينة ولا في Word (r.noTo)
+rep('`<div class="to">${+PO().toHz', '`<div class="to"${r.noTo?\' style="display:none"\':\'\'}>${+PO().toHz', 1);
+rep("else body.push(para(run((+o.toHz?'إلى':'الى')+' / '", "else if(!r.noTo)body.push(para(run((+o.toHz?'إلى':'الى')+' / '", 1);
 
 // مخزن المتصفح منفصل عن مخاطبات الموحد
 rep("'anbar_letters_v1'", "'anbar_ct_letters_v1'", 1);
@@ -53,7 +57,7 @@ rep('<title>المخاطبات والمطالعات</title>', '<title>المخا
 rep('</body>', `<script>
 window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
   if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);if(Array.isArray(o.tables))n.tables=o.tables.map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:false,shade:'D9D9D9',fit:'full'},t));if(o.attach)n.attach=String(o.attach);if(o.noTo)n.noTo=true;n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
   DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
 window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
 </script>

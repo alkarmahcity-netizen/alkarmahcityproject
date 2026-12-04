@@ -300,7 +300,8 @@
       inp('doc.extraObligations', 'التزامات إضافية على الطرف الثاني (سطر لكل التزام)', d.extraObligations, 'textarea', { wide: true }) + '</div>' +
       '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
-      inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مسؤول شعبة التعاقدات (يوقّع تحت التواقيع)', G.signOfficer) +
+      inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مدير شعبة التعاقدات (يوقّع تحت التواقيع، فارغ = لا يظهر)', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
+      inp('g.contractsManager.name', 'مدير قسم العقود', G.contractsManager.name) + inp('g.signGapCm', 'المسافة بين المتن وتواقيع الطرفين (سم)', G.signGapCm, 'number') +
       inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) + '</div></details>' +
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
@@ -312,7 +313,7 @@
     d.roads = d.roads === '1' ? true : d.roads === '0' ? false : null; d.afforestAmount = num(d.afforestAmount); d.startWithin = num(d.startWithin);
     const withReg = (q, r) => q && r ? Object.assign({}, q, { reg: Object.assign({}, q.reg, r) }) : q;
     const pt = d.partnerId ? party(d.partnerId) || null : null;
-    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee) }) : null;
+    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm) }) : null;
     return { c: Object.assign({}, c, { doc: d }), party: withReg(x.party, f.p), partner: pt && pt.id === (c.doc || {}).partnerId ? withReg(pt, f.q) : pt, g, f };
   }
   function paintDoc() {
@@ -331,6 +332,7 @@
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
         body.removeChild(el); const prev = body.lastChild, moveHead = prev && /cd-h|cd-sub/.test(prev.className) && body.children.length > 1;
         const nb = newPage(); if (moveHead) nb.appendChild(prev); nb.appendChild(el); body = nb;
+        if (!moveHead && /cd-sign/.test(el.className)) el.style.marginBlockStart = '6mm';   // التواقيع في أول الصفحة: لا حاجة لمسافة المتن
       }
     }
     pages.forEach((pg, i) => { pg.lastChild.textContent = '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
@@ -362,7 +364,7 @@
   ACT.ltForm = d => {
     const c = byId(S.cid), F = CD.FORMS[d.k], v = Object.assign({}, CD.FORM_DEFAULTS(c)[d.k], ((c.doc || {}).forms || {})[d.k]), G = docG();
     openDlg('<h3>' + esc(F.label) + ': ' + esc(c.title || '') + '</h3><div class="reasons">يُكتب النص من ملف العقد (الشركة والمشروع والعقد والمبلغ والمدة). ما يُترك فارغاً يُطبع نقاطاً.</div>' +
-      '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t]) => inp(k, l, v[k], t)).join('') +
+      '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t]) => inp(k, l, v[k], t, { wide: t === 'textarea' })).join('') +
       inp('signHon', 'لقب الموقّع', v.signHon != null ? v.signHon : G.firstParty.hon) + inp('signName', 'الموقّع', v.signName || G.firstParty.name) + inp('signTitle', 'عنوانه الوظيفي', v.signTitle || G.firstParty.title) + '</div>' +
       '<div class="row"><button class="btn gold" data-act="ltFormDo" data-k="' + d.k + '">فتح في المخاطبات</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };

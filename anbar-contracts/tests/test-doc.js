@@ -39,7 +39,12 @@ assert.deepStrictEqual(D.missing(c2, p, pt), []);
 assert.ok(D.missing({}, null, null).includes('مبلغ العقد'));
 // قيم النموذج العامة
 B = D.blocks(c, { party: p, doc: { firstParty: { name: 'س ص' }, signOfficer: 'ع ل' } }); T = txt(B);
-assert.ok(T.includes('يمثلها المهندس س ص / محافظ الانبار') && T.includes('مسؤول شعبة التعاقدات'));
+assert.ok(T.includes('يمثلها المهندس س ص / محافظ الانبار') && T.includes('مدير شعبة التعاقدات'));
+B = D.blocks(c, { party: p }); T = txt(B);
+assert.ok(T.includes('وهب محمد كناص مدير شعبة التعاقدات'), 'مدير شعبة التعاقدات افتراضاً');
+assert.strictEqual(B.find(b => b.t === 'sign').gap, 10, '١٠ سم بين المتن والتواقيع');
+assert.ok(D.blockHtml(B.find(b => b.t === 'sign')).includes('margin-block-start:10cm'));
+assert.ok(!D.blocks(c, { party: p, doc: { signOfficer: '' } }).some(b => b.t === 'sign' && b.left.lines.includes('مدير شعبة التعاقدات')));
 
 // Word: zip سليم (CRC وفهرس مركزي) ونص عربي
 const z = Buffer.from(D.docx(D.blocks(c, { party: p })));
@@ -68,4 +73,19 @@ assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
 L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
 assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
 assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
-console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب');
+// إعلان مناقصة عامة (من الإعلان رقم ٣٢ لسنة ٢٠٢٦ / تجهيز): الجدول بالنسب ٦٠٪ و٣٠٪ و١٪ من الكلفة، وأيام الأسبوع، والتجهيز بنصه
+const ct = { type: 'supply', title: 'تجهيز مواد تعقيم لمديرية ماء الانبار', amount: '994800000', duration: '240', funding: 'خطة محافظة الانبار / المنافذ الحدودية', beneficiary: 'مديرية ماء الانبار', award: { tenderNo: '32' } };
+L = D.formLetter('tender', ct, {}, Object.assign(D.FORM_DEFAULTS(ct).tender, { confDate: '2026-12-09', closeDate: '2026-12-16', year: '2026' }));
+assert.strictEqual(L.subject, 'إعلان مناقصة عامة رقم (٣٢) لسنة ٢٠٢٦/ تجهيز');
+assert.ok(L.noTo && L.closing === '' && L.body.includes('[[جدول 1]]'));
+assert.deepStrictEqual(L.tables[0].rows[0], ['تجهيز مواد تعقيم لمديرية ماء الانبار', '٩٩٤,٨٠٠,٠٠٠', '٢٤٠ يوم تقويمي', '٥٩٦,٨٨٠,٠٠٠', '٢٩٨,٤٤٠,٠٠٠', '٩,٩٤٨,٠٠٠']);
+assert.strictEqual(L.tables[0].cols[2], 'مدة التجهيز');
+assert.ok(L.body.includes('قاعة دار الضيافة يوم (الاربعاء) الموافق ٢٠٢٦/١٢/٩') && L.body.includes('من يوم (الاربعاء) الموافق ٢٠٢٦/١٢/١٦'));
+assert.ok(L.body.includes('الإعلان ضمن تخصيصات خطة محافظة الانبار / المنافذ الحدودية') && L.body.includes('{_:متطلبات التأهيل القانونية:}'));
+assert.ok(L.body.includes('تعليمات تنفيذ العقود العامة رقم (١) لسنة ٢٠٢٥') && L.body.includes('مخازن مديرية ماء الانبار') && L.body.includes('(٢٥٠,٠٠٠) مائتان وخمسون ألف دينار'));
+assert.ok(L.body.includes('٢١- للاستفسار أكثر') && L.body.includes('٢٠- لديوان المحافظة صلاحية إلغاء المناقصة'));
+assert.strictEqual(L.cc[0], 'وزارة التخطيط / دائرة العقود الحكومية العامة / قسم المناقصات والعقود / للتفضل بالاطلاع ... مع التقدير.');
+assert.strictEqual(L.attach, 'جدول كميات.\nالوثيقة القياسية الخاصة بتجهيز السلع.\nقرص CD.');
+L = D.formLetter('tender', Object.assign({}, ct, { type: 'works' }), {}, {});
+assert.ok(L.subject.endsWith('/ تنفيذ') && L.tables[0].cols[2] === 'مدة التنفيذ' && L.body.includes('هوية تصنيف شركات المقاولات') && !L.body.includes('يلتزم المجهز'));
+console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة');

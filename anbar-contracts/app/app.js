@@ -245,7 +245,7 @@
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
   function tabLetters(c) {
     return '<div class="card"><div class="row"><h2 style="margin:0">المخاطبات والمطالعات</h2><span class="sp"></span>' +
-      '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button><button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
+      '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button>' + Object.entries(CD.FORMS).map(([k, x]) => '<button class="btn sm" data-act="ltForm" data-k="' + k + '">' + esc(x.label) + '</button>').join('') + '<button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
       '<div class="reasons" style="margin-block:6px 10px">يُفتح الكتاب في نافذة المخاطبات وفيه اسم المشروع والشركة ورقم العقد وتاريخه، ويبقى مربوطاً بهذا العقد. الطباعة وPDF وWord و«صورة عنه الى» من النافذة نفسها.</div>' +
       '<div id="ltList"><div class="reasons">…</div></div></div>';
   }
@@ -301,7 +301,6 @@
       '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
       inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مسؤول شعبة التعاقدات (يوقّع تحت التواقيع)', G.signOfficer) +
-      inp('g.referralSign.name', 'موقّع كتاب الإحالة', G.referralSign.name) + inp('g.referralSign.title', 'عنوانه الوظيفي', G.referralSign.title) +
       inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) + '</div></details>' +
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
@@ -357,11 +356,23 @@
     const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }));
     const p = await host.saveBin('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-') + '.docx', bin); if (p) toast('حُفظ: ' + p);
   };
-  ACT.docRef = () => {
-    const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const L = CD.referralLetter(r.c, { party: r.party, partner: r.partner, doc: G });
-    host.letters({ newFor: { type: 'letter', ctId: c.id, ctRef: c.contractNo || '', fileNo: c.fileNo || '', to: L.to, subject: L.subject, body: L.body, sign: L.sign } });
-    toast('فُتح كتاب الإحالة في نافذة المخاطبات');
+  ACT.docRef = () => ACT.ltForm({ k: 'referral' });
+  /* نماذج قسم العقود (كتاب الإحالة، أمر الفسخ الرضائي، أمر إلغاء سحب العمل): نافذة بأرقام الكتب وتواريخها، تُحفظ في c.doc.forms،
+     ثم يُفتح الكتاب في نافذة المخاطبات بترويسة القسم و«صورة عنه الى» */
+  ACT.ltForm = d => {
+    const c = byId(S.cid), F = CD.FORMS[d.k], v = Object.assign({}, CD.FORM_DEFAULTS(c)[d.k], ((c.doc || {}).forms || {})[d.k]), G = docG();
+    openDlg('<h3>' + esc(F.label) + ': ' + esc(c.title || '') + '</h3><div class="reasons">يُكتب النص من ملف العقد (الشركة والمشروع والعقد والمبلغ والمدة). ما يُترك فارغاً يُطبع نقاطاً.</div>' +
+      '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t]) => inp(k, l, v[k], t)).join('') +
+      inp('signHon', 'لقب الموقّع', v.signHon != null ? v.signHon : G.firstParty.hon) + inp('signName', 'الموقّع', v.signName || G.firstParty.name) + inp('signTitle', 'عنوانه الوظيفي', v.signTitle || G.firstParty.title) + '</div>' +
+      '<div class="row"><button class="btn gold" data-act="ltFormDo" data-k="' + d.k + '">فتح في المخاطبات</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.ltFormDo = async d => {
+    const c = byId(S.cid), f = readForm($('#lfform')), x = docCtx(c);
+    c.doc = Object.assign({}, c.doc); c.doc.forms = Object.assign({}, c.doc.forms, { [d.k]: f }); touch(c);
+    await persist({ action: CD.FORMS[d.k].label, fileNo: c.fileNo || c.contractNo, detail: c.title });
+    const L = CD.formLetter(d.k, c, { party: x.party, partner: x.partner, doc: RULES.contractDoc || {} }, f);
+    host.letters({ newFor: Object.assign({ ctId: c.id, ctRef: c.contractNo || '', fileNo: c.fileNo || '' }, L) });
+    closeDlg(); toast('فُتح «' + CD.FORMS[d.k].label + '» في نافذة المخاطبات');
   };
   host.onLetters(() => { if (S.view === 'contract' && S.tab === 'lt') paintLetters(); });
   function legacyBanner(c) {

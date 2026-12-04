@@ -19,8 +19,7 @@
     engFee: '٠,٠٠٥', stampFee: '٠,٠٠٣', judicialFee: 10000, schoolsFee: 1000, archiveFee: 250000,
     worksSize: 'المتوسطة',
     nationalLabour: 50,
-    signOfficer: '',           // مسؤول شعبة التعاقدات (اختياري: يظهر توقيعه تحت التواقيع)
-    referralSign: { name: 'ياسر رشيد مهنه', title: 'النائب الأول لمحافظ الأنبار' }   // موقّع كتاب الإحالة
+    signOfficer: ''            // مسؤول شعبة التعاقدات (اختياري: يظهر توقيعه تحت التواقيع)
   };
   const deepMerge = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') ? deepMerge(a[k], v) : v; return o; };
 
@@ -313,21 +312,73 @@
     ]);
   }
 
-  /* ---------- كتاب الإحالة (من كتاب إحالة صادر من القسم) ---------- */
-  function referralLetter(c, ctx) {
-    const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner, d = c.doc || {};
-    const amt = C.num(c.amount), dur = C.num(c.duration), maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
-    const method = (C.METHODS || {})[c.method] || '';
-    const to = 'شركة ( ' + v(companyName(p)) + ' )' + (pt ? ' وشريكه شركة ( ' + v(companyName(pt)) + ' )' : '');
-    const body = 'بناءً على ما جاء بقرار لجنة مراجعة ومصادقة قرارات الإحالة المشكلة بالأمر الإداري المرقم ' + v(d.committeeOrder) + ' تم إحالة تنفيذ مشروع ( ' + v(c.title) + ' ) بأسلوب ' + v(method) + ' و وفق التفاصيل ادناه :-\n' +
-      '١- مبلغ الإحالة / (' + (amt ? numAr(amt) : DOTS) + ') ' + (amt ? dinars(amt) : DOTS) + ' .\n' +
-      '٢- مدة المقاولة / ' + (dur ? AR(dur) : DOTS) + ' يوم تقويمي .\n' +
-      '٣- مدة الصيانة / ' + AR(maint) + ' يوم تقويمي .\n' +
-      '٤- التخصيص / ' + v(c.funding) + ' .\n' +
-      '٥- موقع المشروع / ' + v(d.site || c.beneficiary) + ' .\n' +
-      '٦- تكون المراجعة خلال مدة (١٤) يوم من تاريخ صدور هذا الكتاب و التبلغ به لتوقيع العقد مستصحبين معكم خطاب ضمان صادر من احد المصارف المعتمدة ومدرج ضمن المنصة الالكترونية للبنك المركزي بقيمة (' + AR(C.num((c.special || {}).perfPct) || D.perfPct) + '% من مبلغ الاحالة) وبمدة ( المقاولة + الصيانة ) مع جلب وثيقة التامين من إحدى الشركات المعتمدة مع تقديم ما يثبت تسجيل الشركة ضمن المنصة الالكترونية للإعلانات والمناقصات مع الالتزام بدفع مستحقات أرشفة العقد الكترونياً والبالغة (' + numAr(D.archiveFee) + ') ' + words(D.archiveFee) + ' دينار) إضافة الى الرسوم الأخرى التي تترتب على العقد وبخلاف ذلك تتحمل الشركة كافة التبعات القانونية .';
-    return { type: 'letter', to: 'إلى/' + to, subject: 'إحالة', body, sign: Object.assign({}, D.referralSign) };
+  /* ---------- كتب قسم العقود وأوامره الإدارية (من كتب صادرة من القسم): تُفتح في نافذة المخاطبات بترويسة القسم ----------
+     f: حقول النافذة (أرقام الكتب وتواريخها)، وما لم يُكتب يبقى نقاطاً. التوقيع افتراضاً للمحافظ (الطرف الأول) ويُغيَّر في النافذة. */
+  const METHOD_PHRASE = { open: 'المناقصة العامة', limited: 'المناقصة المحدودة', direct_inv: 'الدعوة المباشرة', direct: 'التعاقد المباشر' };
+  /* «الفيحاء للمقاولات العامة» ← «(الفيحاء) للمقاولات العامة» كما تُكتب في كتب القسم */
+  function coParen(x) {
+    const n = companyName(x); if (!n) return '( ' + DOTS + ' )';
+    const m = /^(.+?)\s+(لل\S+.*)$/.exec(n); return m ? '(' + m[1] + ') ' + m[2] : '(' + n + ')';
   }
+  const ref = (no, date) => AR(v(no)) + ' في ' + v(dAr(date));
+  const ctRef = c => '(' + AR(v(noYear(c).no)) + (c.signDate ? ' في ' + dAr(c.signDate) : '') + ')';
+  const signOf = (D, f) => ({ hon: f.signHon != null ? f.signHon : D.firstParty.hon, name: f.signName || D.firstParty.name, title: f.signTitle || D.firstParty.title });
+  const ccL = a => a.filter(Boolean);
+  const CC_OK = ' / للتفضل بالاطلاع ... مع التقدير.';
+  const FORMS = {
+    referral: { label: 'كتاب إحالة', type: 'letter', fields: [['committeeNo', 'رقم الأمر الإداري للجنة مراجعة ومصادقة قرارات الإحالة'], ['committeeDate', 'تاريخه', 'date'], ['site', 'موقع المشروع'], ['dept', 'القسم المعني بالأوليات في «صورة عنه الى»']] },
+    terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
+    unwithdraw: { label: 'أمر إلغاء سحب العمل', type: 'order', fields: [['approval', 'الجهة الموافقة'], ['approvalNo', 'رقم كتاب الموافقة'], ['approvalDate', 'تاريخه', 'date'], ['nth', 'سحب العمل (للمرة ...)'], ['withdrawNo', 'رقم أمر سحب العمل'], ['withdrawDate', 'تاريخه', 'date'], ['amendRef', 'ملاحق العقد (مثال: وملحقه رقم ١ في ٢٠١٨/١١/١٢)'], ['pledgeNo', 'رقم التعهد القانوني (إن وُجد)'], ['pledgeDate', 'تاريخه', 'date']] }
+  };
+  const FORM_DEFAULTS = c => ({ referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
+  function formLetter(kind, c, ctx, f) {
+    const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner;
+    f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});
+    const sign = signOf(D, f), co = 'شركة ' + coParen(p), title = '( ' + v(c.title) + ' )';
+    if (kind === 'referral') {
+      const amt = C.num(c.amount), dur = C.num(c.duration), maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
+      const perf = C.num((c.special || {}).perfPct) || D.perfPct;
+      const body = 'بناءً على ما جاء بقرار لجنة مراجعة ومصادقة قرارات الإحالة المشكلة بالأمر الإداري المرقم ' + ref(f.committeeNo, f.committeeDate) + ' تم إحالة تنفيذ مشروع ' + title + ' بأسلوب ' + v(METHOD_PHRASE[c.method]) + ' ووفق التفاصيل ادناه :-\n' +
+        '١- مبلغ الإحالة / (' + (amt ? numAr(amt) : DOTS) + ') ' + (amt ? words(amt) : DOTS) + ' دينار عراقي .\n' +
+        '٢- مدة المقاولة / ' + (dur ? AR(dur) : DOTS) + ' يوم تقويمي .\n' +
+        '٣- مدة الصيانة / ' + AR(maint) + ' يوم تقويمي .\n' +
+        '٤- التخصيص / ' + AR(v(c.funding)) + ' .\n' +
+        '٥- موقع المشروع / ' + v(f.site) + ' .\n' +
+        '٦- تكون المراجعة خلال مدة (١٤) يوم من تاريخ صدور هذا الكتاب و التبلغ به لتوقيع العقد مستصحبين معكم خطاب ضمان صادر من احد المصارف المعتمدة ومدرج ضمن المنصة الالكترونية للبنك المركزي بقيمة (' + AR(perf) + '% من مبلغ الاحالة) وبمدة ( المقاولة + الصيانة ) مع جلب وثيقة التامين من إحدى الشركات المعتمدة مع تقديم ما يثبت تسجيل الشركة ضمن المنصة الالكترونية للإعلانات والمناقصات مع الالتزام بدفع مستحقات أرشفة العقد الكترونياً والبالغة (' + numAr(D.archiveFee) + ' ' + words(D.archiveFee) + ' دينار) إضافة الى الرسوم الأخرى التي تترتب على العقد وبخلاف ذلك تتحمل الشركة كافة التبعات القانونية .';
+      return { type: 'letter', to: co + (pt ? ' وشريكه شركة ' + coParen(pt) : ''), subject: 'إحالة', body, closing: 'مع التقدير', sign,
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب النائب الفني' + CC_OK, 'مكتب المعاون الفني' + CC_OK,
+          'قسم ( ' + (f.dept || '          ') + ' ) / للتفضل بالاطلاع ونرفق طياً كافة الأوليات لاتخاذ ما يلزم ... مع التقدير.',
+          'البنك المركزي العراقي' + CC_OK, 'الهيئة العامة للضرائب' + CC_OK, 'مديرية احصاء الانبار' + CC_OK, 'دائرة التقاعد والضمان الاجتماعي للعمال' + CC_OK, 'دائرة العمل والتدريب المهني' + CC_OK,
+          'شعبة التعاقدات / اضبارة المشروع / مع الأوليات.']) };
+    }
+    if (kind === 'terminate') {
+      const perf = C.num((c.special || {}).perfPct) || D.perfPct;
+      const body = 'بناءً على الأسباب الواردة بمضمون كتاب ' + co + ' المرقم ' + ref(f.reqNo, f.reqDate) + ' ولموافقة الطرفين على إنهاء العلاقة التعاقدية ' + v(f.reason) + ' بتنفيذ مشروع ' + title + ' .\n' +
+        'تقرر ما يلي :-\n' +
+        '١- الموافقة على الفسخ الرضائي للعقد المرقم ' + ctRef(c) + ' والمبرم مع ' + co + ' لتنفيذ مشروع ' + title + ' .\n' +
+        '٢- لا يترتب على ما ورد في الفقرة أعلاه أي التزام مالي (تعويض) لصالح الشركة بموجب تعهد قانوني يقدم من قبل المدير المفوض أو وكيله قبل إبرام ملحق العقد الخاص بالفسخ .\n' +
+        '٣- إعادة (خطاب الضمان حسن التنفيذ ' + AR(perf) + '%) في حال عدم وجود ذمة مالية على الشركة للمحافظة أو أي جهة حكومية أخرى .\n' +
+        '٤- إصدار ملحق عقد بالمتغيرات .\n' +
+        '٥- يعتبر هذا الأمر نافذاً من تاريخ صدوره .';
+      return { type: 'order', subject: '', body, closing: '', sign,
+        cc: ccL([f.beneficiaryCc ? f.beneficiaryCc + CC_OK : '', 'مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'مكتب السيد النائب الاداري' + CC_OK, 'مكتب السيد المعاون الفني' + CC_OK,
+          'قسم الشؤون المالية / للتفضل بالاطلاع وتنفيذ الفقرة (٢) أعلاه ... مع التقدير.', 'مديرية التخطيط والمتابعة' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون الهندسية' + CC_OK, 'قسم التدقيق والرقابة الداخلية' + CC_OK,
+          co + ' / كتابكم أعلاه / للعلم والمتابعة ... مع التقدير.', 'شعبة التعاقدات / لتنفيذ الفقرة (٣) أعلاه.']) };
+    }
+    if (kind === 'unwithdraw') {
+      const cref = '(' + AR(v(noYear(c).no)) + (c.signDate ? ' في ' + dAr(c.signDate) : '') + (f.amendRef ? ' ' + AR(f.amendRef) : '') + ')';
+      const body = 'بناءً على موافقة ' + v(f.approval) + ' بموجب كتابهم ذي العدد ' + ref(f.approvalNo, f.approvalDate) + ' ولمقتضيات مصلحة العمل قررنا ما يلي :-\n' +
+        '- إلغاء أمر سحب العمل' + (f.nth ? ' للمرة ' + f.nth : '') + ' الصادر بحق ' + co + ' بموجب الأمر الإداري المرقم ' + ref(f.withdrawNo, f.withdrawDate) + ' عن تنفيذ مشروع ' + title + ' بموجب العقد المرقم ' + cref + ' .\n' +
+        '- إعادة العمل إلى الشركة واعتبار العقد المرقم ' + cref + ' ساري المفعول بكافة بنوده .\n' +
+        '- إلزام الشركة بتقديم جدول تقدم عمل جديد لتنفيذ الأعمال المتبقية لغرض المصادقة عليه من قبل قسم الشؤون الهندسية' + (f.pledgeNo ? ' مع مراعاة ما ورد في مضمون التعهد القانوني الصادر بالعدد ' + ref(f.pledgeNo, f.pledgeDate) : '') + ' .\n' +
+        '- إصدار ملحق عقد بالمتغيرات .\n' +
+        '- ينفذ الأمر اعتباراً من تاريخ صدوره .';
+      return { type: 'order', subject: '', body, closing: '', sign,
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'مكتب السيد المعاون الفني' + CC_OK, 'قسم الشؤون المالية' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون الهندسية' + CC_OK, 'قسم التدقيق والرقابة الداخلية' + CC_OK, 'شعبة الادارة / للحفظ.']) };
+    }
+    throw new Error('نموذج غير معروف: ' + kind);
+  }
+  const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, noYear, BASIS_EVENT };
+  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, coParen, noYear, BASIS_EVENT };
 });

@@ -14118,7 +14118,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='tplSel'){wind
 <script>
 window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
   if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
   DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
 window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
 </script>

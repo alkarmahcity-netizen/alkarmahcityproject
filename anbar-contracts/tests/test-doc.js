@@ -53,9 +53,19 @@ for (let i = 0; i < n; i++) {
 assert.ok(names['word/document.xml'].includes('البند الحادي عشر') && names['word/document.xml'].includes('<w:bidi/>'));
 assert.ok(names['word/footer1.xml'].includes('NUMPAGES'));
 
-// كتاب الإحالة
-const L = D.referralLetter(c2, { party: p, partner: pt });
-assert.strictEqual(L.to, 'إلى/شركة ( النور للمقاولات ) وشريكه شركة ( الرافدين )');
-assert.ok(L.body.includes('بأسلوب تعاقد مباشر') && L.body.includes('٣- مدة الصيانة / ٣٦٠ يوم'));
-assert.strictEqual(L.sign.name, 'ياسر رشيد مهنه');
-console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، كتاب الإحالة');
+// كتب القسم وأوامره (من كتب صادرة)
+let L = D.referralLetter(c2, { party: p, partner: pt }, { committeeNo: '6990', committeeDate: '2026-03-15', site: 'قضاء الكرمة' });
+assert.strictEqual(L.to, 'شركة (النور) للمقاولات وشريكه شركة (الرافدين)');
+assert.ok(L.body.includes('بالأمر الإداري المرقم ٦٩٩٠ في ٢٠٢٦/٣/١٥') && L.body.includes('بأسلوب التعاقد المباشر') && L.body.includes('٣- مدة الصيانة / ٣٦٠ يوم تقويمي') && L.body.includes('٥- موقع المشروع / قضاء الكرمة'));
+assert.ok(L.body.includes('أربعة مليارات ومائتان وخمسون مليون دينار عراقي'));
+assert.deepStrictEqual([L.sign.name, L.sign.title, L.closing, L.type], ['عمر مشعان دبوس', 'محافظ الانبار', 'مع التقدير', 'letter']);
+assert.ok(L.cc[L.cc.length - 1].startsWith('شعبة التعاقدات'));
+L = D.formLetter('terminate', c, { party: p }, { reqNo: 'م/5', reqDate: '2025-11-23' });
+assert.strictEqual(L.type, 'order');
+assert.ok(L.body.includes('كتاب شركة (النور) للمقاولات المرقم م/٥ في ٢٠٢٥/١١/٢٣') && L.body.includes('لعدم إمكانية المباشرة الفعلية'));
+assert.ok(L.body.includes('الفسخ الرضائي للعقد المرقم (٤١ في ٢٠٢٦/٣/١٠)') && L.body.includes('٥- يعتبر هذا الأمر نافذاً'));
+assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
+L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
+assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
+assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
+console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب');

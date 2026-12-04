@@ -10,7 +10,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     { fileNo: 501, name: 'تأهيل طريق الرمادي - هيت', contractor: 'شركة الفرات للمقاولات العامة لصاحبها (مثال)', contractNo: '12', year: 2026, actualPct: 0.42, planPct: 0.5, status: 'جاري', district: 'الرمادي' },
     { fileNo: 502, name: 'صيانة جسر حديثة (مثال)', contractor: 'البادية للإنشاءات', contractNo: '77', year: 2026 },
     { fileNo: 503, name: 'مشروع لا علاقة له', contractor: 'شركة أخرى', contractNo: '31', year: 2024 }] }));
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -77,6 +77,16 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   const ag = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId), pg = document.querySelector('.page'); return r && { df: r.docForm, s: r.subject, lh: !!(pg && pg.querySelector('img.lht')), title: (pg.querySelector('.ftitle') || {}).textContent, to: !!pg.querySelector('.to:not([style*="none"])'), close: !!pg.querySelector('.close'), sig: !!pg.querySelector('.sig'), b: r.body.slice(0, 60) }; });
   assert.ok(ag && ag.df && ag.lh && ag.title === 'العقد (اتفاقية العقد)' && !ag.to && !ag.close && !ag.sig && /ابرمت هذه الاتفاقية/.test(ag.b), 'نموذج الاتفاقية: ' + JSON.stringify(ag));
   if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'sbd-docform.png'), v); }
+  // نموذج يملؤه الطرف الثاني (استمارة تقديم العطاء): بلا ترويسة القسم ولا العدد والتاريخ افتراضاً، ويمكن إبقاؤها
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300);
+  const bi = await win.$$eval('[data-act=sbdForm]', b => b.findIndex(x => /تقديم العطاء/.test(x.closest('.art').querySelector('b').textContent)));
+  assert.ok(bi >= 0 && /بلا ترويسة/.test(await win.textContent('[data-act=sbdForm] >> nth=' + bi)), 'زر نموذج الطرف الثاني');
+  await win.click('[data-act=sbdForm] >> nth=' + bi); await lw.waitForTimeout(700);
+  const nh = () => lw.evaluate(() => { const r = DB.records.find(x => x.id === curId), pg = document.querySelector('.page'), im = pg.querySelector('img.lht'); return { ho: r.headOpt, nh: r.noHead, len: im.src.length, meta: getComputedStyle(pg.querySelector('.mrow')).visibility, box: !!document.querySelector('[data-b=noHead]') }; });
+  const h1 = await nh(); assert.ok(h1.ho && h1.nh && h1.box && h1.meta === 'hidden' && h1.len < 5000, 'بلا ترويسة: ' + JSON.stringify(h1));
+  if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'sbd-nohead.png'), v); }
+  await lw.click('[data-b=noHead]'); await lw.waitForTimeout(300);
+  const h2 = await nh(); assert.ok(!h2.nh && h2.meta === 'visible' && h2.len > 20000, 'إبقاء الترويسة: ' + JSON.stringify(h2));
   await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
   // الربط بمشاريع النظام الموحد: معاينة ثم حفظ
@@ -126,10 +136,33 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(await win.isVisible('text=يتغير: مبلغ الضمان'), 'معاينة التحديث');
   await win.click('[data-act=gImpDo]'); await win.waitForTimeout(400);
   assert.ok(await win.isVisible('#main td:has-text("30,000,000")'), 'المبلغ المستورد في المحفظة');
+  // المزامنة: البرنامج «حاسبة الخادم»، وحاسبة أخرى (ctsync في الاختبار) ترسل عقداً جديداً فيظهر في الواجهة دون إعادة تشغيل،
+  // ومجلد التبادل: ملخص العقود للقسم الهندسي يُكتب وسجل مشاريعه يُقرأ
+  const SY = require('../ctsync'), port = 47800 + Math.floor(Math.random() * 90), xdir = path.join(dir, 'تبادل'); fs.mkdirSync(xdir);
+  fs.writeFileSync(path.join(xdir, 'registry.json'), JSON.stringify({ projects: [{ fileNo: 777, name: 'مشروع من القسم الهندسي (مثال)', contractNo: '9', year: 2026 }] }));
+  await win.click('nav [data-view=settings]'); await win.waitForSelector('#syform');
+  await win.evaluate(o => window.ct.syncSet(o), { mode: 'server', key: 'رمز-الاختبار', name: 'خادم القسم', port, xdir }); await win.waitForTimeout(800);
+  const remote = { ct: [{ id: 'remote-1', updated: Date.now(), status: 'pending', fileNo: 'مثال-900', title: 'عقد من حاسبة أخرى (مثال)', type: 'works', framework: '2025', guarantees: [], amendments: [], history: [], deadlines: [] }], pt: [], lt: [], st: [], eng: [] };
+  const sets = {}; for (const k of Object.keys(remote)) sets[k] = { get: () => remote[k], put: a => { remote[k] = a; } };
+  const other = SY.createSync({ dir: () => fs.mkdtempSync(path.join(os.tmpdir(), 'ct-pc2-')), version: 't', sets, applied: () => {}, log: () => {} }); other.init();
+  other.set({ mode: 'client', key: 'رمز-الاختبار', name: 'حاسبة 2', server: '127.0.0.1:' + port, port }); await other.now();
+  assert.ok(other.state().ok, 'العميل: ' + other.state().error);
+  assert.ok(remote.eng.length && remote.eng[0].projects[0].fileNo === 777, 'سجل القسم الهندسي وصل إلى حاسبة القسم عبر الخادم');
+  await win.waitForTimeout(500); await win.click('nav [data-view=contracts]'); await win.fill('#q', 'حاسبة أخرى');
+  assert.ok(await win.isVisible('tbody tr.click:has-text("مثال-900")'), 'العقد الواصل من الحاسبة الأخرى في الواجهة');
+  await win.fill('#q', '');
+  await win.click('nav [data-view=settings]'); await win.click('[data-act=sSave]'); await win.waitForTimeout(300);   // حفظ من الواجهة لا يمسح الواصل
+  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8')).records.some(r => r.id === 'remote-1'));
+  let ex = null; for (let i = 0; i < 40; i++) { try { ex = JSON.parse(fs.readFileSync(path.join(xdir, 'Contracts-Export.json'), 'utf8')); } catch (_) {} if (ex && ex.contracts.some(c => c.fileNo === 'مثال-900')) break; await win.waitForTimeout(200); }
+  assert.ok(ex.kind === 'contracts-export' && ex.contracts.some(c => c.fileNo === 'مثال-900'), 'ملخص العقود للقسم الهندسي');
+  assert.ok(fs.existsSync(path.join(dir, 'Engineering-Registry.json')), 'سجل المشاريع من مجلد التبادل');
+  await win.waitForSelector('#syStatBox >> text=حاسبة الخادم تعمل');
+  if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'sync-settings.png') });
+  other.stop();
   await app.close();
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Contracts-Data_')), 'نسخة يومية عند الإغلاق');
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');
   assert.deepStrictEqual(errors, []);
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('✓ Electron: التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات داخل النافذة، الربط بالنظام الموحد، نموذج العقد مع QR وPDF وWord');
+  console.log('✓ Electron: المزامنة (خادم وعميل) ومجلد التبادل، ونماذج الطرف الثاني بلا ترويسة، التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات داخل النافذة، الربط بالنظام الموحد، نموذج العقد مع QR وPDF وWord');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -52,6 +52,19 @@ $('bSync').onclick=()=>{const c=window.desktop.syncGet()||{};$('syMode').value=c
   $('syAddr').textContent=(c.addresses&&c.addresses.length)?'عنوان هذا الجهاز (للإدخال اليدوي عند الحاجة فقط): '+c.addresses.map(a=>a+':'+(c.port||47900)).join('  أو  '):'لم يُعثر على عنوان شبكة لهذا الجهاز. تأكد من الاتصال بالشبكة.';$('syFound').textContent='';
   syShow();$('syStat').textContent=syLabel(syncSt)[1];openOv('syOv');};
 $('syNo').onclick=()=>{closeOv('syOv');};
+/* التبادل مع قسم العقود */
+const ctxFmt=v=>v?String(v).replace(/^(\d{4})-(\d{2})-(\d{2}).*$/,'$1/$2/$3'):'';
+async function ctxPaint(){if(!window.desktop.ctxGet)return;const c=await window.desktop.ctxGet();$('ctxDir').value=c.dir||'';
+  $('ctxStat').innerHTML=!c.dir?'غير محدد':c.error?'<span style="color:#c0392b">✖ '+esc(c.error)+'</span>':'<span style="color:#2f8a45">✔ سجل المشاريع يُكتب في المجلد'+(c.last?' — '+new Date(c.last).toLocaleTimeString('ar-IQ'):'')+'</span><br>'+(c.missing?'لم يصل ملخص العقود بعد (يكتبه برنامج قسم العقود على حاسبة الخادم)':'ملخص العقود: '+c.count+' عقداً'+(c.from?' من «'+esc(c.from)+'»':'')+(c.at?' — '+new Date(c.at).toLocaleString('ar-IQ'):''));}
+$('bSync').addEventListener('click',()=>setTimeout(ctxPaint,50));
+$('ctxPick').onclick=async()=>{const d=await window.desktop.ctxPick();if(d)$('ctxDir').value=d;};
+$('ctxSave').onclick=async()=>{const r=await window.desktop.ctxSet($('ctxDir').value);flash(r.error?r.error:'حُفظ مجلد التبادل');ctxPaint();};
+let ctxL=[];
+function ctxRows(){const q=$('ctxQ').value.trim();const L=ctxL.filter(c=>!q||[c.fileNo,c.projectFileNo,c.contractNo,c.title,c.contractor].some(x=>String(x||'').includes(q)));
+  $('ctxBody').innerHTML=L.map((c,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(c.projectFileNo||c.fileNo||'')+'</td><td>'+esc(c.title||'')+'</td><td>'+esc(c.contractor||'')+'</td><td>'+esc(c.contractNo||'')+'</td><td dir="ltr">'+ctxFmt(c.signDate)+'</td><td>'+(c.currentAmount?Math.round(c.currentAmount).toLocaleString('en-US'):'')+'</td><td>'+esc(c.currentDuration||c.duration||'')+'</td><td dir="ltr">'+ctxFmt(c.completion)+'</td><td>'+esc(c.statusLabel||'')+'</td><td dir="ltr">'+ctxFmt(c.perfExpiry)+'</td></tr>').join('')||'<tr><td colspan="11">لا عقود</td></tr>';}
+$('ctxView').onclick=async()=>{const r=await window.desktop.ctxContracts();if(!r||r.error||r.missing){flash(!r?'حدّد مجلد التبادل أولاً':r.error||'لم يصل ملخص العقود بعد');return;}
+  ctxL=r.contracts||[];$('ctxInfo').textContent='من «'+(r.from||'قسم العقود')+'» — '+new Date(r.at).toLocaleString('ar-IQ')+' — '+ctxL.length+' عقداً. للاطلاع فقط: التعديل في برنامج قسم العقود.';$('ctxQ').value='';ctxRows();openOv('ctxOv');};
+$('ctxQ').oninput=ctxRows;$('ctxNo').onclick=()=>closeOv('ctxOv');
 $('syFind').onclick=async()=>{const k=$('syKey').value.trim();if(!k){$('syFound').textContent='اكتب رمز القسم أولاً';return;}$('syFound').textContent='⏳ جارٍ البحث في الشبكة...';
   const L=await window.desktop.syncDiscover(k);$('syFound').innerHTML=L&&L.length?L.map(x=>`<span style="color:#2f8a45">✔ وُجدت: <b>${esc(x.name||'حاسبة القسم')}</b> (${esc(x.address)})</span>`).join('<br>'):'<span style="color:#c0392b">✖ لم يُعثر على حاسبة القسم: تأكد أنها مشغّلة ومضبوطة «حاسبة القسم» بالرمز نفسه، وأنك على الشبكة نفسها.</span>';};
 $('syOk').onclick=async()=>{const mode=$('syMode').value;if(mode!=='off'&&!$('syKey').value.trim()){$('syStat').textContent='اكتب رمز القسم';return;}

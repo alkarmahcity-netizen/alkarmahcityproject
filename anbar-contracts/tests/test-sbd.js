@@ -50,13 +50,19 @@ t('مهل الوثيقة: من الإحالة والمباشرة، وأيام ا
   assert.strictEqual(b2('advance').due, '2026-04-12');                         // 42 يوماً من الإحالة
   assert.strictEqual(b2('toCert').due, '2026-04-23');                          // 30 يوماً (الصغيرة)
   assert.strictEqual(b2('program').state, 'met');
-  assert.ok(!C.contractDeadlines(base({ conditions: 'civil' }), null, T).some(d => d.kind === 'sbd'), 'لا مهل دون وثيقة');
+  assert.ok(!C.contractDeadlines(base({ conditions: 'civil', framework: '' }), null, T).some(d => d.kind === 'sbd'), 'لا مهل دون إطار ولا وثيقة');
+  const auto = base({ conditions: '' });   // الإطار محدد ولا وثيقة: المقترحة تكمل التعليمات
+  assert.strictEqual(Sbd.docOf(auto), 'works_small'); assert.ok(Sbd.docAuto(auto));
+  assert.ok(C.contractDeadlines(auto, null, T).some(d => d.kind === 'sbd'));
+  assert.strictEqual(Sbd.docOf(base({ conditions: 'civil' })), '', 'شروط المقاولة المدنية تكمل التعليمات');
+  assert.strictEqual(Sbd.docOf(base({ conditions: '', framework: '2014' })), '', 'عقود 2014 لا تُقترح لها وثيقة');
 });
 t('ما بعد الاستلام: كشف الإكمال والاستلام النهائي وإعادة الضمان', () => {
   const c = base({ sbd: 'works_public', status: 'prelim', prelimDate: '2026-06-01', maintenanceMonths: 12 });
   const L = C.contractDeadlines(c, null, '2026-06-10').filter(d => d.kind === 'sbd'), by = k => L.find(d => d.sbdKey === k);
   assert.strictEqual(by('complStmt').due, '2026-08-24');   // 84 يوماً
-  assert.strictEqual(by('perfCert').due, '2027-06-29');    // 28 يوماً بعد نهاية الصيانة
+  assert.strictEqual(by('perfCert').due, '2027-07-01');    // 30 يوماً بعد نهاية الصيانة: التعليمات (م34) مقدمة على 28 يوماً في الوثيقة
+  assert.ok(by('perfCert').ref.startsWith('التعليمات'));
   const f = base({ sbd: 'works_public', status: 'final', prelimDate: '2026-06-01', finalDate: '2027-06-20' });
   const F = C.contractDeadlines(f, null, '2027-06-21').filter(d => d.kind === 'sbd');
   assert.strictEqual(F.find(d => d.sbdKey === 'perfReturn').due, '2027-07-18');
@@ -69,9 +75,9 @@ t('السلع والخدمات: الدفعة المقدمة 30 يوماً من �
   assert.strictEqual(SV.find(d => d.sbdKey === 'commence').due, '2026-04-14');
 });
 t('نفاذ الضمانات حسب الوثيقة: حسن الأداء حتى شهادة الأداء، وضمان العطاء +28 يوماً', () => {
-  const c = base({ sbd: 'works_small', duration: 100, startDate: '2026-03-20' }), plain = base({ conditions: 'civil', duration: 100 });
+  const c = base({ sbd: 'works_small', duration: 100, startDate: '2026-03-20' }), plain = base({ conditions: 'civil', framework: '', duration: 100 });
   const P = C.perfRequiredExpiry(c), Q = C.perfRequiredExpiry(plain);
-  assert.strictEqual(C.diffDays(Q.date, P.date), 28); assert.ok(P.how.includes('الوثيقة القياسية'));
+  assert.strictEqual(C.diffDays(Q.date, P.date), 30); assert.ok(P.how.includes('التعليمات'));   // القبول النهائي 30 يوماً (م34)
   const tn = Object.assign(C.newTender(), { sbd: 'works_small', tender: { closeDate: '2026-04-01', validityDays: 90 } });
   const I = C.tenderInfo(tn); assert.strictEqual(I.validityEnd, '2026-06-30'); assert.strictEqual(I.bondEnd, '2026-07-28');
   const iss = C.bidBondIssues(tn, { bondExpiry: '2026-07-01' }); assert.ok(iss.some(x => x.includes('28 يوماً بعد نفاذية العطاء')));
@@ -83,9 +89,10 @@ t('التعارض: التعليمات مقدمة (التوقيع، الصرف، 
   assert.ok(X.find(x => x.t === 'صرف السلف المرحلية').ins.includes('40 يوم عمل'));
   assert.ok(X.some(x => x.t === 'فض النزاعات' && x.ref.includes('5838')));
   const F = C.legalFacts(c, null, '2026-03-25').filter(f => f.topic === 'sbd');
-  assert.ok(F[0].t.includes('الأشغال الصغيرة') && F[0].x.includes('أولوية وثائق العقد') && F[0].x.includes('تُقدَّم التعليمات'));
+  assert.ok(F[0].t.includes('الإطار الحاكم هو المقياس') && F[0].x.startsWith('1. تعليمات تنفيذ العقود العامة'));
+  assert.ok(F[1].t.includes('الأشغال الصغيرة') && F[1].x.includes('أولوية وثائق العقد') && F[1].x.includes('تُقدَّم التعليمات'));
   assert.ok(F.some(f => f.t.includes('ما تقدّمه التعليمات')));
-  const none = C.legalFacts(base({ conditions: '' }), null, '2026-03-25').find(f => f.topic === 'sbd');
+  const none = C.legalFacts(base({ conditions: '', framework: '' }), null, '2026-03-25').find(f => f.topic === 'sbd');
   assert.strictEqual(none.lv, 'warn'); assert.ok(none.x.includes('الأشغال الصغيرة'));
 });
 t('تقييم المستشارين: أقل سعر 100 درجة مالية، والمجموع الموزون، واستبعاد من لم يتأهل فنياً', () => {
@@ -124,5 +131,32 @@ t('نماذج الضمانات: لا يُكتب مبلغ العقد في موض�
   const D = Sbd.asDocForm(Sbd.fillText(f.text, c, { form: f.name }).text, f.name);
   assert.ok(!D.body.includes('900,000,000'), 'مبلغ العقد في الضمان');
   assert.ok(!/^\s*[\[\]]/m.test(D.body) && !/يملأ المصرف/.test(D.body));
+});
+t('الإطار الحاكم هو المقياس: ما نظمته التعليمات بنصها، وما لا نص فيه من الوثيقة', () => {
+  const c = base({ sbd: 'works_public' }), R = C.RULES_DEFAULT;
+  const e = k => Sbd.effective(c, 'works_public', k, R, '2025');
+  assert.deepStrictEqual([e('signDays').v, e('signDays').by], [30, 'ins']);                      // م17: 30 يوماً لا 29
+  assert.deepStrictEqual([e('interimPay').v, e('interimPay').u, e('interimPay').by], [40, 'w', 'ins']);   // الضابطة 8
+  assert.deepStrictEqual([e('programDays').v, e('programDays').by], [28, 'sbd']);                // لا نص في التعليمات: الوثيقة
+  assert.strictEqual(e('perfCert').v, 30);
+  c.sbdData = { interimPay: 56 };   // العقد اتفق على خلاف الضابطة 8 («ما لم يتفق العقد على خلافه»)
+  assert.deepStrictEqual([e('interimPay').v, e('interimPay').by], [56, 'contract']);
+  c.penaltyPct = 30; assert.ok(e('penaltyPct').bad);
+  const s = base({ type: 'services', sbd: 'services' }); s.sbdData = { perfPct: 7 };
+  assert.deepStrictEqual([Sbd.effective(s, 'services', 'perfPct', R, '2025').v, Sbd.effective(s, 'services', 'perfPct', R, '2025').by], [5, 'ins']);   // حد أعلى
+  const o = base({ sbd: 'works_public', framework: '2014' });
+  assert.deepStrictEqual([Sbd.effective(o, 'works_public', 'signDays', R, '2014').v, Sbd.effective(o, 'works_public', 'signDays', R, '2014').u], [14, 'w']);
+  const H = Sbd.hierarchy(c); assert.strictEqual(H.length, 3); assert.ok(H[1].includes('فيما لا نص فيه في التعليمات'));
+  const G = Sbd.govern(c, 'works_public', R, '2025'); assert.ok(G.find(g => g.p.key === 'signDays').differs);
+});
+t('الترويسة: نماذج جهة التعاقد إلزامية، ونماذج الطرف الثاني بلا ترويسة افتراضاً', () => {
+  assert.strictEqual(Sbd.formIssuer('إشعار بالإحالة / خطاب القبول'), 'employer');
+  assert.strictEqual(Sbd.formIssuer('نموذج اعلان مناقصة / دعوة مباشرة'), 'employer');
+  assert.strictEqual(Sbd.formIssuer('اتفاقية العقد'), 'joint');
+  assert.strictEqual(Sbd.formIssuer('1. صيغة العقد (نموذج استرشادي)'), 'joint');
+  assert.strictEqual(Sbd.formIssuer('العقد (اتفاقية العقد)'), 'joint');
+  ['أستمارة تقديم العطاء', 'نموذج ضمان العطاء (كفالة مصرفية)', 'ضمان حسن الاداء المصرفي (غير مشروطة)', 'تخويل الجهة المصنعة', '6.3 جدول المعدات', 'نموذج معلومات مقدم العطاء']
+    .forEach(n => assert.strictEqual(Sbd.formIssuer(n), 'party', n));
+  for (const [id, X] of Object.entries(Std.DOCS)) if (id !== 'consult_eval') assert.ok((X.forms || []).some(f => Sbd.formIssuer(f.name) === 'employer'), id);
 });
 console.log('\nsbd: ' + n + ' passed');

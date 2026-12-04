@@ -163,10 +163,10 @@ t('الاستلام الأولي يولّد الصيانة والقبول الن
 t('نفاذ خطاب حسن التنفيذ: التوقيع + المدة + الصيانة', () => {
   const c = sample(); activate(c);
   const q = C.perfRequiredExpiry(c, R, '2026-02-10');
-  assert.strictEqual(q.date, '2027-05-11'); assert.strictEqual(q.months, 12);
+  assert.strictEqual(q.date, '2027-06-10'); assert.strictEqual(q.months, 12);   // + 30 يوماً للقبول النهائي (م34، والوثيقة مقترحة تلقائياً لعقد 2025)
   c.guarantees[0].expiryDate = '2027-01-15';
   assert.ok(C.contractDeadlines(c, R, '2026-02-10').find(d => d.kind === 'perfCover' && d.due === '2027-01-15'));
-  assert.ok(C.validateGuarantee(c, c.guarantees[0], R).warnings.some(w => /2027\/05\/11/.test(w)));
+  assert.ok(C.validateGuarantee(c, c.guarantees[0], R).warnings.some(w => /2027\/06\/10/.test(w)));
   assert.ok(C.legalFacts(c, R, '2026-02-10').some(f => f.t === 'نفاذ خطاب حسن التنفيذ' && f.lv === 'warn'));
   c.guarantees[0].expiryDate = '2027-06-30';
   assert.ok(!C.contractDeadlines(c, R, '2026-02-10').some(d => d.kind === 'perfCover'));
@@ -176,7 +176,7 @@ t('المناقصة: المراحل والتأمينات الأولية ونفا
   const c = C.newTender(); Object.assign(c, { title: 'مدرسة (مثال)', framework: '2025', tender: { no: '3/2026', announceDate: '2026-03-01', closeDate: '2026-03-22', validityDays: 90, estimate: 1000000000, bondAmount: 20000000 } });
   assert.strictEqual(c.status, 'tender');
   assert.strictEqual(C.tenderInfo(c).validityEnd, '2026-06-20'); assert.strictEqual(C.tenderInfo(c).bondPct, 2);
-  c.bids = [{ id: 'b1', company: 'الف (مثال)', amount: 950000000, bondAmount: 20000000, bondExpiry: '2026-07-01', rank: 1 },
+  c.bids = [{ id: 'b1', company: 'الف (مثال)', amount: 950000000, bondAmount: 20000000, bondExpiry: '2026-07-18', rank: 1 },
             { id: 'b2', company: 'باء (مثال)', amount: 990000000, bondAmount: 5000000, bondExpiry: '2026-05-01', rank: 4 }];
   assert.deepStrictEqual(C.bidBondIssues(c, c.bids[0], R), []);
   const iss = C.bidBondIssues(c, c.bids[1], R); assert.strictEqual(iss.length, 3);   // النسبة 0.5٪، أقل من المطلوب، نفاذ أقصر

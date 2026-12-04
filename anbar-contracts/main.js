@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 const createStore = require('./store');
 const { readXlsx } = require('./xlsx-read');
+const CtSync = require('./ctsync');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
 let win = null, store = null, lview = null, fstore = null, sys = 'ct', topPx = 64, closing = false;
@@ -51,16 +52,27 @@ function createWindow() {
 }
 
 /* ---------------- واجهة الصفحة ---------------- */
+/* ما تعرفه الواجهة من معرّفات (لتمييز ما حذفه المستخدم مما وصل بالمزامنة بعد آخر تحميل) */
+const known = { ct: new Set(), pt: new Set(), lt: new Set() };
+const ids = arr => new Set((arr || []).filter(r => r && r.id != null).map(r => String(r.id)));
 ipcMain.on('ct:load', e => {
-  try { const L = store.load(); e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion() }); }
+  try { const L = store.load(); known.ct = ids(L.data.records); known.pt = ids(L.data.parties); e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion(), sync: sync ? sync.get().mode : 'off' }); }
   catch (err) { logError('load: ' + err.message); e.returnValue = { error: err.message }; }
 });
+/* الحفظ: الواجهة ترسل البيانات كاملة؛ لا يُمسح ما وصل من حاسبة أخرى ولا يُستبدل الأحدث بأقدم، والمحذوف يُسجَّل شاهدَ حذف للمزامنة */
 ipcMain.handle('ct:save', (_e, data, auditEntry) => {
-  try { store.saveData(data); if (auditEntry) store.audit(Object.assign({ user: user(), device: device() }, auditEntry)); return { ok: true }; }
+  try {
+    const disk = store.load().data, R = CtSync.guard(disk.records, data && data.records, known.ct), P = CtSync.guard(disk.parties, data && data.parties, known.pt);
+    store.saveData({ records: R.arr, parties: P.arr }); known.ct = ids(R.arr); known.pt = ids(P.arr);
+    if (sync) { sync.tomb('ct', R.gone); sync.tomb('pt', P.gone); sync.changed(); }
+    if (auditEntry) store.audit(Object.assign({ user: user(), device: device() }, auditEntry));
+    if (R.kept || P.kept) setTimeout(() => pushData(['ct']), 50);   // في الواجهة نسخة أقدم: تُحدَّث
+    return { ok: true };
+  }
   catch (err) { logError('save: ' + err.message); return { ok: false, error: err.message }; }
 });
 ipcMain.handle('ct:saveSettings', (_e, s) => {
-  try { store.saveSettings(s); store.audit({ user: user(), device: device(), action: 'تعديل الإعدادات والقواعد' }); return { ok: true }; }
+  try { store.saveSettings(Object.assign({}, s, { _at: Date.now() })); store.audit({ user: user(), device: device(), action: 'تعديل الإعدادات والقواعد' }); if (sync) sync.changed(); return { ok: true }; }
   catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle('ct:audit', (_e, limit) => store.readAudit(limit));
@@ -149,9 +161,22 @@ ipcMain.handle('ct:letters', async (_e, o) => {
   return true;
 });
 ipcMain.handle('ct:lettersOf', (_e, id) => { try { return store.lettersOf(String(id)); } catch (_) { return []; } });
-ipcMain.on('lt:load', e => { try { e.returnValue = store.loadLetters(); } catch (err) { logError('lt:load ' + err.message); e.returnValue = null; } });
-ipcMain.handle('lt:save', (_e, text) => { try { store.saveLetters(text); if (win && !win.isDestroyed()) win.webContents.send('lt:changed'); return true; } catch (err) { logError('lt:save ' + err.message); return false; } });
-ipcMain.on('lt:saveSync', (e, text) => { try { store.saveLetters(text); e.returnValue = true; } catch (err) { logError('lt:saveSync ' + err.message); e.returnValue = false; } });
+ipcMain.on('lt:load', e => { try { const t = store.loadLetters(); try { known.lt = ids((JSON.parse(t || '{}') || {}).records); } catch (_) {} e.returnValue = t; } catch (err) { logError('lt:load ' + err.message); e.returnValue = null; } });
+/* حفظ المخاطبات بالحماية نفسها (ما وصل من حاسبة أخرى يبقى، والمحذوف يُسجَّل للمزامنة) */
+function saveLettersGuarded(text) {
+  const d = JSON.parse(text); let kept = 0;
+  if (d && Array.isArray(d.records)) {
+    let disk = []; try { disk = (JSON.parse(store.loadLetters() || '{}') || {}).records || []; } catch (_) {}
+    const G = CtSync.guard(disk, d.records, known.lt); d.records = G.arr; kept = G.kept; known.lt = ids(G.arr);
+    if (sync) { sync.tomb('lt', G.gone); sync.changed(); }
+    text = JSON.stringify(d);
+  }
+  store.saveLetters(text);
+  if (kept) setTimeout(() => reloadLetters(), 50);
+  return true;
+}
+ipcMain.handle('lt:save', (_e, text) => { try { saveLettersGuarded(text); if (win && !win.isDestroyed()) win.webContents.send('lt:changed'); return true; } catch (err) { logError('lt:save ' + err.message); return false; } });
+ipcMain.on('lt:saveSync', (e, text) => { try { saveLettersGuarded(text); e.returnValue = true; } catch (err) { logError('lt:saveSync ' + err.message); e.returnValue = false; } });
 ipcMain.on('lt:who', e => { e.returnValue = (prefs().who || {})[device()] || ''; });
 ipcMain.handle('lt:setWho', (_e, n) => { const p = prefs(); p.who = Object.assign({}, p.who, { [device()]: String(n || '').slice(0, 80) }); fs.writeFileSync(prefsFile(), JSON.stringify(p, null, 1)); return true; });
 ipcMain.on('lt:spellLangs', e => { try { e.returnValue = e.sender.session.getSpellCheckerLanguages(); } catch (_) { e.returnValue = []; } });
@@ -205,8 +230,9 @@ ipcMain.handle('lt:showFile', (_e, p) => { shell.showItemInFolder(String(p || ''
 const regDefault = () => process.env.CT_REG_FILE || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'AnbarProjects', 'registry.json');
 const REG_KEYS = ['fileNo', 'name', 'contractor', 'contractNo', 'year', 'district', 'fund', 'orig', 'total', 'start', 'dur', 'totalDays', 'planEnd', 'actualEnd', 'planPct', 'actualPct', 'status'];
 ipcMain.handle('ct:registry', async (_e, pick) => {
-  let f = regDefault(); const pf = prefs().regFile;
-  if (!process.env.CT_REG_FILE && !fs.existsSync(f) && pf && fs.existsSync(pf)) f = pf;
+  /* المصدر: سجل النظام الموحد على الحاسبة نفسها، وإلا السجل الواصل من القسم الهندسي (مجلد التبادل أو المزامنة)، وإلا الملف المختار */
+  let f = regDefault(); const pf = prefs().regFile, ef = engFile();
+  if (!process.env.CT_REG_FILE && !fs.existsSync(f)) f = fs.existsSync(ef) ? ef : pf && fs.existsSync(pf) ? pf : f;
   if (pick) {
     const r = await dialog.showOpenDialog(win, { title: 'اختر سجل مشاريع النظام الموحد (registry.json)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (r.canceled || !r.filePaths.length) return null; f = r.filePaths[0];
@@ -214,9 +240,9 @@ ipcMain.handle('ct:registry', async (_e, pick) => {
   }
   if (!fs.existsSync(f)) return { error: 'missing', file: f };
   try {
-    const j = JSON.parse(fs.readFileSync(f, 'utf8')), P = Array.isArray(j) ? j : Array.isArray(j && j.projects) ? j.projects : null;
+    const j = JSON.parse(fs.readFileSync(f, 'utf8')), P = Array.isArray(j) ? j : Array.isArray(j && j.projects) ? j.projects : null; if (f === ef && j && j.at) f = f + ' (من القسم الهندسي ' + new Date(j.at).toISOString().slice(0, 16).replace('T', ' ') + ')';
     if (!P) return { error: 'الملف ليس سجل مشاريع (لا قائمة projects)', file: f };
-    return { file: f, at: fs.statSync(f).mtime.toISOString().slice(0, 10), projects: P.filter(p => p && (p.name || p.contractNo)).map(p => { const o = {}; REG_KEYS.forEach(k => { if (p[k] != null && p[k] !== '') o[k] = p[k]; }); return o; }) };
+    return { file: f, at: (fs.existsSync(f) ? fs.statSync(f) : fs.statSync(ef)).mtime.toISOString().slice(0, 10), projects: P.filter(p => p && (p.name || p.contractNo)).map(p => { const o = {}; REG_KEYS.forEach(k => { if (p[k] != null && p[k] !== '') o[k] = p[k]; }); return o; }) };
   } catch (err) { return { error: err.message, file: f }; }
 });
 
@@ -245,6 +271,61 @@ ipcMain.handle('gd:upload', gdWrap(async (e, id, name) => {
   return Object.assign({}, r, { kb: Math.round(buf.length / 1024) });
 }));
 
+
+/* ---------------- المزامنة بين حاسبات القسم والتبادل مع القسم الهندسي (ctsync.js) ---------------- */
+let sync = null;
+const engFile = () => path.join(store.dir, 'Engineering-Registry.json');
+const readJ = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+function lettersObj() { try { return JSON.parse(store.loadLetters() || 'null'); } catch (_) { return null; } }
+const SETS = {
+  ct: { get: () => store.load().data.records, put: arr => { const d = store.load().data; store.saveData({ records: arr, parties: d.parties }); } },
+  pt: { get: () => store.load().data.parties, put: arr => { const d = store.load().data; store.saveData({ records: d.records, parties: arr }); } },
+  lt: { get: () => (lettersObj() || {}).records || [], put: arr => { const o = lettersObj() || { app: 'anbar-letters', version: 1, settings: {} }; o.records = arr; store.saveLetters(JSON.stringify(o)); } },
+  st: { get: () => { const s = store.load().settings; return s ? [{ id: 'rules', updated: +s._at || 0, data: s }] : []; }, put: arr => { const r = arr.find(x => x && x.id === 'rules'); if (r && r.data) store.saveSettings(Object.assign({}, r.data, { _at: r.updated })); } },
+  eng: { get: () => { const j = readJ(engFile()); return j ? [Object.assign({ id: 'registry', updated: +j.at || 0 }, j)] : []; }, put: arr => { const r = arr.find(x => x && x.id === 'registry'); if (r) fs.writeFileSync(engFile(), JSON.stringify(r)); } }
+};
+/* ملخص العقود للقسم الهندسي (Contracts-Export.json في مجلد التبادل): ما يحتاجه الموقف من العقد، مربوطاً برقم الاضبارة */
+function exportText() {
+  const C = require('./app/core'), D = store.load(), T = C.todayISO(), P = new Map(D.data.parties.map(p => [p.id, p.name]));
+  const L = D.data.records.filter(c => c && !c.demo).map(c => {
+    const s = C.linkSummary(c, null, T), perf = (c.guarantees || []).filter(g => g.type === 'performance' && !['released', 'liquidated'].includes(g.status)).sort((a, b) => (a.expiryDate || '') < (b.expiryDate || '') ? 1 : -1)[0], doc = C.Sbd.docOf(c);
+    return Object.assign(s, { id: c.id, title: c.title || '', contractor: P.get(c.supplierId) || c.supplierName || '', type: c.type || '', amount: C.num(c.amount) || '', duration: C.num(c.duration) || '', currentDuration: C.currentDuration(c) || '',
+      awardDate: (c.award || {}).date || '', signDate: c.signDate || '', startDate: C.startOf(c) || '', prelimDate: c.prelimDate || '', finalDate: c.finalDate || '', maintenanceMonths: c.maintenanceMonths || '',
+      sbd: doc ? C.Sbd.DOCS[doc].short : '', perfExpiry: perf ? perf.expiryDate || '' : '', perfAmount: perf ? C.num(perf.amount) || '' : '', projectFileNo: (c.link || {}).fileNo || '', updated: c.updated || 0 });
+  });
+  return JSON.stringify({ app: 'anbar-contracts', kind: 'contracts-export', version: 1, from: device(), at: Date.now(), contracts: L }, null, 1);
+}
+function importRegistry(text, mtime) {
+  const j = JSON.parse(text), P = Array.isArray(j) ? j : j && j.projects; if (!Array.isArray(P)) return false;
+  const old = readJ(engFile()); if (old && +old.at >= mtime) return false;
+  fs.writeFileSync(engFile(), JSON.stringify({ at: Math.round(mtime), from: 'مجلد التبادل', projects: P }));
+  store.audit({ user: user(), device: device(), action: 'سجل مشاريع القسم الهندسي', detail: P.length + ' مشروعاً من مجلد التبادل' });
+  return true;
+}
+/* ما وصل بالمزامنة يُرسل إلى الواجهة (العقود) ويُعاد تحميل المخاطبات */
+function pushData(list) {
+  if (!win || win.isDestroyed()) return;
+  try { const L = store.load(); known.ct = ids(L.data.records); known.pt = ids(L.data.parties); win.webContents.send('ct:synced', { data: L.data, settings: L.settings, sets: list }); } catch (e) { logError('push: ' + e.message); }
+}
+function reloadLetters() {
+  try { known.lt = ids((lettersObj() || {}).records); } catch (_) {}
+  if (lview && !lview.webContents.isDestroyed()) lview.webContents.executeJavaScript('window.__syncReload&&window.__syncReload()').catch(() => {});
+  if (win && !win.isDestroyed()) win.webContents.send('lt:changed');
+}
+function syncApplied(list) {
+  if (list.some(x => x !== 'lt')) pushData(list);
+  if (list.includes('lt')) reloadLetters();
+}
+ipcMain.handle('ct:syncGet', () => (sync ? Object.assign(sync.get(), { state: sync.state(), modes: CtSync.MODES }) : null));
+ipcMain.handle('ct:syncSet', (_e, c) => { const r = sync.set(c); store.audit({ user: user(), device: device(), action: 'إعداد المزامنة', detail: CtSync.MODES[r.mode] + (r.xdir ? ' · مجلد التبادل' : '') }); return r; });
+ipcMain.handle('ct:syncNow', async () => { await sync.now(); return sync.state(); });
+ipcMain.handle('ct:syncDiscover', (_e, k) => sync.discover(String(k || '')));
+ipcMain.handle('ct:pickFolder', async (_e, title) => {
+  if (process.env.CT_TEST_PICK_DIR) return process.env.CT_TEST_PICK_DIR;
+  const r = await dialog.showOpenDialog(win, { title: String(title || 'اختر المجلد').slice(0, 80), properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+});
+
 ipcMain.handle('ct:print', () => new Promise(res => win.webContents.print({ printBackground: true }, ok => res(ok))));
 
 app.whenReady().then(() => {
@@ -254,6 +335,9 @@ app.whenReady().then(() => {
   try { store.backup(); } catch (e) { logError('backup: ' + e.message); }
   setInterval(() => { try { store.backup(); } catch (e) { logError('backup: ' + e.message); } }, 2 * 3600 * 1000);
   createWindow();
+  sync = CtSync.createSync({ dir: () => store.dir, version: app.getVersion(), sets: SETS, applied: syncApplied, exportText, importRegistry, log: m => logError('sync: ' + m) });
+  sync.onState(st => { if (win && !win.isDestroyed()) win.webContents.send('ct:syncState', st); });
+  sync.init();
 });
-app.on('before-quit', () => { try { store && store.backup(); } catch (_) {} });
+app.on('before-quit', () => { try { sync && sync.stop(); } catch (_) {} try { store && store.backup(); } catch (_) {} });
 app.on('window-all-closed', () => app.quit());

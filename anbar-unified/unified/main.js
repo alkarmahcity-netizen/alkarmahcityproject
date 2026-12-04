@@ -646,7 +646,7 @@ ipcMain.on('reg:load', e => {
   e.returnValue = null;
 });
 ipcMain.on('reg:save', (e, text) => {
-  try { JSON.parse(text); fs.mkdirSync(path.dirname(regFile()), { recursive: true }); atomicWrite(regFile(), text); regVer++; if (sync) sync.changed(); e.returnValue = true; }
+  try { JSON.parse(text); fs.mkdirSync(path.dirname(regFile()), { recursive: true }); atomicWrite(regFile(), text); regVer++; if (sync) sync.changed(); clearTimeout(ctx.h); ctx.h = setTimeout(() => ctxWrite(false), 3000); e.returnValue = true; }
   catch (_) { e.returnValue = false; }
 });
 function filtersFor(name) {
@@ -1029,6 +1029,32 @@ ipcMain.handle('pdf:save', async (e, name) => {
   } catch (_) { return 'error'; }
 });
 ipcMain.on('data:tomb', (_e, id, rid) => { if (okId(id) && sync && rid) { sync.tomb(id, String(rid), Date.now()); sync.changed(); } });
+/* ---------------- التبادل مع قسم العقود (مجلد التبادل) ----------------
+   مجلد مشترك بين حاسبة القسم الهندسي وحاسبة خادم قسم العقود (مجلد شبكة، أو مجلد Google Drive مشترك مزامَن على الحاسبتين):
+   هذا البرنامج يكتب فيه نسخة من سجل المشاريع «registry.json» كلما تغيّر، ويقرأ منه «Contracts-Export.json» ملخص العقود
+   الذي يكتبه برنامج قسم العقود (رقم العقد وتاريخه ومبلغه الحالي ومدته وحالته وخطاب حسن التنفيذ لكل اضبارة). لا يكتب أي برنامج في ملف الآخر. */
+const ctx = { last: 0, error: '', regSig: '' };
+const ctxDir = () => String(prefs().ctxDir || '').trim();
+function ctxWrite(force) {
+  const d = ctxDir(); if (!d) return;
+  try {
+    if (!fs.existsSync(d)) throw new Error('مجلد التبادل غير موجود: ' + d);
+    const f = regFile(); if (!fs.existsSync(f)) { ctx.error = ''; ctx.last = Date.now(); return; }
+    const st = fs.statSync(f), sig = st.mtimeMs + ':' + st.size, out = path.join(d, 'registry.json');
+    if (force || sig !== ctx.regSig || !fs.existsSync(out)) { const t = fs.readFileSync(f, 'utf8'); JSON.parse(t); fs.writeFileSync(out + '.tmp', t); fs.renameSync(out + '.tmp', out); ctx.regSig = sig; }
+    ctx.last = Date.now(); ctx.error = '';
+  } catch (e) { ctx.error = e.message; }
+}
+function ctxContracts() {
+  const d = ctxDir(); if (!d) return null;
+  try { const f = path.join(d, 'Contracts-Export.json'); if (!fs.existsSync(f)) return { missing: true }; const j = JSON.parse(fs.readFileSync(f, 'utf8')); return { at: j.at || fs.statSync(f).mtimeMs, from: j.from || '', contracts: Array.isArray(j.contracts) ? j.contracts : [] }; }
+  catch (e) { return { error: e.message }; }
+}
+app.whenReady().then(() => { setTimeout(() => ctxWrite(true), 4000); setInterval(() => ctxWrite(false), +(process.env.UNI_CTX_MS || 60000)); });
+ipcMain.handle('ctx:get', () => { const c = ctxContracts(); return { dir: ctxDir(), last: ctx.last, error: ctx.error, count: c && c.contracts ? c.contracts.length : 0, at: c && c.at || 0, from: c && c.from || '', missing: !!(c && c.missing) }; });
+ipcMain.handle('ctx:set', (_e, d) => { try { const p = prefs(); p.ctxDir = String(d || '').trim(); fs.writeFileSync(prefsFile(), JSON.stringify(p, null, 1)); } catch (_) {} ctx.regSig = ''; ctxWrite(true); return { dir: ctxDir(), error: ctx.error }; });
+ipcMain.handle('ctx:pick', async () => { if (process.env.UNI_TEST_PICK_DIR) return process.env.UNI_TEST_PICK_DIR; const r = await dialog.showOpenDialog(win, { title: 'مجلد التبادل مع قسم العقود', properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; });
+ipcMain.handle('ctx:contracts', () => ctxContracts());
 ipcMain.on('sync:get', e => { e.returnValue = sync ? sync.getConfig() : null; });
 ipcMain.handle('sync:set', (_e, c) => (sync ? sync.setConfig(c) : false));
 ipcMain.handle('sync:now', () => (sync ? sync.syncNow() : false));

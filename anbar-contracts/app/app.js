@@ -115,6 +115,8 @@
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
     if (e.target.id === 'lawSrc') { S.lawSrc = e.target.value; render(); }
     if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
+    if (e.target.id === 'sbdFw') { S.sbdFw = e.target.value; render(); }
+    if (e.target.id === 'syMode') syShow();
     if (e.target.id === 'lawTopic') { S.lawTopic = e.target.value; render(); }
     const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole', typf: 'typ' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
     if (e.target.dataset.k && e.target.closest('#dform')) saveDoc(e.target.dataset.k);
@@ -578,11 +580,14 @@
     const X = STD[id] || {}, q = (S.sbdQ || '').trim(), qbox = '<div class="row filters"><input id="sbdQ" placeholder="بحث في نص الوثيقة: ضمان، سلفة، 14/7، صيانة …" style="inline-size:300px" value="' + esc(S.sbdQ || '') + '"></div>';
     const list = (arr, f) => { const L = (arr || []).filter(f); return L.length ? L : null; };
     if (part === 'data') {
-      const V = c ? SB.values(c, id) : {};
-      return '<div class="reasons">قيم بيانات العقد من ورقة البيانات والشروط الخاصة. الفارغ يأخذ قيمة الوثيقة، والمربوط يكتب في حقل الملف نفسه فتتبعه المهل والأحكام.</div>' +
-        '<div class="tw" id="sbdform" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>البيانة</th><th>القيمة</th><th>قيمة الوثيقة</th><th>المصدر</th><th>البند</th></tr></thead><tbody>' +
-        SB.params(id).map((p, i) => { const own = c ? (p.field ? p.field.split('.').reduce((a, k) => a == null ? a : a[k], c) : (c.sbdData || {})[p.key]) : '';
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(p.label) + (p.field ? ' <span class="tag">مربوط بالملف</span>' : '') + '</td><td>' + (c && !locked ? '<input data-k="' + p.key + '" ' + (p.u === 't' ? '' : 'type="number" class="num" ') + 'value="' + esc(own == null ? '' : own) + '" placeholder="' + esc(p.def) + '" style="inline-size:' + (p.u === 't' ? '220' : '90') + 'px"> <span class="reasons">' + esc(SB.U[p.u]) + '</span>' : esc(SB.fmtVal(p, c ? V[p.key] : p.def))) + '</td><td>' + esc(SB.fmtVal(p, p.def)) + '</td><td>' + esc(SRC_L[p.src] || p.src) + '</td><td class="reasons">' + esc(p.ref) + '</td></tr>'; }).join('') +
+      /* الإطار الحاكم هو المقياس: لكل بيانة القيمة النافذة ومصدرها (التعليمات، أو العقد، أو نص الوثيقة) */
+      const F = c ? c.framework || C.suggestFramework(c, RULES) || '2025' : S.sbdFw || '2025', G = SB.govern(c, id, RULES, F), BY = { ins: 'التعليمات', contract: 'العقد', sbd: 'الوثيقة' };
+      return (c ? '' : '<div class="row filters"><label>الإطار الحاكم <select id="sbdFw">' + sel({ '2025': 'تعليمات 1/2025', '2014': 'تعليمات 2/2014' }, F) + '</select></label></div>') +
+        '<div class="reasons">الإطار الحاكم هو المقياس: ما نظمته ' + (F === '2014' ? 'تعليمات 2/2014' : 'تعليمات 1/2025') + ' وضوابطها يُطبق بنصها ولو خالفته الوثيقة (عمود «النافذ»)، وما لا نص فيه فيها يُؤخذ من الوثيقة القياسية وما يُدخل للعقد من ورقة البيانات والشروط الخاصة. الفارغ يأخذ قيمة الوثيقة، والمربوط يكتب في حقل الملف نفسه فتتبعه المهل والأحكام.</div>' +
+        '<div class="tw" id="sbdform" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>البيانة</th><th>قيمة العقد</th><th>قيمة الوثيقة</th><th>النافذ</th><th>الحاكم</th><th>البند</th></tr></thead><tbody>' +
+        G.map((g, i) => { const p = g.p, own = g.own;
+          return '<tr' + (g.bad ? ' class="badrow"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(p.label) + (p.field ? ' <span class="tag">مربوط بالملف</span>' : '') + '</td><td>' + (c && !locked ? '<input data-k="' + p.key + '" ' + (p.u === 't' ? '' : 'type="number" class="num" ') + 'value="' + esc(own == null ? '' : own) + '" placeholder="' + esc(p.def) + '" style="inline-size:' + (p.u === 't' ? '220' : '90') + 'px"> <span class="reasons">' + esc(SB.U[p.u]) + '</span>' : esc(g.sbd)) + '</td><td>' + esc(SB.fmtVal(p, p.def)) + '</td>' +
+            '<td><b>' + esc(g.eff) + '</b>' + (g.x ? '<div class="reasons">' + esc(g.x) + '</div>' : '') + '</td><td><span class="by by-' + g.by + '">' + esc(BY[g.by] || '') + '</span>' + (g.by === 'ins' && g.differs ? '<div class="reasons">مقدمة على الوثيقة</div>' : '') + '</td><td class="reasons">' + esc(g.by === 'ins' ? g.ref + ' · الوثيقة: ' + p.ref : p.ref + ' (' + (SRC_L[p.src] || p.src) + ')') + '</td></tr>'; }).join('') +
         '</tbody></table></div>' + (c && !locked ? '<div class="row" style="margin-block-start:8px"><button class="btn gold" data-act="sbdSave">حفظ بيانات العقد</button></div>' : '');
     }
     if (part === 'dl') {
@@ -607,10 +612,10 @@
     if (part === 'itb') { const L = list(X.itb, b => hit(q, b.no, b.title, b.summary));
       return qbox + (L || []).map(b => '<div class="art"><div class="ah"><span class="src ssbd">تعليمات</span><b>' + esc(b.no) + '</b> — ' + esc(b.title) + '</div><div>' + esc(b.summary) + '</div></div>').join('') + (L ? '' : '<div class="empty">لا نتائج</div>'); }
     if (part === 'forms') {
-      return '<div class="reasons">نماذج الوثيقة كما وردت فيها. «فتح مملوءاً» يملأ العناصر النائبة من بيانات العقد (الجهة، المشروع، الشركة، المبلغ، المدة، رقم المناقصة، التاريخ) ويترك الباقي نقاطاً، ثم يفتحه في نافذة المخاطبات مربوطاً بالعقد.</div>' +
-        (X.forms || []).map((f, i) => { const R = c ? SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c), form: f.name }) : null;
-          return '<div class="art"><div class="ah"><span class="src ssbd">' + esc(f.section || 'نموذج') + '</span><b>' + esc(f.name) + '</b></div><div class="reasons">' + esc(f.purpose || '') + '</div>' +
-            '<div class="row" style="margin-block-start:6px">' + (c && f.text ? '<button class="btn sm gold" data-act="sbdForm" data-i="' + i + '">' + (SB.isLetterForm(f.name) || /محضر|تقرير|مطالعة/.test(f.name) ? 'فتح كتاباً مملوءاً' : 'فتح بترويسة القسم مملوءاً') + '</button><span class="reasons">يملأ ' + R.filled + ' ويترك ' + R.blank + '</span>' : '') + '</div>' +
+      return '<div class="reasons">نماذج الوثيقة كما وردت فيها. «فتح مملوءاً» يملأ العناصر النائبة من بيانات العقد (الجهة، المشروع، الشركة، المبلغ، المدة، رقم المناقصة، التاريخ) ويترك الباقي نقاطاً، ثم يفتحه في نافذة المخاطبات مربوطاً بالعقد. ما يصدر عن جهة التعاقد يُطبع بترويسة القسم إلزاماً؛ وما يملؤه الطرف الثاني أو مصرفه (تعهد، عطاء، ضمان، استمارة) يُفتح بلا ترويسة، ويمكن إبقاؤها من خيار «ترويسة القسم» في الكتاب.</div>' +
+        (X.forms || []).map((f, i) => { const R = c ? SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c), form: f.name }) : null, who = SB.formIssuer(f.name);
+          return '<div class="art"><div class="ah"><span class="src ssbd">' + esc(f.section || 'نموذج') + '</span><b>' + esc(f.name) + '</b> <span class="tag iss-' + who + '">' + esc(SB.ISSUERS[who]) + '</span></div><div class="reasons">' + esc(f.purpose || '') + '</div>' +
+            '<div class="row" style="margin-block-start:6px">' + (c && f.text ? '<button class="btn sm gold" data-act="sbdForm" data-i="' + i + '">' + (who === 'party' ? 'فتح النموذج مملوءاً (بلا ترويسة)' : SB.isLetterForm(f.name) || /محضر|تقرير|مطالعة/.test(f.name) ? 'فتح كتاباً مملوءاً' : 'فتح بترويسة القسم مملوءاً') + '</button><span class="reasons">يملأ ' + R.filled + ' ويترك ' + R.blank + '</span>' : '') + '</div>' +
             (f.text ? '<details class="civd"><summary>نص النموذج</summary><div class="civx">' + esc(R ? R.text : f.text).replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>'; }).join('') +
         ((X.forms_missing || []).length ? '<div class="fact warn"><div class="ft">نماذج غير مرفقة في الوثيقة</div><div>' + esc((X.forms_missing || []).join('؛ ')) + '</div></div>' : '');
     }
@@ -625,7 +630,7 @@
         ((X.sections || []).length ? '<div class="tw"><table class="t"><tbody>' + X.sections.map(s => '<tr><td>' + esc(typeof s === 'string' ? s : (s.no || '') + ' ' + (s.title || '')) + '</td><td class="reasons">' + esc(typeof s === 'string' ? '' : s.purpose || s.summary || '') + '</td></tr>').join('') + '</tbody></table></div>' : '');
     }
     if (part === 'notes') { const F = c ? c.framework || C.suggestFramework(c, RULES) : '2025', K = c ? SB.conflicts(c, RULES, F) : [];
-      return (K.length ? '<h3>ما تقدّمه التعليمات على الوثيقة (إعمام 8035/2026)</h3><div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الموضوع</th><th>الوثيقة القياسية</th><th>التعليمات (النافذ)</th><th>السند</th></tr></thead><tbody>' +
+      return (K.length ? '<h3>ما تقدّمه التعليمات على الوثيقة (الإطار الحاكم هو المقياس — إعمام 8035/2026)</h3><div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الموضوع</th><th>الوثيقة القياسية</th><th>التعليمات (النافذ)</th><th>السند</th></tr></thead><tbody>' +
         K.map((x, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.sbd) + '</td><td><b>' + esc(x.ins) + '</b></td><td class="reasons">' + esc(x.ref) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
         '<h3>ملاحظات على الوثيقة</h3><div class="facts">' + (SB.DOC_NOTES[id] || []).map(n => '<div class="fact warn"><div>' + esc(n) + '</div></div>').join('') +
         (X.notes || []).map(n => '<div class="fact"><div>' + esc(n) + '</div></div>').join('') + '</div>';
@@ -649,16 +654,19 @@
   }
   function sbdHead(id, c) {
     const d = SB.DOCS[id], X = STD[id] || {}, sz = c ? SB.sizeNote(c, id) : '';
-    return '<div class="sbdh"><div><div class="ttl">' + esc(d.name) + '</div><div class="reasons">' + esc(d.scope) + '</div>' + (sz ? '<div class="warnline">' + esc(sz) + '</div>' : '') + '</div>' +
+    const H = c ? SB.hierarchy(c, c.framework || C.suggestFramework(c, RULES)) : null;
+    return '<div class="sbdh"><div><div class="ttl">' + esc(d.name) + '</div><div class="reasons">' + esc(d.scope) + '</div>' + (sz ? '<div class="warnline">' + esc(sz) + '</div>' : '') +
+      (H ? '<div class="prec gov"><div class="reasons">سلّم الحكم: الإطار الحاكم هو المقياس</div><ol>' + H.map(h => '<li>' + esc(h) + '</li>').join('') + '</ol></div>' : '') + '</div>' +
       (d.precedence.length ? '<div class="prec"><div class="reasons">أولوية وثائق العقد (' + esc(d.precRef) + ')</div><ol>' + d.precedence.map(p => '<li>' + esc(p) + '</li>').join('') + '</ol></div>' : '') +
       '<div class="sbdn reasons">' + [['gcc', 'بنداً عاماً'], ['scc', 'بنداً خاصاً'], ['bds', 'بيانة'], ['forms', 'نموذجاً'], ['timeline', 'توقيتاً']].filter(([k]) => (X[k] || []).length).map(([k, l]) => (X[k] || []).length + ' ' + l).join(' · ') + '</div></div>';
   }
   function tabSbd(c, locked) {
     const id = SB.docOf(c), sg = SB.suggest(c);
     const pick = '<div class="row"><h2 style="margin:0">الوثيقة القياسية الحاكمة للعقد</h2><span class="sp"></span>' + (locked ? '' : '<select id="sbdPick">' + sel(Object.fromEntries(Object.entries(sbdMap()).map(([k, l]) => [k, l + (k === sg ? ' (المقترح)' : '')])), id, '— حدّد —') + '</select>' +
-      (id !== sg ? '<button class="btn sm" data-act="sbdSet" data-id="' + sg + '">اعتماد المقترح: ' + esc(SB.DOCS[sg].short) + '</button>' : '')) + '</div>';
+      (id !== sg || SB.docAuto(c) ? '<button class="btn sm" data-act="sbdSet" data-id="' + sg + '">اعتماد المقترح: ' + esc(SB.DOCS[sg].short) + '</button>' : '')) + '</div>';
+    const auto = SB.docAuto(c) ? '<div class="fact warn" style="margin-block-start:10px"><div class="ft">الوثيقة مقترحة تلقائياً</div><div>العقد تحكمه تعليمات 1/2025 ولم تُحدَّد له وثيقة: تُطبق الوثيقة المقترحة لصيغة العقد وقيمته فيما لا نص فيه في التعليمات. اعتمدها أو اختر غيرها من القائمة.</div>' + (locked ? '' : '<div class="row" style="margin-block-start:6px"><button class="btn sm gold" data-act="sbdSet" data-id="' + sg + '">اعتماد ' + esc(SB.DOCS[sg].short) + '</button></div>') + '</div>' : '';
     if (!id) return '<div class="card">' + pick + '<div class="fact warn" style="margin-block-start:10px"><div class="ft">لم تُحدَّد الوثيقة القياسية</div><div>الوثيقة القياسية عمود العقد وترتيبه: منها أولوية الوثائق، وبيانات العقد، ومهل الشروط العامة، ونماذج الإحالة والعقد والضمانات. المقترح لصيغة العقد (' + esc(C.CONTRACT_TYPES[c.type] || '') + ') وقيمته: <b>' + esc(SB.DOCS[sg].name) + '</b>.</div></div>' + sbdHead(sg, c) + '</div>';
-    return '<div class="card">' + pick + sbdHead(id, c) + '</div><div class="card">' + sbdBody(id, c, locked) + '</div>';
+    return '<div class="card">' + pick + auto + sbdHead(id, c) + '</div><div class="card">' + sbdBody(id, c, locked) + '</div>';
   }
   /* مكتبة الوثائق القياسية (من «المرجع القانوني») */
   function viewSbdLib() {
@@ -692,8 +700,10 @@
     const isMemo = /محضر|تقرير|مطالعة/.test(f.name);
     // الكتب (إشعار الإحالة، الدعوة، الإعلان) كتابٌ عادي؛ وبقية النماذج (الاتفاقية، الضمانات، الاستمارات، الجداول) «نموذج وثيقة» بترويسة القسم:
     // العنوان في الوسط بلا «الى» و«م /» والختام وتوقيع المدير، لأن النموذج يحمل مواضع تواقيعه
-    if (!isMemo && !SB.isLetterForm(f.name)) { const D = SB.asDocForm(R.text, f.name);
-      return host.letters({ newFor: { type: 'letter', docForm: true, ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: D.title, body: D.body } }); }
+    // الترويسة: إلزامية لما يصدر عن جهة التعاقد؛ واختيارية للعقد (تبقى افتراضاً) ولنماذج الطرف الثاني (تُرفع افتراضاً)
+    const who = SB.formIssuer(f.name), head = who === 'employer' ? {} : { headOpt: true, noHead: who === 'party' };
+    if (!isMemo && (who !== 'employer' || !SB.isLetterForm(f.name))) { const D = SB.asDocForm(R.text, f.name);
+      return host.letters({ newFor: Object.assign({ type: 'letter', docForm: true, ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: D.title, body: D.body }, head) }); }
     const Lt = SB.asLetter(R.text, f.name), subj = Lt.subject && !/…/.test(Lt.subject) ? Lt.subject : f.name.replace(/^[\d.\-\s]+/, '') + ' — ' + (c.title || '');
     host.letters({ newFor: Object.assign({ type: isMemo ? 'memo' : 'letter', ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: subj, body: Lt.body }, Lt.to ? { to: Lt.to } : {}) });
   };
@@ -722,7 +732,7 @@
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
-      selF('sbd', 'الوثيقة القياسية', sbdMap(), SB.docOf(c), '— حدّد —', { hint: 'المقترح: ' + SB.DOCS[SB.suggest(c)].short + ' — عمود العقد: تفاصيلها في تبويبها' }) + selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
+      selF('sbd', 'الوثيقة القياسية', sbdMap(), c.sbd && SB.DOCS[c.sbd] ? c.sbd : SB.FROM_CONDITIONS[c.conditions] || '', SB.docAuto(c) ? '— تلقائياً: ' + SB.DOCS[SB.suggest(c)].short + ' —' : '— حدّد —', { hint: SB.docAuto(c) ? 'الإطار الحاكم هو المقياس، وما لا نص فيه في التعليمات تكمله ' + esc(SB.DOCS[SB.suggest(c)].short) + ' تلقائياً — اعتمدها أو اختر غيرها' : 'المقترح: ' + SB.DOCS[SB.suggest(c)].short + ' — تكمل الإطار الحاكم فيما لا نص فيه' }) + selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
       '<h2>المناقصة والإحالة والمنصة</h2><div class="form">' +
       inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +
@@ -1116,11 +1126,85 @@
       '<label>العطلة الأسبوعية' + [5, 6, 0, 4].map(d => '<span><input type="checkbox" data-wd="' + d + '" style="inline-size:auto"' + ((RULES.weekend || []).includes(d) ? ' checked' : '') + '> ' + ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d] + '</span>').join(' ') + '</label>' +
       '<label class="wide">العطل الرسمية (تاريخ في كل سطر بصيغة 2026-12-25)<textarea id="hol" rows="5" style="direction:ltr;text-align:end">' + esc((RULES.holidays || []).join('\n')) + '</textarea></label></div>' +
       '<div id="smsg"></div><div class="row"><button class="btn gold" data-act="sSave">حفظ الإعدادات</button><button class="btn ghost" data-act="sReset">استعادة القيم الافتراضية</button></div></div>' +
+      syncCard() +
       '<h2>البيانات</h2><div class="card"><div class="reasons">مجلد البيانات: <span class="dir-ltr">' + esc(boot.dataDir) + '</span> · الإصدار ' + esc(boot.version) + ' · نسخة احتياطية يومية تلقائية (آخر 30 يوماً)</div>' +
       '<div class="row" style="margin-block-start:10px"><button class="btn ghost" data-act="folder">فتح مجلد البيانات</button><button class="btn ghost" data-act="exportJson">تصدير نسخة كاملة (JSON)</button>' + (DB.records.some(r => r.demo) ? '<button class="btn danger sm" data-act="undemo">حذف الأمثلة التجريبية</button>' : '') + '</div></div>' +
       '<h2>سجل التدقيق</h2><div id="audit" class="card reasons">جارٍ التحميل...</div>';
   }
+  /* ---------------- المزامنة بين حاسبات القسم والتبادل مع القسم الهندسي ---------------- */
+  const SY_HELP = {
+    off: 'هذه الحاسبة وحدها: لا تتبادل البيانات مع غيرها. ويمكن مع ذلك تحديد مجلد التبادل مع القسم الهندسي.',
+    server: 'حاسبة الخادم: تحفظ النسخة المرجعية لبيانات القسم (العقود، الأطراف، المخاطبات، القواعد) وتستقبل حاسبات القسم على الشبكة المحلية. تبقى مشغّلة وعليها البرنامج مفتوحاً أثناء الدوام، وهي التي تتبادل مع القسم الهندسي.',
+    client: 'حاسبة في القسم: تجد حاسبة الخادم تلقائياً برمز القسم (أو بعنوانها)، وتتبادل معها التعديلات كل 30 ثانية وبعد كل حفظ. ما يُحذف هنا يُحذف هناك، والأحدث يغلب.',
+    folder: 'مجلد مشترك: بلا خادم. كل حاسبة تكتب نسختها في مجلد يشترك فيه الجميع وتقرأ نسخ غيرها: مجلد في Google Drive على الحاسبة (برنامج Google Drive لسطح المكتب) أو مجلد مشترك على الشبكة. يصلح للحاسبات في مبانٍ مختلفة. النسخ مشفّرة برمز القسم.'
+  };
+  function syncCard() {
+    return '<h2>المزامنة والتبادل</h2><div class="card" id="sycard"><div class="reasons">جارٍ التحميل...</div></div>';
+  }
+  const syStat = st => {
+    if (!st) return '';
+    const t = x => x ? new Date(x).toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' }) : '';
+    let main = st.mode === 'off' ? ['grey', 'المزامنة معطلة'] : st.ok === false ? ['red', st.error || 'خطأ'] : st.mode === 'server' ? (st.ok ? ['green', 'حاسبة الخادم تعمل — عناوينها: ' + (st.addresses || []).join('، ') + ' (المنفذ ' + st.port + ')'] : ['amber', 'جارٍ التشغيل...'])
+      : st.last ? ['green', 'متصلة' + (st.mode === 'client' && st.found ? ' بحاسبة الخادم «' + (st.foundName || st.found) + '»' : st.mode === 'folder' ? ' بالمجلد المشترك' : '') + ' — آخر مزامنة ' + t(st.last)] : ['amber', 'جارٍ الاتصال...'];
+    const peers = st.mode === 'server' ? (st.peers || []) : st.mode === 'folder' ? (st.folderPeers || []) : [];
+    return '<div class="systat ' + main[0] + '">● ' + esc(main[1]) + '</div>' +
+      (peers.length ? '<div class="reasons">الحاسبات: ' + peers.map(p => esc(p.name) + (p.error ? ' (' + esc(p.error) + ')' : p.last ? ' (' + t(p.last) + ')' : '')).join('، ') + '</div>' : '') +
+      (st.xdir ? '<div class="systat ' + (st.xError ? 'red' : 'green') + '">● القسم الهندسي: ' + esc(st.xError || ('آخر تبادل ' + t(st.xLast) + (st.xOut ? ' · كُتب ملخص العقود ' + t(st.xOut) : '') + (st.xReg ? ' · سجل المشاريع بتاريخ ' + new Date(st.xReg).toLocaleString('ar-IQ') : ' · لم يصل سجل المشاريع بعد'))) + '</div>' : '');
+  };
+  async function paintSync() {
+    const el = $('#sycard'); if (!el) return;
+    if (!host.syncGet) { el.innerHTML = '<div class="reasons">المزامنة تعمل في البرنامج المثبّت على Windows فقط.</div>'; return; }
+    const c = await host.syncGet(); if (!c) return; const v = c;
+    el.innerHTML = '<div class="form" id="syform">' +
+      '<label>وضع هذه الحاسبة<select data-k="mode" id="syMode">' + sel(c.modes, v.mode) + '</select></label>' +
+      inp('name', 'اسم هذه الحاسبة', v.name, 'text', { hint: 'يظهر في سجل الحاسبات المتصلة (مثل: حاسبة مدير القسم)' }) +
+      '<label>رمز القسم<input data-k="key" type="password" value="' + esc(v.key) + '" autocomplete="off"><span class="hint">كلمة يتفق عليها القسم، نفسها في كل الحاسبات: تشفّر البيانات المتبادلة، ومن لا يعرفها لا يقرأ ولا يكتب</span></label>' +
+      '<label class="sy-client">عنوان حاسبة الخادم (اختياري)<input data-k="server" value="' + esc(v.server) + '" placeholder="يُكتشف تلقائياً — أو مثل 192.168.1.10" style="direction:ltr;text-align:end"><span class="hint"><button class="btn sm ghost" data-act="syFind" type="button">البحث عنها في الشبكة</button> <span id="syFound"></span></span></label>' +
+      '<label class="wide sy-folder">المجلد المشترك<span class="row"><input data-k="folder" value="' + esc(v.folder) + '" style="direction:ltr;text-align:end;flex:1" placeholder="مثل G:\\My Drive\\قسم العقود"><button class="btn sm ghost" type="button" data-act="syPick" data-f="folder">اختيار...</button></span><span class="hint">مجلد Google Drive على الحاسبة (بعد تثبيت Google Drive لسطح المكتب وتسجيل الدخول ببريد القسم ومشاركة المجلد)، أو مجلد مشترك على الشبكة \\server\share</span></label>' +
+      '<label class="wide sy-x">مجلد التبادل مع القسم الهندسي<span class="row"><input data-k="xdir" value="' + esc(v.xdir) + '" style="direction:ltr;text-align:end;flex:1" placeholder="مجلد مشترك بين القسمين (شبكة أو Google Drive)"><button class="btn sm ghost" type="button" data-act="syPick" data-f="xdir">اختيار...</button></span><span class="hint">على حاسبة الخادم (أو الحاسبة الوحيدة): يُكتب فيه «Contracts-Export.json» ملخص العقود للقسم الهندسي، ويُقرأ منه «registry.json» سجل مشاريع النظام الموحد فيُوزَّع على حاسبات القسم ويُربط به من «ربط بمشاريع النظام الموحد»</span></label>' +
+      '</div><div class="reasons" id="syHelp" style="margin-block:8px">' + esc(SY_HELP[v.mode] || '') + '</div><div id="syStatBox">' + syStat(c.state) + '</div>' +
+      '<div class="row" style="margin-block-start:10px"><button class="btn gold" data-act="sySave">حفظ وتشغيل</button><button class="btn ghost" data-act="syNow">مزامنة الآن</button><button class="btn ghost" data-act="syGuide">كيف تنتقل المعلومة؟</button></div>';
+    syShow();
+  }
+  function syShow() {
+    const m = ($('#syMode') || {}).value || 'off', f = $('#syform'); if (!f) return;
+    f.querySelectorAll('.sy-client').forEach(x => { x.hidden = m !== 'client'; });
+    f.querySelectorAll('.sy-folder').forEach(x => { x.hidden = m !== 'folder'; });
+    f.querySelectorAll('.sy-x').forEach(x => { x.hidden = m === 'client'; });
+    const k = f.querySelector('[data-k=key]'); if (k) k.closest('label').hidden = m === 'off';
+    const h = $('#syHelp'); if (h) h.textContent = SY_HELP[m] || '';
+  }
+  ACT.sySave = async () => {
+    const f = readForm($('#syform'));
+    if (f.mode !== 'off' && !f.key) { toast('اكتب رمز القسم'); return; }
+    if (f.mode === 'folder' && !f.folder) { toast('اختر المجلد المشترك'); return; }
+    const st = await host.syncSet(f); await paintSync(); const b = $('#syStatBox'); if (b) b.innerHTML = syStat(st); toast(f.mode === 'off' ? 'المزامنة معطلة' : 'شُغّلت المزامنة: ' + (await host.syncGet()).modes[f.mode]);
+  };
+  ACT.goSync = () => { go('settings', null); setTimeout(() => { const e = $('#sycard'); if (e) e.scrollIntoView({ block: 'start' }); }, 300); };
+  ACT.syNow = async () => { const b = $('#syStatBox'); if (b) b.innerHTML = '<div class="reasons">جارٍ المزامنة...</div>'; const st = await host.syncNow(); if (b) b.innerHTML = syStat(st); };
+  ACT.syPick = async d => { const p = await host.pickFolder(d.f === 'xdir' ? 'مجلد التبادل مع القسم الهندسي' : 'المجلد المشترك لحاسبات القسم'); if (p) { const el = $('#syform [data-k=' + d.f + ']'); if (el) el.value = p; } };
+  ACT.syFind = async () => { const k = ($('#syform [data-k=key]') || {}).value || ''; const o = $('#syFound'); if (!k.trim()) { o.textContent = 'اكتب رمز القسم أولاً'; return; } o.textContent = 'جارٍ البحث...';
+    const L = await host.syncDiscover(k.trim()); o.innerHTML = L.length ? L.map(x => '✔ ' + esc(x.name || 'حاسبة الخادم') + ' (' + esc(x.address) + ')').join('، ') : '✖ لم يُعثر عليها: تأكد أنها تعمل بوضع «حاسبة الخادم» وبالرمز نفسه، وأن جدار الحماية يسمح بالبرنامج'; };
+  ACT.syGuide = () => openDlg('<h3>كيف تنتقل المعلومة بين الحاسبات؟</h3><div class="guide">' +
+    '<h4>داخل قسم العقود</h4><ol><li>حاسبة واحدة «حاسبة الخادم» (الأفضل الحاسبة التي تبقى مشغّلة)، وبقية الحاسبات «حاسبة في القسم» بالرمز نفسه.</li><li>كل حفظ في أي حاسبة يُرسل إلى الخادم خلال ثوانٍ، وكل حاسبة تأخذ من الخادم ما تغيّر كل 30 ثانية: العقود، الأطراف، المخاطبات والمطالعات، القواعد والعطل.</li><li>إن عُدّل السجل نفسه في حاسبتين يغلب الأحدث، والمحذوف يُحذف في الجميع ولا يعود.</li><li>إن انقطعت الشبكة تعمل كل حاسبة وحدها، وتتزامن عند عودة الاتصال.</li></ol>' +
+    '<h4>بين قسم العقود والقسم الهندسي</h4><ol><li>يُحدَّد «مجلد التبادل»: مجلد مشترك على الشبكة بين حاسبة خادم العقود وحاسبة القسم الهندسي، أو مجلد في Google Drive مشترك بين بريدي القسمين ومزامَن على الحاسبتين ببرنامج Google Drive لسطح المكتب.</li>' +
+    '<li>العقود ← الهندسي: حاسبة خادم العقود تكتب في المجلد «Contracts-Export.json»: رقم العقد وتاريخه ومبلغه الحالي ومدته وتاريخ الإنجاز والحالة وآخر ملحق وخطاب حسن التنفيذ لكل اضبارة. النظام الموحد يعرضه من «المزامنة» ← «عقود قسم العقود».</li>' +
+    '<li>الهندسي ← العقود: النظام الموحد على حاسبة القسم الهندسي يكتب في المجلد نفسه «registry.json» (سجل المشاريع: نسب الإنجاز والمدد والحالة)، فتقرؤه حاسبة خادم العقود وتوزعه على حاسبات القسم، ويُربط بالعقود من «ربط بمشاريع النظام الموحد».</li>' +
+    '<li>يتجدد التبادل كل 30 ثانية وبعد كل حفظ، ولا يكتب أي برنامج في ملف الآخر.</li></ol>' +
+    '<h4>عبر Google Drive</h4><ol><li>ثبّت «Google Drive لسطح المكتب» وسجّل الدخول ببريد القسم، فيظهر قرص (مثل G:).</li><li>أنشئ مجلداً وشاركه مع بريد القسم الآخر أو الحاسبات الأخرى، واختره هنا «مجلداً مشتركاً» أو «مجلد تبادل».</li><li>البرنامج يكتب ويقرأ ملفات في المجلد، وبرنامج Google Drive ينقلها بين الحاسبات.</li></ol></div>' +
+    '<div class="row"><button class="btn ghost" data-act="close">إغلاق</button></div>');
+  if (host.onSyncState) host.onSyncState(st => { const b = $('#syStatBox'); if (b) b.innerHTML = syStat(st); const dot = $('#syDot'); if (dot) { dot.className = 'sydot ' + (st.mode === 'off' ? 'off' : st.ok === false ? 'red' : st.ok ? 'green' : 'amber'); dot.title = st.mode === 'off' ? 'المزامنة معطلة' : st.ok === false ? st.error : 'المزامنة: ' + st.name; } });
+  /* بيانات وصلت من حاسبة أخرى: تُحدَّث الذاكرة، ويُعاد الرسم إن لم يكن المستخدم يكتب في نموذج */
+  if (host.onSynced) host.onSynced(d => {
+    if (!d || !d.data) return;
+    DB.records = d.data.records; DB.parties = d.data.parties;
+    if ((d.sets || []).includes('st') && d.settings) RULES = mergeRules(d.settings);
+    const a = document.activeElement, typing = !$('#modal').hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#main'));
+    if (S.view === 'contract' && !byId(S.cid)) { S.view = 'contracts'; toast('حُذف هذا العقد من حاسبة أخرى'); }
+    if (typing) toast('وصلت تحديثات من حاسبة أخرى: تظهر بعد الحفظ أو الانتقال'); else { render(); toast('وصلت تحديثات من حاسبة أخرى'); }
+  });
   AFTER.settings = async () => {
+    paintSync();
     const list = await host.audit(300);
     const el = $('#audit'); if (!el) return;
     el.outerHTML = '<div class="tw" id="audit" style="max-block-size:420px"><table class="t"><thead><tr><th class="n">ت</th><th>الوقت</th><th>المستخدم</th><th>الحاسبة</th><th>الإجراء</th><th>الاضبارة</th><th>تفاصيل</th></tr></thead><tbody>' +

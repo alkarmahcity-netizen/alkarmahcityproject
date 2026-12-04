@@ -203,9 +203,10 @@
     }
     if (!base) return null;
     // الوثيقة القياسية: يبقى الضمان نافذاً حتى إصدار شهادة الأداء (28 يوماً بعد آخر فترة صيانة) أو 28 يوماً بعد الإكمال في الخدمات
-    const doc = Sbd.docOf(c), mk = { works: 'perfCert', supply: 'perfReturn', services: 'perfValid' }[(Sbd.DOCS[doc] || {}).kind], extra = mk ? num(Sbd.valueOf(c, doc, mk)) : 0;
+    // والمدة من التعليمات إن نظمتها (القبول النهائي 30 يوماً في الأشغال)، وإلا من الوثيقة
+    const doc = Sbd.docOf(c), mk = { works: 'perfCert', supply: 'perfReturn', services: 'perfValid' }[(Sbd.DOCS[doc] || {}).kind], e = mk ? Sbd.effective(c, doc, mk, R, c.framework) : null, extra = e ? num(e.v) : 0;
     const date = months ? addMonths(base, months) : base;
-    return { date: extra ? addDays(date, extra) : date, base, how: how + (extra ? ' + ' + extra + ' يوماً (الوثيقة القياسية)' : ''), months, extra };
+    return { date: extra ? addDays(date, extra) : date, base, how: how + (extra ? ' + ' + extra + ' يوماً (' + (e.by === 'ins' ? 'التعليمات: ' + e.ref : 'الوثيقة القياسية') + ')' : ''), months, extra };
   }
   /* فحص التأمينات الأولية: النسبة 1–3٪ من الكلفة التخمينية، ونفاذها يغطي نفاذية العطاء */
   function bidBondIssues(c, b, rules) {
@@ -454,7 +455,7 @@
       push({ id: c.id + ':ag:' + a.id, subject: 'amendment', subjectId: a.id, kind: 'amendGuarantee', title: 'ضمان الملحق رقم ' + (a.no || '؟'), start: a.date, due: addPeriod(a.date, r.days, r.work, R), metDate: has ? (has.issueDate || a.date) : '', ref: refOf(R, 'amendGuarantee', fw), action: 'تسجيل ضمان الملحق، وإلا يُجمَّد الملحق' });
     }
     // مهل الوثيقة القياسية الحاكمة للعقد (الشروط العامة والخاصة وورقة البيانات)
-    if (!PRE_AWARD.includes(st) && !['terminated', 'cancelled'].includes(st)) for (const o of Sbd.deadlines(c, sbdEvents(c, R, T), sbdAdd(R), T)) push(o);
+    if (!PRE_AWARD.includes(st) && !['terminated', 'cancelled'].includes(st)) for (const o of Sbd.deadlines(c, sbdEvents(c, R, T), sbdAdd(R), T, R, c.framework || suggestFramework(c, R))) push(o);
     return out.concat(manualDeadlines(c, T));
   }
   /* أحداث العقد التي تُحسب منها مهل الوثيقة القياسية */
@@ -514,8 +515,9 @@
     const doc = Sbd.docOf(c), sd = Sbd.suggest(c);
     if (!doc) add('sbd', 'الوثيقة القياسية غير محددة', 'المقترح لصيغة العقد وقيمته: ' + Sbd.DOCS[sd].name + '. تُحدَّد من تبويب «الوثيقة القياسية» لتُحسب مهل شروطها العامة وتُملأ نماذجها.', 'وثائق المناقصات القياسية — وزارة التخطيط', 'warn');
     else { const D = Sbd.DOCS[doc], V = Sbd.values(c, doc), sz = Sbd.sizeNote(c, doc), key = Sbd.params(doc).filter(p => ['signDays', 'perfDays', 'perfPct', 'defects', 'retentionPct', 'advancePct', 'interimPay', 'complStmt', 'claimNotice', 'payDays', 'acceptPay', 'tw'].includes(p.key) && V[p.key] !== '' && V[p.key] != null);
+      add('sbd', 'سلّم الحكم: الإطار الحاكم هو المقياس', Sbd.hierarchy(c, F).map((h, i) => (i + 1) + '. ' + h).join(' — ') + '. فما نظمته التعليمات يُطبق بنصها ولو خالفته الوثيقة، وما لا نص فيه فيها يُؤخذ من الوثيقة القياسية' + (Sbd.docAuto(c) ? '؛ والوثيقة مقترحة تلقائياً، فتُؤكد من تبويبها' : '') + '.', 'م41 من تعليمات 1/2025 وإعمام 8035/2026', Sbd.docAuto(c) ? 'warn' : 'info');
       add('sbd', 'الوثيقة القياسية: ' + D.short, D.name + '. ' + (D.precedence.length ? 'أولوية وثائق العقد: ' + D.precedence.join(' ← ') + ' (' + D.precRef + '). ' : '') +
-        key.map(p => p.label + ': ' + Sbd.fmtVal(p, V[p.key]) + ' [' + p.ref + ']').join('؛ ') + '. وتُقدَّم التعليمات على الوثيقة عند التعارض.' + (sz ? ' تنبيه: ' + sz : '') + (doc !== sd && D.kind === Sbd.DOCS[sd].kind ? ' المقترح لقيمة العقد: ' + Sbd.DOCS[sd].short + '.' : ''),
+        key.map(p => { const e = Sbd.effective(c, doc, p.key, R, F); return p.label + ': ' + Sbd.fmtVal({ u: e.u }, e.v) + ' [' + (e.by === 'ins' ? 'التعليمات ' + e.ref : p.ref) + ']'; }).join('؛ ') + '. وتُقدَّم التعليمات على الوثيقة عند التعارض.' + (sz ? ' تنبيه: ' + sz : '') + (doc !== sd && D.kind === Sbd.DOCS[sd].kind ? ' المقترح لقيمة العقد: ' + Sbd.DOCS[sd].short + '.' : ''),
         'إعمام 8035/2026', sz || D.kind !== (Sbd.DOCS[sd] || {}).kind ? 'warn' : 'info');
       const X = Sbd.conflicts(c, R, F);
       if (X.length) add('sbd', 'ما تقدّمه التعليمات على الوثيقة القياسية', X.map(x => x.t + ': الوثيقة «' + x.sbd + '» والتعليمات «' + x.ins + '» (' + x.ref + ')').join('؛ ') + '.', 'إعمام 8035/2026: التعليمات مقدمة على الوثائق القياسية', 'info'); }

@@ -53,7 +53,10 @@
     if (!v) return 'works_public';
     return v < 5e9 ? 'works_small' : v <= 10e9 ? 'works_medium' : 'works_public';
   }
-  function docOf(c) { return c.sbd && DOCS[c.sbd] ? c.sbd : FROM_CONDITIONS[c.conditions] || ''; }
+  /* الوثيقة الحاكمة: المحددة في الملف، أو المقابلة لوثيقة الشروط، وإلا فالمقترحة لعقد تحكمه تعليمات 1/2025 ولم تُحدَّد له وثيقة شروط:
+     الإطار الحاكم هو المقياس، وما لا نص فيه في التعليمات تكمله الوثيقة القياسية. (العقد على شروط المقاولة المدنية أو الكهربائية تكمله تلك الشروط) */
+  const docAuto = c => !(c.sbd && DOCS[c.sbd]) && !FROM_CONDITIONS[c.conditions] && c.framework === '2025' && !c.conditions;
+  function docOf(c) { return c.sbd && DOCS[c.sbd] ? c.sbd : FROM_CONDITIONS[c.conditions] || (docAuto(c) ? suggest(c) : ''); }
   function sizeNote(c, id) {
     const d = DOCS[id], v = +String(c.amount || (c.tender || {}).estimate || '').replace(/[^\d.]/g, '') || 0;
     if (!d || d.kind !== 'works' || !v) return '';
@@ -221,28 +224,34 @@
   function fmtVal(p, v) { return v === '' || v == null ? '—' : p.u === 't' ? String(v) : p.u === 'p' ? v + '٪' : v + ' ' + U[p.u]; }
 
   /* مهل الوثيقة للعقد. E: أحداث العقد محسوبة في core.js، add(date, n, unit): جمع المدة. done: c.sbdDone */
-  function deadlines(c, E, add, T) {
+  /* المدة النافذة للمهلة: من التعليمات إن نظمتها، وإلا من الوثيقة (R: القواعد، fw: الإطار) */
+  function dlSpan(c, id, key, R, fw) {
+    const p = params(id).find(x => x.key === key); if (!p) return null;
+    const e = effective(c, id, key, R, fw), short = DOCS[id].short;
+    return { n: +e.v, u: e.u, txt: fmtVal({ u: e.u }, e.v), ref: e.by === 'ins' ? 'التعليمات (' + e.ref + ') — مقدمة على الوثيقة' : 'الوثيقة القياسية (' + short + ') — ' + p.ref, by: e.by };
+  }
+  function deadlines(c, E, add, T, R, fw) {
     const id = docOf(c); if (!id) return [];
-    const st = c.status || 'pending', V = values(c, id), ev = Object.assign({}, E, c.sbdEv || {}), done = c.sbdDone || {}, out = [], short = DOCS[id].short;
+    const st = c.status || 'pending', V = values(c, id), ev = Object.assign({}, E, c.sbdEv || {}), done = c.sbdDone || {}, out = [], F = fw || c.framework || '2025';
     for (const d of DEADLINES[id] || []) {
       if (d.st && !d.st.includes(st)) continue;
       if (d.need && !(+V[d.need] > 0)) continue;
-      const from = ev[d.from], p = params(id).find(x => x.key === d.p), n = +V[d.p];
-      if (!from || !p || !(n > 0)) continue;
-      const due = add(from, n, p.u);
-      out.push({ id: c.id + ':sbd:' + d.key, sbdKey: d.key, subject: 'sbd', kind: 'sbd', title: d.title, start: from, due,
-        metDate: done[d.key] || (d.met && ev[d.met]) || '', ref: 'الوثيقة القياسية (' + short + ') — ' + p.ref + ' — ' + fmtVal(p, V[d.p]) + ' من ' + (EVENTS[d.from] || d.from), action: d.action });
+      const from = ev[d.from], S = dlSpan(c, id, d.p, R, F);
+      if (!from || !S || !(S.n > 0)) continue;
+      const due = add(from, S.n, S.u);
+      out.push({ id: c.id + ':sbd:' + d.key, sbdKey: d.key, subject: 'sbd', kind: 'sbd', title: d.title, start: from, due, by: S.by,
+        metDate: done[d.key] || (d.met && ev[d.met]) || '', ref: S.ref + ' — ' + S.txt + ' من ' + (EVENTS[d.from] || d.from), action: d.action });
     }
     return out;
   }
   /* كل المهل المحتملة للوثيقة (حتى غير المحسوبة لغياب الحدث) لعرضها في تبويب الوثيقة */
-  function deadlinePlan(c, E, add) {
+  function deadlinePlan(c, E, add, R, fw) {
     const id = docOf(c); if (!id) return [];
-    const V = values(c, id), ev = Object.assign({}, E, c.sbdEv || {}), done = c.sbdDone || {};
+    const V = values(c, id), ev = Object.assign({}, E, c.sbdEv || {}), done = c.sbdDone || {}, F = fw || c.framework || '2025';
     return (DEADLINES[id] || []).map(d => {
-      const p = params(id).find(x => x.key === d.p), n = +V[d.p], from = ev[d.from];
-      return { key: d.key, title: d.title, from: d.from, fromLabel: EVENTS[d.from] || d.from, fromDate: from || '', user: USER_EVENTS.includes(d.from), period: p ? fmtVal(p, V[d.p]) : '', ref: p ? p.ref : '',
-        due: from && n > 0 && p ? add(from, n, p.u) : '', done: done[d.key] || (d.met && ev[d.met]) || '', need: d.need && !(+V[d.need] > 0) ? d.need : '', st: d.st || [], action: d.action };
+      const S = dlSpan(c, id, d.p, R, F), from = ev[d.from];
+      return { key: d.key, title: d.title, from: d.from, fromLabel: EVENTS[d.from] || d.from, fromDate: from || '', user: USER_EVENTS.includes(d.from), period: S ? S.txt : '', ref: S ? S.ref : '', by: S ? S.by : '',
+        due: from && S && S.n > 0 ? add(from, S.n, S.u) : '', done: done[d.key] || (d.met && ev[d.met]) || '', need: d.need && !(+V[d.need] > 0) ? d.need : '', st: d.st || [], action: d.action };
     });
   }
 
@@ -268,6 +277,81 @@
     if (K === 'services') add('صرف الدفعات', V.payDays + ' يوم عمل (GCC 6-3-2)', '40 يوم عمل ما لم يتفق العقد على خلافه', F === '2025' ? 'الضابطة 8 م1' : 'الضوابط 16 (30 يوم عمل للاستشارية)');
     return out;
   }
+
+
+  /* ---------------- الإطار الحاكم هو المقياس ----------------
+     تعليمات تنفيذ العقود وضوابطها أولاً؛ وما لا نص فيه فيها يُؤخذ من الوثيقة القياسية المحددة للعقد (إعمام 8035/2026: تُقدَّم التعليمات عند التعارض).
+     لكل بيانة نظمتها التعليمات: mode = fix القيمة من التعليمات · dflt قيمة التعليمات ما لم يتفق العقد على خلافها · cap حد أعلى · range مدى · how تنظم الأسلوب وتبقى مدة الوثيقة.
+     ما لم يرد هنا لا نص عليه في التعليمات: يحكمه نص الوثيقة القياسية وما أدخله القسم من ورقة البيانات والشروط الخاصة. */
+  const G = (mode, v, u, ref, x) => ({ mode, v, u, ref, x: x || '' });
+  function govRules(kind, fw, R) {
+    R = R || {}; const F = fw === '2014' ? '2014' : '2025', is25 = F === '2025', o = {};
+    const sg = (R.sign || {})[F] || (is25 ? { days: 30 } : { days: 14, work: true });
+    const pen = R.penalty || { min: 10, max: 25 }, perf = (R.perfBond || {}).pct || 5, fa = (R.finalAccept || {}).days || 30, mm = (R.maintenance || {}).months || 12;
+    o.signDays = G('fix', sg.days, sg.work ? 'w' : 'd', is25 ? 'م17 من تعليمات 1/2025' : 'تعليمات 2/2014', 'من التبلغ بالإحالة؛ والممتنع بعد إنذاره 15 يوماً ناكل');
+    o.penaltyPct = G('range', [pen.min, pen.max], 'p', is25 ? 'م28 من تعليمات 1/2025' : 'م9/رابعاً من تعليمات 2/2014', 'تُثبَّت في وثائق المناقصة ضمن المدى');
+    if (kind === 'services') o.perfPct = G('cap', perf, 'p', is25 ? 'م27 والضابطة 12' : 'م9 من تعليمات 2/2014', 'لا تزيد على 5٪، ولا تُطلب إن كانت المستحقات تُصرف بعد الإنجاز والاستلام');
+    else o.perfPct = G('fix', perf, 'p', is25 ? 'م27 والضابطة 12' : 'م9 من تعليمات 2/2014');
+    if (kind === 'works') {
+      o.interimCert = G('dflt', 10, 'w', is25 ? 'الضابطة 8 م1' : 'الضوابط 16', 'تدقيق المهندس المقيم أو اللجنة المشرفة');
+      o.interimPay = G('dflt', 40, 'w', is25 ? 'الضابطة 8 م1' : 'الضوابط 16', 'صرف السلفة المرحلية ما لم يتفق العقد على خلافه؛ وتأخرها بطلب المتعاقد: توقف أو تمديد (الضابطة 8 م8)');
+      if (is25) { o.retentionPct = G('fix', 10, 'p', 'م31 من تعليمات 1/2025', 'من كل سلفة'); o.retentionCap = G('fix', 5, 'p', 'م31 من تعليمات 1/2025', 'يُطلق نصفها بعد الاستلام الأولي والنصف بعد النهائي'); }
+      o.defects = G('dflt', mm, 'm', is25 ? 'م33 من تعليمات 1/2025' : 'تعليمات 2/2014', '365 يوماً ما لم يُنص على غيرها');
+      o.perfCert = G('fix', fa, 'd', is25 ? 'م34 من تعليمات 1/2025' : 'تعليمات 2/2014', 'إصدار شهادة القبول النهائي');
+      o.claimNotice = G('fix', 30, 'd', is25 ? 'م22 والضابطة 6' : 'الضوابط 6', 'طلب التمديد أو إشعار المطالبة بنفقات التوقف من نشوء السبب، ولا يُقبل بعد التسلم الأولي');
+      o.perfReturn = G('how', '', '', is25 ? 'الضابطة 12' : 'م9 من تعليمات 2/2014', 'لا يُطلق إلا بعد القبول النهائي وتسوية الحسابات');
+      o.advancePct = G('how', '', '', is25 ? 'الضابطة 8 م10' : 'م9 من تعليمات 2/2014', 'جوازية لقاء كفالة مصرفية غير مشروطة، وفي حدود تعليمات الموازنة');
+      if (is25) { o.dabDecision = G('how', '', '', 'م35 من تعليمات 1/2025', 'ودياً، ثم طرف محايد، ثم التحكيم المؤسسي، ثم القضاء العراقي'); o.dabDissat = o.dabDecision; }
+    }
+    if (kind === 'supply') {
+      if (is25) o.deliveryPct = G('cap', 80, 'p', 'م31 من تعليمات 1/2025', 'لا يزيد ما يُصرف عند الاستلام على 80٪');
+      o.extNotice = G('fix', 15, 'd', is25 ? 'م22 والضابطة 6' : 'الضوابط 6', 'طلب التمديد في التجهيز من نشوء السبب');
+      o.payMax = G('dflt', is25 ? 40 : 20, 'w', is25 ? 'الضابطة 8 م1' : 'الضوابط 16');
+      o.penaltyUnit = G('fix', 'غرامة يومية بالمعادلة: المبلغ ÷ المدة × النسبة', 't', is25 ? 'م28 من تعليمات 1/2025' : 'م9/رابعاً من تعليمات 2/2014');
+      o.perfReturn = G('how', '', '', is25 ? 'الضابطة 12' : 'م9 من تعليمات 2/2014', 'لا يُطلق إلا بعد القبول النهائي وتسوية الحسابات');
+    }
+    if (kind === 'services') {
+      if (is25) { o.payDays = G('dflt', 40, 'w', 'الضابطة 8 م1', 'ما لم يتفق العقد على خلافه'); o.finalPay = o.payDays; o.arbitration = G('how', '', '', 'م35 من تعليمات 1/2025', 'ودياً، ثم طرف محايد، ثم التحكيم المؤسسي، ثم القضاء العراقي'); }
+    }
+    return o;
+  }
+  const ownOf = (c, p) => p.field ? getPath(c, p.field) : (c.sbdData || {})[p.key];
+  const has = v => v !== undefined && v !== null && v !== '';
+  /* القيمة النافذة للبيانة في العقد ومن أين جاءت: by = ins (التعليمات) | contract (ما أدخله القسم للعقد) | sbd (نص الوثيقة) */
+  function effective(c, id, key, R, fw) {
+    const p = params(id).find(x => x.key === key); if (!p) return { v: '', u: '', by: '' };
+    const own = c ? ownOf(c, p) : undefined, base = has(own) ? own : p.def, g = govRules(DOCS[id].kind, fw || (c && c.framework) || '2025', R)[key];
+    const mine = { v: base, u: p.u, by: has(own) ? 'contract' : 'sbd', ref: p.ref, x: '' };
+    if (!g) return mine;
+    if (g.mode === 'fix') return { v: g.v, u: g.u, by: 'ins', ref: g.ref, x: g.x, sbdV: base, differs: String(g.v) !== String(base) || g.u !== p.u };
+    if (g.mode === 'dflt') return has(own) && !(String(own) === String(g.v) && p.u === g.u) ? Object.assign(mine, { x: 'اتفق العقد على خلاف التعليمات (' + g.ref + ': ' + fmtVal({ u: g.u }, g.v) + ')' }) : { v: g.v, u: g.u, by: 'ins', ref: g.ref, x: g.x, sbdV: base, differs: String(g.v) !== String(base) || g.u !== p.u };
+    if (g.mode === 'cap') return has(base) && +base > g.v ? { v: g.v, u: g.u, by: 'ins', ref: g.ref, x: 'الوثيقة ' + fmtVal(p, base) + ' تتجاوز حد التعليمات: ' + g.x, sbdV: base, differs: true } : Object.assign(mine, { x: 'ضمن حد التعليمات ' + fmtVal({ u: g.u }, g.v) + ' (' + g.ref + ')' });
+    if (g.mode === 'range') { const n = +base, bad = has(base) && (n < g.v[0] || n > g.v[1]); return Object.assign(mine, { bad, x: (bad ? 'خارج مدى التعليمات ' : 'ضمن مدى التعليمات ') + g.v[0] + '–' + g.v[1] + '٪ (' + g.ref + ')' + (has(base) ? '' : ': تُحدَّد للعقد') }); }
+    return Object.assign(mine, { x: g.x + ' (' + g.ref + ')', how: true });
+  }
+  /* جدول الحكم لبيانات العقد: لكل بيانة قيمة الوثيقة والنافذ ومصدره */
+  function govern(c, id, R, fw) {
+    return params(id).map(p => { const e = effective(c, id, p.key, R, fw), own = c ? ownOf(c, p) : undefined;
+      return { p, own, sbd: fmtVal(p, has(own) ? own : p.def), eff: fmtVal({ u: e.u }, e.v), by: e.by, ref: e.ref, x: e.x, bad: !!e.bad, differs: !!e.differs, how: !!e.how }; });
+  }
+  /* سلم الحكم للعقد: الإطار ثم الوثيقة */
+  function hierarchy(c, fw) {
+    const F = fw || c.framework || '2025', id = docOf(c), d = DOCS[id];
+    return [F === '2014' ? 'تعليمات تنفيذ العقود الحكومية رقم (2) لسنة 2014 وضوابطها' : 'تعليمات تنفيذ العقود العامة رقم (1) لسنة 2025 والضوابط (1–20) الملحقة بها',
+      d ? 'الوثيقة القياسية: ' + d.name + (docAuto(c) ? ' (المقترحة تلقائياً لصيغة العقد وقيمته)' : '') + ' — فيما لا نص فيه في التعليمات' + (d.precedence.length ? '، وبترتيب وثائقها: ' + d.precedence.join(' ← ') : '') : 'الوثيقة القياسية: غير محددة',
+      'القانون المدني العراقي فيما لم يرد فيهما'];
+  }
+
+  /* من يصدر نموذج الوثيقة: employer جهة التعاقد (الترويسة إلزامية) · joint العقد بين الطرفين (بترويسة القسم، ويجوز رفعها) ·
+     party يملؤه الطرف الثاني أو مصرفه (تعهد، ضمان، استمارة، جدول): لا يُطبع بترويسة القسم افتراضياً، ويجوز إبقاؤها */
+  function formIssuer(name) {
+    const n = String(name || '');
+    if (/تقرير|التقييم|محضر|محاضر|طلب مقترحات|الغلاف|الدول المؤهلة/.test(n)) return 'employer';
+    if (/ضمان|كفالة|استمارة|أستمارة|نموذج معلومات|معلومات|تخويل|جدول|جداول|المقترح الفني|مؤهلات|ملحق العطاء|الملحق \(|دولة المنشأ|تعهد|إقرار|اقرار/.test(n)) return 'party';
+    if (/اتفاقية العقد|صيغة العقد|^\s*العقد|العقد \(/.test(n)) return 'joint';
+    return 'employer';
+  }
+  const ISSUERS = { employer: 'من جهة التعاقد: بترويسة القسم (إلزامية)', joint: 'العقد: بترويسة القسم، ويجوز رفعها', party: 'يملؤه الطرف الثاني: بلا ترويسة القسم، ويجوز إبقاؤها' };
 
   /* ملاحظات على الوثائق نفسها (نقص أو تعارض داخلي) — تظهر في تبويب الوثيقة */
   const DOC_NOTES = {
@@ -359,5 +443,5 @@
   }
 
   return { tidy, asLetter, asDocForm, isLetterForm, DOCS, FROM_CONDITIONS, PARAMS, EVENTS, USER_EVENTS, DEADLINES, DOC_NOTES, U,
-    suggest, docOf, sizeNote, params, valueOf, values, setValue, fmtVal, deadlines, deadlinePlan, conflicts, qcbs, fillText };
+    suggest, docOf, docAuto, govRules, effective, govern, hierarchy, formIssuer, ISSUERS, sizeNote, params, valueOf, values, setValue, fmtVal, deadlines, deadlinePlan, conflicts, qcbs, fillText };
 });

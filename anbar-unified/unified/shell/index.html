@@ -297,6 +297,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 .gd-note{background:#fff4e5;border:1px solid #f0b46a;color:#7a3e00;border-radius:6px;padding:4px 8px;font-size:12.5px;margin:4px 0}
 .gd-sh{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.gd-sh .dchip{font-size:12.5px}.gd-br{line-height:2;font-size:14px}.gd-br .lnk{background:none;border:0;color:#1f5f36;cursor:pointer;font:inherit;text-align:right;padding:0}.gd-br .lnk:hover{text-decoration:underline}
 .gd-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gd-ocr{color:#8a6d1f;font-size:11.5px}.gd-more{margin-top:10px}.gd-more summary{cursor:pointer;font-weight:700;color:#335;padding:6px 0}
+.ctxT{width:100%;border-collapse:collapse;font-size:13px}.ctxT th,.ctxT td{border:1px solid #d5dbe1;padding:4px 6px;text-align:right}.ctxT th{position:sticky;top:0;background:#eef2f5}
 </style>
 </head>
 <body>
@@ -427,8 +428,16 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <div id="syClient"><div class="syfind"><button class="btn" id="syFind" type="button">🔍 بحث عن حاسبة القسم</button><span id="syFound"></span></div>
  <details class="syadv"><summary>إعدادات متقدمة (عنوان يدوي أو سحابة)</summary><label class="ml">عنوان الخادم — اتركه فارغاً للبحث التلقائي<input id="syServer" placeholder="فارغ = تلقائي · أو 192.168.1.10:47900 · أو https://….workers.dev" style="direction:ltr;text-align:center"></label>
  <label class="ml">كلمة سر التشفير (للسحابة فقط)<input id="sySecret" type="password" autocomplete="off" style="direction:ltr;text-align:center"></label><p class="hint" id="syCloudNote" style="margin:4px 0">عند السحابة: كلمة التشفير تُشفّر البيانات قبل رفعها، ونفسها في كل الأجهزة، ولا تُسترجع إن فُقدت.</p></details></div>
+<details class="syadv" id="ctxBox"><summary>📑 التبادل مع قسم العقود</summary>
+ <p class="hint" style="margin:4px 0">مجلد مشترك مع حاسبة خادم قسم العقود (مجلد على الشبكة، أو مجلد Google Drive مشترك بين بريدي القسمين). يُكتب فيه سجل المشاريع، ويُقرأ منه ملخص العقود.</p>
+ <div style="display:flex;gap:6px"><input id="ctxDir" style="flex:1;direction:ltr;text-align:left" placeholder="\\server\تبادل  أو  G:\My Drive\تبادل"><button class="btn" id="ctxPick" type="button">اختيار...</button></div>
+ <div class="hint" id="ctxStat" style="margin:6px 0"></div><div class="row" style="justify-content:flex-start"><button class="btn" id="ctxSave" type="button">حفظ المجلد</button><button class="btn" id="ctxView" type="button">عقود قسم العقود</button></div></details>
 <div class="err" id="syStat" style="color:var(--muted);font-weight:400"></div>
 <div class="row"><button class="btn" id="syNo">إغلاق</button><button class="btn" id="syNow">مزامنة الآن</button><button class="btn pri" id="syOk">حفظ وتشغيل</button></div></div></div></div>
+<div class="ov" id="ctxOv" hidden><div class="dlg" style="width:min(1100px,100%)"><h3>📑 عقود قسم العقود</h3><p class="hint" id="ctxInfo"></p>
+<input id="ctxQ" placeholder="بحث: رقم الاضبارة، رقم العقد، المشروع، الشركة" style="width:100%;margin-bottom:8px">
+<div style="max-height:60vh;overflow:auto"><table class="ctxT"><thead><tr><th>ت</th><th>الاضبارة</th><th>المشروع</th><th>الشركة</th><th>رقم العقد</th><th>التوقيع</th><th>المبلغ الحالي</th><th>المدة</th><th>الإنجاز التعاقدي</th><th>الحالة</th><th>حسن التنفيذ حتى</th></tr></thead><tbody id="ctxBody"></tbody></table></div>
+<div class="row"><button class="btn" id="ctxNo">إغلاق</button></div></div></div>
 <div class="ov" id="mlOv" hidden><div class="dlg" style="width:min(560px,100%)"><h3>إرسال المستند بالبريد الإلكتروني</h3><p id="mlInfo"></p>
 <label class="ml">إلى (يمكن أكثر من عنوان، تفصل بينها فاصلة)<input id="mlTo" list="mlBook" style="direction:ltr;text-align:left" placeholder="name@anbar.iq" autocomplete="off"></label><datalist id="mlBook"></datalist>
 <label class="ml">نسخة إلى (اختياري)<input id="mlCc" list="mlBook" style="direction:ltr;text-align:left" autocomplete="off"></label>

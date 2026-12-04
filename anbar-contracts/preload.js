@@ -17,7 +17,11 @@ contextBridge.exposeInMainWorld('ct', {
   onLetters: cb => ipcRenderer.on('lt:changed', () => cb()),
   system: (id, top) => ipcRenderer.invoke('ct:system', id, top),   // الانتقال بين نظام العقود ونظام المخاطبات في النافذة نفسها
   onSystem: cb => ipcRenderer.on('ct:sys', (_e, id) => cb(id)),
-  registry: pick => ipcRenderer.invoke('ct:registry', pick),        // مشاريع النظام الموحد (سجل المشاريع المشترك registry.json)
+  registry: pick => ipcRenderer.invoke('ct:registry', pick),
+  /* المزامنة بين حاسبات القسم، والتبادل مع القسم الهندسي */
+  syncGet: () => ipcRenderer.invoke('ct:syncGet'), syncSet: c => ipcRenderer.invoke('ct:syncSet', c), syncNow: () => ipcRenderer.invoke('ct:syncNow'),
+  syncDiscover: k => ipcRenderer.invoke('ct:syncDiscover', k), pickFolder: t => ipcRenderer.invoke('ct:pickFolder', t),
+  onSyncState: cb => ipcRenderer.on('ct:syncState', (_e, s) => cb(s)), onSynced: cb => ipcRenderer.on('ct:synced', (_e, d) => cb(d)),        // مشاريع النظام الموحد (سجل المشاريع المشترك registry.json)
   /* Google Drive لبريد القسم (كالنظام الموحد) */
   gdStatus: () => ipcRenderer.invoke('gd:status'), gdSetApp: (id, sec) => ipcRenderer.invoke('gd:setApp', id, sec), gdConnect: hint => ipcRenderer.invoke('gd:connect', hint),
   gdDisconnect: () => ipcRenderer.invoke('gd:disconnect'), gdExport: () => ipcRenderer.invoke('gd:exportSetup'), gdImport: code => ipcRenderer.invoke('gd:importSetup', code),

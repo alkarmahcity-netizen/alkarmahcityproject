@@ -214,3 +214,14 @@ tr.dim td { opacity: .6; }
 .src.ssbd { background: #5b4a8a; color: #fff; }
 .card.sub { background: #f8fafc; }
 @media (max-width: 700px) { .sbdh { grid-template-columns: 1fr; } }
+/* الإطار الحاكم هو المقياس: مصدر القيمة النافذة */
+.by{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+.by-ins{background:#1f3a5f;color:#fff}.by-contract{background:#e9dcb8;color:#4a3a10}.by-sbd{background:#e7ecef;color:#33414d}
+tr.badrow td{background:#fdecea}
+.prec.gov{margin-block-start:8px;border-inline-start:3px solid #1f3a5f}
+.tag.iss-employer{background:#1f3a5f;color:#fff}.tag.iss-joint{background:#e9dcb8;color:#4a3a10}.tag.iss-party{background:#e7ecef;color:#33414d}
+/* المزامنة */
+.systat{font-weight:700;margin-block:4px}.systat.green{color:#2e7d32}.systat.red{color:#b42318}.systat.amber{color:#a76b00}.systat.grey{color:#7a8494}
+.sydot{cursor:pointer;margin-inline-start:10px;font-size:14px}.sydot.off{color:#9aa4ae}.sydot.green{color:#2e7d32}.sydot.red{color:#d93025}.sydot.amber{color:#e0a000}
+.guide h4{margin:12px 0 4px}.guide ol{margin:0;padding-inline-start:22px;line-height:1.8}
+#syform [hidden]{display:none}

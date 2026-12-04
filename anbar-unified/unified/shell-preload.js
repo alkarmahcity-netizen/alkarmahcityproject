@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('desktop', {
   regSave: text => ipcRenderer.sendSync('reg:save', text),
   go: (id, fileNo) => ipcRenderer.invoke('nav:go', id, fileNo),
   onState: cb => ipcRenderer.on('nav:state', (_e, s) => cb(s)),
+  /* التبادل مع قسم العقود: مجلد مشترك فيه سجل المشاريع وملخص العقود */
+  ctxGet: () => ipcRenderer.invoke('ctx:get'), ctxSet: d => ipcRenderer.invoke('ctx:set', d), ctxPick: () => ipcRenderer.invoke('ctx:pick'), ctxContracts: () => ipcRenderer.invoke('ctx:contracts'),
   syncGet: () => ipcRenderer.sendSync('sync:get'),
   syncSet: c => ipcRenderer.invoke('sync:set', c),
   syncNow: () => ipcRenderer.invoke('sync:now'),

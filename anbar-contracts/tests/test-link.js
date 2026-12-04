@@ -1,0 +1,45 @@
+'use strict';
+/* الربط مع مشاريع النظام الموحد: اسم الشركة الصريح، رقم العقد وسنته، تطابق اسم المشروع ٩٠٪، واثنان من ثلاثة */
+const assert = require('assert');
+const L = require('../app/link');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+
+ok(L.companyCore('شركة روعة البارق للمقاولات العامة لصاحبها فلان الفلاني') === 'روعه البارق', 'روعة البارق: ' + L.companyCore('شركة روعة البارق للمقاولات العامة لصاحبها فلان الفلاني'));
+ok(L.sameCompany('شركة روعة البارق للمقاولات العامة لصاحبها فلان', 'روعة البارق'), 'الاسم الصريح = الاسم الكامل');
+ok(L.sameCompany('مكتب (روعة البارق) للمقاولات', 'شركة روعه البارق'), 'الاسم بين قوسين');
+ok(!L.sameCompany('شركة الصقر للمقاولات', 'شركة الصقر الذهبي للمقاولات'), 'الصقر ≠ الصقر الذهبي');
+ok(!L.sameCompany('شركة النور', 'شركة الفرات'), 'شركتان مختلفتان');
+ok(L.contractKey('١٢/٢٠٢٤').no === '12' && L.contractKey('١٢/٢٠٢٤').year === '2024', 'رقم وسنة بالأرقام العربية');
+ok(L.sameContract(L.contractKey('12'), L.contractKey('12', '2024')), 'سنة مجهولة في طرف');
+ok(!L.sameContract(L.contractKey('12', '2023'), L.contractKey('12', '2024')), 'سنة مختلفة');
+ok(L.similarity('مشروع تأهيل شارع الجامعة في الرمادي', 'تاهيل شارع الجامعه في الرمادي') === 1, 'توحيد الكتابة');
+ok(L.similarity('تأهيل شارع الجامعة', 'إنشاء مدرسة ابتدائية') < 0.9, 'اسمان مختلفان');
+
+const P = [
+  { fileNo: 101, name: 'تأهيل شارع الجامعة في الرمادي', contractor: 'شركة روعة البارق للمقاولات العامة', contractNo: '12', year: '2024' },
+  { fileNo: 102, name: 'إنشاء مدرسة ابتدائية في هيت', contractor: 'شركة النور للمقاولات', contractNo: '30', year: '2024' },
+  { fileNo: 103, name: 'صيانة مجسر الفلوجة', contractor: 'شركة الفرات', contractNo: '12', year: '2023' },
+  { fileNo: 104, name: 'تبليط شوارع حي الأندلس', contractor: 'شركة دجلة', contractNo: '40', year: '2024' },
+  { fileNo: 105, name: 'تبليط شوارع حي الأندلس', contractor: 'شركة دجلة', contractNo: '41', year: '2024' }
+];
+const C = [
+  { id: 'a', contractNo: '12', signDate: '2024-03-01', title: 'عقد آخر بعنوان مختلف تماما', supplierName: 'روعة البارق لصاحبها فلان' },   // رقم + شركة
+  { id: 'b', contractNo: '99', signDate: '2024-01-01', title: 'انشاء مدرسة ابتدائيه في هيت', supplierName: 'شركة النور العامة' },       // شركة + اسم
+  { id: 'c', contractNo: '30', signDate: '2024-01-01', title: 'إنشاء مدرسة ابتدائية في هيت', supplierName: 'شركة أخرى' },              // رقم + اسم
+  { id: 'd', contractNo: '30', signDate: '2024-01-01', title: 'مشروع لا علاقة له', supplierName: 'شركة أخرى' },                       // رقم فقط
+  { id: 'e', contractNo: '12', signDate: '2024-05-01', title: 'صيانة مجسر الفلوجة', supplierName: 'شركة الفرات' },                    // سنة مختلفة: شركة + اسم
+  { id: 'f', contractNo: '', signDate: '2024-05-01', title: 'تبليط شوارع حي الاندلس', supplierName: 'دجلة' },                          // مشروعان متطابقان
+  { id: 'g', contractNo: '55', signDate: '2024-05-01', title: 'تأهيل شارع الجامعة في الرمادي والمنطقة المحيطة به كاملة', supplierName: 'شركة سومر' } // اسم أقل من ٩٠٪ فقط
+];
+const M = L.match(C, P, { companyOf: c => c.supplierName });
+const st = id => M.get(id);
+ok(st('a').status === 'linked' && st('a').project.fileNo === 101 && /رقم العقد/.test(st('a').how) && /الشركة/.test(st('a').how), 'a: رقم + شركة');
+ok(st('b').status === 'linked' && st('b').project.fileNo === 102, 'b: شركة + اسم');
+ok(st('c').status === 'linked' && st('c').project.fileNo === 102, 'c: رقم + اسم');
+ok(st('d').status === 'none', 'd: الرقم وحده لا يكفي');
+ok(st('e').status === 'linked' && st('e').project.fileNo === 103 && !/رقم العقد/.test(st('e').how), 'e: الرقم لسنة أخرى لا يُحسب');
+ok(st('f').status === 'ambiguous' && st('f').cands.length === 2, 'f: مشروعان بالدرجة نفسها');
+ok(st('g').status === 'none', 'g: اسم مشابه دون ٩٠٪ وحده لا يكفي');
+const s = L.snapshot(Object.assign({ junk: 1 }, P[0]));
+ok(s.fileNo === '101' && !('junk' in s), 'snapshot');
+console.log('link: ' + n + ' passed');

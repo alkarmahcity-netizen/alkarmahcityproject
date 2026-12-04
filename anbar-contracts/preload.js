@@ -14,5 +14,12 @@ contextBridge.exposeInMainWorld('ct', {
   pickXlsx: title => ipcRenderer.invoke('ct:pickXlsx', title),
   letters: o => ipcRenderer.invoke('ct:letters', o),          // فتح المخاطبات، أو كتاب جديد لعقد { newFor }، أو كتاب محفوظ { open }
   lettersOf: id => ipcRenderer.invoke('ct:lettersOf', id),   // كتب العقد
-  onLetters: cb => ipcRenderer.on('lt:changed', () => cb())
+  onLetters: cb => ipcRenderer.on('lt:changed', () => cb()),
+  system: (id, top) => ipcRenderer.invoke('ct:system', id, top),   // الانتقال بين نظام العقود ونظام المخاطبات في النافذة نفسها
+  onSystem: cb => ipcRenderer.on('ct:sys', (_e, id) => cb(id)),
+  registry: pick => ipcRenderer.invoke('ct:registry', pick),        // مشاريع النظام الموحد (سجل المشاريع المشترك registry.json)
+  /* Google Drive لبريد القسم (كالنظام الموحد) */
+  gdStatus: () => ipcRenderer.invoke('gd:status'), gdSetApp: (id, sec) => ipcRenderer.invoke('gd:setApp', id, sec), gdConnect: hint => ipcRenderer.invoke('gd:connect', hint),
+  gdDisconnect: () => ipcRenderer.invoke('gd:disconnect'), gdExport: () => ipcRenderer.invoke('gd:exportSetup'), gdImport: code => ipcRenderer.invoke('gd:importSetup', code),
+  gdReserve: name => ipcRenderer.invoke('gd:reserve', name), gdOwns: id => ipcRenderer.invoke('gd:owns', id), gdUpload: (id, name) => ipcRenderer.invoke('gd:upload', id, name),
 });

@@ -5,7 +5,12 @@ const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-e2e-'));
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx') }) });
+  // سجل مشاريع النظام الموحد (مثال): الأول برقم العقد واسم الشركة الكامل، والثاني باسم المشروع والشركة
+  fs.writeFileSync(path.join(dir, 'registry.json'), JSON.stringify({ app: 'anbar-projects-shared', projects: [
+    { fileNo: 501, name: 'تأهيل طريق الرمادي - هيت', contractor: 'شركة الفرات للمقاولات العامة لصاحبها (مثال)', contractNo: '12', year: 2026, actualPct: 0.42, planPct: 0.5, status: 'جاري', district: 'الرمادي' },
+    { fileNo: 502, name: 'صيانة جسر حديثة (مثال)', contractor: 'البادية للإنشاءات', contractNo: '77', year: 2026 },
+    { fileNo: 503, name: 'مشروع لا علاقة له', contractor: 'شركة أخرى', contractNo: '31', year: 2024 }] }));
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -21,7 +26,11 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   // المخاطبات: كتاب لعقد من ملف العقد ← نافذة المخاطبات بترويسة قسم العقود ← الحفظ ← يظهر في تبويب العقد
   await win.click('nav [data-view=contracts]'); await win.click('tbody tr.click >> nth=0'); await win.waitForTimeout(150);
   await win.click('[data-act=tab][data-tab=lt]'); await win.waitForSelector('#ltList >> text=لا كتب لهذا العقد');
-  const [lw] = await Promise.all([app.waitForEvent('window'), win.click('[data-act=ltNew][data-t=letter]')]);
+  await win.click('[data-act=ltNew][data-t=letter]'); await win.waitForTimeout(400);
+  const lw = await (async () => { for (let i = 0; i < 40; i++) { const p = app.windows().find(w => /letters\.html/.test(w.url())); if (p) return p; await win.waitForTimeout(150); } })();
+  assert.ok(lw, 'المخاطبات داخل النافذة (BrowserView)');
+  assert.strictEqual(app.windows().filter(w => !/letters\.html/.test(w.url())).length, 1, 'نافذة واحدة');
+  assert.ok(await win.evaluate(() => document.body.classList.contains('sys-lt')), 'تبويب المخاطبات نشط');
   const lerr = []; lw.on('pageerror', e => lerr.push(e.message));
   await lw.waitForLoadState('domcontentloaded'); await lw.waitForTimeout(1500);
   assert.ok(await lw.evaluate(() => !!window.desktop && typeof window.__ctNewLetter === 'function'), 'واجهة المخاطبات');
@@ -31,15 +40,37 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(subj && subj.ct && subj.b.includes('العقد المرقم') && !subj.b.includes('<'), 'كتاب مربوط بالعقد: ' + JSON.stringify(subj));
   const lhAlt = await lw.evaluate(() => { const i = document.querySelector('img.lht'); return i && i.alt; });
   assert.ok(lhAlt && lhAlt.includes('قسم العقود'), 'صورة الترويسة في المعاينة: ' + lhAlt);
-  if (process.argv[2]) await lw.screenshot({ path: path.join(process.argv[2], 'letters.png') });
+  assert.ok(await lw.evaluate(() => !!(window.desktop && window.desktop.gdStatus)), 'أدوات Drive في المخاطبات');
+  if (process.argv[2]) { const b = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')); const v = await app.evaluate(async () => (await global.__ctLetters.webContents.capturePage()).toPNG().toString('base64'));
+    fs.writeFileSync(path.join(process.argv[2], 'sys-tabs.png'), Buffer.from(b, 'base64')); fs.writeFileSync(path.join(process.argv[2], 'letters.png'), Buffer.from(v, 'base64')); }
   await lw.waitForTimeout(600);
   const L = JSON.parse(fs.readFileSync(path.join(dir, 'Letters-Data.json'), 'utf8'));
   assert.ok(L.records.some(r => r.ctId === subj.ct), 'حُفظ في Letters-Data.json');
-  await lw.close(); await win.waitForTimeout(300);
+  // العودة إلى نظام العقود من شريط الأنظمة
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(400);
+  assert.ok(!(await win.evaluate(() => document.body.classList.contains('sys-lt'))), 'عاد إلى العقود');
+  assert.strictEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBrowserView() === null), true, 'أُخفيت المخاطبات');
+  await win.click('[data-act=tab][data-tab=info]'); await win.click('[data-act=tab][data-tab=lt]'); await win.waitForTimeout(300);
   assert.strictEqual(await win.locator('#ltList tbody tr').count(), 1, 'الكتاب في تبويب المخاطبات');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
+  // الربط بمشاريع النظام الموحد: معاينة ثم حفظ
+  await win.click('nav [data-view=contracts]'); await win.click('[data-act=regLink]'); await win.waitForSelector('[data-act=regLinkDo]');
+  const kp = await win.$$eval('.dlg .kpi .v', e => e.map(x => x.textContent));
+  assert.strictEqual(kp[0], '2', 'ربط جديد لعقدين: ' + kp.join(','));
+  await win.click('[data-act=regLinkDo]'); await win.waitForTimeout(400);
+  const DBL = JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8')).records;
+  const ra = DBL.find(r => r.contractNo === '12/2026'), rd = DBL.find(r => r.contractNo === '5/2026'), rb = DBL.find(r => r.contractNo === '31/2024');
+  assert.ok(ra.link && ra.link.fileNo === '501' && /رقم العقد/.test(ra.link.how) && /الشركة/.test(ra.link.how), 'ربط رقم + شركة: ' + JSON.stringify(ra.link));
+  assert.ok(rd.link && rd.link.fileNo === '502' && /اسم المشروع/.test(rd.link.how), 'ربط شركة + اسم: ' + JSON.stringify(rd.link));
+  assert.ok(!rb.link, 'الرقم وحده (سنة مختلفة/شركة أخرى) لا يُربط');
+  await win.click('tbody tr.click:has-text("12/2026")'); await win.waitForSelector('.linkc >> text=مشروع النظام الموحد');
+  assert.ok(await win.isVisible('.linkc >> text=42٪ / 50٪'), 'نسب الإنجاز من الموحد');
+  if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'link-card.png') });
   // نموذج العقد: PDF بصفحات A4 عمودية بعدد صفحات المعاينة، وملف Word
   await win.click('[data-act=tab][data-tab=doc]'); await win.waitForSelector('.cd-page');
+  assert.strictEqual(await win.locator('.cd-qr').count(), 0, 'لا QR بلا رابط');
+  await win.fill('[data-k="doc.driveUrl"]', 'https://drive.google.com/file/d/TESTID123/view'); await win.dispatchEvent('[data-k="doc.driveUrl"]', 'change'); await win.waitForTimeout(500);
+  assert.ok(await win.isVisible('.cd-qr svg'), 'QR العقد: ' + await win.evaluate(() => { const q = document.querySelector('.cd-qr'); return q ? q.className + ' ' + q.innerHTML.slice(0, 200) + ' ' + JSON.stringify(q.getBoundingClientRect()) : 'none ' + document.querySelectorAll('.cd-page').length; }));
   const nPages = await win.locator('.cd-page').count();
   await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);
   const pdfF = fs.readdirSync(dir).find(f => /^عقد .*\.pdf$/.test(f)); assert.ok(pdfF, 'PDF العقد');
@@ -64,5 +95,5 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');
   assert.deepStrictEqual(errors, []);
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('✓ Electron: التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات، نموذج العقد PDF وWord');
+  console.log('✓ Electron: التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات داخل النافذة، الربط بالنظام الموحد، نموذج العقد مع QR وPDF وWord');
 })().catch(e => { console.error(e); process.exit(1); });

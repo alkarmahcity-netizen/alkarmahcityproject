@@ -13,12 +13,15 @@
     <div class="seal" aria-hidden="true">ع</div>
     <div><div class="b1">نظام قسم العقود</div><div class="b2">ديوان محافظة الأنبار</div></div>
   </div>
+  <div class="systems" id="systems" role="tablist" aria-label="الأنظمة">
+    <button data-sys="ct" class="on" role="tab">نظام العقود</button>
+    <button data-sys="lt" role="tab" title="المخاطبات والمطالعات بترويسة قسم العقود">نظام المخاطبات</button>
+  </div>
   <nav id="nav">
     <button data-view="deadlines">مركز المهل</button>
     <button data-view="contracts">العقود</button>
     <button data-view="guarantees">محفظة الضمانات</button>
     <button data-view="parties">الأطراف</button>
-    <button data-act="letters" class="navx" title="نافذة المخاطبات والمطالعات بترويسة قسم العقود">المخاطبات</button>
     <button data-view="settings">الإعدادات</button>
   </nav>
   <div class="who"><span id="today"></span><span id="user"></span></div>
@@ -27,6 +30,8 @@
 <div id="modal" class="modal" hidden><div class="dlg" role="dialog" aria-modal="true"><div id="dlg"></div></div></div>
 <div id="toast" class="toast" hidden></div>
 <script src="core.js"></script>
+<script src="qrcode.js"></script>
+<script src="link.js"></script>
 <script src="importer.js"></script>
 <script src="contractdoc.js"></script>
 <script src="guarxlsx.js"></script>

@@ -15,6 +15,20 @@ nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 nav button { background: transparent; color: #dfe6f1; border: 0; padding-block: 8px; padding-inline: 14px; border-radius: 6px; cursor: pointer; }
 nav button:hover { background: var(--navy2); }
 nav button.on { background: var(--gold); color: var(--navy); font-weight: 700; }
+/* شريط الأنظمة (كالنظام الموحد): العقود والمخاطبات نظامان في النافذة نفسها */
+.systems { display: flex; gap: 3px; background: rgba(255,255,255,.08); padding: 3px; border-radius: 9px; }
+.systems button { background: transparent; color: #dfe6f1; border: 0; padding-block: 7px; padding-inline: 14px; border-radius: 7px; cursor: pointer; font: inherit; font-weight: 700; white-space: nowrap; }
+.systems button:hover { background: var(--navy2); }
+.systems button.on { background: #fff; color: var(--navy); }
+body.sys-lt #nav { visibility: hidden; }
+/* مشروع النظام الموحد في ملف العقد */
+.linkc .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin-block: 8px 4px; }
+.linkc .lgrid div { font-size: 13px; } .linkc .lgrid b { display: block; color: var(--muted); font-weight: 400; font-size: 11.5px; }
+/* رمز QR في نموذج العقد: يفتح نسخة العقد في Google Drive */
+.cd-qr { display: flex; align-items: center; gap: 3mm; justify-content: flex-end; margin-block-start: 6mm; font-size: 9pt; font-weight: 700; color: #333; }
+.cd-qr svg { inline-size: 24mm; block-size: 24mm; }
+.cd-qr.corner { position: absolute; inset-block-end: 11mm; inset-inline-end: 11mm; margin: 0; gap: 2mm; font-size: 7pt; }
+.cd-qr.corner svg { inline-size: 15mm; block-size: 15mm; background: #fff; }
 .who { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; color: var(--gold2); }
 main { flex: 1; overflow: auto; padding: 18px; }
 h1 { font-size: 20px; margin-block: 0 12px; color: var(--navy); }

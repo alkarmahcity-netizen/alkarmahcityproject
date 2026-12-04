@@ -1,6 +1,6 @@
 'use strict';
 /* واجهة window.desktop لنافذة المخاطبات والمطالعات (app/letters.html) بالأسماء نفسها التي يستعملها برنامج المخاطبات في النظام الموحد.
-   البيانات: «بيانات-قسم-العقود/Letters-Data.json». ما لا يوجد في برنامج العقود (Drive، اللجان، قفل العدد بكلمة سر المدير) لا يُعرض،
+   البيانات: «بيانات-قسم-العقود/Letters-Data.json». ما لا يوجد في برنامج العقود (اللجان، قفل العدد بكلمة سر المدير) لا يُعرض،
    والصفحة تعمل دونه كما في نسختها المستقلة. */
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
@@ -18,5 +18,9 @@ contextBridge.exposeInMainWorld('desktop', {
   openDataFolder: () => ipcRenderer.invoke('ct:openFolder'),
   openFile: p => ipcRenderer.invoke('lt:openFile', p),
   showFile: p => ipcRenderer.invoke('lt:showFile', p),
-  spellLangs: () => ipcRenderer.sendSync('lt:spellLangs')
+  spellLangs: () => ipcRenderer.sendSync('lt:spellLangs'),
+  /* «☁ إصدار ورفع إلى Drive» (gdissue.js) */
+  gdStatus: () => ipcRenderer.invoke('gd:status'), gdSetApp: (id, sec) => ipcRenderer.invoke('gd:setApp', id, sec), gdConnect: hint => ipcRenderer.invoke('gd:connect', hint),
+  gdDisconnect: () => ipcRenderer.invoke('gd:disconnect'), gdExport: () => ipcRenderer.invoke('gd:exportSetup'), gdImport: code => ipcRenderer.invoke('gd:importSetup', code),
+  gdReserve: name => ipcRenderer.invoke('gd:reserve', name), gdOwns: id => ipcRenderer.invoke('gd:owns', id), gdUpload: (id, name) => ipcRenderer.invoke('gd:upload', id, name),
 });

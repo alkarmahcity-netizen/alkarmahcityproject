@@ -83,6 +83,13 @@
   /* ---------------- التنقل ---------------- */
   function go(view, cid, tab) { S.view = view; if (cid !== undefined) S.cid = cid; if (tab) S.tab = tab; render(); $('#main').scrollTop = 0; }
   $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view, null); });
+  /* شريط الأنظمة: نظام العقود (هذه الصفحة) ونظام المخاطبات (صفحته تحت الشريط في النافذة نفسها، كالنظام الموحد) */
+  let SYS = 'ct';
+  function setSys(id) { SYS = id === 'lt' ? 'lt' : 'ct'; document.body.classList.toggle('sys-lt', SYS === 'lt'); document.querySelectorAll('#systems button').forEach(b => b.classList.toggle('on', b.dataset.sys === SYS)); }
+  const headH = () => Math.ceil($('header.top').getBoundingClientRect().bottom);
+  $('#systems').addEventListener('click', e => { const b = e.target.closest('button[data-sys]'); if (!b) return; if (host.system) host.system(b.dataset.sys, headH()); else setSys(b.dataset.sys); });
+  if (host.onSystem) host.onSystem(id => { setSys(id); if (id === 'ct' && S.view === 'contract' && S.tab === 'lt') render(); });
+  window.addEventListener('resize', () => { if (SYS === 'lt' && host.system) host.system('lt', headH()); });
   $('#today').innerHTML = 'اليوم: ' + D(TODAY);
   $('#user').textContent = (boot.user || '') + (boot.device ? ' — ' + boot.device : '');
 
@@ -166,7 +173,7 @@
     const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary), typN = distinct(c => c.type || 'works');
     const opt = (m, v, blank) => '<option value="">' + blank + '</option>' + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(k.length > 60 ? k.slice(0, 60) + '…' : k) + ' (' + n + ')</option>').join('');
     const stMap = Object.assign({ legacy: 'مستوردة لم تُراجع' + (nLeg ? ' (' + nLeg + ')' : '') }, Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label])));
-    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
+    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="row filters"><input id="q" placeholder="بحث: اضبارة، مشروع، رقم عقد، شركة، تخصيص، جهة" style="inline-size:280px" value="' + esc(S.q) + '">' +
       '<select id="stf">' + sel(stMap, S.st, 'كل الحالات') + '</select>' +
       '<select id="yrf"><option value="">كل السنوات</option>' + years.map(y => '<option' + (y === S.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select>' +
@@ -284,7 +291,7 @@
     if (c.framework === '2025') warn.push('الإطار 1/2025: أُحيلت مراجع البندين الرابع والعاشر إلى تعليمات تنفيذ العقود الحكومية رقم 1 لسنة 2025؛ راجع أرقام الضوابط فيهما.');
     const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
     return '<div class="docwrap"><div class="docin card" id="dform">' +
-      '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
+      '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><button class="btn sm" data-act="docGd" title="يحجز رابطاً في Google Drive لبريد القسم ويضعه في رمز QR آخر العقد، وينشئ PDF العقد ويرفعه على الرابط نفسه">☁ إصدار ورفع إلى Drive</button><button class="btn ghost sm" data-act="gdSet" title="ربط بريد القسم (Google Drive)">⚙</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
       '<div class="reasons" style="margin-block:6px">نص النموذج من عقد تنفيذ عمل صادر من القسم. رقم العقد والمبلغ والمدة والتخصيص وكتاب الإحالة وأساس المباشرة من «البيانات». ما لم يُعرف يُطبع نقاطاً ليُكتب باليد.</div>' +
       '<div id="docMiss"></div>' + (warn.length ? msgs(null, warn) : '') +
       '<h3>الطرف الثاني' + (p ? ': ' + esc(p.name) : '') + '</h3>' + (p && p.id ? '<div class="form">' + coFields('p', p) + '</div><div class="hint">تُحفظ في سجل الشركة بالأطراف وتُستعمل لعقودها التالية</div>'
@@ -297,6 +304,7 @@
       inp('doc.afforestAmount', 'استقطاع التشجير (د.ع)', d.afforestAmount, 'number', { hint: c.afforest ? 'فارغ = ' + G.afforestAmount.toLocaleString('en-US') : 'التشجير «لا» في البيانات: البند لا يظهر' }) +
       inp('doc.startWithin', 'المباشرة خلال (يوم)', d.startWithin, 'number', { hint: 'فارغ = ' + G.startWithin + ' أيام من تاريخ ' + (CD.BASIS_EVENT[c.startBasis] || 'تصديق العقد') }) +
       inp('doc.committeeOrder', 'الأمر الإداري للجنة مراجعة قرارات الإحالة (لكتاب الإحالة)', d.committeeOrder) + inp('doc.site', 'موقع المشروع (لكتاب الإحالة)', d.site) +
+      inp('doc.driveUrl', 'رابط العقد في Google Drive (رمز QR آخر العقد)', d.driveUrl, 'text', { hint: 'يُملأ تلقائياً بـ«☁ إصدار ورفع إلى Drive»، أو الصق رابطاً' }) +
       inp('doc.extraObligations', 'التزامات إضافية على الطرف الثاني (سطر لكل التزام)', d.extraObligations, 'textarea', { wide: true }) + '</div>' +
       '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
@@ -326,8 +334,9 @@
     box.innerHTML = ''; const pages = [];
     const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page'; pg.innerHTML = '<div class="cd-body"></div><div class="cd-foot"></div>'; box.appendChild(pg); pages.push(pg); return pg.firstChild; };
     let body = newPage();
-    for (const b of B) {
-      const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); const el = t.firstChild; if (!el) continue;
+    const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
+    const url = driveLink(r.c.doc && r.c.doc.driveUrl);
+    for (const el of els) {
       body.appendChild(el);
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
         body.removeChild(el); const prev = body.lastChild, moveHead = prev && /cd-h|cd-sub/.test(prev.className) && body.children.length > 1;
@@ -335,7 +344,15 @@
         if (!moveHead && /cd-sign/.test(el.className)) el.style.marginBlockStart = '6mm';   // التواقيع في أول الصفحة: لا حاجة لمسافة المتن
       }
     }
-    pages.forEach((pg, i) => { pg.lastChild.textContent = '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
+    /* رمز QR لرابط العقد في Drive: بعد التواقيع إن اتسعت الصفحة الأخيرة، وإلا في زاويتها السفلى، ولا يُضيف صفحة إلا إن امتلأت تماماً */
+    if (url) {
+      const q = document.createElement('div'); q.className = 'cd-qr'; q.innerHTML = '<span>امسح الرمز لفتح نسخة العقد<br>Google Drive</span>' + qrSvg(url);
+      const mm = 96 / 25.4, last = body.lastElementChild, free = body.clientHeight - (last ? last.offsetTop + last.offsetHeight : 0);
+      if (free >= 30 * mm) body.appendChild(q);
+      else if (free >= 6 * mm) { q.classList.add('corner'); body.parentNode.appendChild(q); }
+      else newPage().appendChild(q);
+    }
+    pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
   async function saveDoc(k) {
@@ -347,6 +364,47 @@
     await persist({ action: 'نموذج العقد', fileNo: c.fileNo || c.contractNo, detail: k + (chP || chQ ? ' (وبيانات الشركة)' : '') });
     if (k === 'doc.partnerId') render();
   }
+  /* رمز QR ورابط Google Drive (مكتبة qrcode.js والربط من النظام الموحد) */
+  function driveLink(v) { v = String(v || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim(); if (!v) return ''; const m = v.match(/https?:\/\/[^\s"'<>]+/i); if (m) return m[0]; if (/^(drive|docs)\.google\.com\//i.test(v)) return 'https://' + v.split(/\s/)[0]; return ''; }
+  function qrSvg(text) { try { if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make(); return q.createSvgTag({ cellSize: 3, margin: 4, scalable: true }); } catch (_) { return ''; } }
+  const gdId = u => (/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(String(u || '')) || [])[1] || '';
+  ACT.docGd = async (_d, btn) => {
+    if (!host.gdStatus) { toast('الرفع إلى Google Drive متاح في برنامج Windows'); return; }
+    const st = await host.gdStatus(); if (!st || !st.connected) { ACT.gdSet(); return; }
+    const c = byId(S.cid), name = ('عقد ' + (c.contractNo || '').replace(/\//g, '-') + ' — ' + (c.title || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf';
+    const lbl = btn ? btn.textContent : ''; const step = t => { const b = document.querySelector('[data-act=docGd]'); if (b) b.textContent = '⏳ ' + t; };
+    try {
+      let id = gdId((c.doc || {}).driveUrl); if (id && !(await host.gdOwns(id))) id = '';   // رابط وُضع يدوياً: يُحجز رابط جديد
+      if (!id) { step('حجز رابط في Drive…'); const r = await host.gdReserve(name); if (!r || r.error) { alert('تعذّر الحجز في Google Drive:\n' + ((r && r.error) || '')); return; } id = r.id; if (!r.shared) alert('⚠ ' + r.shareError); }
+      const url = 'https://drive.google.com/file/d/' + id + '/view';
+      if ((c.doc || {}).driveUrl !== url) { c.doc = Object.assign({}, c.doc, { driveUrl: url }); touch(c); await persist({ action: 'رابط العقد في Google Drive', fileNo: c.fileNo || c.contractNo, detail: url }); render(); await new Promise(r => setTimeout(r, 400)); }
+      step('إنشاء PDF ورفعه…'); const u = await docPrintMode(() => host.gdUpload(id, name));
+      if (!u || u.error) { alert('تعذّر رفع PDF:\n' + ((u && u.error) || '')); return; }
+      toast('✔ رُفع العقد إلى Google Drive (' + u.kb + ' ك.ب) — رمز QR آخر العقد يفتحه عند الجميع');
+    } finally { const b = document.querySelector('[data-act=docGd]'); if (b) b.textContent = lbl || '☁ إصدار ورفع إلى Drive'; }
+  };
+  /* ربط بريد القسم بـ Google Drive: الربط واحد للعقود والمخاطبات على هذه الحاسبة */
+  ACT.gdSet = async () => {
+    if (!host.gdStatus) { toast('متاح في برنامج Windows'); return; }
+    const st = (await host.gdStatus()) || {};
+    openDlg('<h3>ربط بريد القسم بـ Google Drive</h3>' +
+      '<div class="msg ' + (st.connected ? 'info' : 'warn') + '">' + (st.connected ? '✔ مربوط بـ <b dir="ltr">' + esc(st.email || 'حساب Google') + '</b> — الربط واحد للعقود والمخاطبات على هذه الحاسبة' : st.configured ? 'معرّف التطبيق محفوظ: سجّل الدخول ببريد القسم' : 'غير مربوط') + '</div>' +
+      '<div class="reasons" style="margin-block:6px">يرى البرنامج في Drive الملفات التي يرفعها هو فقط. كل ملف يُشارَك «أي شخص لديه الرابط ← عارض» ليفتحه رمز QR عند الجميع.</div>' +
+      '<div class="form"><label class="wide">الأسهل: «رمز إعداد Drive» من حاسبة مربوطة (النظام الموحد أو برنامج العقود ← ☁ ← «رمز إعداد Drive»)<input id="gdImp" dir="ltr" placeholder="GD1.…"></label></div>' +
+      '<div class="row"><button class="btn sm" data-act="gdDo" data-k="imp">تطبيق الرمز</button></div>' +
+      '<details' + (st.configured ? '' : ' open') + '><summary><b>أو معرّف التطبيق من Google Cloud (مرة واحدة)</b></summary><ol class="reasons"><li>console.cloud.google.com ببريد القسم ← مشروع جديد.</li><li>APIs &amp; Services ← Library ← Google Drive API ← Enable.</li><li>OAuth consent screen ← Internal.</li><li>Credentials ← OAuth client ID ← Desktop app ← انسخ Client ID و Client secret.</li></ol>' +
+      '<div class="form"><label>Client ID<input id="gdId" dir="ltr"></label><label>Client secret<input id="gdSec" type="password" dir="ltr" autocomplete="off"></label></div><div class="row"><button class="btn sm" data-act="gdDo" data-k="app">حفظ معرّف التطبيق</button></div></details>' +
+      '<div id="gdMsg" class="reasons" style="color:var(--red);min-block-size:1.4em"></div>' +
+      '<div class="row"><button class="btn gold" data-act="gdDo" data-k="go"' + (st.configured ? '' : ' disabled') + '>تسجيل الدخول ببريد القسم</button>' + (st.connected ? '<button class="btn ghost" data-act="gdDo" data-k="exp">رمز إعداد Drive لحاسبة أخرى</button><button class="btn ghost" data-act="gdDo" data-k="off">فصل</button>' : '') + '<span class="sp"></span><button class="btn ghost" data-act="close">إغلاق</button></div><div id="gdOut"></div>');
+  };
+  ACT.gdDo = async d => {
+    const msg = t => { const m = $('#gdMsg'); if (m) m.textContent = t || ''; };
+    if (d.k === 'imp') { const r = await host.gdImport($('#gdImp').value); if (r && r.error) return msg(r.error); return ACT.gdSet(); }
+    if (d.k === 'app') { const r = await host.gdSetApp($('#gdId').value.trim(), $('#gdSec').value.trim()); if (r && r.error) return msg(r.error); return ACT.gdSet(); }
+    if (d.k === 'go') { msg('أكمل تسجيل الدخول في المتصفح…'); const r = await host.gdConnect('cont@anbar.iq'); if (r && r.error) return msg(r.error); return ACT.gdSet(); }
+    if (d.k === 'off') { if (!confirm('فصل بريد القسم عن هذه الحاسبة؟ (الملفات المرفوعة تبقى في Drive)')) return; await host.gdDisconnect(); return ACT.gdSet(); }
+    if (d.k === 'exp') { const r = await host.gdExport(); if (!r || r.error) return msg((r && r.error) || 'تعذّر'); $('#gdOut').innerHTML = '<div class="reasons">انسخه وألصقه في الحاسبة الأخرى (لا تنشره):</div><input readonly dir="ltr" style="inline-size:100%" value="' + esc(r.code) + '">'; }
+  };
   ACT.docPrint = async () => { await docPrintMode(() => host.print()); };
   ACT.docPdf = async () => { const c = byId(S.cid); const p = await docPrintMode(() => host.pdf('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-'), { portrait: true })); if (p) toast('حُفظ: ' + p); };
   async function docPrintMode(fn) {
@@ -407,9 +465,67 @@
   ACT.printC = () => host.print();
   AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
 
+  /* ---------------- الربط مع مشاريع النظام الموحد (link.js) ---------------- */
+  const pctOf = v => { const n = C.num(v); return v === '' || v == null ? '—' : Math.round(n <= 1.5 ? n * 100 : n) + '٪'; };
+  function linkCard(c) {
+    const L = c.link || {};
+    if (c.linkOff) return '<div class="card linkc"><b>النظام الموحد:</b> <span class="reasons">أُلغي ربط هذا العقد يدوياً، فلا يُربط تلقائياً.</span> <button class="btn ghost sm" data-act="linkOn">السماح بالربط</button></div>';
+    if (!L.fileNo) return '<div class="card linkc"><b>النظام الموحد:</b> <span class="reasons">غير مرتبط بمشروع. يُربط من «العقود» ← «ربط بمشاريع النظام الموحد»: برقم العقد واسم الشركة، أو أحدهما مع اسم المشروع بنسبة ٩٠٪ فأكثر.</span></div>';
+    const f = (l, v) => '<div><b>' + l + '</b>' + (v == null || v === '' ? '—' : esc(v)) + '</div>';
+    return '<div class="card linkc"><div class="row"><b>مشروع النظام الموحد</b><span class="reasons">ربط بـ: ' + esc(L.how || '') + (L.at ? ' · آخر تحديث ' + D(L.at) : '') + '</span><span class="sp"></span><button class="btn ghost sm" data-act="unlink">إلغاء الربط</button></div>' +
+      (c.fileNo && String(c.fileNo) !== String(L.fileNo) ? '<div class="msg warn">رقم الاضبارة في العقد ' + esc(c.fileNo) + ' وفي النظام الموحد ' + esc(L.fileNo) + '.</div>' : '') +
+      '<div class="lgrid">' + f('الاضبارة', L.fileNo) + f('المشروع', L.name) + f('الشركة', L.contractor) + f('رقم العقد', L.contractNo ? L.contractNo + (L.year ? ' / ' + L.year : '') : '') + f('القضاء', L.district) +
+      f('الحالة', L.status) + f('الإنجاز الفعلي / المخطط', pctOf(L.actualPct) + ' / ' + pctOf(L.planPct)) + f('المباشرة', L.start ? D(L.start) : '') + f('الإنجاز المخطط', L.planEnd ? D(L.planEnd) : '') +
+      f('الكلفة الكلية', L.total ? C.num(L.total).toLocaleString('en-US') + ' د.ع' : '') + '</div></div>';
+  }
+  ACT.unlink = async () => { const c = byId(S.cid); if (!confirm('إلغاء ربط العقد بمشروع النظام الموحد؟ لن يُربط تلقائياً بعدها حتى تسمح بذلك.')) return; delete c.link; c.linkOff = true; touch(c); await persist({ action: 'إلغاء الربط مع النظام الموحد', fileNo: c.fileNo }); render(); };
+  ACT.linkOn = async () => { const c = byId(S.cid); delete c.linkOff; touch(c); await persist({ action: 'السماح بالربط مع النظام الموحد', fileNo: c.fileNo }); render(); };
+  ACT.regLink = async d => {
+    if (!host.registry) { toast('الربط متاح في برنامج Windows'); return; }
+    const R = await host.registry(d && d.pick === '1'); if (!R) return;
+    if (R.error) {
+      openDlg('<h3>ربط بمشاريع النظام الموحد</h3><div class="msg warn">' + (R.error === 'missing' ? 'لم يُعثر على سجل مشاريع النظام الموحد في هذه الحاسبة:<div dir="ltr" style="text-align:left">' + esc(R.file) + '</div>يُنشأ عند تحديث الموقف العام في النظام الموحد على الحاسبة نفسها. أو اختر نسخة منه (registry.json) منقولة من حاسبة القسم.' : 'تعذّرت قراءة ' + esc(R.file) + ': ' + esc(R.error)) + '</div>' +
+        '<div class="row"><button class="btn gold" data-act="regLink" data-pick="1">اختيار ملف registry.json</button><button class="btn ghost" data-act="close">إغلاق</button></div>'); return;
+    }
+    const M = Link.match(DB.records, R.projects, { companyOf: supplierName });
+    const rows = DB.records.map(c => { const m = M.get(c.id), cur = c.link && c.link.fileNo != null ? String(c.link.fileNo) : '';
+      if (c.linkOff) return { c, m, act: 'off' };
+      if (m.status === 'linked') { const nf = String(m.project.fileNo); return { c, m, act: !cur ? 'new' : cur === nf ? 'same' : 'change' }; }
+      return { c, m, act: m.status === 'ambiguous' ? 'amb' : cur ? 'keep' : 'none' }; });
+    S.reg = { R, rows };
+    const n = k => rows.filter(r => r.act === k).length, pj = p => esc(p.fileNo) + ' — ' + esc(String(p.name || '').slice(0, 70)) + ' <span class="reasons">(' + esc(p.contractor || '') + (p.contractNo ? '، عقد ' + esc(p.contractNo) : '') + ')</span>';
+    const show = rows.filter(r => ['new', 'change', 'amb'].includes(r.act));
+    openDlg('<h3>ربط العقود بمشاريع النظام الموحد — معاينة قبل الحفظ</h3><div class="reasons">' + esc(R.file) + ' · ' + R.projects.length + ' مشروعاً. يُربط العقد برقم العقد واسم الشركة الصريح، أو بأحدهما مع اسم المشروع بنسبة ٩٠٪ فأكثر. العقد بلا رقم اضبارة يأخذ رقمها من النظام الموحد.</div>' +
+      '<div class="kpis"><div class="kpi"><div class="v">' + n('new') + '</div><div class="l">ربط جديد</div></div><div class="kpi"><div class="v">' + n('change') + '</div><div class="l">يتغير مشروعه</div></div><div class="kpi"><div class="v">' + n('same') + '</div><div class="l">مرتبط (تُحدَّث بياناته)</div></div><div class="kpi"><div class="v">' + n('amb') + '</div><div class="l">أكثر من مشروع: اختر</div></div><div class="kpi"><div class="v">' + (n('none') + n('keep')) + '</div><div class="l">بلا مطابقة</div></div></div>' +
+      (show.length ? '<div class="tw" style="max-block-size:360px"><table class="t"><thead><tr><th>رقم العقد</th><th>المشروع في العقود</th><th>الشركة</th><th>مشروع النظام الموحد</th><th>المطابقة</th></tr></thead><tbody>' +
+        show.map(r => '<tr><td>' + esc(r.c.contractNo || '') + '</td><td>' + esc(String(r.c.title || '').slice(0, 70)) + '</td><td>' + esc(supplierName(r.c)) + '</td><td>' +
+          (r.act === 'amb' ? '<select data-amb="' + r.c.id + '"><option value="">— لا ربط —</option>' + r.m.cands.map(x => '<option value="' + esc(x.p.fileNo) + '">' + esc(x.p.fileNo + ' — ' + String(x.p.name || '').slice(0, 60) + ' (' + (x.p.contractor || '') + ')') + '</option>').join('') + '</select>' : pj(r.m.project)) +
+          '</td><td class="reasons">' + esc(r.act === 'amb' ? r.m.cands.map(x => x.how).join(' | ') : r.m.how) + (r.act === 'change' ? ' · كان ' + esc(r.c.link.fileNo) : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">لا ربط جديد</div>') +
+      '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="regLinkDo">ربط وحفظ</button><button class="btn ghost" data-act="regLink" data-pick="1">ملف آخر…</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.regLinkDo = async () => {
+    const G = S.reg; if (!G) return; const choose = {};
+    document.querySelectorAll('[data-amb]').forEach(el => { if (el.value) choose[el.dataset.amb] = el.value; });
+    let linked = 0, filled = 0, refreshed = 0;
+    for (const r of G.rows) {
+      let p = null, how = '', sim = 0;
+      if (['new', 'change', 'same'].includes(r.act)) { p = r.m.project; how = r.m.how; sim = r.m.sim; }
+      else if (r.act === 'amb' && choose[r.c.id]) { const x = r.m.cands.find(k => String(k.p.fileNo) === choose[r.c.id]); if (x) { p = x.p; how = x.how + ' (اختيار)'; sim = x.sim; } }
+      else if (r.act === 'keep') { p = G.R.projects.find(q => String(q.fileNo) === String(r.c.link.fileNo)) || null; how = r.c.link.how; }
+      if (!p) continue;
+      const nl = Object.assign(Link.snapshot(p), { how });
+      const old = Object.assign({}, r.c.link); delete old.at;
+      if (JSON.stringify(old) === JSON.stringify(nl)) continue;
+      r.c.link = Object.assign(nl, { at: TODAY }); if (r.act === 'same' || r.act === 'keep') refreshed++; else linked++;
+      if (!r.c.fileNo && nl.fileNo) { r.c.fileNo = nl.fileNo; filled++; }
+      touch(r.c);
+    }
+    await persist({ action: 'ربط بمشاريع النظام الموحد', detail: 'ربط ' + linked + '، تحديث ' + refreshed + '، أرقام اضبارة ' + filled });
+    S.reg = null; closeDlg(); render(); toast('رُبط ' + linked + ' عقداً، وحُدِّث ' + refreshed + (filled ? '، وأُكمل رقم الاضبارة لـ' + filled : ''));
+  };
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
-    return '<div class="card" id="cform">' +
+    return linkCard(c) + '<div class="card" id="cform">' +
       '<h2 style="margin-block-start:0">التعريف</h2><div class="form">' +
       inp('fileNo', 'رقم الاضبارة *', c.fileNo, 'text', { hint: 'مفتاح الربط مع النظام الموحد' }) + inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
       inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
@@ -739,7 +855,7 @@
   const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
   function setP(o, p, v) { const ks = p.split('.'); let cur = o; ks.slice(0, -1).forEach(k => { cur = cur[k] = cur[k] || {}; }); cur[ks[ks.length - 1]] = v; }
   function viewSettings() {
-    return '<h1>الإعدادات والقواعد</h1><div class="card"><div class="reasons">الأرقام أدناه تحكم التنبيهات والمنع في كل العقود. تُعدَّل عند صدور تعليمات أو إعمام جديد، ويُسجَّل التعديل في سجل التدقيق. الأحكام للاسترشاد ويُتحقق منها من النصوص الأصلية.</div>' +
+    return '<div class="row"><h1>الإعدادات والقواعد</h1><span class="sp"></span><button class="btn ghost" data-act="gdSet" title="لرمز QR الذي يفتح نسخة العقد أو الكتاب في Drive">ربط Google Drive</button><button class="btn ghost" data-act="regLink">ربط بمشاريع النظام الموحد</button></div><div class="card"><div class="reasons">الأرقام أدناه تحكم التنبيهات والمنع في كل العقود. تُعدَّل عند صدور تعليمات أو إعمام جديد، ويُسجَّل التعديل في سجل التدقيق. الأحكام للاسترشاد ويُتحقق منها من النصوص الأصلية.</div>' +
       '<div class="form" id="sform" style="margin-block-start:12px">' + RULE_FIELDS.map(([k, l, t]) => inp(k, l, getP(RULES, k), t || 'number', { hint: esc((getP(RULES, k.split('.')[0]) || {}).ref || (getP(RULES, k.split('.').slice(0, 2).join('.')) || {}).ref || '') })).join('') +
       '<label>العطلة الأسبوعية' + [5, 6, 0, 4].map(d => '<span><input type="checkbox" data-wd="' + d + '" style="inline-size:auto"' + ((RULES.weekend || []).includes(d) ? ' checked' : '') + '> ' + ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d] + '</span>').join(' ') + '</label>' +
       '<label class="wide">العطل الرسمية (تاريخ في كل سطر بصيغة 2026-12-25)<textarea id="hol" rows="5" style="direction:ltr;text-align:end">' + esc((RULES.holidays || []).join('\n')) + '</textarea></label></div>' +

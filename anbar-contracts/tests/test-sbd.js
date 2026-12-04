@@ -110,4 +110,19 @@ t('النموذج في المخاطبات: الترويسة إلى حقول ال
   assert.strictEqual(L.to, '');
   assert.ok(L.body.startsWith('يسرنا ان نعلمكم'), L.body.slice(0, 40));
 });
+t('بقية النماذج «نموذج وثيقة» بترويسة القسم: العنوان من اسم النموذج والمتن دون تكراره', () => {
+  assert.ok(Sbd.isLetterForm('إشعار بالإحالة') && Sbd.isLetterForm('نموذج الاعلان / كتاب الدعوة') && Sbd.isLetterForm('نموذج خطاب الأحالة'));
+  assert.ok(!Sbd.isLetterForm('العقد (اتفاقية العقد)') && !Sbd.isLetterForm('2. ضمان حسن الاداء'));
+  const g = Std.DOCS.goods.forms.find(x => /صيغة العقد/.test(x.name)), D = Sbd.asDocForm(g.text, g.name);
+  assert.strictEqual(D.title, 'صيغة العقد');
+  assert.ok(!/^(نموذج استرشادي|1\. صيغة العقد)/.test(D.body), D.body.slice(0, 40));
+  const w = Std.DOCS.works_small.forms.find(x => /اتفاقية العقد/.test(x.name)), W = Sbd.asDocForm(w.text, w.name);
+  assert.strictEqual(W.title, 'العقد (اتفاقية العقد)'); assert.ok(!/^العقد\n/.test(W.body));
+});
+t('نماذج الضمانات: لا يُكتب مبلغ العقد في موضع مبلغ الضمان، ولا تبقى أقواس المصدر', () => {
+  const c = base({ sbd: 'goods', amount: 900000000 }), f = Std.DOCS.goods.forms.find(x => /ضمان حسن/.test(x.name));
+  const D = Sbd.asDocForm(Sbd.fillText(f.text, c, { form: f.name }).text, f.name);
+  assert.ok(!D.body.includes('900,000,000'), 'مبلغ العقد في الضمان');
+  assert.ok(!/^\s*[\[\]]/m.test(D.body) && !/يملأ المصرف/.test(D.body));
+});
 console.log('\nsbd: ' + n + ' passed');

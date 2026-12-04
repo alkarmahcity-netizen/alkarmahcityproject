@@ -317,7 +317,8 @@
     ];
   }
   function fillText(text, c, ctx) {
-    const map = fillMap(c, ctx), K = ctx || {}; let filled = 0, blank = 0, dated = 0;   // التاريخ يُملأ أول مرة فقط: تاريخ الكتاب نفسه
+    // في نماذج الضمانات «المبلغ» مبلغ الضمان لا مبلغ العقد: يُترك للمصرف أو القسم
+    const G = /ضمان|كفالة/.test((ctx || {}).form || '') || /^[^\n]{0,80}(ضمان|كفالة)/.test(String(text || '')), map = fillMap(c, ctx).filter(([re]) => !(G && String(re).includes('مبلغ'))), K = ctx || {}; let filled = 0, blank = 0, dated = 0;   // التاريخ يُملأ أول مرة فقط: تاريخ الكتاب نفسه
     const put = inner => { inner = inner.replace(/^\s*(?:أ|ا|إ)دخل\s*:?\s*/, '').trim();
       for (const [re, v] of map) if (re.test(inner)) { if (v && !(v === K.today && dated++)) { filled++; return v; } break; }
       blank++; return '…………'; };
@@ -337,10 +338,26 @@
       const m = /^م\s*\/\s*(.*)$/.exec(x); if (m && !out.subject) { out.subject = m[1].trim(); continue; }
       break;
     }
-    out.body = L.slice(i).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    out.body = tidy(L.slice(i).join('\n')).replace(/\n{3,}/g, '\n\n').trim();
     return out;
   }
 
-  return { asLetter, DOCS, FROM_CONDITIONS, PARAMS, EVENTS, USER_EVENTS, DEADLINES, DOC_NOTES, U,
+  /* تنظيف ما بقي من أقواس المصدر: أسطر تعليمات الملء بين قوسين تُحذف، والعنصر النائب الذي لا يبدأ بـ«أدخل» يصير نقاطاً، والقوس اليتيم يُحذف */
+  function tidy(t) {
+    return String(t || '').split('\n').filter(x => !/^\s*[\[\]][^\[\]]*(يملأ|يتعين على|التعليمات المدرجة|بحسب التعليمات|يكتب على)[^\[\]]*[\[\]]\s*$/.test(x))
+      .map(x => x.replace(/[\[\]]\s*[^\[\]\n]{0,80}(اسم|أسم|رقم|تاريخ|تأريخ|مبلغ|عنوان)[^\[\]\n]{0,80}[\[\]]/g, m => /^[\[\]]\s*(ابرمت|وحيث|بين|والطرف)/.test(m) ? m : '…………')
+        .replace(/^\s*[\[\]]\s*/, '').replace(/\s*[\[\]]\s*$/, '').replace(/\s[\[\]]\s/g, ' ')).join('\n');
+  }
+  /* نماذج هي كتب بطبيعتها؛ وما سواها يُطبع «نموذج وثيقة» */
+  const isLetterForm = name => /إشعار|اشعار|خطاب (ال)?(أ|ا)حالة|كتاب (ال)?(أ|ا)حالة|الاعلان|الإعلان|دعوة/.test(String(name || ''));
+  /* نموذج وثيقة: العنوان من اسم النموذج، والمتن دون سطر العنوان المكرر وتعليمات الطباعة بين {} */
+  function asDocForm(text, name) {
+    const title = String(name || '').replace(/^[\d.\-\s]+/, '').replace(/\s*\(نموذج استرشادي\)\s*/, '').trim();
+    const L = String(text || '').split('\n'); let i = 0;
+    while (i < L.length && i < 4 && (!L[i].trim() || /^\{.*\}$/.test(L[i].trim()) || /^نموذج استرشادي$/.test(L[i].trim()) || title.includes(L[i].trim().replace(/^[\d.\-\s]+/, '')) || L[i].trim().replace(/^[\d.\-\s]+/, '').includes(title))) i++;
+    return { title, body: tidy(L.slice(i).join('\n')).replace(/\n{3,}/g, '\n\n').trim() };
+  }
+
+  return { tidy, asLetter, asDocForm, isLetterForm, DOCS, FROM_CONDITIONS, PARAMS, EVENTS, USER_EVENTS, DEADLINES, DOC_NOTES, U,
     suggest, docOf, sizeNote, params, valueOf, values, setValue, fmtVal, deadlines, deadlinePlan, conflicts, qcbs, fillText };
 });

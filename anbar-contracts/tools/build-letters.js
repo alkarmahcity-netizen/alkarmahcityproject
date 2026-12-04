@@ -70,6 +70,20 @@ rep("const RAISE=[['لجنة','لجنة'],['شعبة','شعبة'],['مكتب م�
 rep("const DEF_COMMS=['المتابعة لمشاريع قضاء الكرمة','المتابعة','أوامر الغيار','المدد الإضافية والتوقفات','تدقيق السلف','الاستلام الأولي','الاستلام النهائي','إطلاق التأمينات','الذرعة للأعمال المخفية','الكشف الموقعي'];",
     "const DEF_COMMS=['التعاقدات'];", 1);
 
+/* نموذج وثيقة قياسية (r.docForm): بترويسة القسم نفسها والعدد والتاريخ، ثم عنوان النموذج في وسط السطر ونصه،
+   بلا «الى /» ولا «م /» ولا عبارة الختام ولا توقيع مدير القسم (النماذج فيها مواضع تواقيعها) — في المعاينة والطباعة وPDF وWord */
+{ const a = "${r.type==='note'?`<div class=\"ordt\">", z = "\n  ${r.greet&&", i = s.indexOf(a), j = s.indexOf(z, i);
+  if (i < 0 || j < 0 || s.indexOf(a, i + 1) >= 0) throw new Error('لم يُعثر على مقطع الجهة والموضوع في المعاينة');
+  s = s.slice(0, i) + '${r.docForm?`<div class="subj ftitle">${esc(r.subject||\'\')}</div>`:`' + s.slice(i, j) + '`}' + s.slice(j); }
+rep("${closingOf(r)?`<div class=\"close\">", "${closingOf(r)&&!r.docForm?`<div class=\"close\">", 1);
+rep("${multi?'':`<div class=\"sig\">${sigInner(r.sign)}</div>`}", "${multi||r.docForm?'':`<div class=\"sig\">${sigInner(r.sign)}</div>`}", 1);
+rep("if(r.type==='note')body.push(para(run('(مذكرة)'", "if(r.docForm)body.push(para(run(r.subject||'',{sz:o.sjFz+2,b:1,f:SJF}),{jc:'center',before:Math.round(o.toMm*56.7),after:240,line:300}));else if(r.type==='note')body.push(para(run('(مذكرة)'", 1);
+rep("else if(!r.noTo)body.push(para(run((+o.toHz?'إلى':'الى')+' / '", "else if(!r.noTo&&!r.docForm)body.push(para(run((+o.toHz?'إلى':'الى')+' / '", 1);
+rep("if(r.subject&&(r.type!=='order'||+o.orSj))body.push(", "if(r.subject&&!r.docForm&&(r.type!=='order'||+o.orSj))body.push(", 1);
+rep("if(closingOf(r))body.push(", "if(closingOf(r)&&!r.docForm)body.push(", 1);
+rep("sigX=multi?para(''):sigOf(r.sign,o.sgFz)", "sigX=multi||r.docForm?para(''):sigOf(r.sign,o.sgFz)", 1);
+rep("${v}</option>`).join('')}</select></label>", "${v}</option>`).join('')}</select></label>${r.docForm?`<label class=\"fld\"><span>نموذج وثيقة قياسية</span><span><input type=\"checkbox\" data-b=\"docForm\" checked> بترويسة القسم: العنوان في الوسط، بلا «الى» و«م /» والختام والتوقيع</span></label>`:''}", 1);
+
 // مخزن المتصفح منفصل عن مخاطبات الموحد
 rep("'anbar_letters_v1'", "'anbar_ct_letters_v1'", 1);
 rep('<title>المخاطبات والمطالعات</title>', '<title>المخاطبات والمطالعات — قسم العقود</title>', 1);
@@ -79,7 +93,7 @@ rep('<title>المخاطبات والمطالعات</title>', '<title>المخا
 rep('</body>', `<script>
 window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
   if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);if(Array.isArray(o.tables))n.tables=o.tables.map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:false,shade:'D9D9D9',fit:'full'},t));if(o.attach)n.attach=String(o.attach);if(o.noTo)n.noTo=true;if(o.dept)n.dept=String(o.dept);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);if(Array.isArray(o.tables))n.tables=o.tables.map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:false,shade:'D9D9D9',fit:'full'},t));if(o.attach)n.attach=String(o.attach);if(o.noTo)n.noTo=true;if(Array.isArray(o.signers))n.signers=o.signers.map(x=>Object.assign({hon:'',name:'',title:'',date:''},x||{}));if(o.toHide)n.toHide=true;if(o.docForm){n.docForm=true;n.noTo=true;n.closing='';}if(o.dept)n.dept=String(o.dept);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
   DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
 window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
 </script>

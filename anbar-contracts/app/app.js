@@ -608,9 +608,9 @@
       return qbox + (L || []).map(b => '<div class="art"><div class="ah"><span class="src ssbd">تعليمات</span><b>' + esc(b.no) + '</b> — ' + esc(b.title) + '</div><div>' + esc(b.summary) + '</div></div>').join('') + (L ? '' : '<div class="empty">لا نتائج</div>'); }
     if (part === 'forms') {
       return '<div class="reasons">نماذج الوثيقة كما وردت فيها. «فتح مملوءاً» يملأ العناصر النائبة من بيانات العقد (الجهة، المشروع، الشركة، المبلغ، المدة، رقم المناقصة، التاريخ) ويترك الباقي نقاطاً، ثم يفتحه في نافذة المخاطبات مربوطاً بالعقد.</div>' +
-        (X.forms || []).map((f, i) => { const R = c ? SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c) }) : null;
+        (X.forms || []).map((f, i) => { const R = c ? SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c), form: f.name }) : null;
           return '<div class="art"><div class="ah"><span class="src ssbd">' + esc(f.section || 'نموذج') + '</span><b>' + esc(f.name) + '</b></div><div class="reasons">' + esc(f.purpose || '') + '</div>' +
-            '<div class="row" style="margin-block-start:6px">' + (c && f.text ? '<button class="btn sm gold" data-act="sbdForm" data-i="' + i + '">فتح مملوءاً من العقد</button><span class="reasons">يملأ ' + R.filled + ' ويترك ' + R.blank + '</span>' : '') + '</div>' +
+            '<div class="row" style="margin-block-start:6px">' + (c && f.text ? '<button class="btn sm gold" data-act="sbdForm" data-i="' + i + '">' + (SB.isLetterForm(f.name) || /محضر|تقرير|مطالعة/.test(f.name) ? 'فتح كتاباً مملوءاً' : 'فتح بترويسة القسم مملوءاً') + '</button><span class="reasons">يملأ ' + R.filled + ' ويترك ' + R.blank + '</span>' : '') + '</div>' +
             (f.text ? '<details class="civd"><summary>نص النموذج</summary><div class="civx">' + esc(R ? R.text : f.text).replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>'; }).join('') +
         ((X.forms_missing || []).length ? '<div class="fact warn"><div class="ft">نماذج غير مرفقة في الوثيقة</div><div>' + esc((X.forms_missing || []).join('؛ ')) + '</div></div>' : '');
     }
@@ -688,8 +688,12 @@
   ACT.sbdMet = async d => { const c = byId(d.c); c.sbdDone = Object.assign({}, c.sbdDone, { [d.key]: TODAY }); touch(c); await persist({ action: 'تحقق مهلة الوثيقة', fileNo: c.fileNo, detail: d.key }); render(); };
   ACT.sbdForm = d => {
     const c = byId(S.cid), id = SB.docOf(c), f = (STD[id].forms || [])[+d.i]; if (!f) return;
-    const R = SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c) }), no = c.contractNo || '';
+    const R = SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c), form: f.name }), no = c.contractNo || '';
     const isMemo = /محضر|تقرير|مطالعة/.test(f.name);
+    // الكتب (إشعار الإحالة، الدعوة، الإعلان) كتابٌ عادي؛ وبقية النماذج (الاتفاقية، الضمانات، الاستمارات، الجداول) «نموذج وثيقة» بترويسة القسم:
+    // العنوان في الوسط بلا «الى» و«م /» والختام وتوقيع المدير، لأن النموذج يحمل مواضع تواقيعه
+    if (!isMemo && !SB.isLetterForm(f.name)) { const D = SB.asDocForm(R.text, f.name);
+      return host.letters({ newFor: { type: 'letter', docForm: true, ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: D.title, body: D.body } }); }
     const Lt = SB.asLetter(R.text, f.name), subj = Lt.subject && !/…/.test(Lt.subject) ? Lt.subject : f.name.replace(/^[\d.\-\s]+/, '') + ' — ' + (c.title || '');
     host.letters({ newFor: Object.assign({ type: isMemo ? 'memo' : 'letter', ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: subj, body: Lt.body }, Lt.to ? { to: Lt.to } : {}) });
   };

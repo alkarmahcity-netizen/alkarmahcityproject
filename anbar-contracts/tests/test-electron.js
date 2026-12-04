@@ -70,6 +70,13 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   const sf = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { s: r.subject, b: r.body, ct: r.ctId }; });
   assert.ok(sf && /إنشاء مركز صحي في هيت/.test(sf.s) && /^يسرنا/.test(sf.b) && sf.ct && !/أدخل|ادخل/.test(sf.b.slice(0, 200)), 'إشعار الإحالة من الوثيقة: ' + JSON.stringify(sf).slice(0, 300));
   if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'sbd-letter.png'), v); }
+  // اتفاقية العقد «نموذج وثيقة» بترويسة قسم العقود: العنوان في الوسط، بلا «الى» والختام وتوقيع المدير
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300);
+  const ai = await win.$$eval('[data-act=sbdForm]', b => b.findIndex(x => /اتفاقية العقد/.test(x.closest('.art').querySelector('b').textContent)));
+  await win.click('[data-act=sbdForm] >> nth=' + ai); await lw.waitForTimeout(700);
+  const ag = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId), pg = document.querySelector('.page'); return r && { df: r.docForm, s: r.subject, lh: !!(pg && pg.querySelector('img.lht')), title: (pg.querySelector('.ftitle') || {}).textContent, to: !!pg.querySelector('.to:not([style*="none"])'), close: !!pg.querySelector('.close'), sig: !!pg.querySelector('.sig'), b: r.body.slice(0, 60) }; });
+  assert.ok(ag && ag.df && ag.lh && ag.title === 'العقد (اتفاقية العقد)' && !ag.to && !ag.close && !ag.sig && /ابرمت هذه الاتفاقية/.test(ag.b), 'نموذج الاتفاقية: ' + JSON.stringify(ag));
+  if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'sbd-docform.png'), v); }
   await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
   // الربط بمشاريع النظام الموحد: معاينة ثم حفظ

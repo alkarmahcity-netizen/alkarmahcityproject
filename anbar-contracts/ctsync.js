@@ -166,8 +166,9 @@ function createSync(ctx) {
           try { res(open(JSON.parse(txt), cfg.key)); } catch (_) { rej(new Error('رد غير مقروء من الخادم')); }
         });
       });
-      req.on('timeout', () => req.destroy(new Error('انتهت مهلة الاتصال بحاسبة الخادم')));
-      req.on('error', e => rej(new Error(e.code === 'ECONNREFUSED' ? 'حاسبة الخادم لا تستقبل (البرنامج مغلق عليها أو الوضع ليس «خادم»)' : e.code === 'EHOSTUNREACH' || e.code === 'ENETUNREACH' ? 'حاسبة الخادم غير موجودة على الشبكة' : e.message)));
+      const at = ' (' + t.host + ':' + t.port + ')', blocked = 'لا يصل الاتصال إلى حاسبة الخادم' + at + ': الراوتر بين الشبكتين أو جدار الحماية على حاسبة الخادم يمنعه';
+      req.on('timeout', () => { const e = new Error(blocked); e.code = 'CT_TIMEOUT'; req.destroy(e); });
+      req.on('error', e => rej(new Error(e.code === 'CT_TIMEOUT' || e.code === 'ETIMEDOUT' ? blocked : e.code === 'ECONNREFUSED' ? 'حاسبة الخادم لا تستقبل' + at + ' (البرنامج مغلق عليها أو الوضع ليس «خادم»)' : e.code === 'EHOSTUNREACH' || e.code === 'ENETUNREACH' ? 'حاسبة الخادم غير موجودة على الشبكة' + at + ': تأكد من العنوان ومن اتصال الراوترين' : e.message)));
       req.end(b);
     });
   }

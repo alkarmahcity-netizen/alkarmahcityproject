@@ -4,12 +4,12 @@
    كل قاعدة تأخذ نسختها من الإطار الحاكم للعقد (2014 / 2025)، والأرقام القابلة للتغيير في RULES_DEFAULT
    ويمكن للقسم تعديلها من «الإعدادات» دون إصدار جديد. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Core = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./law'));
+  else root.Core = factory(root.Law);
+})(typeof self !== 'undefined' ? self : this, function (Law) {
 
   /* ---------------- القوائم الثابتة ---------------- */
-  const FRAMEWORKS = { '2014': 'تعليمات تنفيذ العقود الحكومية 2/2014', '2025': 'تعليمات تنفيذ العقود الحكومية 1/2025' };
+  const FRAMEWORKS = { '2014': Law.SOURCES['2014'].name, '2025': Law.SOURCES['2025'].name };
   const CONDITIONS = {
     civil: 'شروط المقاولة لأعمال الهندسة المدنية',
     elecmech: 'شروط المقاولة للأعمال الكهربائية والميكانيكية',
@@ -57,12 +57,23 @@
     stopped:    { active: [F('docNo', 'رقم أمر الاستئناف'), F('docDate', 'تاريخ الاستئناف', 'date')],
                   terminated: [F('termType', 'نوع الإنهاء', 'select', { options: 'TERM_TYPES' }), DOC_NO, DOC_DATE] },
     lagging:    { active: [F('reason', 'المعالجة (عودة إلى النسب المخططة)'), DOC_NO, DOC_DATE],
-                  withdrawn: [F('docNo', 'رقم قرار سحب العمل'), F('docDate', 'تاريخ القرار', 'date')] },
+                  withdrawn: [F('docNo', 'رقم قرار سحب العمل'), F('docDate', 'تاريخ القرار', 'date'), F('case', 'حالة السحب', 'select', { options: 'WITHDRAW_CASES', opt: true })] },
     withdrawn:  { completion: [F('reason', 'طريقة الإكمال (لجنة / مقاول آخر)'), DOC_NO, DOC_DATE] },
     completion: { closed: [] },
     terminated: { closed: [] },
     prelim:     { final: [F('docNo', 'رقم شهادة القبول النهائي'), F('docDate', 'تاريخ القبول النهائي', 'date')] },
     final:      { closed: [] }
+  };
+  /* حالات سحب العمل (الضابطة 17 في 2025، والضوابط 23 في 2014): warn = تستلزم إنذاراً مدته 15 يوم عمل قبل السحب */
+  const WITHDRAW_CASES = {
+    bankrupt: { label: 'الإفلاس أو الإعسار أو التصفية أو ما في حكمها', warn: false },
+    assign: { label: 'التنازل عن المقاولة', warn: false },
+    subcontract: { label: 'الإحالة لغيره دون موافقة', warn: false },
+    bribe: { label: 'الرشوة أو الفساد أو الاحتيال أو التواطؤ', warn: false },
+    seizure: { label: 'حجز قضائي يُعجزه عن الإيفاء', warn: true },
+    dev40: { label: 'تجاوز الانحراف عن جدول التقدم 40٪', warn: true },
+    abandon: { label: 'إيقاف العمل أو العجز 30 يوماً أو الإهمال أو التخلي (بتأييد المهندس)', warn: true },
+    penaltyMax: { label: 'بلوغ الغرامات التأخيرية حدها الأعلى', warn: true }
   };
   const TERM_TYPES = { stop90: 'بعد توقف يتجاوز ٩٠ يوماً', mutual: 'رضائي (بالتراضي)', public: 'للمصلحة العامة' };
 
@@ -79,27 +90,31 @@
 
   /* القواعد بأرقامها: تُحفظ نسخة منها في الإعدادات ويعدّلها القسم. سند كل قاعدة يظهر مع تنبيهها */
   const RULES_DEFAULT = {
-    framework2025From: '2025-07-01',   // تاريخ نفاذ تعليمات 2025 لاقتراح الإطار — يُتحقق منه من النص
-    sign:      { '2014': { days: 14, work: true, ref: 'إعمام 9034/2021' }, '2025': { days: 30, work: false, ref: 'م17 — من التبلغ بالإحالة' } },
-    archive:   { '2025': { days: 14, work: true, ref: 'الضابطة 3 — أرشفة العقد وملاحقه على المنصة' } },
+    framework2025From: Law.FROM_2025,   // نفاذ تعليمات 1/2025: العقد المبرم قبله تحكمه تعليمات 2/2014 (م41/أولاً)
+    sign:      { '2014': { days: 14, work: true, ref: Law.cite('sign', '2014') }, '2025': { days: 30, work: false, ref: Law.cite('sign', '2025') } },
+    archive:   { '2025': { days: 14, work: true, ref: Law.cite('archive', '2025') } },
     penalty:   { min: 10, max: 25, ref: 'سقف الغرامة التأخيرية بين 10٪ و25٪' },
     overhead:  { max: 20, ref: 'التحميلات الإدارية لا تزيد على 20٪' },
-    perfBond:  { pct: 5, ref: 'خطاب حسن التنفيذ 5٪' },
-    extensionCap: { pct: 25, ref: 'التمديدات التراكمية فوق 25٪ من المدة تُحال إلى اللجنة المركزية' },
-    changeCap: { '2025': { pct: 30, ref: 'م25 — أوامر التغيير لا تتجاوز 30٪ من مبلغ العقد' } },
-    amendGuarantee: { days: 30, work: true, ref: 'قرار 873/2025 — ضمان ملحق أمر الغيار خلال 30 يوم عمل وإلا يُجمَّد' },
+    perfBond:  { pct: 5, ref: 'التأمينات النهائية (حسن التنفيذ) 5٪' },
+    extensionCap: { pct: 25, ref: 'التمديدات التراكمية فوق 25٪ من المدة تُعرض على اللجنة المركزية' },
+    changeCap: { '2025': { pct: 30, ref: Law.cite('changeCap', '2025') } },
+    amendGuarantee: { days: 30, work: true, ref: Law.cite('amendGuarantee', '2025') },
     guaranteeExpiry: { before: 30, ref: 'تنبيه قبل انتهاء خطاب الضمان (قابل للضبط)' },
-    stop90:    { days: 90, ref: 'م41/2 — التوقف المتصل أكثر من 90 يوماً يستوجب بحث الاستئناف أو صيغة جديدة' },
-    stopNotice:{ days: 30, ref: 'م41/1 — إشعار المقاول خلال 30 يوماً من أمر التوقف للمطالبة بالتعويض' },
-    maintenance: { months: 12, ref: 'م50 — الصيانة 12 شهراً ما لم يُنص على غيرها' },
-    finalAccept: { days: 30, ref: 'م64/1 — القبول النهائي خلال 30 يوماً من انتهاء الصيانة' },
+    stop90:    { days: 90, decide: 60, ref: 'التوقف أكثر من 90 يوماً في المقاولات: الإنهاء أو الاستئناف خلال 60 يوماً' },
+    stopNotice:{ days: 30, ref: Law.cite('stopNotice', '2025') },
+    maintenance: { months: 12, ref: 'الصيانة 12 شهراً (365 يوماً) ما لم يُنص على غيرها' },
+    finalAccept: { days: 30, ref: 'القبول النهائي خلال 30 يوماً من انتهاء الصيانة' },
     overdue:   { ref: 'تجاوز المدة دون استلام أولي: بدء احتساب الغرامات' },
-    lagThreshold: { pct: 20, ref: 'انحراف 20٪ فأكثر بمحضر اللجنة الفنية (الضابطة 17 — 2025)' },
-    noExtAfterPrelim: { ref: 'م45/2 — لا يُقبل طلب تمديد بعد شهادة الاستلام' },
-    perfRelease: { ref: 'م10/2 — خطاب حسن التنفيذ لا يُطلق إلا بعد القبول النهائي وتصفية الحسابات' },
+    lagThreshold: { pct: 20, ref: 'التلكؤ انحراف مادي 20٪ فأكثر' },
+    withdrawal: { warn: 15, objection: 14, measure: 30, years: 2, dev: 40, ref: 'سحب العمل' },
+    noExtAfterPrelim: { ref: 'لا يُقبل طلب تمديد بعد شهادة الاستلام الأولي' },
+    perfRelease: { ref: 'التأمينات النهائية لا تُطلق إلا بعد القبول النهائي وتصفية الحسابات' },
     weekend: [5, 6],   // الجمعة والسبت (getDay)
     holidays: []       // 'YYYY-MM-DD' — يضبطها القسم
   };
+  /* سند القاعدة حسب إطار العقد (من law.js)، وإلا السند العام المحفوظ في القواعد */
+  const refOf = (R, key, fw) => Law.cite(key, fw) || ((R || RULES_DEFAULT)[key] || {}).ref || '';
+
 
   /* ---------------- التواريخ ---------------- */
   const pad = n => String(n).padStart(2, '0');
@@ -140,26 +155,45 @@
   function startWaiting(c) { const b = START_BASES[c.startBasis]; return b && !c[b.field] ? b.event : ''; }
   function syncStart(c) { if (START_BASES[c.startBasis]) c.startDate = startOf(c); return c; }
   function completionDate(c, today) { const s = startOf(c); if (!s || !num(c.duration)) return ''; return addDays(s, currentDuration(c) + stoppedDays(c, today) - 1); }
-  function suggestFramework(c, rules) { const d = c.signDate || c.award && c.award.date || ''; if (!d) return ''; return d >= ((rules || RULES_DEFAULT).framework2025From || '9999') ? '2025' : '2014'; }
+  function suggestFramework(c, rules) { return Law.frameworkOf(c.signDate || c.award && c.award.date || '', (rules || RULES_DEFAULT).framework2025From); }
+  /* الغرامات التأخيرية: غرامة اليوم = (المبلغ الحالي ÷ المدة الحالية) × النسبة، والحد الأعلى = النسبة من المبلغ الحالي.
+     تُحسب من اليوم التالي لتاريخ الإنجاز حتى الاستلام الأولي أو قرار السحب أو اليوم */
+  function penaltyInfo(c, today) {
+    const pct = num(c.penaltyPct), amt = currentAmount(c), dur = currentDuration(c), end = completionDate(c, today);
+    if (!(pct > 0 && amt > 0 && dur > 0)) return null;
+    const daily = amt / dur * pct / 100, cap = amt * pct / 100, capDays = Math.ceil(cap / daily);
+    const w = (c.history || []).filter(h => h.to === 'withdrawn').map(h => h.data && h.data.docDate).filter(Boolean)[0];
+    const stopAt = c.prelimDate || w || today || todayISO();
+    const days = end ? Math.max(0, diffDays(end, stopAt) || 0) : 0;
+    return { pct, daily, cap, capDays, days, accrued: Math.min(cap, daily * days), capDate: end ? addDays(end, capDays) : '', reached: days >= capDays, end };
+  }
   const perfGuarantees = c => (c.guarantees || []).filter(g => g.type === 'performance');
   const liveGuarantee = g => !['released', 'liquidated'].includes(g.status);
 
   /* ---------------- آلة الحالات ---------------- */
   function allowedTransitions(c) { return c.legacy ? [] : Object.keys(TRANSITIONS[c.status || 'pending'] || {}); }
-  function transitionFields(from, to) { return ((TRANSITIONS[from] || {})[to] || []).map(f => Object.assign({}, f, f.options === 'TERM_TYPES' ? { options: TERM_TYPES } : {})); }
+  function transitionFields(from, to) { return ((TRANSITIONS[from] || {})[to] || []).map(f => Object.assign({}, f, f.options === 'TERM_TYPES' ? { options: TERM_TYPES } : f.options === 'WITHDRAW_CASES' ? { options: Object.fromEntries(Object.entries(WITHDRAW_CASES).map(([k, v]) => [k, v.label])) } : {})); }
   /* شروط الانتقال: «منع» يوقف الانتقال، «تنبيه» يُعرض ويُسمح بالمتابعة */
   function checkTransition(c, to, data, rules) {
     const R = rules || RULES_DEFAULT, from = c.status || 'pending', d = data || {}, block = [], warn = [];
     if (!TRANSITIONS[from] || !TRANSITIONS[from][to]) return { ok: false, block: ['لا يجوز الانتقال من «' + STATUSES[from].label + '» إلى «' + ((STATUSES[to] || {}).label || to) + '»'], warn };
-    for (const f of transitionFields(from, to)) if (d[f.key] == null || String(d[f.key]).trim() === '') block.push('الحقل «' + f.label + '» مطلوب');
+    for (const f of transitionFields(from, to)) if (!f.opt && (d[f.key] == null || String(d[f.key]).trim() === '')) block.push('الحقل «' + f.label + '» مطلوب');
+    const fw = c.framework;
     if (to === 'active' && from === 'pending') {
       if (!c.contractNo) block.push('رقم العقد مطلوب قبل النفاذ');
       if (!c.signDate) block.push('تاريخ توقيع العقد مطلوب قبل النفاذ');
       if (!perfGuarantees(c).some(liveGuarantee)) block.push('يجب تسجيل خطاب ضمان حسن التنفيذ قبل النفاذ');
       if (!c.framework) block.push('حدّد الإطار الحاكم للعقد (2014 أو 2025)');
     }
-    if (to === 'lagging') { const dev = num(d.deviation); if (d.deviation != null && d.deviation !== '' && dev < R.lagThreshold.pct) warn.push('الانحراف ' + dev + '٪ أقل من عتبة ' + R.lagThreshold.pct + '٪ (' + R.lagThreshold.ref + ')'); }
-    if (to === 'terminated' && d.termType === 'stop90' && from === 'stopped') { const sd = stoppedDays(c); if (sd < R.stop90.days) warn.push('مدة التوقف الحالية ' + sd + ' يوماً فقط، أقل من ' + R.stop90.days); }
+    if (to === 'lagging') { const dev = num(d.deviation); if (d.deviation != null && d.deviation !== '' && dev < R.lagThreshold.pct) warn.push('الانحراف ' + dev + '٪ أقل من عتبة ' + R.lagThreshold.pct + '٪ (' + refOf(R, 'lagThreshold', fw) + ')'); }
+    if (to === 'withdrawn') {
+      const wc = WITHDRAW_CASES[d.case], W = R.withdrawal || RULES_DEFAULT.withdrawal, src = refOf(R, 'withdrawal', fw);
+      if (wc && wc.warn) warn.push('هذه الحالة تستلزم إنذاراً بتجاوزها خلال ' + W.warn + ' يوم عمل من التبلغ قبل السحب (' + src + '). تأكد من توجيهه ومضي مدته.');
+      if (d.case === 'dev40') { const dv = lastDeviation(c); if (dv != null && dv <= W.dev) warn.push('آخر انحراف مسجّل ' + dv + '٪ ولم يتجاوز ' + W.dev + '٪'); }
+      if (d.case === 'penaltyMax') { const P = penaltyInfo(c, d.docDate); if (P && !P.reached) warn.push('الغرامات المحسوبة لم تبلغ حدها الأعلى بعد (تبلغه في ' + fmtAr(P.capDate) + ')'); }
+      if (!d.case) warn.push('حدّد حالة السحب من حالات ' + src + ' لتظهر مهلها');
+    }
+    if (to === 'terminated' && d.termType === 'stop90' && from === 'stopped') { const sd = stoppedDays(c), lim = stopLimitOf(c, R); if (sd < lim) warn.push('مدة التوقف الحالية ' + sd + ' يوماً فقط، أقل من ' + lim + ' (' + refOf(R, 'stop90', fw) + ')'); }
     if (to === 'terminated' && d.termType === 'stop90' && from !== 'stopped') warn.push('الإنهاء «بعد توقف يتجاوز ٩٠ يوماً» والعقد غير متوقف');
     if (to === 'closed') {
       if (c.actualSpent == null || c.actualSpent === '') block.push('المصروف الفعلي مطلوب للإغلاق');
@@ -183,6 +217,17 @@
     return c;
   }
   const isLocked = c => c.status === 'closed';
+  /* آخر انحراف معروف: من محضر التلكؤ، أو من نسبتي الإنجاز في النظام الموحد */
+  function lastDeviation(c) {
+    const p = v => { const x = num(v); return v === '' || v == null ? null : (x <= 1.5 ? x * 100 : x); };
+    const L = c.link || {}, a = p(L.actualPct), pl = p(L.planPct);
+    if (a != null && pl != null && pl > 0) return Math.round((pl - a) * 10) / 10;
+    const h = (c.history || []).filter(x => x.to === 'lagging' && x.data && x.data.deviation !== '' && x.data.deviation != null).pop();
+    return h ? num(h.data.deviation) : null;
+  }
+  const actualPctOf = c => { const v = (c.link || {}).actualPct; if (v === '' || v == null) return null; const x = num(v); return x <= 1.5 ? x * 100 : x; };
+  /* حد التوقف: 90 يوماً للمقاولات (من الإعدادات)، وفي 2025: 30 للتجهيز وغير الاستشارية و60 للاستشارية (م23) */
+  const stopLimitOf = (c, R) => c.framework === '2025' && c.type && c.type !== 'works' ? Law.stopLimit('2025', c.type) : num((R || RULES_DEFAULT).stop90.days) || 90;
   /* مراجعة سجل مستورد: يحدد الموظف الحالة الفعلية مباشرة (دون المرور بالانتقالات)، فتبدأ متابعة مهله */
   function reviewLegacy(c, to, data, user, now) {
     if (!c.legacy) throw new Error('العقد ليس سجلاً مستورداً');
@@ -206,8 +251,10 @@
     if (!String(c.fileNo || '').trim() && !String(c.contractNo || '').trim()) errors.push('رقم الاضبارة أو رقم العقد مطلوب');
     else if (!String(c.fileNo || '').trim()) warnings.push('رقم الاضبارة فارغ: لن يرتبط العقد بالنظام الموحد حتى يُدخل');
     if (!String(c.title || '').trim()) errors.push('اسم المشروع / موضوع العقد مطلوب');
-    if (c.penaltyPct !== '' && c.penaltyPct != null) { const p = num(c.penaltyPct); if (p < R.penalty.min || p > R.penalty.max) errors.push('سقف الغرامة ' + p + '٪ خارج الحدود ' + R.penalty.min + '–' + R.penalty.max + '٪ (' + R.penalty.ref + ')'); }
-    if (c.overheadPct !== '' && c.overheadPct != null && num(c.overheadPct) > R.overhead.max) errors.push('التحميلات الإدارية ' + num(c.overheadPct) + '٪ تتجاوز ' + R.overhead.max + '٪ (' + R.overhead.ref + ')');
+    const fw = c.framework;
+    if (c.penaltyPct !== '' && c.penaltyPct != null) { const p = num(c.penaltyPct); if (p < R.penalty.min || p > R.penalty.max) errors.push('سقف الغرامة ' + p + '٪ خارج الحدود ' + R.penalty.min + '–' + R.penalty.max + '٪ (' + refOf(R, 'penalty', fw) + ')'); }
+    if (c.overheadPct !== '' && c.overheadPct != null && num(c.overheadPct) > R.overhead.max) errors.push('التحميلات الإدارية ' + num(c.overheadPct) + '٪ تتجاوز ' + R.overhead.max + '٪ (' + refOf(R, 'overhead', fw) + ')');
+    if (fw === '2025' && num(c.amount) > 0 && num(c.amount) <= Law.n('2025:م38', 'min', 1e8)) warnings.push('مبلغ العقد لا يزيد على 100 مليون دينار (' + refOf(R, 'scope', '2025') + ')');
     if (num(c.amount) < 0) errors.push('مبلغ العقد لا يكون سالباً');
     if (c.signDate && c.award && c.award.date && c.signDate < c.award.date) errors.push('تاريخ التوقيع أقدم من تاريخ الإحالة');
     const st0 = startOf(c), b0 = START_BASES[c.startBasis];
@@ -224,7 +271,7 @@
     if (g.issueDate && g.expiryDate && g.expiryDate <= g.issueDate) errors.push('تاريخ الانتهاء يجب أن يكون بعد تاريخ الإصدار');
     if (g.type === 'performance' && num(c.amount) > 0 && num(g.amount) > 0) {
       const pct = num(g.amount) / num(c.amount) * 100;
-      if (pct + 1e-9 < R.perfBond.pct) warnings.push('خطاب حسن التنفيذ ' + pct.toFixed(2) + '٪ من مبلغ العقد، أقل من ' + R.perfBond.pct + '٪ (' + R.perfBond.ref + ')');
+      if (pct + 1e-9 < R.perfBond.pct) warnings.push('خطاب حسن التنفيذ ' + pct.toFixed(2) + '٪ من مبلغ العقد، أقل من ' + R.perfBond.pct + '٪ (' + refOf(R, 'perfBond', c.framework) + ')');
     }
     return { errors, warnings };
   }
@@ -232,9 +279,9 @@
     const errors = [];
     if (!MOVE_TYPES[mv.type]) errors.push('نوع الحركة مطلوب');
     if (!mv.date) errors.push('تاريخ الحركة مطلوب');
-    if (mv.type === 'release' && g.type === 'performance' && !['final', 'closed'].includes(c.status)) errors.push('منع: ' + RULES_DEFAULT.perfRelease.ref);
+    if (mv.type === 'release' && g.type === 'performance' && !['final', 'closed', 'terminated'].includes(c.status)) errors.push('منع: ' + refOf(null, 'perfRelease', c.framework));
     if (mv.type === 'reduce' && g.type === 'performance' && !['prelim', 'final', 'closed'].includes(c.status)) errors.push('منع: تخفيض خطاب حسن التنفيذ لا يجوز قبل الاستلام الأولي');
-    if (mv.type === 'reduce' && g.type === 'performance' && c.framework === '2014' && c.status === 'prelim') errors.push('منع: تخفيض خطاب حسن التنفيذ بعد الاستلام الأولي جائز في عقود 2025 فقط');
+    if (mv.type === 'reduce' && g.type === 'performance' && c.framework === '2014' && c.status === 'prelim') errors.push('منع: تخفيض خطاب حسن التنفيذ بعد الاستلام الأولي جائز في عقود 2025 فقط (' + Law.cite('perfReduce', '2025') + ')');
     if (mv.type === 'extend' && !mv.newExpiry) errors.push('تاريخ الانتهاء الجديد مطلوب للتمديد');
     if (mv.type === 'reduce' && !(num(mv.newAmount) > 0)) errors.push('المبلغ الجديد مطلوب للتخفيض');
     if (mv.type === 'reduce' && num(mv.newAmount) >= num(g.amount)) errors.push('المبلغ الجديد يجب أن يكون أقل من الحالي');
@@ -260,17 +307,19 @@
       const latest = prev.reduce((m, x) => x.date > m ? x.date : m, '');
       if (a.date && latest && a.date < latest) errors.push('منع: تاريخ الملحق أقدم من آخر ملحق موقّع (' + fmtAr(latest) + ')؛ التصحيح يكون بملحق جديد');
     }
-    if (num(a.durationDelta) > 0 && c.prelimDate && (!a.date || a.date >= c.prelimDate)) errors.push('منع: ' + R.noExtAfterPrelim.ref);
+    if (num(a.durationDelta) > 0 && c.prelimDate && (!a.date || a.date >= c.prelimDate)) errors.push('منع: ' + refOf(R, 'noExtAfterPrelim', c.framework));
+    if (a.reason === 'partner' && c.framework === '2025') { const ap = actualPctOf(c), min = Law.n('2025:الضابطة 14', 'minPct', 30); if (ap != null && ap < min) errors.push('منع: نسبة الإنجاز ' + Math.round(ap) + '٪ أقل من ' + min + '٪ (' + Law.cite('partner', '2025') + ')'); else if (ap == null) warnings.push('تحقق من أن نسبة الإنجاز ' + min + '٪ فأكثر قبل إدخال الشريك (' + Law.cite('partner', '2025') + ')'); }
+    if (a.reason === 'deviation' && c.framework === '2025') warnings.push(Law.cite('deviation', '2025'));
     const others = (c.amendments || []).filter(x => x.id !== a.id && x.status === 'signed');
     const base = num(c.amount);
     if (base > 0) {
       const chg = others.filter(x => x.reason === 'change_order').reduce((s, x) => s + num(x.amountDelta), 0) + (a.reason === 'change_order' ? num(a.amountDelta) : 0);
       const pct = chg / base * 100, cap = (R.changeCap || {})[c.framework];
-      if (cap && pct > cap.pct + 1e-9) errors.push('منع: أوامر التغيير التراكمية ' + pct.toFixed(1) + '٪ تتجاوز ' + cap.pct + '٪ (' + cap.ref + ')');
+      if (cap && pct > cap.pct + 1e-9) errors.push('منع: أوامر التغيير التراكمية ' + pct.toFixed(1) + '٪ تتجاوز ' + cap.pct + '٪ (' + Law.cite('changeCap', c.framework) + ')');
       else if (pct > 0) warnings.push('أوامر التغيير التراكمية ' + pct.toFixed(1) + '٪ من مبلغ العقد' + (cap ? '' : ' (لا سقف في إطار 2014)'));
     }
     const dur = num(c.duration);
-    if (dur > 0) { const ext = others.reduce((s, x) => s + num(x.durationDelta), 0) + num(a.durationDelta); const p = ext / dur * 100; if (p > R.extensionCap.pct + 1e-9) transfer.push('تحويل: التمديدات التراكمية ' + p.toFixed(1) + '٪ من المدة — ' + R.extensionCap.ref); }
+    if (dur > 0) { const ext = others.reduce((s, x) => s + num(x.durationDelta), 0) + num(a.durationDelta); const p = ext / dur * 100; if (p > R.extensionCap.pct + 1e-9) transfer.push('تحويل: التمديدات التراكمية ' + p.toFixed(1) + '٪ من المدة — ' + refOf(R, 'extensionCap', c.framework)); }
     return { errors, warnings, transfer };
   }
 
@@ -289,17 +338,31 @@
     if (fw && (R.archive || {})[fw] && c.signDate) { const r = R.archive[fw]; push({ id: c.id + ':archive', subject: 'contract', kind: 'archive', title: 'أرشفة العقد على المنصة', start: c.signDate, due: addPeriod(c.signDate, r.days, r.work, R), metDate: c.archiveDate || (c.archiveNo ? c.signDate : ''), ref: r.ref, action: 'تسجيل رقم الأرشفة وتاريخها' }); }
     // تجاوز المدة دون استلام أولي
     const end = completionDate(c, T);
-    if (end && ['active', 'lagging', 'stopped'].includes(st)) push({ id: c.id + ':end', subject: 'contract', kind: 'end', title: 'تاريخ الإنجاز الحالي', start: startOf(c), due: end, metDate: '', ref: R.overdue.ref, action: end < T ? 'المدة منتهية دون استلام أولي: تُحتسب الغرامات التأخيرية' : 'متابعة الإنجاز' });
+    if (end && ['active', 'lagging', 'stopped'].includes(st)) push({ id: c.id + ':end', subject: 'contract', kind: 'end', title: 'تاريخ الإنجاز الحالي', start: startOf(c), due: end, metDate: '', ref: refOf(R, 'overdue', fw), action: end < T ? 'المدة منتهية دون استلام أولي: تُحتسب الغرامات التأخيرية' : 'متابعة الإنجاز' });
+    // بلوغ الغرامات التأخيرية حدها الأعلى: حالة من حالات سحب العمل
+    const P = ['active', 'lagging'].includes(st) ? penaltyInfo(c, T) : null;
+    if (P && P.capDate && P.end < T) push({ id: c.id + ':pmax', subject: 'contract', kind: 'penaltyMax', title: 'بلوغ الغرامات التأخيرية حدها الأعلى (' + P.pct + '٪)', start: P.end, due: P.capDate, metDate: '', ref: refOf(R, 'penalty', fw) + ' — ' + refOf(R, 'withdrawal', fw), action: 'إنذار 15 يوم عمل ثم سحب العمل أو لجنة إسراع' });
     // التوقف: إشعار المقاول (30 يوماً) وبلوغ 90 يوماً
     if (st === 'stopped') { const p = stopPeriods(c, T).filter(x => x.open)[0]; if (p) {
-      push({ id: c.id + ':stopnotice', subject: 'contract', kind: 'stopNotice', title: 'مهلة إشعار المقاول بالتعويض عن الإيقاف', start: p.from, due: addDays(p.from, R.stopNotice.days), metDate: c.stopNoticeDate || '', ref: R.stopNotice.ref, action: 'تسجيل تاريخ إشعار المقاول إن ورد' });
-      push({ id: c.id + ':stop90', subject: 'contract', kind: 'stop90', title: 'بلوغ التوقف ' + R.stop90.days + ' يوماً', start: p.from, due: addDays(p.from, R.stop90.days), metDate: '', ref: R.stop90.ref, action: 'بحث الاستئناف أو الإنهاء' });
+      if (fw === '2025') push({ id: c.id + ':stopnotice', subject: 'contract', kind: 'stopNotice', title: 'مهلة إشعار المقاول بعزمه المطالبة بنفقات التوقف', start: p.from, due: addDays(p.from, R.stopNotice.days), metDate: c.stopNoticeDate || '', ref: refOf(R, 'stopNotice', fw), action: 'تسجيل تاريخ إشعار المقاول إن ورد؛ بعدها لا تُقبل المطالبة' });
+      const lim = stopLimitOf(c, R), reach = addDays(p.from, lim);
+      push({ id: c.id + ':stop90', subject: 'contract', kind: 'stop90', title: 'بلوغ التوقف ' + lim + ' يوماً', start: p.from, due: reach, metDate: '', ref: refOf(R, 'stop90', fw), action: 'بحث الاستئناف أو الإنهاء' });
+      if (reach < T) push({ id: c.id + ':stopdecide', subject: 'contract', kind: 'stopDecide', title: 'قرار جهة التعاقد بعد تجاوز التوقف', start: reach, due: addDays(reach, num(R.stop90.decide) || 60), metDate: '', ref: refOf(R, 'stop90', fw), action: 'الإنهاء ودفع مستحقات المنجز، أو الاستئناف الكلي أو الجزئي، أو الاستغناء عن الفقرات المتأثرة' });
+    } }
+    // سحب العمل: الاعتراض والذرعة والإكمال (الضابطة 17 في 2025، والضوابط 23 في 2014)
+    if (['withdrawn', 'completion'].includes(st)) { const h = (c.history || []).filter(x => x.to === 'withdrawn').pop(), wd = h && h.data && h.data.docDate; if (wd) {
+      const W = R.withdrawal || RULES_DEFAULT.withdrawal, src = refOf(R, 'withdrawal', fw);
+      if (st === 'withdrawn') {
+        push({ id: c.id + ':wobj', subject: 'contract', kind: 'wObjection', title: 'مدة اعتراض المقاول على قرار السحب', start: wd, due: addWorkDays(wd, W.objection, R), metDate: '', ref: src + ' — ' + W.objection + ' يوم عمل، والبت خلال ' + W.objection, action: 'البت في الاعتراض إن ورد (عدم البت رفض)، ثم التظلم أمام دائرة العقود الحكومية العامة' });
+        push({ id: c.id + ':wmeas', subject: 'contract', kind: 'wMeasure', title: 'ذرعة واقع الحال', start: wd, due: addWorkDays(wd, W.measure, R), metDate: c.measureDate || '', ref: src + ' — ' + W.measure + ' يوم عمل', action: 'لجنة ذرعة مع المهندس المقيم والمقاول؛ عند الامتناع لجنة البت أو دعوى كشف مستعجل' });
+      }
+      push({ id: c.id + ':wdone', subject: 'contract', kind: 'wComplete', title: 'مباشرة إكمال الأعمال المتبقية', start: wd, due: addMonths(c.measureDate || wd, 12 * W.years), metDate: st === 'completion' ? ((c.history || []).filter(x => x.to === 'completion').pop() || { data: {} }).data.docDate || wd : '', ref: src + ' — بعد سنتين يسقط حق المطالبة بفرق البدلين', action: 'لجنة إكمال أو مقاول آخر، والاحتفاظ بخطاب حسن التنفيذ أو تسييله' });
     } }
     // الصيانة والقبول النهائي
     if (st === 'prelim' && c.prelimDate && hasMaintenance(c)) {
       const months = num(c.maintenanceMonths) || R.maintenance.months, mEnd = addMonths(c.prelimDate, months);
-      push({ id: c.id + ':maint', subject: 'contract', kind: 'maintenance', title: 'نهاية مدة الصيانة (' + months + ' شهراً)', start: c.prelimDate, due: mEnd, metDate: '', ref: R.maintenance.ref, action: 'تبليغ العيوب خلالها أو خلال 14 يوماً بعدها' });
-      push({ id: c.id + ':finalacc', subject: 'contract', kind: 'finalAccept', title: 'القبول النهائي', start: mEnd, due: addDays(mEnd, R.finalAccept.days), metDate: c.finalDate || '', ref: R.finalAccept.ref, action: 'تشكيل لجنة الاستلام النهائي' });
+      push({ id: c.id + ':maint', subject: 'contract', kind: 'maintenance', title: 'نهاية مدة الصيانة (' + months + ' شهراً)', start: c.prelimDate, due: mEnd, metDate: '', ref: refOf(R, 'maintenance', fw), action: 'تبليغ العيوب خلالها أو خلال 14 يوماً بعدها' + (fw === '2025' ? '؛ ويُطلق نصف الأمانات بعد الاستلام الأولي (م31)' : '') });
+      push({ id: c.id + ':finalacc', subject: 'contract', kind: 'finalAccept', title: 'القبول النهائي', start: mEnd, due: addDays(mEnd, R.finalAccept.days), metDate: c.finalDate || '', ref: refOf(R, 'finalAccept', fw), action: 'تشكيل لجنة الاستلام النهائي؛ ويبقى الضمان العشري (م870 من القانون المدني)' });
     }
     // الضمانات: الانتهاء
     for (const g of (c.guarantees || [])) {
@@ -311,7 +374,7 @@
     for (const a of (c.amendments || [])) {
       if (a.status === 'draft' || !(num(a.amountDelta) > 0) || !a.date) continue;
       const r = R.amendGuarantee, has = (c.guarantees || []).find(g => g.type === 'amendment' && g.amendmentId === a.id);
-      push({ id: c.id + ':ag:' + a.id, subject: 'amendment', subjectId: a.id, kind: 'amendGuarantee', title: 'ضمان الملحق رقم ' + (a.no || '؟'), start: a.date, due: addPeriod(a.date, r.days, r.work, R), metDate: has ? (has.issueDate || a.date) : '', ref: r.ref, action: 'تسجيل ضمان الملحق، وإلا يُجمَّد الملحق' });
+      push({ id: c.id + ':ag:' + a.id, subject: 'amendment', subjectId: a.id, kind: 'amendGuarantee', title: 'ضمان الملحق رقم ' + (a.no || '؟'), start: a.date, due: addPeriod(a.date, r.days, r.work, R), metDate: has ? (has.issueDate || a.date) : '', ref: refOf(R, 'amendGuarantee', fw), action: 'تسجيل ضمان الملحق، وإلا يُجمَّد الملحق' });
     }
     return out.concat(manualDeadlines(c, T));
   }
@@ -335,7 +398,8 @@
     const add = (n, why) => { score += n; reasons.push(why); };
     if (c.legacy) return { score: 0, level: 'grey', reasons: ['سجل مستورد لم يُراجع بعد'] };
     if (['lagging', 'withdrawn'].includes(c.status)) add(40, 'العقد ' + STATUSES[c.status].label);
-    if (c.status === 'stopped') { const sd = stoppedDays(c, T); add(sd >= R.stop90.days ? 30 : 15, 'متوقف منذ ' + sd + ' يوماً'); }
+    if (c.status === 'stopped') { const sd = stoppedDays(c, T); add(sd >= stopLimitOf(c, R) ? 30 : 15, 'متوقف منذ ' + sd + ' يوماً'); }
+    const P = ['active', 'lagging'].includes(c.status) ? penaltyInfo(c, T) : null; if (P && P.reached) add(20, 'بلغت الغرامات حدها الأعلى (حالة سحب عمل)');
     const sw = startWaiting(c); if (sw && ['active', 'lagging'].includes(c.status)) add(15, 'بانتظار ' + sw + ': مدة العقد لم تبدأ');
     const end = completionDate(c, T); if (end && end < T && ['active', 'lagging', 'stopped'].includes(c.status)) add(25, 'متجاوز المدة بـ ' + diffDays(end, T) + ' يوماً');
     const dls = contractDeadlines(c, R, T); const missed = dls.filter(d => d.state === 'missed' && d.kind !== 'end').length; if (missed) add(Math.min(30, 10 * missed), missed + ' مهلة فائتة');
@@ -344,6 +408,68 @@
     const dur = num(c.duration); if (dur > 0) { const p = addedDuration(c) / dur * 100; if (p > R.extensionCap.pct) add(10, 'التمديدات ' + p.toFixed(0) + '٪ من المدة'); }
     score = Math.min(100, score);
     return { score, level: score >= 50 ? 'red' : score >= 20 ? 'amber' : 'green', reasons };
+  }
+
+  /* الأحكام النافذة على العقد محسوبة بأرقامه: لكل حكم { topic, t: العنوان، x: النص، ref: السند، lv: info | warn | bad }.
+     المصدر: law.js (تعليمات 2014 أو 2025 حسب إطار العقد، والقانون المدني) */
+  function legalFacts(c, rules, today) {
+    const R = rules || RULES_DEFAULT, T = today || todayISO(), fw = c.framework, st = c.status || 'pending', out = [], type = c.type || 'works';
+    const M = v => Math.round(v).toLocaleString('en-US') + ' د.ع', add = (topic, t, x, ref, lv) => out.push({ topic, t, x, ref: ref || '', lv: lv || 'info' });
+    const sug = suggestFramework(c, R);
+    if (!fw) add('framework', 'الإطار الحاكم غير محدد', sug ? 'تاريخ الإبرام يقتضي ' + Law.SOURCES[sug].name + '.' : 'يُحدَّد من تاريخ الإبرام: قبل ' + fmtAr(R.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025.', 'م41/أولاً من تعليمات 1/2025', 'bad');
+    else add('framework', Law.SOURCES[fw].name, Law.SOURCES[fw].note + (sug && sug !== fw ? ' تنبيه: تاريخ الإبرام يقتضي إطار ' + sug + '.' : ''), 'م41/أولاً من تعليمات 1/2025', sug && sug !== fw ? 'warn' : 'info');
+    const F = fw || sug || '2025';
+    if (st === 'pending') { const r = (R.sign || {})[F]; if (r) add('sign', 'مهلة توقيع العقد', r.days + (r.work ? ' يوم عمل' : ' يوماً') + ' من التبلغ بالإحالة. الممتنع بعد إنذاره 15 يوماً ناكلٌ تُصادر تأميناته الأولية دون حكم قضائي ويُدرج في القائمة السوداء.', refOf(R, 'sign', F)); }
+    // الغرامات
+    const P = penaltyInfo(c, T);
+    if (P) add('penalty', 'الغرامات التأخيرية', 'غرامة اليوم الواحد ' + M(P.daily) + ' (المبلغ الحالي ÷ المدة الحالية × ' + P.pct + '٪)، والحد الأعلى ' + M(P.cap) + ' يُبلغ بعد ' + P.capDays + ' يوماً من انتهاء المدة' + (P.capDate ? ' (' + fmtAr(P.capDate) + ')' : '') + '.' +
+      (P.days ? ' المترتب حتى ' + (c.prelimDate ? 'الاستلام الأولي' : 'اليوم') + ': ' + P.days + ' يوماً = ' + M(P.accrued) + (P.reached ? '، وبلغت حدها الأعلى: حالة سحب عمل بعد إنذار 15 يوم عمل.' : '.') : '') +
+      ' تودع أمانات حتى التصفية، ويجوز تأجيل استقطاعها مرتين فقط، وتتوقف من تاريخ الاستلام الأولي أو قرار السحب. وهي شرط جزائي يجوز تخفيضه قضاءً إذا كان فادحاً (م170 مدني).', refOf(R, 'penalty', F), P.reached ? 'bad' : P.days ? 'warn' : 'info');
+    else add('penalty', 'الغرامات التأخيرية', 'أدخل نسبة الغرامة (' + R.penalty.min + '–' + R.penalty.max + '٪) والمبلغ والمدة في «البيانات» لتُحسب غرامة اليوم وحدها الأعلى.', refOf(R, 'penalty', F), 'warn');
+    // التمديد
+    const dur = num(c.duration);
+    if (dur > 0) { const used = addedDuration(c), cap = Math.floor(dur * R.extensionCap.pct / 100), left = cap - used;
+      add('extension', 'التمديد', 'المضاف ' + used + ' يوماً من سقف ' + cap + ' يوماً (' + R.extensionCap.pct + '٪ من المدة)' + (left >= 0 ? '، والمتبقي قبل العرض على اللجنة المركزية ' + left + ' يوماً.' : '، وتجاوز السقف بـ ' + (-left) + ' يوماً: يُعرض على اللجنة المركزية.') +
+        ' طلب المتعاقد خلال ' + (type === 'supply' ? 15 : 30) + ' يوماً من نشوء السبب، ولا يُقبل بعد الاستلام الأولي. الاعتراض على قرار التمديد خلال 7 أيام عمل.', refOf(R, 'extensionCap', F) + ' — ' + Law.basis('extension', F, { ar: false }), left < 0 ? 'warn' : 'info'); }
+    // أوامر التغيير
+    const base = num(c.amount);
+    if (base > 0) { const chg = signedAmends(c).filter(a => a.reason === 'change_order').reduce((s2, a) => s2 + num(a.amountDelta), 0), pct = chg / base * 100, cap = ((R.changeCap || {})[F] || {}).pct;
+      add('change', 'أوامر التغيير', 'التراكمي ' + M(chg) + ' = ' + pct.toFixed(1) + '٪ من مبلغ العقد' + (cap ? '؛ السقف ' + cap + '٪ (' + M(base * cap / 100) + ')، والمتبقي ' + M(Math.max(0, base * cap / 100 - chg)) + '. زيادة الفقرة فوق 20٪ بالسعر السائد، وحذفها يُعوَّض بما لا يزيد على 20٪ من كلفتها.' : '؛ لا سقف لمبلغ أوامر التغيير في تعليمات 2014، والزيادة فوق 20٪ من كمية الفقرة بالسعر السائد مع الأرباح والنفقات.') + ' كل ملحق أمر غيار يُستكمل ضمانه خلال 30 يوم عمل وإلا يُجمَّد (قرار 873/2025).',
+        F === '2025' ? refOf(R, 'changeCap', F) : 'الضوابط 7 (2014)', cap && pct > cap ? 'bad' : 'info'); }
+    // الضمانات
+    if (base > 0) { const need = currentAmount(c) * R.perfBond.pct / 100, have = perfGuarantees(c).filter(liveGuarantee).reduce((s2, g) => s2 + num(g.amount), 0);
+      add('guarantee', 'التأمينات النهائية (حسن التنفيذ)', R.perfBond.pct + '٪ من المبلغ الحالي = ' + M(need) + '، والمسجّل ساريًا ' + M(have) + '. تُمدَّد مع التوقف والتمديد، ويُحتفظ بها عند السحب أو الإخلال في الصيانة، وتُطلق بعد القبول النهائي وتصفية الحسابات' + (F === '2025' ? '، ويجوز تخفيضها بعد الاستلام الأولي بنسبة ما لا تشمله الصيانة (الضابطة 12). ويُستقطع 10٪ من كل سلفة أمانات حتى 5٪ من المبلغ، يُطلق نصفها بعد الاستلام الأولي (م31).' : '.'),
+        refOf(R, 'perfBond', F), have + 1 < need && !['pending', 'cancelled'].includes(st) ? 'warn' : 'info'); }
+    // التوقف
+    const lim = stopLimitOf(c, R);
+    if (st === 'stopped') { const sd = stoppedDays(c, T);
+      add('stop', 'التوقف', 'متوقف منذ ' + sd + ' يوماً، وحد البحث ' + lim + ' يوماً' + (sd >= lim ? ': على جهة التعاقد خلال ' + (num(R.stop90.decide) || 60) + ' يوماً اختيار الإنهاء ودفع مستحقات المنجز، أو الاستئناف الكلي أو الجزئي، أو الاستغناء عن الفقرات المتأثرة.' : '.') + ' مدة التوقف قاطعة لمدة العقد ولا تُعد تمديداً، ويُلزم المتعاقد بتمديد الضمانات.' +
+        (F === '2025' ? ' للمتعاقد المطالبة بنفقات التوقف إن أشعر بعزمه خلال 30 يوماً من التوقف، ويُعوَّض عند الإنهاء الرضائي إلا لقوة قاهرة أو انحراف أكثر من 20٪ أو دخوله الغرامات.' : ''), refOf(R, 'stop90', F), sd >= lim ? 'bad' : 'warn'); }
+    else if (['active', 'lagging'].includes(st)) add('stop', 'طلب التوقف', F === '2025' ? 'يقدّمه المتعاقد خلال ' + (type === 'supply' ? 15 : 30) + ' يوماً من نشوء السبب (ومن أسبابه تأخر دفع المستحقات)، ويصدر بأمر إداري دون ملحق عقد، ولجهة التعاقد الأمر به دون طلب.' : 'يقدّمه المتعاقد خلال 7 أيام عمل من نشوء السبب، وتبت الجهة خلال 14 يوماً بأمر تحريري، ولها منحه دون طلب (إعمام 9034/2021).', Law.basis('stop', F, { ar: false }));
+    // التلكؤ وسلّم الإجراءات
+    if (type === 'works' && ['active', 'lagging'].includes(st)) { const dv = lastDeviation(c), W = R.withdrawal || RULES_DEFAULT.withdrawal, end = completionDate(c, T), late = end && end < T;
+      const step = dv == null ? 'لا انحراف مسجّل (يُقرأ من محضر التلكؤ أو من نسبتي الإنجاز في النظام الموحد).' :
+        dv > W.dev ? 'الانحراف ' + dv + '٪ تجاوز ' + W.dev + '٪: حالة سحب عمل بعد إنذار ' + W.warn + ' يوم عمل.' :
+        dv >= R.lagThreshold.pct ? 'الانحراف ' + dv + '٪ (تلكؤ): محضر اللجنة الفنية وإفادة الشركة وطلب الإدراج في قائمة المتلكئين، ثم إنذار ثانٍ قبل ' + W.dev + '٪.' :
+        dv >= 15 ? 'الانحراف ' + dv + '٪: إنذار رسمي لتلافي الانحراف قبل بلوغ ' + R.lagThreshold.pct + '٪.' :
+        dv > 0 ? 'الانحراف ' + dv + '٪: كتاب حث قبل بلوغ 15٪.' : 'الانحراف ' + dv + '٪: لا إجراء.';
+      add('lagging', 'التلكؤ وسلّم الإجراءات', step + (late ? ' انتهت المدة: الانحراف أكثر من 5٪ تلكؤ.' : '') + ' لا يُعد متلكئاً إن كان التأخر بسبب تأخر صرف السلف أو أوامر التغيير أو ظروف استثنائية. الإنذار إعذار يسبق الفسخ والتعويض (م177 مدني).',
+        refOf(R, 'lagging', F), dv != null && dv > W.dev ? 'bad' : dv != null && dv >= 15 ? 'warn' : 'info'); }
+    // سحب العمل
+    if (['lagging', 'withdrawn', 'completion'].includes(st)) { const W = R.withdrawal || RULES_DEFAULT.withdrawal;
+      add('withdrawal', 'سحب العمل', 'مباشر دون إنذار في الإفلاس والتنازل والإحالة دون موافقة والرشوة والفساد؛ وبعد إنذار ' + W.warn + ' يوم عمل في الحجز المعجز وتجاوز الانحراف ' + W.dev + '٪ والإيقاف أو التخلي 30 يوماً وبلوغ الغرامات حدها الأعلى. الاعتراض ' + W.objection + ' يوم عمل والتظلم ' + W.objection + ' يوم عمل، وذرعة واقع الحال خلال ' + W.measure + ' يوم عمل، وتتوقف الغرامات من تاريخ القرار، ويُحتفظ بخطاب حسن التنفيذ أو يُسيَّل. الإلغاء بالتماس خلال 14 يوماً لمرة واحدة. الإكمال بلجنة (تحميلات حتى ' + R.overhead.max + '٪) أو مقاول آخر، وإن لم يُباشر خلال ' + (W.years === 2 ? 'سنتين' : W.years + ' سنوات') + ' يسقط حق المطالبة بفرق البدلين. نفاذ السحب سبب للإدراج في القائمة السوداء.',
+        refOf(R, 'withdrawal', F) + ' — ' + refOf(R, 'acceleration', F) + ' للإسراع', st === 'withdrawn' ? 'warn' : 'info'); }
+    // الصرف
+    if (['active', 'lagging', 'stopped', 'prelim'].includes(st)) add('payment', 'صرف المستحقات', 'السلفة المرحلية خلال ' + (type === 'supply' && F === '2014' ? 20 : type === 'consult' && F === '2014' ? 30 : 40) + ' يوم عمل (تدقيق المهندس المقيم 10 أيام). غير المتنازع عليه يُدفع. تأخر الصرف لسبب لا يعود للمتعاقد يمنحه ' + (F === '2025' ? 'بطلبه مدة توقف قاطعة أو تمديداً (الضابطة 8/م8)' : 'مدة توقف أو تمديداً لتجنب الغرامات (إعمام 20812/2020)') + '، ولا يُعد متلكئاً. الحجز التنفيذي على المستحقات النهائية فقط.', Law.basis('payment', F, { ar: false }));
+    // الاستلام والصيانة والضمان العشري
+    if (['prelim', 'final', 'closed'].includes(st) && hasMaintenance(c)) {
+      const months = num(c.maintenanceMonths) || R.maintenance.months;
+      if (st === 'prelim') add('maintenance', 'الصيانة والقبول النهائي', 'الصيانة ' + months + ' شهراً من ' + fmtAr(c.prelimDate) + ' حتى ' + fmtAr(addMonths(c.prelimDate, months)) + '. تُبلَّغ العيوب خلالها أو خلال 14 يوماً بعدها، ولا يُقبل التبليغ بعد ذلك، ويُنفَّذ ما يعجز عنه المقاول أمانةً على حسابه. شهادة القبول النهائي خلال ' + R.finalAccept.days + ' يوماً.', refOf(R, 'maintenance', F) + ' — ' + refOf(R, 'finalAccept', F));
+      if (type === 'works' && (c.prelimDate || c.finalDate)) { const from = c.prelimDate || c.finalDate; add('decennial', 'الضمان العشري', 'يضمن المقاول والمهندس متضامنين ما يحدث من تهدم كلي أو جزئي في المنشأة حتى ' + fmtAr(addMonths(from, 120)) + ' (عشر سنوات من التسليم)، ويبقى بعد القبول النهائي.', 'م870 من القانون المدني العراقي'); }
+    }
+    if (st === 'terminated') add('termination', 'إنهاء العقد', 'الإنهاء دون موافقة المتعاقد يُعوَّض عنه بما لا يزيد على ' + (F === '2025' ? '4٪ من قيمة الأعمال غير المنفذة (م25)' : '5٪ من 80٪ من قيمة غير المنفذ (الضوابط 7)') + '. ويُطلق خطاب حسن التنفيذ مع بقاء ضمان صيانة المنفَّذ. الإنهاء الرضائي: تُستلم المواد المطروحة وتُدفع أقيامها (إعمام 1788/2021).', Law.basis('termination', F, { ar: false }));
+    add('contract', 'القواعد العامة', 'العقد شريعة المتعاقدين فلا يُعدَّل إلا بالتراضي أو بنص (م146/1)، ويُنفَّذ بحسن نية (م150). الحوادث الاستثنائية العامة غير المتوقعة تُجيز للمحكمة رد الالتزام المرهق (م146/2)، واستحالة التنفيذ لسبب أجنبي تُنهي الالتزام (م425). المنازعات: ودياً ثم بالتحكيم ثم بالقضاء' + (F === '2025' ? ' (م35)' : '') + '.', 'القانون المدني العراقي رقم (40) لسنة 1951');
+    return out;
   }
 
   /* ملخص يكتبه برنامج العقود للنظام الموحد (links.ct) — يُستعمل في المرحلة الثانية */
@@ -358,6 +484,7 @@
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
+    Law, refOf, WITHDRAW_CASES, penaltyInfo, lastDeviation, actualPctOf, stopLimitOf, legalFacts,
     FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,

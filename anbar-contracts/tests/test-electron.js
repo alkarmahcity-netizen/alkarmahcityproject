@@ -66,6 +66,16 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   await win.click('tbody tr.click:has-text("12/2026")'); await win.waitForSelector('.linkc >> text=مشروع النظام الموحد');
   assert.ok(await win.isVisible('.linkc >> text=42٪ / 50٪'), 'نسب الإنجاز من الموحد');
   if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'link-card.png') });
+  // الأحكام النافذة على العقد (2025) والمرجع القانوني
+  await win.click('[data-act=tab][data-tab=law]'); await win.waitForSelector('.fact');
+  assert.ok(await win.isVisible('.fact >> text=غرامة اليوم الواحد'), 'الغرامات محسوبة');
+  assert.ok(await win.isVisible('.fact .fr >> text=/م28 من تعليمات 1\/2025/'), 'سند 2025');
+  if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'law-tab.png') });
+  await win.click('nav [data-view=law]'); await win.fill('#lawQ', 'الضمان العشري'); await win.waitForTimeout(300);
+  assert.ok(await win.isVisible('.art >> text=م870'), 'بحث المكتبة');
+  await win.fill('#lawQ', ''); await win.selectOption('#lawSrc', 'civil'); await win.waitForTimeout(300);
+  if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'law-library.png') });
+  await win.selectOption('#lawSrc', ''); await win.click('nav [data-view=contracts]'); await win.click('tbody tr.click:has-text("12/2026")'); await win.waitForSelector('.linkc');
   // نموذج العقد: PDF بصفحات A4 عمودية بعدد صفحات المعاينة، وملف Word
   await win.click('[data-act=tab][data-tab=doc]'); await win.waitForSelector('.cd-page');
   assert.strictEqual(await win.locator('.cd-qr').count(), 0, 'لا QR بلا رابط');

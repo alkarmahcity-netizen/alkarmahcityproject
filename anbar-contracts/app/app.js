@@ -11,7 +11,9 @@
   const chip = st => { const s = st === 'legacy' ? { label: 'سجل مستورد', color: '#7a8494' } : C.STATUSES[st || 'pending']; return '<span class="chip" style="background:' + s.color + '">' + esc(s.label) + '</span>'; };
   const deep = o => JSON.parse(JSON.stringify(o));
   /* القواعد المحفوظة تُدمج فوق الافتراضية، فتظهر القواعد الجديدة في الإصدارات اللاحقة دون فقد ما عدّله القسم */
-  const mergeRules = saved => saved ? deepMerge(deep(C.RULES_DEFAULT), saved) : deep(C.RULES_DEFAULT);
+  /* السند (ref) لا يُحفظ: يأتي دائماً من المرجع القانوني (law.js) فيُصحَّح مع كل إصدار. وتاريخ نفاذ 2025 القديم (2025-07-01) يُصحَّح إلى 2026-02-15 */
+  const noRefs = o => { if (Array.isArray(o) || !o || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) if (k !== 'ref') r[k] = noRefs(v); return r; };
+  const mergeRules = saved => { if (!saved) return deep(C.RULES_DEFAULT); const sv = noRefs(saved); if (sv.framework2025From === '2025-07-01') sv.framework2025From = C.RULES_DEFAULT.framework2025From; return deepMerge(deep(C.RULES_DEFAULT), sv); };
   function deepMerge(a, b) { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b)) o[k] = (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') ? deepMerge(a[k], v) : v; return o; }
 
   /* ---------------- التخزين ---------------- */
@@ -30,7 +32,7 @@
   if (boot.error) document.body.innerHTML = '<div class="empty">تعذّرت قراءة البيانات: ' + esc(boot.error) + '</div>';
   const DB = boot.data; let RULES = mergeRules(boot.settings);
   const TODAY = C.todayISO();
-  const S = { view: 'deadlines', cid: null, tab: 'info', q: '', st: '', bank: '', showWhy: {}, dlFw: '', year: '', fund: '', ben: '', co: '', typ: '', pq: '', prole: '', imp: null };
+  const S = { lawQ: '', lawSrc: '', lawTopic: '', view: 'deadlines', cid: null, tab: 'info', q: '', st: '', bank: '', showWhy: {}, dlFw: '', year: '', fund: '', ben: '', co: '', typ: '', pq: '', prole: '', imp: null };
   const chipC = c => c.legacy ? chip('legacy') : chip(c.status);
 
   async function persist(audit) {
@@ -95,7 +97,7 @@
 
   function render() {
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (S.view === 'contract' && b.dataset.view === 'contracts')));
-    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, guarantees: viewGuarantees, parties: viewParties, settings: viewSettings }[S.view] || viewDeadlines;
+    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings }[S.view] || viewDeadlines;
     $('#main').innerHTML = v();
     const after = AFTER[S.view]; if (after) after();
   }
@@ -106,11 +108,13 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
+    if (e.target.id === 'lawSrc') { S.lawSrc = e.target.value; render(); }
+    if (e.target.id === 'lawTopic') { S.lawTopic = e.target.value; render(); }
     const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole', typf: 'typ' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
     if (e.target.dataset.k && e.target.closest('#dform')) saveDoc(e.target.dataset.k);
     if (['startBasis', 'ratifyDate', 'siteDate', 'engineerDate', 'signDate'].includes(e.target.dataset.k)) syncStartUI(e.target.closest('#cform,#rvform'), byId(S.cid) || {});
@@ -234,7 +238,7 @@
   };
 
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
@@ -246,7 +250,30 @@
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
-      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+  }
+  /* --- الأحكام النافذة على العقد (law.js و legalFacts): محسوبة بأرقامه ومن إطاره الحاكم والقانون المدني --- */
+  const LAW = C.Law, LV = { info: '', warn: ' warn', bad: ' bad' };
+  const artHtml = a => '<div class="art' + (a.verify ? ' vf' : '') + '"><div class="ah"><span class="src s' + a.src + '">' + esc(LAW.SOURCES[a.src].short) + '</span><b>' + esc(a.ref) + '</b> — ' + esc(a.t) + (a.verify ? '<span class="vfy" title="ملخص؛ يُطابق رقم المادة ونصها مع النص الرسمي قبل الاستشهاد">يُطابق مع النص</span>' : '') + '</div><div>' + esc(a.x) + '</div></div>';
+  function tabLaw(c) {
+    const F = C.legalFacts(c, RULES, TODAY), fw = c.framework || C.suggestFramework(c, RULES);
+    const arts = LAW.articlesFor(Object.assign({}, c, { framework: fw })), topics = [...new Set(arts.flatMap(a => a.k))];
+    return '<div class="card"><div class="row"><h2 style="margin:0">الأحكام النافذة على هذا العقد</h2><span class="sp"></span><span class="reasons">' + esc(fw ? LAW.SOURCES[fw].name : 'الإطار غير محدد') + ' · ' + esc(LAW.SOURCES.civil.name) + '</span></div>' +
+      '<div class="reasons" style="margin-block:4px 10px">محسوبة من بيانات العقد ومن إطاره الحاكم. مرجع استرشادي لا رأي قانوني ملزم؛ القرار للجنة والجهة المختصة.</div>' +
+      '<div class="facts">' + F.map(f => '<div class="fact' + LV[f.lv] + '"><div class="ft">' + esc(f.t) + '</div><div>' + esc(f.x) + '</div>' + (f.ref ? '<div class="fr">السند: ' + esc(f.ref) + '</div>' : '') + '</div>').join('') + '</div></div>' +
+      '<div class="card"><h2 style="margin-block-start:0">المواد ذات الصلة (' + arts.length + ')</h2>' +
+      topics.map(k => '<details><summary>' + esc(LAW.TOPICS[k]) + ' (' + arts.filter(a => a.k.includes(k)).length + ')</summary>' + arts.filter(a => a.k.includes(k)).map(artHtml).join('') + '</details>').join('') + '</div>';
+  }
+  /* --- المرجع القانوني: مكتبة المواد بالبحث والتصفية --- */
+  function viewLaw() {
+    const L = LAW.search(S.lawQ, { src: S.lawSrc, topic: S.lawTopic });
+    return '<div class="row"><h1>المرجع القانوني</h1><span class="sp"></span><span class="reasons">' + LAW.ARTICLES.length + ' مادة وضابطة</span></div>' +
+      '<div class="card"><div class="lawsrc">' + ['2014', '2025', 'civil'].map(k => '<div><span class="src s' + k + '">' + esc(LAW.SOURCES[k].short) + '</span> <b>' + esc(LAW.SOURCES[k].name) + '</b><div class="reasons">' + esc(LAW.SOURCES[k].note) + '</div></div>').join('') + '</div>' +
+      '<div class="reasons" style="margin-block-start:8px">الإطار الحاكم للعقد من تاريخ إبرامه: قبل ' + D(RULES.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025. أرقام الضوابط مختلفة بين الإطارين (سحب العمل 23 في 2014 و17 في 2025، والإسراع 19 و16). مواد القانون المدني ملخصة، وما وُسم «يُطابق مع النص» يُراجع رقمه ونصه في النص الرسمي قبل الاستشهاد.</div></div>' +
+      '<div class="row filters"><input id="lawQ" placeholder="بحث: سحب، توقف، غرامة، 870، كفالة …" style="inline-size:280px" value="' + esc(S.lawQ) + '">' +
+      '<select id="lawSrc">' + sel(Object.fromEntries(Object.entries(LAW.SOURCES).map(([k, v]) => [k, v.short])), S.lawSrc, 'كل المصادر') + '</select>' +
+      '<select id="lawTopic">' + sel(LAW.TOPICS, S.lawTopic, 'كل الموضوعات') + '</select><span class="reasons">' + L.length + ' نتيجة</span></div>' +
+      '<div class="card">' + (L.map(artHtml).join('') || '<div class="empty">لا نتائج</div>') + '</div>';
   }
   /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
@@ -288,7 +315,7 @@
         inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank); };
     const warn = [];
     if (c.type && c.type !== 'works') warn.push('النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. راجع البنود قبل الطباعة.');
-    if (c.framework === '2025') warn.push('الإطار 1/2025: أُحيلت مراجع البندين الرابع والعاشر إلى تعليمات تنفيذ العقود الحكومية رقم 1 لسنة 2025؛ راجع أرقام الضوابط فيهما.');
+    if (!c.framework) warn.push('الإطار الحاكم غير محدد: يُطبع النموذج على تعليمات 2/2014. حدّده في «البيانات».');
     const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
     return '<div class="docwrap"><div class="docin card" id="dform">' +
       '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><button class="btn sm" data-act="docGd" title="يحجز رابطاً في Google Drive لبريد القسم ويضعه في رمز QR آخر العقد، وينشئ PDF العقد ويرفعه على الرابط نفسه">☁ إصدار ورفع إلى Drive</button><button class="btn ghost sm" data-act="gdSet" title="ربط بريد القسم (Google Drive)">⚙</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
@@ -594,7 +621,7 @@
   function gLeft(g) { if (!g.expiryDate || ['released', 'liquidated'].includes(g.status)) return '—'; const n = C.diffDays(TODAY, g.expiryDate); return n < 0 ? '<b style="color:var(--red)">منتهٍ منذ ' + (-n) + '</b>' : n <= C.num(RULES.guaranteeExpiry.before) ? '<b style="color:var(--amber)">' + n + ' يوماً</b>' : n + ' يوماً'; }
   function tabGuar(c, locked) {
     const gs = c.guarantees || [];
-    return '<div class="row"><span class="reasons">' + esc(RULES.perfBond.ref) + ' · ' + esc(RULES.perfRelease.ref) + '</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="gForm">＋ ضمان</button>') + '</div>' +
+    return '<div class="row"><span class="reasons">' + esc(C.refOf(RULES, 'perfBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'perfRelease', c.framework)) + '</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="gForm">＋ ضمان</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>النوع</th><th>الشكل</th><th>المصرف</th><th>رقم الخطاب</th><th>المبلغ</th><th>الإصدار</th><th>الانتهاء</th><th>متبقٍ</th><th>تأييد الصدور</th><th>الحالة</th><th></th></tr></thead><tbody>' +
       (gs.map((g, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(C.GUARANTEE_TYPES[g.type]) + (g.amendmentId ? '<div class="reasons">ملحق ' + esc(((c.amendments || []).find(a => a.id === g.amendmentId) || {}).no || '') + '</div>' : '') + '</td><td>' + esc(C.GUARANTEE_FORMS[g.form] || '') + '</td><td>' + esc(bankName(g)) + '</td><td>' + esc(g.letterNo) + '</td><td class="m">' + money(g.amount) + '</td><td>' + D(g.issueDate) + '</td><td>' + D(g.expiryDate) + '</td><td>' + gLeft(g) + '</td><td>' + (g.confirmDate ? esc(g.confirmNo || '') + ' ' + D(g.confirmDate) : '<span style="color:var(--amber)">لم يُؤيَّد</span>') + '</td><td>' + esc(C.GUARANTEE_STATUSES[g.status] || '') + '</td>' +
         '<td class="n">' + (locked ? '' : '<button class="btn sm ghost" data-act="gForm" data-id="' + g.id + '">تعديل</button> <button class="btn sm" data-act="mvForm" data-id="' + g.id + '">حركة</button>') + '</td></tr>' +
@@ -849,8 +876,9 @@
     ['sign.2014.days', 'مهلة التوقيع — 2014 (يوم عمل)'], ['sign.2025.days', 'مهلة التوقيع — 2025 (يوم تقويمي)'], ['archive.2025.days', 'مهلة الأرشفة على المنصة — 2025 (يوم عمل)'],
     ['penalty.min', 'أدنى سقف للغرامة ٪'], ['penalty.max', 'أعلى سقف للغرامة ٪'], ['overhead.max', 'أعلى نسبة تحميلات إدارية ٪'], ['perfBond.pct', 'نسبة خطاب حسن التنفيذ ٪'],
     ['extensionCap.pct', 'سقف التمديدات قبل الإحالة إلى المركزية ٪'], ['changeCap.2025.pct', 'سقف أوامر التغيير — 2025 ٪'], ['amendGuarantee.days', 'مهلة ضمان الملحق (يوم عمل)'],
-    ['guaranteeExpiry.before', 'التنبيه قبل انتهاء الضمان (يوم)'], ['stopNotice.days', 'مهلة إشعار المقاول بعد أمر التوقف (يوم)'], ['stop90.days', 'التوقف المستوجب للبحث (يوم)'],
-    ['maintenance.months', 'مدة الصيانة الافتراضية (شهر)'], ['finalAccept.days', 'مهلة القبول النهائي بعد الصيانة (يوم)'], ['lagThreshold.pct', 'عتبة التلكؤ (انحراف ٪)']
+    ['guaranteeExpiry.before', 'التنبيه قبل انتهاء الضمان (يوم)'], ['stopNotice.days', 'مهلة إشعار المقاول بعد أمر التوقف (يوم)'], ['stop90.days', 'التوقف المستوجب للبحث — المقاولات (يوم)'],
+    ['maintenance.months', 'مدة الصيانة الافتراضية (شهر)'], ['finalAccept.days', 'مهلة القبول النهائي بعد الصيانة (يوم)'], ['lagThreshold.pct', 'عتبة التلكؤ (انحراف ٪)'],
+    ['stop90.decide', 'مهلة قرار الجهة بعد تجاوز التوقف (يوم)'], ['withdrawal.warn', 'إنذار ما قبل سحب العمل (يوم عمل)'], ['withdrawal.objection', 'اعتراض المقاول على السحب (يوم عمل)'], ['withdrawal.measure', 'ذرعة واقع الحال بعد السحب (يوم عمل)'], ['withdrawal.dev', 'انحراف سحب العمل ٪']
   ];
   const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
   function setP(o, p, v) { const ks = p.split('.'); let cur = o; ks.slice(0, -1).forEach(k => { cur = cur[k] = cur[k] || {}; }); cur[ks[ks.length - 1]] = v; }
@@ -899,7 +927,7 @@
     b.guarantees.push({ id: C.uid(), type: 'performance', form: 'lg', bankId: bank2.id, letterNo: '9902', amount: 90000000, issueDate: C.addDays(T, -705), expiryDate: C.addDays(T, -3), status: 'valid', moves: [] });
     C.applyTransition(b, 'active', { docDate: C.addDays(T, -680) }, 'مثال');
     C.applyTransition(b, 'lagging', { deviation: 27, docNo: 'محضر 14', docDate: C.addDays(T, -20) }, 'مثال');
-    b.deadlines.push({ id: C.uid(), title: 'مهلة الإنذار الموجّه إلى الشركة', start: C.addDays(T, -18), due: C.addWorkDays(C.addDays(T, -18), 15, RULES), ref: 'الضابطة 17 — 15 يوم عمل', note: 'عند انتهائها دون معالجة: قرار سحب العمل' });
+    b.deadlines.push({ id: C.uid(), title: 'مهلة الإنذار الموجّه إلى الشركة', start: C.addDays(T, -18), due: C.addWorkDays(C.addDays(T, -18), 15, RULES), ref: 'الضوابط 23 (2014) — إنذار 15 يوم عمل قبل سحب العمل', note: 'عند انتهائها دون معالجة: قرار سحب العمل' });
     const c = mk({ fileNo: 'مثال-103', title: 'تجهيز محطة ماء القائم (مثال)', framework: '2025', supplierId: co1.id, amount: 650000000, duration: 180, type: 'supply', award: { date: C.addDays(T, -22), notifyDate: C.addDays(T, -21) } });
     const d = mk({ fileNo: 'مثال-104', title: 'صيانة جسر حديثة (مثال)', framework: '2025', supplierId: co2.id, amount: 400000000, duration: 120, contractNo: '5/2026', signDate: C.addDays(T, -260), award: { date: C.addDays(T, -280), notifyDate: C.addDays(T, -279) }, archiveNo: 'AR-61', archiveDate: C.addDays(T, -255) });
     d.guarantees.push({ id: C.uid(), type: 'performance', form: 'lg', bankId: bank.id, letterNo: '5120', amount: 20000000, issueDate: C.addDays(T, -262), expiryDate: C.addDays(T, 200), status: 'valid', moves: [] });

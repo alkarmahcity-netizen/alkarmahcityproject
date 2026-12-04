@@ -72,7 +72,7 @@ const shots = process.argv[2] || '';
   await click('[data-act=mvForm]');
   await page.selectOption('#mvform [data-k=type]', 'release');
   await click('[data-act=mvSave]');
-  assert.ok(await page.isVisible('#mvmsg >> text=لا يُطلق إلا بعد القبول النهائي'));
+  assert.ok(await page.isVisible('#mvmsg >> text=/بعد القبول النهائي/'));
   await click('#dlg [data-act=close]');
   // النفاذ
   await click('[data-act=trans][data-to=active]');

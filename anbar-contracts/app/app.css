@@ -173,3 +173,19 @@ details summary { cursor: pointer; }
   body.printdoc .cd-page { margin: 0; box-shadow: none; break-after: page; }
   body.printdoc .cd-page:last-child { break-after: auto; }
 }
+/* المرجع القانوني والأحكام النافذة */
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.fact { border: 1px solid var(--line); border-inline-start: 4px solid var(--blue); border-radius: 8px; padding: 10px 12px; line-height: 1.75; font-size: 14px; background: #fbfcfe; }
+.fact.warn { border-inline-start-color: var(--amber); background: var(--amberbg); }
+.fact.bad { border-inline-start-color: var(--red); background: var(--redbg); }
+.fact .ft { font-weight: 700; color: var(--navy); margin-block-end: 2px; }
+.fact .fr { font-size: 12px; color: var(--muted); margin-block-start: 6px; border-block-start: 1px dashed var(--line); padding-block-start: 4px; }
+.art { padding-block: 9px; border-block-end: 1px solid var(--line); line-height: 1.8; font-size: 14px; }
+.art:last-child { border-block-end: 0; }
+.art .ah { margin-block-end: 2px; color: var(--navy); }
+.src { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; margin-inline-end: 6px; color: #fff; background: var(--muted); }
+.src.s2014 { background: #6b4f1d; } .src.s2025 { background: var(--navy2); } .src.scivil { background: var(--green); }
+.vfy { font-size: 11px; color: var(--amber); border: 1px solid var(--amber); border-radius: 10px; padding: 0 6px; margin-inline-start: 6px; }
+details { border-block-end: 1px solid var(--line); padding-block: 6px; }
+details summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+.lawsrc { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }

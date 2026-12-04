@@ -125,7 +125,7 @@
   - الكتاب يبقى مربوطاً بالعقد ويظهر في التبويب.
 - **البيانات** في `Letters-Data.json` بصيغة مخاطبات الموحد نفسها، فتُستورد نسخة JSON منه. وتدخل في النسخ اليومية.
 - **التوليد**: `node tools/build-letters.js` يولّد `app/letters.html` من `anbar-unified/unified/app/lt.html`، مع صورة الترويسة `assets/letterhead-top.jpg`. يُعاد تشغيله بعد أي تحديث لمخاطبات الموحد.
-- **الترويسة السفلى**: بريد قسم العقود cont@anbar.iq (`assets/letterhead-bottom.jpg`).
+- **الترويسة السفلى**: شريط أخضر داكن فيه الموقع وبريد قسم العقود cont@anbar.iq كما في ورق القسم المطبوع (`assets/letterhead-bottom.jpg`، منذ 0.5.2).
 
 ## 0.5.0 — نموذج العقد
 

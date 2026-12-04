@@ -62,11 +62,24 @@ ipcMain.handle('ct:export', async (_e, name, text) => {
   if (r.canceled || !r.filePath) return null;
   fs.writeFileSync(r.filePath, text, 'utf8'); return r.filePath;
 });
-ipcMain.handle('ct:pdf', async (_e, name) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), String(name || 'تقرير').replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
-  if (r.canceled || !r.filePath) return null;
-  const buf = await win.webContents.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } });
-  fs.writeFileSync(r.filePath, buf); return r.filePath;
+/* حفظ ملف: في الاختبار (CT_TEST_SAVE_DIR) يُكتب مباشرة دون نافذة الحفظ */
+async function savePath(name, ext, label) {
+  const base = String(name || 'تقرير').replace(/[\\/:*?"<>|]+/g, '-').replace(new RegExp('\\.' + ext + '$'), '') + '.' + ext;
+  if (process.env.CT_TEST_SAVE_DIR) return path.join(process.env.CT_TEST_SAVE_DIR, base);
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), base), filters: [{ name: label, extensions: [ext] }] });
+  return r.canceled || !r.filePath ? null : r.filePath;
+}
+ipcMain.handle('ct:pdf', async (_e, name, o) => {
+  const f = await savePath(name, 'pdf', 'PDF'); if (!f) return null;
+  const portrait = !!(o && o.portrait);   // نموذج العقد: الصفحات مقسّمة في الصفحة نفسها بقياس A4، فلا هوامش
+  const buf = await win.webContents.printToPDF(portrait ? { pageSize: 'A4', landscape: false, printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }
+    : { pageSize: 'A4', landscape: true, printBackground: true, margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 } });
+  fs.writeFileSync(f, buf); return f;
+});
+ipcMain.handle('ct:saveBin', async (_e, name, bin) => {
+  const ext = (/\.(\w+)$/.exec(String(name)) || [, 'bin'])[1];
+  const f = await savePath(name, ext, ext === 'docx' ? 'Word' : ext); if (!f) return null;
+  fs.writeFileSync(f, Buffer.from(bin)); return f;
 });
 /* اختيار ملفات Excel (سجل العقود السنوي) وقراءتها إلى صفوف؛ التحليل والتصحيح في الصفحة (importer.js) */
 ipcMain.handle('ct:pickXlsx', async () => {

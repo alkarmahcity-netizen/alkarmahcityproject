@@ -22,7 +22,7 @@
     saveSettings: async s => { localStorage.setItem(LSS, JSON.stringify(s)); return { ok: true }; },
     audit: async () => JSON.parse(localStorage.getItem(LSA) || '[]').reverse(),
     openFolder: async () => {}, exportFile: async (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); return name; },
-    pdf: async () => { window.print(); return null; }, print: async () => window.print(),
+    pdf: async () => { window.print(); return null; }, saveBin: async (name, bin) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = name; a.click(); (window.__saved = window.__saved || []).push({ name, size: bin.length }); return name; }, print: async () => window.print(),
     pickXlsx: async () => window.__xlsxFiles || [],   // للتجربة في المتصفح
     letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
@@ -99,12 +99,13 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { const id = e.target.id; if (id === 'q' || id === 'pq') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
     const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole', typf: 'typ' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
+    if (e.target.dataset.k && e.target.closest('#dform')) saveDoc(e.target.dataset.k);
     if (['startBasis', 'ratifyDate', 'siteDate', 'engineerDate', 'signDate'].includes(e.target.dataset.k)) syncStartUI(e.target.closest('#cform,#rvform'), byId(S.cid) || {});
   });
 
@@ -226,7 +227,7 @@
   };
 
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['lt', 'المخاطبات'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
@@ -238,7 +239,7 @@
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
-      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, lt: tabLetters, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
   }
   /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
@@ -262,6 +263,105 @@
     const c = byId(S.cid), co = supplierName(c), no = c.contractNo || '';
     const ref = 'العقد المرقم (' + no + ')' + (c.signDate ? ' في ' + C.fmtAr(c.signDate) : '') + (co ? ' المبرم مع (' + co + ')' : '') + ' لتنفيذ مشروع (' + (c.title || '') + ')' + (c.fileNo ? ' — رقم الاضبارة (' + c.fileNo + ')' : '');
     host.letters({ newFor: { type: d.t, ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: c.title || '', body: (d.t === 'memo' ? 'نعرض ' : 'إشارة إلى ') + ref + ' .\n' } });
+  };
+  /* --- نموذج العقد: لوحة إدخال (35%) ومعاينة A4 حية (65%) من نموذج عقد تنفيذ عمل (contractdoc.js) ---
+     بيانات الشركة (البطاقة الموحدة، هوية التصنيف، العنوان، الحساب) تُحفظ في سجلها بالأطراف فتُستعمل لعقودها التالية،
+     وبيانات هذا العقد (الوكيل، الشريك، عقد المشاركة) في c.doc، وقيم النموذج العامة (المحافظ، حساب المحافظة) في الإعدادات. */
+  const CD = window.ContractDoc;
+  const docG = () => CD.deepMerge(CD.DOC_DEFAULT, RULES.contractDoc || {});
+  const docCtx = c => ({ party: party(c.supplierId) || (c.supplierName ? { name: c.supplierName } : null), partner: (c.doc || {}).partnerId ? party(c.doc.partnerId) || null : null, doc: RULES.contractDoc || {} });
+  const ROADS_RX = /تبليط|طريق|طرق|شارع|شوارع|اسفلت|إسفلت|مقرنص/;
+  function tabDoc(c) {
+    const x = docCtx(c), p = x.party, pt = x.partner, d = c.doc || {}, a = d.agent || {}, pp = d.partnership || {}, G = docG();
+    const coFields = (pre, q) => { const r = (q && q.reg) || {};
+      return inp(pre + '.manager', 'المدير المفوض (كما يُكتب في العقد)', CD.manager(q)) + inp(pre + '.phone', 'الهاتف', CD.phone(q)) +
+        inp(pre + '.unifiedId', 'رقم البطاقة الموحدة', r.unifiedId) + inp(pre + '.classId', 'رقم هوية التصنيف', r.classId) +
+        inp(pre + '.classIssueA', 'تاريخ إصدار الهوية (أ)', r.classIssueA, 'date') + inp(pre + '.classIssueK', 'تاريخ إصدار الهوية (ك)', r.classIssueK, 'date') +
+        inp(pre + '.issuer', 'جهة الإصدار', r.issuer || 'وزارة التخطيط') + inp(pre + '.address', 'عنوان الشركة', r.address) + inp(pre + '.managerAddress', 'عنوان المدير المفوض', r.managerAddress) +
+        inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank); };
+    const warn = [];
+    if (c.type && c.type !== 'works') warn.push('النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. راجع البنود قبل الطباعة.');
+    if (c.framework === '2025') warn.push('الإطار 1/2025: أُحيلت مراجع البندين الرابع والعاشر إلى تعليمات تنفيذ العقود الحكومية رقم 1 لسنة 2025؛ راجع أرقام الضوابط فيهما.');
+    const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
+    return '<div class="docwrap"><div class="docin card" id="dform">' +
+      '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
+      '<div class="reasons" style="margin-block:6px">نص النموذج من عقد تنفيذ عمل صادر من القسم. رقم العقد والمبلغ والمدة والتخصيص وكتاب الإحالة وأساس المباشرة من «البيانات». ما لم يُعرف يُطبع نقاطاً ليُكتب باليد.</div>' +
+      '<div id="docMiss"></div>' + (warn.length ? msgs(null, warn) : '') +
+      '<h3>الطرف الثاني' + (p ? ': ' + esc(p.name) : '') + '</h3>' + (p && p.id ? '<div class="form">' + coFields('p', p) + '</div><div class="hint">تُحفظ في سجل الشركة بالأطراف وتُستعمل لعقودها التالية</div>'
+        : '<div class="msg warn">اختر الشركة من قائمة الأطراف في «البيانات» لتُكتب بياناتها في العقد وتُحفظ لها.</div>') +
+      '<div class="form">' + inp('doc.agent.name', 'وكيل المدير المفوض (إن وقّع بالوكالة)', a.name) + inp('doc.agent.poaNo', 'رقم الوكالة', a.poaNo) + inp('doc.agent.poaDate', 'تاريخ الوكالة', a.poaDate, 'date') + '</div>' +
+      '<h3>الشريك (عقد مشاركة)</h3><div class="form">' + selF('doc.partnerId', 'الشركة الشريكة', partyMap('supplier'), d.partnerId, '— لا شريك —') +
+      (pt ? coFields('q', pt) + inp('doc.partnership.general', 'العدد العمومي', pp.general) + inp('doc.partnership.record', 'السجل', pp.record) + inp('doc.partnership.date', 'تاريخ عقد المشاركة', pp.date, 'date') + inp('doc.partnership.notary', 'دائرة كاتب العدل', pp.notary, 'text', { hint: 'مثال: كاتب العدل في الرمادي' }) : '') + '</div>' +
+      '<h3>بنود هذا العقد</h3><div class="form">' +
+      '<label>الفارشات الليزرية (طرق وتبليط)<select data-k="doc.roads"><option value="">تلقائي من اسم المشروع (' + (ROADS_RX.test(c.title || '') ? 'نعم' : 'لا') + ')</option><option value="1"' + (roads === '1' ? ' selected' : '') + '>نعم</option><option value="0"' + (roads === '0' ? ' selected' : '') + '>لا</option></select></label>' +
+      inp('doc.afforestAmount', 'استقطاع التشجير (د.ع)', d.afforestAmount, 'number', { hint: c.afforest ? 'فارغ = ' + G.afforestAmount.toLocaleString('en-US') : 'التشجير «لا» في البيانات: البند لا يظهر' }) +
+      inp('doc.startWithin', 'المباشرة خلال (يوم)', d.startWithin, 'number', { hint: 'فارغ = ' + G.startWithin + ' أيام من تاريخ ' + (CD.BASIS_EVENT[c.startBasis] || 'تصديق العقد') }) +
+      inp('doc.committeeOrder', 'الأمر الإداري للجنة مراجعة قرارات الإحالة (لكتاب الإحالة)', d.committeeOrder) + inp('doc.site', 'موقع المشروع (لكتاب الإحالة)', d.site) +
+      inp('doc.extraObligations', 'التزامات إضافية على الطرف الثاني (سطر لكل التزام)', d.extraObligations, 'textarea', { wide: true }) + '</div>' +
+      '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
+      inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
+      inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مسؤول شعبة التعاقدات (يوقّع تحت التواقيع)', G.signOfficer) +
+      inp('g.referralSign.name', 'موقّع كتاب الإحالة', G.referralSign.name) + inp('g.referralSign.title', 'عنوانه الوظيفي', G.referralSign.title) +
+      inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) + '</div></details>' +
+      '</div><div class="docprev"><div id="docPrev"></div></div></div>';
+  }
+  /* القيم الحالية من اللوحة دون حفظ: للمعاينة الحية */
+  function docDraft() {
+    const c = byId(S.cid), f = readForm($('#dform')), x = docCtx(c);
+    const num = v => v === '' || v == null ? undefined : C.num(v);
+    const d = Object.assign({}, c.doc, f.doc || {}); d.agent = Object.assign({}, (c.doc || {}).agent, (f.doc || {}).agent); d.partnership = Object.assign({}, (c.doc || {}).partnership, (f.doc || {}).partnership);
+    d.roads = d.roads === '1' ? true : d.roads === '0' ? false : null; d.afforestAmount = num(d.afforestAmount); d.startWithin = num(d.startWithin);
+    const withReg = (q, r) => q && r ? Object.assign({}, q, { reg: Object.assign({}, q.reg, r) }) : q;
+    const pt = d.partnerId ? party(d.partnerId) || null : null;
+    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee) }) : null;
+    return { c: Object.assign({}, c, { doc: d }), party: withReg(x.party, f.p), partner: pt && pt.id === (c.doc || {}).partnerId ? withReg(pt, f.q) : pt, g, f };
+  }
+  function paintDoc() {
+    const box = $('#docPrev'); if (!box) return;
+    const r = docDraft(), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
+    const B = CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G });
+    const miss = CD.missing(r.c, r.party, r.partner);
+    $('#docMiss').innerHTML = miss.length ? '<div class="msg warn">ينقص (يُطبع نقاطاً): ' + esc(miss.join('، ')) + '</div>' : '<div class="msg info">البيانات مكتملة</div>';
+    /* تقسيم الصفحات: تُضاف الكتل إلى الصفحة حتى تمتلئ ثم تبدأ صفحة جديدة */
+    box.innerHTML = ''; const pages = [];
+    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page'; pg.innerHTML = '<div class="cd-body"></div><div class="cd-foot"></div>'; box.appendChild(pg); pages.push(pg); return pg.firstChild; };
+    let body = newPage();
+    for (const b of B) {
+      const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); const el = t.firstChild; if (!el) continue;
+      body.appendChild(el);
+      if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
+        body.removeChild(el); const prev = body.lastChild, moveHead = prev && /cd-h|cd-sub/.test(prev.className) && body.children.length > 1;
+        const nb = newPage(); if (moveHead) nb.appendChild(prev); nb.appendChild(el); body = nb;
+      }
+    }
+    pages.forEach((pg, i) => { pg.lastChild.textContent = '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
+  }
+  /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
+  async function saveDoc(k) {
+    const r = docDraft(), c = byId(S.cid), f = r.f;
+    const put = (q, v) => { if (!q || !q.id || !v) return false; const P = party(q.id); const before = JSON.stringify(P.reg || {}); P.reg = Object.assign({}, P.reg, v); if (JSON.stringify(P.reg) === before) return false; P.updated = Date.now(); return true; };
+    if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); return; }
+    const chP = put(r.party, f.p), chQ = put(r.partner, f.q);
+    const d = r.c.doc; if (d.roads == null) delete d.roads; c.doc = d; touch(c);
+    await persist({ action: 'نموذج العقد', fileNo: c.fileNo || c.contractNo, detail: k + (chP || chQ ? ' (وبيانات الشركة)' : '') });
+    if (k === 'doc.partnerId') render();
+  }
+  ACT.docPrint = async () => { await docPrintMode(() => host.print()); };
+  ACT.docPdf = async () => { const c = byId(S.cid); const p = await docPrintMode(() => host.pdf('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-'), { portrait: true })); if (p) toast('حُفظ: ' + p); };
+  async function docPrintMode(fn) {
+    const st = document.createElement('style'); st.textContent = '@page { size: A4 portrait; margin: 0; }'; document.head.appendChild(st); document.body.classList.add('printdoc');
+    try { return await fn(); } finally { document.body.classList.remove('printdoc'); st.remove(); }
+  }
+  ACT.docWord = async () => {
+    const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
+    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }));
+    const p = await host.saveBin('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-') + '.docx', bin); if (p) toast('حُفظ: ' + p);
+  };
+  ACT.docRef = () => {
+    const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
+    const L = CD.referralLetter(r.c, { party: r.party, partner: r.partner, doc: G });
+    host.letters({ newFor: { type: 'letter', ctId: c.id, ctRef: c.contractNo || '', fileNo: c.fileNo || '', to: L.to, subject: L.subject, body: L.body, sign: L.sign } });
+    toast('فُتح كتاب الإحالة في نافذة المخاطبات');
   };
   host.onLetters(() => { if (S.view === 'contract' && S.tab === 'lt') paintLetters(); });
   function legacyBanner(c) {
@@ -292,7 +392,7 @@
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
-  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
+  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
 
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};

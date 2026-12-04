@@ -5,7 +5,7 @@ const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-e2e-'));
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -38,10 +38,21 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   await lw.close(); await win.waitForTimeout(300);
   assert.strictEqual(await win.locator('#ltList tbody tr').count(), 1, 'الكتاب في تبويب المخاطبات');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
+  // نموذج العقد: PDF بصفحات A4 عمودية بعدد صفحات المعاينة، وملف Word
+  await win.click('[data-act=tab][data-tab=doc]'); await win.waitForSelector('.cd-page');
+  const nPages = await win.locator('.cd-page').count();
+  await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);
+  const pdfF = fs.readdirSync(dir).find(f => /^عقد .*\.pdf$/.test(f)); assert.ok(pdfF, 'PDF العقد');
+  const pdf = fs.readFileSync(path.join(dir, pdfF)), pdfPages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  assert.strictEqual(pdfPages, nPages, 'صفحات PDF = صفحات المعاينة (' + pdfPages + '/' + nPages + ')');
+  const mb = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/.exec(pdf.toString('latin1')); assert.ok(mb && +mb[2] > +mb[1], 'عمودية: ' + (mb && mb[0]));
+  if (process.argv[2]) fs.copyFileSync(path.join(dir, pdfF), path.join(process.argv[2], 'contract-sample.pdf'));
+  await win.click('[data-act=docWord]'); await win.waitForTimeout(500);
+  assert.ok(fs.readdirSync(dir).some(f => /^عقد .*\.docx$/.test(f)), 'Word العقد');
   await app.close();
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Contracts-Data_')), 'نسخة يومية عند الإغلاق');
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');
   assert.deepStrictEqual(errors, []);
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('✓ Electron: التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات');
+  console.log('✓ Electron: التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات، نموذج العقد PDF وWord');
 })().catch(e => { console.error(e); process.exit(1); });

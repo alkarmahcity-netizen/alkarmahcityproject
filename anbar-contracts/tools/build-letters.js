@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SRC = process.argv[2] || path.join(ROOT, '..', 'anbar-unified', 'unified', 'app', 'lt.html');
 const OUT = path.join(ROOT, 'app', 'letters.html');
-const HEAD = path.join(ROOT, 'assets', 'letterhead-top.jpg');   // الترويسة: «قسم العقود» و Contracts Department
+const HEAD = path.join(ROOT, 'assets', 'letterhead-top.jpg');   // الترويسة: «قسم العقود» بخط ترويسة القسم الأصلية (من كتاب إحالة ممسوح) و Contracts Department
 
 let s = fs.readFileSync(SRC, 'utf8');
 const rep = (a, b, n) => {
@@ -20,6 +20,10 @@ const rep = (a, b, n) => {
 const m = /IMG_LHT='data:image\/jpeg;base64,[A-Za-z0-9+/=]+'/.exec(s);
 if (!m) throw new Error('لم تُعثر على صورة الترويسة IMG_LHT');
 s = s.slice(0, m.index) + "IMG_LHT='data:image/jpeg;base64," + fs.readFileSync(HEAD).toString('base64') + "'" + s.slice(m.index + m[0].length);
+// الترويسة السفلى: بريد قسم العقود cont@anbar.iq
+const mb = /IMG_LHB='data:image\/jpeg;base64,[A-Za-z0-9+/=]+'/.exec(s);
+if (!mb) throw new Error('لم تُعثر على صورة الترويسة السفلى IMG_LHB');
+s = s.slice(0, mb.index) + "IMG_LHB='data:image/jpeg;base64," + fs.readFileSync(path.join(ROOT, 'assets', 'letterhead-bottom.jpg')).toString('base64') + "'" + s.slice(mb.index + mb[0].length);
 
 // «صورة عنه الى»: قسم الشؤون الهندسية يبقى جهة يُرسل إليها، ويُحذف القسم نفسه
 rep("'قسم العقود الحكومية / للتفضل بالاطلاع.',", '', 1);
@@ -49,7 +53,7 @@ rep('<title>المخاطبات والمطالعات</title>', '<title>المخا
 rep('</body>', `<script>
 window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
   if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
   DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
 window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
 </script>

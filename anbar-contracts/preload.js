@@ -8,7 +8,8 @@ contextBridge.exposeInMainWorld('ct', {
   audit: limit => ipcRenderer.invoke('ct:audit', limit),
   openFolder: () => ipcRenderer.invoke('ct:openFolder'),
   exportFile: (name, text) => ipcRenderer.invoke('ct:export', name, text),
-  pdf: name => ipcRenderer.invoke('ct:pdf', name),
+  pdf: (name, o) => ipcRenderer.invoke('ct:pdf', name, o),     // o.portrait: العقد بصفحات A4 عمودية
+  saveBin: (name, bin) => ipcRenderer.invoke('ct:saveBin', name, bin),   // ملف Word
   print: () => ipcRenderer.invoke('ct:print'),
   pickXlsx: () => ipcRenderer.invoke('ct:pickXlsx'),
   letters: o => ipcRenderer.invoke('ct:letters', o),          // فتح المخاطبات، أو كتاب جديد لعقد { newFor }، أو كتاب محفوظ { open }

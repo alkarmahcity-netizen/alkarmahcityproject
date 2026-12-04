@@ -117,3 +117,45 @@ details summary { cursor: pointer; }
 .startbox label.on input { border-color: var(--gold); box-shadow: 0 0 0 2px #b8913a33; }
 .startbox input:disabled { background: #f6f3ea; color: var(--navy); font-weight: 700; }
 .hint .wait, .hint.wait, .startHint.wait { color: #b3261e; }
+
+/* ---- نموذج العقد: إدخال 35% ومعاينة A4 حية 65% ---- */
+.docwrap { display: grid; grid-template-columns: 35% 1fr; gap: 14px; align-items: start; }
+.docin { position: sticky; inset-block-start: 0; max-block-size: calc(100vh - 190px); overflow: auto; }
+.docin h3 { font-size: 14px; color: var(--navy); margin-block: 14px 6px; }
+.docin .form { grid-template-columns: 1fr 1fr; }
+.docprev { background: #8a929e; border-radius: 8px; padding: 14px; overflow: auto; max-block-size: calc(100vh - 190px); }
+#docPrev { zoom: .72; }
+.cd-page { inline-size: 210mm; block-size: 297mm; background: #fff; margin-inline: auto; margin-block-end: 10mm; box-shadow: 0 2px 10px rgba(0,0,0,.35); position: relative; overflow: hidden;
+  font-family: 'Simplified Arabic', 'Traditional Arabic', 'Noto Naskh Arabic', 'Arial', sans-serif; font-size: 13.5pt; line-height: 1.55; color: #000; }
+.cd-page::before { content: ''; position: absolute; inset: 9mm; border: 3px double #333; pointer-events: none; }
+.cd-body { position: absolute; inset-block: 15mm 20mm; inset-inline: 16mm; overflow: hidden; }
+.cd-foot { position: absolute; inset-block-end: 11mm; inset-inline: 0; text-align: center; font-weight: 700; font-size: 11pt; }
+.cd-title { display: flex; justify-content: space-between; align-items: baseline; font-family: 'PT Bold Heading', 'Simplified Arabic', sans-serif; font-weight: 700; font-size: 16pt; margin-block-end: 8px; }
+.cd-title span:first-child { flex: 1; text-align: center; }
+.cd-party { margin: 0 0 4px; font-weight: 700; text-align: justify; }
+.cd-party b { text-decoration: underline; }
+.cd-h { font-family: 'PT Bold Heading', 'Simplified Arabic', sans-serif; font-size: 14.5pt; margin: 10px 0 2px; color: #000; border: 0; }
+.cd-h span { text-decoration: none; }
+.cd-sub { font-size: 13.5pt; margin: 4px 0 2px; padding-inline-start: 10px; }
+.cd-p { margin: 0 0 3px; text-align: justify; }
+.cd-p.b { font-weight: 700; }
+.cd-li { margin: 0 0 3px; padding-inline-start: 26px; text-indent: -18px; text-align: justify; }
+.cd-li.l1 { padding-inline-start: 50px; }
+.cd-li .n { font-weight: 700; margin-inline-end: 4px; }
+.cd-formula { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0; font-size: 12pt; }
+.cd-formula .fr { text-align: center; }
+.cd-formula .bar { border-block-start: 1.5px solid #000; }
+.cd-bul { margin: 2px 0 6px; padding-inline-start: 70px; font-weight: 700; columns: 2; }
+.cd-sign { display: grid; grid-template-columns: 55% 45%; margin-block-start: 14px; break-inside: avoid; font-weight: 700; text-align: center; }
+.cd-sign b { display: block; text-decoration: underline; font-size: 15pt; }
+.cd-sign .l .big { font-family: 'PT Bold Heading', 'Simplified Arabic', sans-serif; font-size: 15pt; }
+.cd-sign .r div { font-size: 12pt; }
+@media (max-width: 900px) { .docwrap { grid-template-columns: 1fr; } .docin, .docprev { position: static; max-block-size: none; } #docPrev { zoom: .45; } }
+@media print {
+  body.printdoc .top, body.printdoc .chead, body.printdoc .tabs, body.printdoc .docin, body.printdoc .locked, body.printdoc .legacy, body.printdoc #toast { display: none !important; }
+  body.printdoc main, body.printdoc .docwrap, body.printdoc .docprev { display: block; padding: 0; margin: 0; background: none; overflow: visible; max-block-size: none; }
+  html:has(body.printdoc), body.printdoc { display: block; block-size: auto; overflow: visible; }
+  body.printdoc #docPrev { zoom: 1; }
+  body.printdoc .cd-page { margin: 0; box-shadow: none; break-after: page; }
+  body.printdoc .cd-page:last-child { break-after: auto; }
+}

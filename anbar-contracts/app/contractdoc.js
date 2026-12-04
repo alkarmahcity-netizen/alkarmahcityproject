@@ -1,0 +1,333 @@
+'use strict';
+/* نموذج عقد تنفيذ عمل (قسم العقود — ديوان محافظة الأنبار)، منقول بنصه من عقد موقَّع (عقد تنفيذ عمل رقم 41 لسنة 2026):
+   أحد عشر بنداً، وكتلة التواقيع، و«(صفحة س من ص)». القيم تُملأ من ملف العقد ومن بيانات الشركة في الأطراف ومن قيم النموذج العامة،
+   وما لم يُعرف يُترك نقاطاً ليُكتب باليد ولا يُخمَّن.
+   المخرجات: كتل (blocks) تُرسم صفحاتٍ A4 في الواجهة، وملف Word (docx) يُبنى هنا دون مكتبات. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
+  else root.ContractDoc = factory(root.Core);
+})(typeof self !== 'undefined' ? self : this, function (C) {
+  /* قيم النموذج العامة (تُعدَّل من تبويب «نموذج العقد» وتُحفظ في الإعدادات لكل العقود) */
+  const DOC_DEFAULT = {
+    firstParty: { org: 'محافظة الانبار', hon: 'المهندس', name: 'عمر مشعان دبوس', title: 'محافظ الانبار' },
+    firstAccount: '١١٣٢٣ مصرف الرافدين / الانبار',
+    website: 'www.anbar.gov.iq', email: 'cont@anbar.iq',
+    penaltyPct: 20,            // معادلة الغرامة اليومية وسقف الغرامات في النموذج
+    startWithin: 7, engReport: 7, extendReq: 30, stopReq: 7, ratifyDays: 3, programDays: 7,
+    taxPct: 3.3, prelimPct: 2.5, finalPct: 2.5, perfPct: 5, maintDays: 360,
+    afforestAmount: 10000000,
+    engFee: '٠,٠٠٥', stampFee: '٠,٠٠٣', judicialFee: 10000, schoolsFee: 1000, archiveFee: 250000,
+    worksSize: 'المتوسطة',
+    nationalLabour: 50,
+    signOfficer: '',           // مسؤول شعبة التعاقدات (اختياري: يظهر توقيعه تحت التواقيع)
+    referralSign: { name: 'ياسر رشيد مهنه', title: 'النائب الأول لمحافظ الأنبار' }   // موقّع كتاب الإحالة
+  };
+  const deepMerge = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') ? deepMerge(a[k], v) : v; return o; };
+
+  /* ---------- الأرقام بالعربية والتفقيط ---------- */
+  const AR = s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const grp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const numAr = n => AR(grp(n));
+  const pctAr = p => AR(String(p).replace('.', ','));
+  const ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const TENS = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const HUND = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  function below1000(n) {
+    const h = Math.floor(n / 100), r = n % 100, out = [];
+    if (h) out.push(HUND[h]);
+    if (r) out.push(r < 20 ? ONES[r] : (r % 10 ? ONES[r % 10] + ' و' + TENS[Math.floor(r / 10)] : TENS[Math.floor(r / 10)]));
+    return out.join(' و');
+  }
+  const SCALES = [null, ['ألف', 'ألفان', 'آلاف'], ['مليون', 'مليونان', 'ملايين'], ['مليار', 'ملياران', 'مليارات'], ['ترليون', 'ترليونان', 'ترليونات']];
+  function words(n) {
+    n = Math.floor(Math.abs(Number(n) || 0)); if (!n) return 'صفر';
+    const parts = []; let k = 0;
+    while (n > 0) {
+      const g = n % 1000;
+      if (g) {
+        if (!k) parts.unshift(below1000(g));
+        else { const [one, two, pl] = SCALES[k]; parts.unshift(g === 1 ? one : g === 2 ? two : g <= 10 ? below1000(g) + ' ' + pl : below1000(g) + ' ' + one); }
+      }
+      n = Math.floor(n / 1000); k++;
+    }
+    return parts.join(' و');
+  }
+  const dinars = n => words(n) + ' دينار';
+
+  /* ---------- البيانات ---------- */
+  const DOTS = '..............';
+  const v = (x, blank) => (x == null || String(x).trim() === '') ? (blank || DOTS) : String(x).trim();
+  const dAr = s => { const d = C.parseD(s); return d ? AR(d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate()) : ''; };
+  const BASIS_EVENT = { sign: 'توقيع العقد', ratify: 'تصديق العقد', site: 'تسليم الموقع', engineer: 'مباشرة المهندس المقيم' };
+  const ROADS = /تبليط|طريق|طرق|شارع|شوارع|اسفلت|إسفلت|مقرنص/;
+  /* رقم العقد «41/2026» ← الرقم والسنة */
+  function noYear(c) {
+    const m = /^\s*([^/\s]+)\s*\/\s*(\d{4})\s*$/.exec(String(c.contractNo || ''));
+    const y = m ? m[2] : String((c.signDate || (c.award || {}).date || '').slice(0, 4) || new Date().getFullYear());
+    return { no: m ? m[1] : String(c.contractNo || '').trim(), year: y };
+  }
+  const companyName = p => String(p && p.name || '').replace(/^\s*شركة\s+/, '').trim();
+  const reg = p => (p && p.reg) || {};
+  /* المدير المفوض وهاتفه كما يُكتبان في العقد (reg)، وإلا أول ما في سجل الشركة */
+  const manager = p => (p && (reg(p).manager || (p.managers || [])[0] || String(p.manager || '').split('،')[0].trim())) || '';
+  const phone = p => (p && (reg(p).phone || (p.phones || [])[0] || String(p.phone || '').split('،')[0].trim())) || '';
+
+  /* ما ينقص لإكمال العقد (يُعرض فوق المعاينة، ويُترك مكانه نقاطاً) */
+  function missing(c, p, partner) {
+    const d = c.doc || {}, m = [];
+    if (!c.contractNo) m.push('رقم العقد');
+    if (!(c.award || {}).letterNo || !(c.award || {}).date) m.push('رقم كتاب الإحالة وتاريخه');
+    if (!c.title) m.push('اسم المشروع');
+    if (!C.num(c.amount)) m.push('مبلغ العقد');
+    if (!C.num(c.duration)) m.push('مدة العقد');
+    if (!c.funding) m.push('التخصيص');
+    if (!p) m.push('الطرف الثاني (اختر الشركة في «البيانات»)');
+    else {
+      if (!manager(p)) m.push('المدير المفوض للشركة');
+      const r = reg(p); for (const [k, l] of [['unifiedId', 'رقم البطاقة الموحدة'], ['classId', 'رقم هوية التصنيف'], ['address', 'عنوان الشركة'], ['account', 'رقم حساب الشركة']]) if (!r[k]) m.push(l);
+    }
+    if (d.partnerId && !partner) m.push('الشريك');
+    return m;
+  }
+
+  /* ---------- الكتل: { t: 'title'|'party'|'h'|'sub'|'p'|'li'|'formula'|'bullets'|'sign', ... } ---------- */
+  function blocks(c, ctx) {
+    const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), d = Object.assign({}, c.doc || {}), p = o.party || null, pt = o.partner || null;
+    const { no, year } = noYear(c);
+    const pen = C.num(c.penaltyPct) || D.penaltyPct, perf = C.num((c.special || {}).perfPct) || D.perfPct;
+    const maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
+    const ev = BASIS_EVENT[c.startBasis] || 'تصديق العقد';
+    const dur = C.num(c.duration), amt = C.num(c.amount);
+    const method = (C.METHODS || {})[c.method] || '';
+    const size = c.conditions === 'sbd_small' ? 'الصغيرة' : D.worksSize;
+    const fw = c.framework === '2025' ? { n: '(١)', y: '٢٠٢٥' } : { n: '(٢)', y: '٢٠١٤' };
+    const B = [], h = (n, s) => B.push({ t: 'h', n, s }), li = (n, s, lvl) => B.push({ t: 'li', n: AR(n), s, lvl: lvl || 0 });
+    const P1 = D.firstParty;
+
+    B.push({ t: 'title', s: 'عقد تنفيذ عمل رقم ( ' + AR(v(no, '      ')) + ' ) لسنة ' + AR(year), side: method });
+    B.push({ t: 'party', k: 'الطرف الأول:-', s: P1.org + ' / يمثلها ' + P1.hon + ' ' + P1.name + ' / ' + P1.title + '/ إضافة لوظيفته .' });
+    let second = 'شركة ' + v(companyName(p)) + ' / يمثلها السيد ' + v(manager(p)) + ' المدير المفوض إضافة لوظيفته';
+    if (pt) second += ' وشريكه شركة ' + v(companyName(pt)) + ' / يمثلها السيد ' + v(manager(pt)) + ' المدير المفوض / إضافة لوظيفته';
+    B.push({ t: 'party', k: 'الطرف الثاني:-', s: second + ' .' });
+    B.push({ t: 'party', k: '', s: 'إستناداً إلى كتاب الإحالة المرقم ' + AR(v((c.award || {}).letterNo)) + ' في ' + v(dAr((c.award || {}).date)) + '.' });
+    B.push({ t: 'party', k: '', s: 'اتفق الطرفان المتعاقدان على ما يلي:-' });
+
+    h('البند الأول:-', 'موضوع العقد .');
+    li(1, 'يلتزم الطرف الثاني بتنفيذ مشروع (' + AR(v(c.title)) + ').');
+    li(2, 'حسب جدول الكميات المسعر من قبل الطرف الثاني و الذي يعتبر جزء لا يتجزأ من العقد.');
+
+    h('البند الثاني:-', 'مدة العقد .');
+    li(1, 'مدة العقد الكلية (' + (dur ? AR(dur) : DOTS) + ' يوم) ' + (dur ? words(dur) : DOTS) + ' يوم تقويمي فقط يبدأ احتسابها من تاريخ المباشرة بالعمل على ان تلتزم الشركة بالمباشرة خلال مدة( ' + AR(d.startWithin || D.startWithin) + ' أيام من تاريخ ' + ev + ') وبخلاف ذلك تتحمل كافة التبعات القانونية والتي سيتطرق لها في بنود العقد .');
+    li(2, 'تقوم دائرة المهندس المقيم بتقديم تقرير في حال تأخر استلام الموقع والمباشرة مع بيان الأسباب خلال مدة( ' + AR(d.engReport || D.engReport) + ' أيام من تاريخ ' + ev + ' ).');
+    li(3, 'يلتزم الطرف الثاني بتنفيذ العمل ضمن الفترة المحددة في العقد وفي حالة تأخره في انجاز العمل ضمن المدة المشار اليها أعلاه ويتحمل كافة التبعات القانونية والمالية والتي سيتطرق لها في بنود العقد ادناه.');
+
+    h('البند الثالث:-', 'مبلغ العقد وشروط الدفع .');
+    B.push({ t: 'sub', n: 'أ-', s: 'مبلغ العقد :-' });
+    li(1, 'مبلغ العقد الكلي: - (' + (amt ? numAr(amt) : DOTS) + ') ' + (amt ? dinars(amt) : DOTS) + ' .');
+    li(2, 'العمل مذكور ضمن خطة المحافظة / ' + AR(v(c.funding)) + ' .');
+    li(3, 'تفاصيل الأسعار موضحة في جدول الكميات المسعر من قبل الطرف الثاني و المشار إليه في البند الأول أعلاه.');
+    B.push({ t: 'sub', n: 'ب-', s: 'شروط الدفع:-' });
+    B.push({ t: 'p', s: 'يلتزم الطرف الأول بتسديد الطرف الثاني حسب السيولة المالية التي ترد من وزارة المالية على ان يتم حسم المبالغ المدونة في ادناه:-' });
+    let k = 1;
+    if (c.afforest) { const a = C.num(d.afforestAmount) || D.afforestAmount; li(k++, 'يتم استقطاع مبلغ (' + numAr(a) + ') ' + dinars(a) + ' من مبلغ العقد ويخصص الى وزارة الزراعة لغرض أنجاز مشاريع التشجير في المحافظة.'); }
+    li(k++, '(' + pctAr(D.taxPct) + ' %) من قيمة العقد تدفع بعد جلب براءة الذمة من دوائر الضريبة المختصة.');
+    li(k++, '(' + pctAr(D.prelimPct) + ' %) من قيمة العقد تدفع عند الاستلام الاولى وجلب براءة الذمة من الضريبة.');
+    li(k++, '(' + pctAr(D.finalPct) + ' %) تدفع بعد انتهاء فترة الصيانة والبالغة (' + AR(maint) + ' يوم ) والتي تبدأ من تاريخ صدور شهادة الاستلام الأولي وحصول القبول النهائي وبعد انجاز كافة إعمال الصيانة من قبل الطرف الثاني وحسب تقرير يرفع من قبل الطرفين ومصدق من المهندس المشرف.');
+
+    h('البند الرابع :.', 'الغرامات التأخيرية.');
+    li(1, 'في حال عدم أنجاز الطرف الثاني العمل وفق المدة المتفق عليها يتحمل غرامات تاخيرية وفقاً للمعادلة ادناه لاحتساب غرامة اليوم الواحد:-');
+    B.push({ t: 'formula', top: 'مبلغ العقد(مبلغ لعقد الأصلي + - أي تغير في المبلغ)', bottom: 'مدة العقد الكلية (مدة العقد الأصلية + -أي تغير في المدة).', mul: 'X  ( ' + AR(pen) + '%) = غرامة اليوم الواحد' });
+    li(2, 'الحد الاعلى للغرامات التاخيرية ' + AR(pen) + '% من الكلفة الكلية للعقد.');
+    li(3, 'في حال تجاوز الطرف الثاني للغرامات التاخيرية ( ' + AR(pen) + '%) فيحق للطرف الأول توجيه انذار رسمي واخذ احد الإجراءات الاتية :-');
+    B.push({ t: 'li', n: 'أ-', lvl: 1, s: 'في حال كان المشروع في المراحل النهائية فيتم تأليف لجان اسراع لتنفيذ العمل على حسابه وحسب الضوابط رقم (١٩) الملحقة بتعليمات تنفيذ العقود الحكومية رقم ' + fw.n.replace(/[()]/g, '') + ' لسنة ' + fw.y + ' .' });
+    B.push({ t: 'li', n: 'ب-', lvl: 1, s: 'في حال كان المشروع ليس في المراحل النهائية او تحقق احد الاسباب المنصوص عليها في الضوابط رقم ٢٣ الملحقة فيتم التعامل مع الحالة وحسب الإجراءات المشار اليها في الضوابط رقم ٢٣ الملحقة بتعليمات تنفيذ العقود الحكومية رقم ' + fw.n.replace(/[()]/g, '') + ' لسنة ' + fw.y + '.' });
+    li(4, 'يلتزم الطرف الثاني بتقديم طلب تحريري لتمديد مدة العقد للأسباب التي تتطلب التمديد خلال مدة (' + AR(D.extendReq) + ') وبعكسه يهمل أي طلب للتمديد يقدم بعد الفترة أعلاه.');
+    li(5, 'يلتزم الطرف الثاني بتقديم طلب تحريري في حال تحقق أي سبب لايقاف العمل وخلال مدة ' + AR(D.stopReq) + ' أيام من تاريخ نشوء السبب .');
+
+    h('البند الخامس:', 'كفالة حسن الاداء.');
+    li(1, 'يلتزم الطرف الثاني بتقديم كفالة حسن الاداء عند توقيع العقد وبنسبة ' + AR(perf) + ' % من قيمة العقد صادرة من أحد البنوك المحلية المعتمدة لدى الطرف الأول داخل ضمن المنصة الالكترونية للبنك المركزي و نافذة لمدة العقد وفترة الصيانة البالغة (' + AR(maint) + ' يوم) تطلق بعد قيام الطرف الثاني باكمال كافة التزاماته على أحسن وجه واستلام العمل استلاماً نهائياً.');
+    li(2, 'يلتزم الطرف الثاني بتقديم وثيقة تأمين صادرة من احدى شركات التأمين المعتمدة رسمياً.');
+
+    h('البند السادس:', 'التزامات الطرفين.');
+    B.push({ t: 'sub', n: 'أ-', s: 'التزامات الطرف الأول:-' });
+    B.push({ t: 'p', b: true, s: 'بالإضافة إلى ما ورد في البنود أعلاه من التزامات على الطرف الأول فانه يلتزم بما يلي:-' });
+    li(1, 'تسديد مستحقات الطرف الثاني وفقا لشروط الدفع المبينة في البند الثالث اعلاه.');
+    li(2, 'يلتزم بتقديم كافة التسهيلات الممكنة وفقا للقوانين النافذة التي تساعد الطرف الثاني بإنجاز العمل وتنفيذ التزاماته');
+    li(3, 'الالتزام بتنفيذ بنود العقد وعدم تعديلها إلا بموافقة الطرف الثاني إذا اقتضت الضرورة لأغراض المصلحة العامة على ان لا يؤثر ذلك على حقوق الطرف الثاني حيث تجري تسوية تلك الحقوق طبقا لمبادئ العدالة وعدم إلحاق الضرر به.');
+    B.push({ t: 'sub', n: 'ب-', s: 'التزامات الطرف الثاني:-' });
+    B.push({ t: 'p', b: true, s: 'بالإضافة الى ما ورد في البنود اعلاه من التزامات للطرف الثاني فانه يلتزم بما يلي:-' });
+    const roads = d.roads != null ? !!d.roads : ROADS.test(c.title || '');
+    const ob = [
+      'يلتزم بإنهاء جميع الاعمال المحددة والمطلوبة بموجب العقد وملحقاته ضمن فترة العقد.',
+      'يلتزم الطرف الثاني بعدم المطالبة بمستحقاته المالية إلا بعد توفر السيولة المالية .',
+      'يلتزم بعدم تظهير حقوقه او التزاماته بموجب العقد او احالة المقاولة الى طرف ثالث او بالباطن .',
+      'يلتزم بالمحافظة على نظافة موقع العمل اثناء العمل وان يقوم برفع مخلفات العمل الناتجة عن التنفيذ في الموقع خلال او بعد انجاز العمل وفي حالة فشله بذلك يحق للطرف الاول تكليف طرف ثالث لإنجاز المطلوب وعلى حساب الطرف الثاني.',
+      'يلتزم بحسن سير سلوك العاملين لحسابه في الموقع وعليه استبدال اي عامل لديه اذا طلب منه الطرف الاول او من يمثله في موقع العمل ودون ان يطلب المبررات لذلك.',
+      'يلتزم بعدم الافضاء للغير بأية معلومات عن العقد او اعطاء اية مستندات او بيانات او صور بأية وسيلة الى جهة اخرى.',
+      'توفير دائرة المهندس المقيم مع كافة مستلزماتها مع توفير وسيلة نقل .',
+      roads ? 'يلتزم الطرف الثاني باستخدام الفارشات التخصصية التي تعمل بالتحسس الليزري لفرش طبقة الحصى الخابط النهائي وكذلك طبقات الإسفلت.' : null,
+      'يلتزم بتوفير المعدات والمكائن ذات المواصفات العالمية من حيث الكفاءة.',
+      'يلتزم بتقديم جدول تقدم العمل خلال (' + AR(C.num((c.special || {}).programDays) || D.programDays) + ') ايام من تاريخ توقيع العقد الى الطرف الاول لغرض المصادقة علية.',
+      'يلتزم الطرف الثاني بتجهيز المواد الانشائية من المقالع المجازة حصراً.',
+      'يلتزم الطرف الثاني بتجديد خطاب الضمان عند انتهاء مدته لحين انتهاء فترة الصيانة المحددة بالعقد واستلام العمل بشكل نهائي.',
+      'يلتزم الطرف الثاني بتشغيل ما لا يقل عن ' + AR(D.nationalLabour) + ' % من (عمال وموظفين) من العمالة الوطنية عن طريق مراكز التشغيل في بغداد والمحافظات الا في حالة اعتذار المركز عن توفير الأعداد والاختصاصات المطلوبة وبكتاب رسمي مباشر وخلال مده ٣٠ يوم من تاريخ استلام المركز الطلب.',
+      'يلتزم الطرف الثاني بفترة صيانة لمدة (' + AR(maint) + ' يوم)تبدأ من تاريخ الاستلام الاولي بموجب محضر رسمي بين الطرفين يلتزم بموجبها الطرف الثاني بإنجاز اي ملاحظات يبديها الطرف الاول خلال هذه الفترة.',
+      'يلتزم الطرف الثاني بتصديق العقد ودفع الرسوم خلال ' + (D.ratifyDays === 3 ? 'ثلاثة' : AR(D.ratifyDays)) + ' أيام من تاريخ توقيع الطرف الأول .'
+    ].concat((d.extraObligations || '').split('\n').map(s => s.trim()).filter(Boolean)).filter(Boolean);
+    ob.forEach((s, i) => li(i + 1, s));
+    B.push({ t: 'p', b: true, s: 'يلتزم بوضع كافة علامات الدلالة القياسية والصور التوضيحية للمشروع والمتضمنة المعلومات التالية.' });
+    B.push({ t: 'bullets', items: ['اسم المشروع', 'اسم الجهة المنفذة', 'المهندس المقيم', 'المكتب الاستشاري', 'مدة التنفيذ', 'تاريخ المباشرة', 'كلفة العمل'] });
+
+    h('البند السابع:', 'الضرائب والرسوم.');
+    li(1, 'يلتزم الطرف الثاني بدفع نسبة الرسم الهندسي البالغ( ' + D.engFee + ') من قيمة العقد.');
+    li(2, 'يلتزم الطرف الثاني بدفع رسم الطابع البالغ( ' + D.stampFee + ') من قيمة العقد.');
+    li(3, 'يلتزم الطرف الثاني بتسديد الرسم العدلي البالغ (' + numAr(D.judicialFee) + ') ' + words(D.judicialFee) + ' دينار.');
+    li(4, 'يلتزم الطرف الثاني بتسديد رسم طابع الحملة الوطنية لبناء المدارس ورياض الأطفال البالغ ( ' + numAr(D.schoolsFee) + ' ) ' + words(D.schoolsFee) + ' دينار .');
+    li(5, 'يلتزم الطرف الثاني بتحمل كافة الرسوم والمصاريف الناتجة عن تنفيذ العقد المذكورة منها أعلاه والتي لم تذكر.');
+    li(6, 'يلتزم الطرف الثاني بدفع رسوم ارشفة العقد الالكترونية و البالغة ' + numAr(D.archiveFee) + ' .');
+    li(7, 'أي رسوم أخرى تفرض لاحقاً بموجب القوانين العراقية .');
+
+    h('البند الثامن :', 'القوة القاهرة');
+    li(1, 'في حالة تعرض أحد الطرفين او كليهما للظروف القاهرة المنصوص عليها في الشروط العامة والتي تقع خارج أرادة الطرفين فان العقد (يتوقف وقتيا) يلزم طرفي العقد بتنفيذ التزاماتهما حال زوال تلك الظروف وتعتبر مدة التوقف مدة إضافية للعقد مع ملاحظة عدم اعتبار الظروف الحالية التي يمر بها القطر والمحافظة ظرفا استثنائيا .');
+    li(2, 'إذا استمرت تلك الظروف لمدة تزيد عن (٩٠يوم) يمكن لطرفي العقد الاتفاق على الاستمرار بتنفيذه او فسخه تلقائيا ومن ثم تتم اجراءات التسوية الرضائية التي تضمن حقوقه والتزامات كل منهما وفقا لشروطه.');
+
+    h('البند التاسع :', 'الخلافات.');
+    B.push({ t: 'p', s: 'في حالة حصول خلاف بين طرفي العقد يتم تسويته بالطرق التالي:' });
+    li(1, 'بالتوافق (وديا) ويكون من خلال تشكيل لجنة مشتركة بين طرفي النزاع المتمثلين بجهة التعاقد والمتعاقد معها وفق احكام القانون والتعليمات المعنية وبنود العقد ويعد محضر بذلك الاتفاق بين الطرفين يصادق علية من قبل رئيس جهة التعاقد.');
+    li(2, 'في حاله عدم التوصل لاتفاق ودي يكون اللجوء الى التحكيم الدولي ويكون وفق ما يلي :');
+    B.push({ t: 'li', n: 'أ-', lvl: 1, s: 'القانون العراقي هو القانون الواجب التطبيق .' });
+    B.push({ t: 'li', n: 'ب-', lvl: 1, s: 'تكون اللغة العربية هي لغة التحكيم .' });
+    B.push({ t: 'li', n: 'ت-', lvl: 1, s: 'يكون ( المركز العراقي للتحكيم الدولي ) هو مكان التحكيم .' });
+    li(3, 'في حالة عدم الاتفاق على تسوية الخلاف بالطريقتين (١_٢) يحق لأي من الطرفين اللجوء الى المحاكم المختصة ويكون القانون العراقي هو القانون واجب التطبيق وتكون محاكم مدينة الرمادي صاحبة الولاية .');
+    li(4, 'لا يحق لطرفي العقد فسخ العقد بإرادته المنفردة بدون الرجوع الى الطرف الثاني كما يحق للطرف الأول فسخ العقد في الحالات التالية :-');
+    B.push({ t: 'li', n: 'أ-', lvl: 1, s: 'عنده استحالة تنفيذ المشروع على ان لا تعود أسبابه الى الطرف الثاني .' });
+    B.push({ t: 'li', n: 'ب-', lvl: 1, s: 'المصلحة العامة .' });
+
+    h('البند العاشر:', 'أحكام عامة.');
+    li(1, 'يتعهد اطراف العقد بتنفيذه وفق القوانين و التعليمات العراقية .');
+    li(2, 'يخضع تنفيذ العقد للشروط الوثيقة القياسية للأشغال (' + size + ')الصادرة من وزارة التخطيط وتعليمات تنفيذ العقود الحكومية المرقمة ' + fw.n + ' لسنة ' + fw.y + 'وتعتبر جزء لا يتجزأ من العقد في كل ما لم يرد به نص.');
+    li(3, 'يخضع الطرف الثاني للاستقطاعات الصادرة حاليا او التي تصدر لاحقا بموجب التعليمات والقوانين النافذة طيلة فترة نفاذية العقد وفترة الصيانة.');
+    li(4, 'يعتبر الاخلال باي بند من بنود العقد اخلال بجميع بنوده.');
+    li(5, 'يتم تحصيل المبالغ المترتبة بذمة الطرف الثاني جراء تنفيذ العقد وفقا لقانون تحصيل الديون الحكومية المرقم (٥٦) لسنة ١٩٧٧ المعدل او اي قانون يحل محلة.');
+    li(6, 'تعتبر المراسلات الجارية بين الطرفين بعد ابرام العقد إذا حصلت موافقة الطرفين عليها جزء لا يتجزأ من العقد.');
+    li(7, 'يعتبر العنوان المدون في هذا العقد والبريد الالكتروني للطرف الثاني عنوانا دائما ترسل عليه جميع المكاتبات و الإخطارات والانذارات المتعلقة بهذا العقد وعلية اخبار الطرف الاول تحريريا وبشكل رسمي او في لوحة الإعلانات في مبنى ديوان المحافظة/ قسم العقود او القسم القانوني باي تغيير في هذا العنوان وكذلك عند تغيير الشخص الذي يمثله.');
+    li(8, 'تعتبر النسخة الاصلية من هذا العقد الموقعة بين الطرفين باللغة العربية المحفوظة لدى الطرف الاول هي المعول عليها عند الاختلاف مع النسخ الأخرى.');
+    li(9, 'رقم حساب الطرف الأول (' + D.firstAccount + ') ورقم حساب الطرف الثاني (' + AR(v(reg(p).account)) + (reg(p).bank ? ' ' + reg(p).bank : '') + ')');
+    li(10, 'الموقع الالكتروني لديوان محافظة الانبار (' + D.website + ') وايميل قسم العقود (' + D.email + ').');
+
+    h('البند الحادي عشر :', 'سريان العقد.');
+    li(1, 'يدخل العقد حيز التنفيذ من تاريخ المصادقة عليه.');
+    li(2, 'تم توقيع العقد في ديوان محافظة الانبار بتاريخ ' + (c.signDate ? dAr(c.signDate) : '  /  /' + AR(year)) + '.');
+
+    /* التواقيع: الطرف الثاني (يمين) والطرف الأول (يسار)، ثم الشريك */
+    const card = (x, agent) => {
+      const r = reg(x), L = ['شركة / ' + v(companyName(x)), 'المدير المفوض/ ' + v(manager(x)), 'رقم البطاقة الموحدة / ' + AR(v(r.unifiedId)), 'رقم هوية التصنيف ' + AR(v(r.classId))];
+      if (r.classIssueA) L.push('تاريخ الإصدار (أ) ' + dAr(r.classIssueA)); if (r.classIssueK) L.push('تاريخ الإصدار (ك) ' + dAr(r.classIssueK));
+      if (!r.classIssueA && !r.classIssueK) L.push('تاريخ الإصدار ' + DOTS);
+      L.push('جهة الإصدار/ ' + v(r.issuer, 'وزارة التخطيط'), 'عنوان الشركة / ' + v(r.address), 'عنوان المدير المفوض/ ' + v(r.managerAddress), 'ت/' + AR(v(phone(x))));
+      if (agent && agent.name) L.push('وكيله / ' + agent.name + ' بموجب الوكالة', 'المرقمة / ' + AR(v(agent.poaNo)) + ' في ' + v(dAr(agent.poaDate)));
+      return L;
+    };
+    B.push({ t: 'sign', left: { head: 'الطرف الأول', lines: [P1.hon, P1.name, P1.title, c.signDate ? dAr(c.signDate) : '  /  /' + AR(year)] }, right: { head: 'الطرف الثاني', lines: card(p, d.agent) } });
+    if (pt) {
+      const pp = d.partnership || {};
+      B.push({ t: 'p', s: 'وشريكه بموجب عقد المشاركة :-' });
+      B.push({ t: 'p', s: 'العدد العمومي /' + AR(v(pp.general)) + ' / السجل /' + AR(v(pp.record)) + ' في ' + v(dAr(pp.date)) + ' الصادر من دائرة ' + v(pp.notary) + ' .' });
+      B.push({ t: 'sign', left: { head: '', lines: D.signOfficer ? ['', D.signOfficer, 'مسؤول شعبة التعاقدات'] : [] }, right: { head: '', lines: card(pt, d.partnerAgent) } });
+    } else if (D.signOfficer) B.push({ t: 'sign', left: { head: '', lines: [D.signOfficer, 'مسؤول شعبة التعاقدات'] }, right: { head: '', lines: [] } });
+    return B;
+  }
+
+  /* ---------- HTML (المعاينة والطباعة) ---------- */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function blockHtml(b) {
+    switch (b.t) {
+      case 'title': return '<div class="cd-title"><span>' + esc(b.s) + '</span><span class="cd-side">' + esc(b.side) + '</span></div>';
+      case 'party': return '<p class="cd-party">' + (b.k ? '<b>' + esc(b.k) + '</b> ' : '') + esc(b.s) + '</p>';
+      case 'h': return '<h3 class="cd-h"><span>' + esc(b.n) + '</span> ' + esc(b.s) + '</h3>';
+      case 'sub': return '<h4 class="cd-sub">' + esc(b.n) + ' <u>' + esc(b.s) + '</u></h4>';
+      case 'p': return '<p class="cd-p' + (b.b ? ' b' : '') + '">' + esc(b.s) + '</p>';
+      case 'li': return '<p class="cd-li l' + (b.lvl || 0) + '"><span class="n">' + esc(b.n) + (/-$/.test(b.n) ? '' : '-') + '</span>' + esc(b.s) + '</p>';
+      case 'formula': return '<div class="cd-formula"><div class="fr"><div>' + esc(b.top) + '</div><div class="bar">' + esc(b.bottom) + '</div></div><div class="mul">' + esc(b.mul) + '</div></div>';
+      case 'bullets': return '<ul class="cd-bul">' + b.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      case 'sign': return '<div class="cd-sign"><div class="r">' + (b.right.head ? '<b>' + esc(b.right.head) + '</b>' : '') + b.right.lines.map(x => '<div>' + esc(x) + '</div>').join('') + '</div><div class="l">' + (b.left.head ? '<b>' + esc(b.left.head) + '</b>' : '') + b.left.lines.map((x, i) => '<div class="' + (i < 3 ? 'big' : '') + '">' + esc(x) + '</div>').join('') + '</div></div>';
+    }
+    return '';
+  }
+
+  /* ---------- Word (docx) دون مكتبات: ملف zip مخزَّن (بلا ضغط) ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const utf8 = s => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Uint8Array.from(Buffer.from(s, 'utf8')));
+  function zip(files) {
+    const parts = [], cen = []; let off = 0;
+    for (const [name, text] of files) {
+      const nb = utf8(name), data = typeof text === 'string' ? utf8(text) : text, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, data);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+      cen.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + data.length;
+    }
+    const csize = cen.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    const all = parts.concat(cen, [new Uint8Array(e.buffer)]), out = new Uint8Array(all.reduce((s, x) => s + x.length, 0)); let p = 0; for (const x of all) { out.set(x, p); p += x.length; }
+    return out;
+  }
+  const X = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const FONT = 'Simplified Arabic', HFONT = 'PT Bold Heading';
+  const run = (t, o) => { o = o || {}; const f = o.font || FONT; return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/><w:bCs/>' : '') + (o.u ? '<w:u w:val="single"/>' : '') + '<w:sz w:val="' + (o.sz || 26) + '"/><w:szCs w:val="' + (o.sz || 26) + '"/><w:rtl/></w:rPr><w:t xml:space="preserve">' + X(t) + '</w:t></w:r>'; };
+  const para = (runs, o) => { o = o || {}; return '<w:p><w:pPr><w:bidi/>' + (o.keep ? '<w:keepNext/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 40 : o.after) + '" w:line="' + (o.line || 300) + '" w:lineRule="auto"/>' + (o.ind ? '<w:ind w:right="' + o.ind + '" w:hanging="' + (o.hang || 0) + '"/>' : '') + '<w:jc w:val="' + (o.jc || 'both') + '"/></w:pPr>' + runs + '</w:p>'; };
+  const cell = (w, inner) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + inner + '</w:tc>';
+  function blockDocx(b) {
+    switch (b.t) {
+      case 'title': return '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="6600"/><w:gridCol w:w="3000"/></w:tblGrid><w:tr>' +
+        cell(6600, para(run(b.s, { font: HFONT, sz: 30 }), { jc: 'center' })) + cell(3000, para(run(b.side, { font: HFONT, sz: 28 }), { jc: 'left' })) + '</w:tr></w:tbl>';
+      case 'party': return para((b.k ? run(b.k + ' ', { font: HFONT, sz: 28, u: true }) : '') + run(b.s, { font: HFONT, sz: 26 }), { after: 60 });
+      case 'h': return para(run(b.n + ' ', { font: HFONT, sz: 28 }) + run(b.s, { font: HFONT, sz: 28, u: true }), { before: 140, keep: true });
+      case 'sub': return para(run(b.n + ' ', { font: HFONT, sz: 26 }) + run(b.s, { font: HFONT, sz: 26, u: true }), { ind: 300, keep: true });
+      case 'p': return para(run(b.s, { b: !!b.b }));
+      case 'li': return para(run(b.n + (/-$/.test(b.n) ? ' ' : '- '), { b: true }) + run(b.s), { ind: b.lvl ? 900 : 400, hang: 360 });
+      case 'formula': return para(run(b.top, { sz: 22 }), { jc: 'center', after: 0 }) + para(run('ــــــــــــــــــــــــــــــــــــــــــــــــ   ' + b.mul, { sz: 22 }), { jc: 'center', after: 0 }) + para(run(b.bottom, { sz: 22 }), { jc: 'center' });
+      case 'bullets': return b.items.map(x => para(run('•  ' + x, { b: true }), { ind: 1800, after: 0 })).join('');
+      case 'sign': return '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="5200"/><w:gridCol w:w="4400"/></w:tblGrid><w:tr>' +
+        cell(5200, (b.right.head ? para(run(b.right.head, { font: HFONT, sz: 30, u: true }), { jc: 'center' }) : '') + (b.right.lines.map(x => para(run(x, { b: true, sz: 24 }), { jc: 'center', after: 0 })).join('') || para(''))) +
+        cell(4400, (b.left.head ? para(run(b.left.head, { font: HFONT, sz: 30, u: true }), { jc: 'center', before: 400 }) : '') + (b.left.lines.map((x, i) => para(run(x, { font: i < 3 ? HFONT : FONT, sz: i < 3 ? 30 : 24, b: i >= 3 }), { jc: 'center', after: 60 })).join('') || para(''))) + '</w:tr></w:tbl>';
+    }
+    return '';
+  }
+  function docx(B) {
+    const body = B.map(blockDocx).join('');
+    const sect = '<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>' +
+      '<w:pgBorders w:offsetFrom="page"><w:top w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:left w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:bottom w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:right w:val="double" w:sz="12" w:space="24" w:color="333333"/></w:pgBorders><w:bidi/></w:sectPr>';
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const fld = c => '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ' + c + ' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    const footer = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '><w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr>' + run('(صفحة ', { b: true, sz: 22 }) + fld('PAGE \\* ArabicDash') + run(' من ', { b: true, sz: 22 }) + fld('NUMPAGES') + run(')', { b: true, sz: 22 }) + '</w:p></w:ftr>';
+    return zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + body + sect + '</w:body></w:document>'],
+      ['word/footer1.xml', footer]
+    ]);
+  }
+
+  /* ---------- كتاب الإحالة (من كتاب إحالة صادر من القسم) ---------- */
+  function referralLetter(c, ctx) {
+    const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner, d = c.doc || {};
+    const amt = C.num(c.amount), dur = C.num(c.duration), maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
+    const method = (C.METHODS || {})[c.method] || '';
+    const to = 'شركة ( ' + v(companyName(p)) + ' )' + (pt ? ' وشريكه شركة ( ' + v(companyName(pt)) + ' )' : '');
+    const body = 'بناءً على ما جاء بقرار لجنة مراجعة ومصادقة قرارات الإحالة المشكلة بالأمر الإداري المرقم ' + v(d.committeeOrder) + ' تم إحالة تنفيذ مشروع ( ' + v(c.title) + ' ) بأسلوب ' + v(method) + ' و وفق التفاصيل ادناه :-\n' +
+      '١- مبلغ الإحالة / (' + (amt ? numAr(amt) : DOTS) + ') ' + (amt ? dinars(amt) : DOTS) + ' .\n' +
+      '٢- مدة المقاولة / ' + (dur ? AR(dur) : DOTS) + ' يوم تقويمي .\n' +
+      '٣- مدة الصيانة / ' + AR(maint) + ' يوم تقويمي .\n' +
+      '٤- التخصيص / ' + v(c.funding) + ' .\n' +
+      '٥- موقع المشروع / ' + v(d.site || c.beneficiary) + ' .\n' +
+      '٦- تكون المراجعة خلال مدة (١٤) يوم من تاريخ صدور هذا الكتاب و التبلغ به لتوقيع العقد مستصحبين معكم خطاب ضمان صادر من احد المصارف المعتمدة ومدرج ضمن المنصة الالكترونية للبنك المركزي بقيمة (' + AR(C.num((c.special || {}).perfPct) || D.perfPct) + '% من مبلغ الاحالة) وبمدة ( المقاولة + الصيانة ) مع جلب وثيقة التامين من إحدى الشركات المعتمدة مع تقديم ما يثبت تسجيل الشركة ضمن المنصة الالكترونية للإعلانات والمناقصات مع الالتزام بدفع مستحقات أرشفة العقد الكترونياً والبالغة (' + numAr(D.archiveFee) + ') ' + words(D.archiveFee) + ' دينار) إضافة الى الرسوم الأخرى التي تترتب على العقد وبخلاف ذلك تتحمل الشركة كافة التبعات القانونية .';
+    return { type: 'letter', to: 'إلى/' + to, subject: 'إحالة', body, sign: Object.assign({}, D.referralSign) };
+  }
+
+  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, noYear, BASIS_EVENT };
+});

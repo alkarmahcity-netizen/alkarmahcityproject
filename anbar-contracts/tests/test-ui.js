@@ -38,6 +38,7 @@ const shots = process.argv[2] || '';
   await click('[data-act=saveC]');
   assert.ok(await page.isVisible('.msg.err >> text=رقم الاضبارة أو رقم العقد مطلوب'));
   await page.fill('[data-k=fileNo]', '777');
+  await page.selectOption('[data-k=supplierId]', { index: 1 });
   await page.fill('[data-k=title]', 'مشروع اختبار');
   await page.fill('[data-k=penaltyPct]', '30');
   await click('[data-act=saveC]');
@@ -102,6 +103,30 @@ const shots = process.argv[2] || '';
   await click('[data-act=ltNew][data-t=letter]');
   const call = await page.evaluate(() => window.__ltCalls[0].newFor);
   assert.ok(call.ctId && call.body.includes('العقد المرقم (99/2026) في 2026/11/20') && call.subject === 'مشروع اختبار', JSON.stringify(call));
+  // نموذج العقد: معاينة A4 مقسّمة، ونقص البيانات، والحفظ في سجل الشركة، وWord، وكتاب الإحالة
+  await click('[data-act=tab][data-tab=doc]'); await page.waitForTimeout(150);
+  assert.ok(await page.locator('.cd-page').count() >= 3, 'صفحات العقد');
+  assert.ok(await page.isVisible('.cd-title >> text=عقد تنفيذ عمل رقم ( ٩٩ ) لسنة ٢٠٢٦'));
+  assert.ok(await page.isVisible('#docPrev >> text=البند الحادي عشر'));
+  assert.ok(await page.isVisible('#docMiss >> text=رقم البطاقة الموحدة'));
+  const pages = await page.locator('.cd-page').count();
+  assert.ok(await page.isVisible('.cd-foot >> text=(صفحة ١ من ' + pages.toLocaleString('ar-EG') + ')'));
+  const over = await page.evaluate(() => [...document.querySelectorAll('.cd-body')].filter(b => b.scrollHeight > b.clientHeight + 1).length);
+  assert.strictEqual(over, 0, 'لا صفحة تفيض');
+  {
+    await page.fill('[data-k="p.unifiedId"]', '7788'); await page.waitForTimeout(350);
+    assert.ok(await page.isVisible('#docPrev >> text=رقم البطاقة الموحدة / ٧٧٨٨'));
+    await page.dispatchEvent('[data-k="p.unifiedId"]', 'change'); await page.waitForTimeout(100);
+    const reg = await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).parties.map(p => (p.reg || {}).unifiedId).filter(Boolean));
+    assert.deepStrictEqual(reg, ['7788'], 'تُحفظ في سجل الشركة');
+  }
+  await page.evaluate(() => document.querySelector('[data-act=docWord]').click()); await page.waitForTimeout(100);
+  const sv = await page.evaluate(() => window.__saved);
+  assert.ok(sv && /\.docx$/.test(sv[0].name) && sv[0].size > 20000, JSON.stringify(sv));
+  await page.evaluate(() => document.querySelector('[data-act=docRef]').click());
+  const ref = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+  assert.ok(ref.subject === 'إحالة' && /^إلى\//.test(ref.to) && ref.sign.title === 'النائب الأول لمحافظ الأنبار' && ref.body.includes('مبلغ الإحالة'), JSON.stringify(ref));
+  await shot('4b-contract-doc');
   await click('[data-act=tab][data-tab=life]');
   assert.ok(await page.isVisible('svg.tl'));
   await shot('4-timeline');

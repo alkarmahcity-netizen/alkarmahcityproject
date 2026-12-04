@@ -1,7 +1,7 @@
 {
   "name": "anbar-contracts",
   "productName": "نظام قسم العقود",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "نظام قسم العقود — ديوان محافظة الأنبار: ملف العقد، الضمانات، الملاحق، حالات العقد، ومركز المهل. يرتبط بالنظام الموحد للشؤون الهندسية برقم الاضبارة",
   "author": "Anbar Governorate - Contracts Department",
   "main": "main.js",

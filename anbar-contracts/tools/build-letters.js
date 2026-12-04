@@ -16,6 +16,10 @@ const rep = (a, b, n) => {
   s = s.split(a).join(b);
 };
 
+// ترويسة قسم الشؤون الهندسية الأصلية (للحث) تؤخذ من المصدر قبل استبدالها
+const ENG_T = (/IMG_LHT='(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)'/.exec(s) || [])[1], ENG_B = (/IMG_LHB='(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)'/.exec(s) || [])[1];
+if (!ENG_T || !ENG_B) throw new Error('لم تُعثر على ترويسة القسم الهندسي في المصدر');
+const jpg = f => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(ROOT, 'assets', f)).toString('base64');
 // صورة الترويسة العليا
 const m = /IMG_LHT='data:image\/jpeg;base64,[A-Za-z0-9+/=]+'/.exec(s);
 if (!m) throw new Error('لم تُعثر على صورة الترويسة IMG_LHT');
@@ -48,6 +52,16 @@ s = s.split(KEEP).join('قسم الشؤون الهندسية / للتفضل با
 rep('`<div class="to">${+PO().toHz', '`<div class="to"${r.noTo?\' style="display:none"\':\'\'}>${+PO().toHz', 1);
 rep("else body.push(para(run((+o.toHz?'إلى':'الى')+' / '", "else if(!r.noTo)body.push(para(run((+o.toHz?'إلى':'الى')+' / '", 1);
 
+/* الجهة المصدرة لكل كتاب (r.dept): الإنذار يصدر من قسم الشؤون القانونية والحث من قسم الشؤون الهندسية،
+   وبقية الكتب من قسم العقود. الترويسة العليا والسفلى ونص شهادة QR تتبع الجهة في المعاينة والطباعة وWord */
+rep('src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم العقود"><img class="lhb" src="${IMG_LHB}"', 'src="${lhImg(r,0)}" alt="جمهورية العراق - محافظة الأنبار - ${lhName(r)}"><img class="lhb" src="${lhImg(r,1)}"', 1);
+rep("['word/media/lht.jpeg',b64(IMG_LHT.split(',')[1])]", "['word/media/lht.jpeg',b64(lhImg(r,0).split(',')[1])]", 1);
+rep("b64(IMG_LHB.split(',')[1])", "b64(lhImg(r,1).split(',')[1])", 1);
+rep("'قسم العقود<br>شهادة صحيحة'", "lhName(r)+'<br>شهادة صحيحة'", 1);
+rep("run('قسم العقود - شهادة صحيحة'", "run(lhName(r)+' - شهادة صحيحة'", 1);
+const DEPTS = { legal: { n: 'قسم الشؤون القانونية', t: jpg('letterhead-top-legal.jpg'), b: jpg('letterhead-bottom-legal.jpg') }, eng: { n: 'قسم الشؤون الهندسية', t: ENG_T, b: ENG_B } };
+rep("',IMG_LOGO=", "',CT_DEPTS=" + JSON.stringify(DEPTS) + ",lhImg=(r,b)=>{const d=r&&CT_DEPTS[r.dept];return d?(b?d.b:d.t):(b?IMG_LHB:IMG_LHT);},lhName=r=>{const d=r&&CT_DEPTS[r.dept];return d?d.n:'قسم العقود';},IMG_LOGO=", 1);
+
 // مخزن المتصفح منفصل عن مخاطبات الموحد
 rep("'anbar_letters_v1'", "'anbar_ct_letters_v1'", 1);
 rep('<title>المخاطبات والمطالعات</title>', '<title>المخاطبات والمطالعات — قسم العقود</title>', 1);
@@ -57,7 +71,7 @@ rep('<title>المخاطبات والمطالعات</title>', '<title>المخا
 rep('</body>', `<script>
 window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
   if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);if(Array.isArray(o.tables))n.tables=o.tables.map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:false,shade:'D9D9D9',fit:'full'},t));if(o.attach)n.attach=String(o.attach);if(o.noTo)n.noTo=true;n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.to)n.to=String(o.to);if(n.type==='order'){n.to='';n.tos=[];}if(o.closing!=null)n.closing=String(o.closing);if(o.sign)n.sign=Object.assign(n.sign,o.sign);if(Array.isArray(o.cc)&&o.cc.length){const on=o.cc.map(String);n.cc=on.map(t=>({t,on:true})).concat(n.cc.filter(x=>!on.includes(x.t)));}if(o.fileNo)n.fileNo=String(o.fileNo);if(Array.isArray(o.tables))n.tables=o.tables.map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:false,shade:'D9D9D9',fit:'full'},t));if(o.attach)n.attach=String(o.attach);if(o.noTo)n.noTo=true;if(o.dept)n.dept=String(o.dept);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
   DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
 window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
 </script>

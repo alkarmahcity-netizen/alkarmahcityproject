@@ -437,14 +437,14 @@
       ['confDate', 'تاريخ مؤتمر الاستفسارات', 'date'], ['confPlace', 'مكانه في ديوان المحافظة'], ['closeDate', 'تاريخ الغلق', 'date'], ['docsPrice', 'ثمن وثائق المناقصة (د.ع)', 'number'], ['validity', 'نفاذية العطاء (يوم)', 'number'], ['framework', 'تعليمات تنفيذ العقود (2014 أو 2025)'],
       ['similar', 'مجال الأعمال المماثلة'], ['legalB', 'متطلب التأهيل القانوني (ب) — فارغ = حسب صيغة العقد', 'textarea'], ['tech', 'العرض الفني (سطر لكل بند)', 'textarea'], ['extra', 'تعليمات خاصة بصيغة العقد بعد البند ١٣ (سطر لكل بند)', 'textarea'], ['attach', 'المرفقات (سطر لكل مرفق)', 'textarea']] },
     referral: { label: 'كتاب إحالة', type: 'letter', fields: [['committeeNo', 'رقم الأمر الإداري للجنة مراجعة ومصادقة قرارات الإحالة'], ['committeeDate', 'تاريخه', 'date'], ['site', 'موقع المشروع'], ['dept', 'القسم المعني بالأوليات في «صورة عنه الى»']] },
-    urge: { label: 'كتاب حث', type: 'letter', fields: [['area', 'قضاء لجنة المتابعة (مثال: الكرمة والنواحي التابعة لها)'], ['source', 'الكتاب أو المطالعة المستند إليها (فارغ = مطالعة لجنة المتابعة)'], ['sourceDate', 'تاريخها', 'date']] },
-    warn: { label: 'كتاب إنذار', type: 'letter', fields: [['level', 'الإنذار', 'select', { '1': 'إنذار (أول)', '2': 'إنذار ثاني', final: 'إنذار نهائي' }], ['days', 'مدة بيان الموقف (يوم)', 'number'],
+    urge: { label: 'كتاب حث', type: 'letter', fields: [['dept', 'الجهة المصدرة (الترويسة)', 'select', { legal: 'قسم الشؤون القانونية', eng: 'قسم الشؤون الهندسية', ct: 'قسم العقود' }], ['area', 'قضاء لجنة المتابعة (مثال: الكرمة والنواحي التابعة لها)'], ['source', 'الكتاب أو المطالعة المستند إليها (فارغ = مطالعة لجنة المتابعة)'], ['sourceDate', 'تاريخها', 'date']] },
+    warn: { label: 'كتاب إنذار', type: 'letter', fields: [['dept', 'الجهة المصدرة (الترويسة)', 'select', { legal: 'قسم الشؤون القانونية', eng: 'قسم الشؤون الهندسية', ct: 'قسم العقود' }], ['level', 'الإنذار', 'select', { '1': 'إنذار (أول)', '2': 'إنذار ثاني', final: 'إنذار نهائي' }], ['days', 'مدة بيان الموقف (يوم)', 'number'],
       ['reason', 'سبب الإنذار (فارغ = التأخير وتدني نسبة الإنجاز)'], ['prev1No', 'رقم الإنذار السابق'], ['prev1Date', 'تاريخه', 'date'], ['prev2No', 'رقم الإنذار الثاني'], ['prev2Date', 'تاريخه', 'date'],
       ['consequence', 'ما يترتب على عدم الالتزام (فارغ = حسب الإنذار)'], ['district', 'القضاء (قائممقامية)'], ['committee', 'لجنة المتابعة لمشاريع (مثال: قضاء (الفلوجة – الكرمة – الصقلاوية))'], ['memoDate', 'تاريخ مذكرة لجنة المتابعة', 'date']] },
     terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     unwithdraw: { label: 'أمر إلغاء سحب العمل', type: 'order', fields: [['approval', 'الجهة الموافقة'], ['approvalNo', 'رقم كتاب الموافقة'], ['approvalDate', 'تاريخه', 'date'], ['nth', 'سحب العمل (للمرة ...)'], ['withdrawNo', 'رقم أمر سحب العمل'], ['withdrawDate', 'تاريخه', 'date'], ['amendRef', 'ملاحق العقد (مثال: وملحقه رقم ١ في ٢٠١٨/١١/١٢)'], ['pledgeNo', 'رقم التعهد القانوني (إن وُجد)'], ['pledgeDate', 'تاريخه', 'date']] }
   };
-  const FORM_DEFAULTS = c => ({ warn: { level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
+  const FORM_DEFAULTS = c => ({ warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
   function formLetter(kind, c, ctx, f) {
     const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner;
     f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});
@@ -456,10 +456,11 @@
       const body = 'بناءً على ما جاء ب' + src + ' المؤرخة في ' + v(dAr(f.sourceDate)) + ' حول مشروع ' + title + ' والمحال بعهدتكم. وبالنظر لتلكؤكم في إنجاز العمل لذا نحثكم على تكثيف الجهود وانجاز المشروع ضمن المدة التعاقدية وبعكسه سوف يتم اتخاذ جميع الإجراءات القانونية بحقكم.';
       return { type: 'letter', to: co + (pt ? ' وشريكه شركة ' + coParen(pt) : ''), subject: 'حث', body, closing: '', sign,
         cc: ['مكتب السيد المحافظ المحترم للتفضل بالاطلاع ... مع التقدير.', 'مكتب السيد نائب المحافظ للشؤون الفنية / للتفضل بالاطلاع ... مع التقدير.', 'مكتب السيد معاون المحافظ للشؤون الفنية / للتفضل بالاطلاع ... مع التقدير.',
-          'قسم الشؤون القانونية / للتفضل بالاطلاع ... مع التقدير.', 'لجنة المتابعة لمشاريع ( ' + (area || '          ') + ' ) / لاتخاذ ما يلزم ... لطفاً.', 'الاضبارة.'] };
+          'قسم الشؤون القانونية / للتفضل بالاطلاع ... مع التقدير.', 'لجنة المتابعة لمشاريع ( ' + (area || '          ') + ' ) / لاتخاذ ما يلزم ... لطفاً.',
+          f.dept === 'ct' ? 'شعبة التعاقدات / إضبارة ' + co + ' .' : 'الاضبارة.'].filter(Boolean), dept: f.dept || 'eng' };
     }
     if (kind === 'warn') {
-      const lv = f.level || '1', ny = noYear(c), cno = AR(v(ny.no)) + ' لسنة ' + AR(ny.year);
+      const dept = f.dept || 'legal', lv = f.level || '1', ny = noYear(c), cno = AR(v(ny.no)) + ' لسنة ' + AR(ny.year);
       const reason = f.reason || (lv === '1' ? 'لوجود تأخير في انجاز العمل وتدني نسبة الإنجاز' : 'ولوجود تأخير في تنفيذ فقرات العمل وتدني نسبة الإنجاز');
       const prev = [[f.prev1No, f.prev1Date], [f.prev2No, f.prev2Date]].filter(x => x[0]);
       const prevTxt = prev.length ? ' وإلحاقاً ' + (prev.length > 1 ? 'بإنذارينا المرقمين ' : 'بإنذارنا المرقم ') + prev.map(x => ref(x[0], x[1])).join(' و') + '.' : '';
@@ -470,8 +471,8 @@
       return { type: 'letter', to: co + (pt ? ' وشريكه شركة ' + coParen(pt) : ''), subject: { '1': 'إنذار', '2': 'إنذار ثاني', final: 'إنذار نهائي' }[lv] || 'إنذار', body, closing: '', sign,
         cc: ccL(['مكتب المحافظ / للتفضل بالاطلاع ... مع التقدير.', 'مكتب النائب الفني / للتفضل بالاطلاع ... مع التقدير.',
           f.district ? 'قائممقامية قضاء ' + f.district + ' / للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير.' : '', memo,
-          'قسم الشؤون القانونية / للتفضل بالاطلاع والعلم ... مع التقدير.', 'قسم الشؤون المالية / للتفضل بالاطلاع والعلم ... مع التقدير.',
-          'شعبة التعاقدات / إضبارة ' + co + ' / العقد المرقم (' + cno + ') .']) };
+          dept === 'legal' ? 'قسم العقود / للتفضل بالاطلاع والعلم ... مع التقدير.' : 'قسم الشؤون القانونية / للتفضل بالاطلاع والعلم ... مع التقدير.', 'قسم الشؤون المالية / للتفضل بالاطلاع والعلم ... مع التقدير.',
+          (dept === 'legal' ? 'القانونية' : 'شعبة التعاقدات') + ' / إضبارة ' + co + ' / العقد المرقم (' + cno + ') .']), dept };
     }
     if (kind === 'referral') {
       const amt = C.num(c.amount), dur = C.num(c.duration), maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;

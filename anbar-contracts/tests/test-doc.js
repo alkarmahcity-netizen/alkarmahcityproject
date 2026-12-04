@@ -101,6 +101,9 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(!w1.body.includes('نهائياً') && w1.body.endsWith('سيتم اتخاذ الإجراءات القانونية بحقكم.'));
   assert.ok(wf.body.includes('بإنذارينا المرقمين ٢٩٠١ في ٢٠٢٦/٨/٢ و٣١٠٠ في ٢٠٢٦/٩/١') && wf.body.includes('ننذركم إنذاراً نهائياً') && wf.body.includes('سيتم سحب العمل منكم'));
   assert.ok(w1.sign.name === 'جاسم محمد عسل' && w1.sign.hon === '' && w1.closing === '');
-  assert.ok(/^شعبة التعاقدات \/ إضبارة .* \/ العقد المرقم \(١٣٠ لسنة ٢٠٢٥\) \.$/.test(w1.cc[w1.cc.length - 1]));
-  assert.strictEqual(D.FORMS.warn.fields[0][2], 'select'); }
+    assert.ok(w1.dept === 'legal' && /^القانونية \/ إضبارة /.test(w1.cc[w1.cc.length - 1]) && w1.cc.includes('قسم العقود / للتفضل بالاطلاع والعلم ... مع التقدير.'));
+  const wc2 = D.formLetter('warn', wc, { party: p }, { dept: 'ct' });
+  assert.ok(wc2.dept === 'ct' && /^شعبة التعاقدات \/ إضبارة .* \/ العقد المرقم \(١٣٠ لسنة ٢٠٢٥\) \.$/.test(wc2.cc[wc2.cc.length - 1]));
+  assert.strictEqual(D.formLetter('urge', c, { party: p }, D.FORM_DEFAULTS(c).urge).dept, 'eng');
+  assert.strictEqual(D.FORMS.warn.fields[1][2], 'select'); }
 console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

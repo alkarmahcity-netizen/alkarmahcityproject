@@ -29,11 +29,14 @@ t('تصحيح تبديل اليوم والشهر', () => {
 t('ما لا يُقرأ يبقى ملاحظة ولا يُخمَّن', () => {
   const c = byNo('3');
   assert.strictEqual(c.award.date, ''); assert.ok(c.importNotes.some(x => x.includes('32/1/2024')));
-  assert.strictEqual(c.amount, 119551000); assert.ok(c.importNotes.some(x => x.includes('غير منتظمة')));
-  assert.ok(P.contracts.some(x => x.importNotes.some(m => m.includes('مكرر'))));
+  assert.strictEqual(c.amount, ''); assert.ok(c.importNotes.some(x => x.includes('غير منتظمة') && x.includes('1,195,51,000') && x.includes('تُرك فارغاً')));
+  const dup = P.contracts.find(x => x.importNotes.some(m => m.includes('مكرر')));
+  assert.ok(dup); assert.strictEqual(dup.contractNo, '');   // الرقم المكرر يُترك فارغاً
+  assert.strictEqual(c.contractNo, '3/2024');                  // الأول يبقى برقمه
 });
 t('المدة والهاتف والأسلوب والتشجير والإطار', () => {
-  assert.strictEqual(byNo('2').duration, 360); assert.strictEqual(byNo('2').method, 'open');
+  assert.strictEqual(byNo('2').duration, ''); assert.ok(byNo('2').importNotes.some(x => x.includes('12 شهر') && x.includes('تُركت فارغة')));
+  assert.strictEqual(byNo('2').method, 'open'); assert.strictEqual(byNo('1').duration, 240);
   assert.strictEqual(byNo('3').method, 'direct_inv'); assert.strictEqual(byNo('1').afforest, true);
   assert.strictEqual(byNo('1').framework, '2014'); assert.ok(byNo('1').legacy);
 });
@@ -41,7 +44,8 @@ t('الشركات: توحيد الصيغ والتضامن والهواتف', () 
   const keys = Object.keys(P.companies);
   assert.strictEqual(keys.length, 3);   // أفق/افق واحدة، نهر التجربة + جسر التجربة، نهر التجربة
   const ufq = P.companies[I.companyKey('افق التجربة')];
-  assert.deepStrictEqual(ufq.phones, ['07801234567']); assert.strictEqual(ufq.managers.length, 2);
+  assert.deepStrictEqual(ufq.phones, ['07801234567']);
+  assert.deepStrictEqual(P.companies[I.companyKey('نهر التجربة + جسر التجربة')].phones, ['07700000000']); assert.strictEqual(ufq.managers.length, 2);
   assert.ok(P.companies[I.companyKey('نهر التجربة + جسر التجربة')].jv);
 });
 t('الدمج: إضافة ثم تحديث غير المراجَع وعدم مس المراجَع', () => {
@@ -58,6 +62,10 @@ t('الدمج: إضافة ثم تحديث غير المراجَع وعدم مس 
   const a = DB.parties.find(p => p.name.includes('نهر التجربة +')), b = DB.parties.find(p => p.name === 'شركة نهر التجربة');
   DB.records.forEach(c => { if (c.supplierId === b.id) c.supplierId = a.id; }); a.mergedKeys = [b.key]; DB.parties = DB.parties.filter(p => p !== b);
   r = I.mergeInto(DB, [P]); assert.strictEqual(r.partiesAdded, 0);
+});
+t('التواريخ غير المتسقة تُترك فارغة', () => {
+  const r = I.resolveDates(I.dateCands({ t: 's', v: '20/12/2024' }), I.dateCands({ t: 's', v: '3/1/2024' }), 2024);
+  assert.strictEqual(r.ok, false);
 });
 t('العقد المستورد بلا اضبارة يُقبل برقم العقد', () => {
   const v = C.validateContract({ title: 'x', contractNo: '1/2024' }); assert.strictEqual(v.errors.length, 0); assert.ok(v.warnings.some(w => w.includes('الاضبارة')));

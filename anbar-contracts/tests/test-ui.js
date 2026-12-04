@@ -159,6 +159,16 @@ const shots = process.argv[2] || '';
   await page.fill('#rvform [data-k=startDate]', '2024-02-01');
   await click('[data-act=reviewDo]');
   assert.ok(await page.isVisible('.chead .chip >> text=نافذ'));
+  // أساس المباشرة: تسليم الموقع — المباشرة تُقفل وتنتظر التاريخ، ثم تُحسب منه
+  await page.selectOption('#cform [data-k=startBasis]', 'site'); await page.waitForTimeout(60);
+  assert.ok(await page.isDisabled('#cform [data-k=startDate]'));
+  assert.ok(await page.isVisible('#cform .startHint >> text=بانتظار تسليم الموقع'));
+  await page.fill('#cform [data-k=siteDate]', '2024-03-01'); await page.dispatchEvent('#cform [data-k=siteDate]', 'change');
+  assert.strictEqual(await page.inputValue('#cform [data-k=startDate]'), '2024-03-01');
+  await click('[data-act=saveC]');
+  assert.strictEqual(await page.inputValue('#cform [data-k=startDate]'), '2024-03-01');
+  assert.strictEqual(await page.inputValue('#cform [data-k=startBasis]'), 'site');
+  await shot('9b-start-basis');
   await click('nav [data-view=parties]');
   await page.fill('#pq', 'التجربة');
   assert.strictEqual(await page.locator('#main tbody tr').count(), 3);

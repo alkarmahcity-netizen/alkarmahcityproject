@@ -5,7 +5,9 @@
    قواعد التصحيح:
    - الخلايا التي حوّلها Excel إلى تاريخ كُتبت يوم/شهر فقرأها شهر/يوم: يُجرَّب التبديل أولاً ثم القراءة كما هي،
      ويُختار ما يجعل الإحالة قبل التوقيع والتوقيع في سنة السجل (±1)؛ وإلا يُعلَّم الصف للمراجعة.
-   - النصوص يوم/شهر/سنة؛ النص غير المقروء (32/1/2025) يبقى في الملاحظات ولا يُخمَّن.
+   - النصوص يوم/شهر/سنة. كل حقل فيه خلل يُترك فارغاً ولا يُخمَّن، وتبقى قيمته الأصلية في «ملاحظات الاستيراد»:
+     تاريخ غير مقروء (32/1/2025)، تواريخ غير متسقة، مبلغ بفواصل غير منتظمة، مدة مكتوبة نصاً، رقم عقد مكرر،
+     أسلوب تعاقد غير معروف، رقم هاتف غير صحيح.
    - الصفوف المرقّمة الفارغة تُترك، والأوراق الأخرى (نسخ جزئية من الورقة الرئيسية) تُذكر ولا تُستورد. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
@@ -66,21 +68,20 @@
     const t = T(c.v).replace(/[٬]/g, ','), digits = t.replace(/[,\s]/g, '');
     if (!/^\d+(\.\d+)?$/.test(digits)) return { v: '', bad: t };
     const regular = /^\d{1,3}(,\d{3})*(\.\d+)?$/.test(t) || /^\d+(\.\d+)?$/.test(t);
-    return regular ? { v: +digits } : { v: +digits, warn: 'مبلغ بفواصل غير منتظمة «' + t + '» قُرئ ' + (+digits).toLocaleString('en-US') + ' — يُتحقق منه' };
+    return regular ? { v: +digits } : { v: '', bad: t, why: 'بفواصل غير منتظمة' };
   }
   function parseDuration(c) {
     if (isEmpty(c)) return { v: '' };
     if (c.t === 'n') return { v: c.v };
-    const t = T(c.v), n = parseFloat(t) || (/واحده|واحدة/.test(t) ? 1 : 0);
+    const t = T(c.v);
     if (/^\d+(\.\d+)?$/.test(t)) return { v: +t };
-    if (/شهر|اشهر|أشهر/.test(t) && n) return { v: Math.round(n * 30), warn: 'المدة «' + t + '» حُوّلت إلى ' + Math.round(n * 30) + ' يوماً' };
-    if (/سن[هة]|سنوات/.test(t) && n) return { v: Math.round(n * 365), warn: 'المدة «' + t + '» حُوّلت إلى ' + Math.round(n * 365) + ' يوماً' };
-    return { v: '', bad: t };
+    return { v: '', bad: t };   // «12 شهر» و«سنة واحدة»: المدة بالأيام في العقد، فلا تُحوَّل تخميناً
   }
   function phoneOf(c) {
     if (isEmpty(c)) return '';
-    if (c.t === 'n') { const s = String(Math.round(c.v)); return /^7\d{8,9}$/.test(s) ? '0' + s : s; }
-    return T(c.v);
+    let s = c.t === 'n' ? String(Math.round(c.v)) : T(c.v).replace(/[\s\-]/g, '');
+    if (/^7\d{9}$/.test(s)) s = '0' + s;
+    return /^07\d{9}$/.test(s) ? s : '';   // رقم غير صحيح الطول أو الصيغة يُترك
   }
   function methodOf(v) {
     const t = RN(v); if (!t) return { method: '' };
@@ -88,7 +89,7 @@
     if (/دعوه/.test(t)) return { method: 'direct_inv' };
     if (/محدوده/.test(t)) return { method: 'limited' };
     if (/تعاقد/.test(t)) return { method: 'direct' };
-    return { method: '', note: 'أسلوب التعاقد في السجل: ' + T(v) };
+    return { method: '', note: 'أسلوب التعاقد في السجل «' + T(v) + '» غير معروف — تُرك فارغاً' };
   }
   /* مفتاح الشركة: دون «شركة» والمسافات والهمزات */
   const companyKey = s => RN(s).replace(/^شركه\s+/, '').replace(/\s*\+\s*/g, '+').replace(/[\s.،,\-–_()]/g, '');
@@ -110,19 +111,20 @@
       if (!title && !company) { if (!isEmpty(get(row, 'no'))) out.skipped++; return; }
       const notes = [], fix = [];
       let no = T(cellV(get(row, 'no'))); if (/^\d+(\.0+)?$/.test(no)) no = String(parseInt(no, 10));
-      if (!no) { no = 'ص' + rowNo; notes.push('لا رقم عقد في السجل'); }
-      let key = year + '#' + no; if (seen[key]) { notes.push('رقم العقد ' + no + ' مكرر في السجل (الصف ' + seen[key] + ')'); key += '#' + rowNo; } else seen[key] = rowNo;
+      let noOk = true;
+      if (!no) { no = 'ص' + rowNo; noOk = false; notes.push('لا رقم عقد في السجل'); }
+      let key = year + '#' + no; if (seen[key]) { notes.push('رقم العقد ' + no + ' مكرر في السجل (الصف ' + seen[key] + ') — تُرك فارغاً'); key += '#' + rowNo; noOk = false; } else seen[key] = rowNo;
       const a = dateCands(get(row, 'awardDate')), s = dateCands(get(row, 'signDate'));
       if (a.bad) notes.push('تاريخ الإحالة غير مقروء في السجل: «' + a.bad + '»');
       if (s.bad) notes.push('تاريخ التوقيع غير مقروء في السجل: «' + s.bad + '»');
       const rd = resolveDates(a, s, year);
       if (rd.award && rd.award.swapped) { fix.push('تاريخ الإحالة: صُحّح تبديل اليوم والشهر (' + a.raw + ' ← ' + rd.award.v + ')'); out.swapped++; }
       if (rd.sign && rd.sign.swapped) { fix.push('تاريخ التوقيع: صُحّح تبديل اليوم والشهر (' + s.raw + ' ← ' + rd.sign.v + ')'); out.swapped++; }
-      if (!rd.ok) notes.push('التواريخ غير متسقة (الإحالة ' + (rd.award ? rd.award.v : '—') + '، التوقيع ' + (rd.sign ? rd.sign.v : '—') + ') — تُراجع مع الأصل');
+      if (!rd.ok) { notes.push('التواريخ غير متسقة في السجل (الإحالة «' + (a.raw || '—') + '»، التوقيع «' + (s.raw || '—') + '») — تُركا فارغين'); rd.award = rd.sign = null; }
       const am = parseAmount(get(row, 'amount')), du = parseDuration(get(row, 'duration'));
-      if (am.bad) notes.push('مبلغ غير مقروء: «' + am.bad + '»'); if (am.warn) notes.push(am.warn);
-      if (am.v === '') notes.push('لا مبلغ في السجل');
-      if (du.bad) notes.push('مدة غير مقروءة: «' + du.bad + '»'); if (du.warn) fix.push(du.warn);
+      if (am.bad) notes.push('مبلغ ' + (am.why || 'غير مقروء') + ' في السجل: «' + am.bad + '» — تُرك فارغاً');
+      else if (am.v === '') notes.push('لا مبلغ في السجل');
+      if (du.bad) notes.push('المدة في السجل «' + du.bad + '» ليست عدد أيام — تُركت فارغة');
       const mt = methodOf(cellV(get(row, 'method'))); if (mt.note) notes.push(mt.note);
       const st = T(cellV(get(row, 'status'))); if (st) notes.push('حالة العقد في السجل: ' + st);
       const ck = company ? companyKey(company) : '';
@@ -133,8 +135,8 @@
         if (ph && !p.phones.includes(ph)) p.phones.push(ph); if (mg && !p.managers.some(m => RN(m) === RN(mg))) p.managers.push(mg);
       } else notes.push('لا اسم شركة في السجل');
       const c = {
-        id: 'imp-' + key.replace(/#/g, '-'), legacy: true, status: 'pending', fileNo: '', title: title || '(بلا اسم مشروع)', contractNo: no + '/' + year,
-        supplierKey: ck, supplierName: company, buyer: 'ديوان محافظة الأنبار', type: 'works', method: mt.method || 'direct', conditions: '',
+        id: 'imp-' + key.replace(/#/g, '-'), legacy: true, status: 'pending', fileNo: '', title: title || '(بلا اسم مشروع)', contractNo: noOk ? no + '/' + year : '',
+        supplierKey: ck, supplierName: company, buyer: 'ديوان محافظة الأنبار', type: 'works', method: mt.method, startBasis: '', conditions: '',
         amount: am.v, duration: du.v, award: { date: rd.award ? rd.award.v : '', letterNo: T(cellV(get(row, 'awardNo'))), tenderNo: mt.tenderNo || '' }, signDate: rd.sign ? rd.sign.v : '',
         funding: T(cellV(get(row, 'funding'))), beneficiary: T(cellV(get(row, 'beneficiary'))), afforest: !!T(cellV(get(row, 'afforest'))),
         source: { key, year, no, file: fileName, sheet: sh.name, row: rowNo }, importNotes: notes, importFixes: fix,

@@ -176,4 +176,26 @@ t('الملخص للنظام الموحد', () => {
   assert.strictEqual(s.fileNo, '125'); assert.strictEqual(s.statusLabel, 'نافذ'); assert.strictEqual(s.nextGuarantee.expiry, '2027-01-15');
 });
 
+t('أساس المباشرة: الحالات الأربع حسب بنود العقد', () => {
+  const k = { status: 'active', duration: 100, signDate: '2026-01-10', amendments: [], history: [] };
+  assert.strictEqual(Object.keys(C.START_BASES).length, 4);
+  assert.strictEqual(C.startOf(Object.assign({}, k, { startBasis: 'sign' })), '2026-01-10');
+  assert.strictEqual(C.startOf(Object.assign({}, k, { startBasis: 'ratify', ratifyDate: '2026-01-20' })), '2026-01-20');
+  const site = Object.assign({}, k, { startBasis: 'site', startDate: '2026-01-01' });
+  assert.strictEqual(C.startOf(site), '');                          // الموقع لم يُسلَّم: المدة لم تبدأ رغم التاريخ اليدوي القديم
+  assert.strictEqual(C.startWaiting(site), 'تسليم الموقع'); assert.strictEqual(C.completionDate(site, '2026-03-01'), '');
+  assert.ok(C.validateContract(Object.assign({ title: 'x', fileNo: '1' }, site)).warnings.some(w => w.includes('لم تبدأ مدة العقد')));
+  assert.ok(C.health(site, null, '2026-03-01').reasons.some(r => r.includes('بانتظار تسليم الموقع')));
+  site.siteDate = '2026-02-01'; assert.strictEqual(C.completionDate(site, '2026-03-01'), '2026-05-11');
+  C.syncStart(site); assert.strictEqual(site.startDate, '2026-02-01');
+  const eng = Object.assign({}, k, { startBasis: 'engineer', engineerDate: '2026-02-05' });
+  assert.strictEqual(C.contractDeadlines(eng, null, '2026-03-01').find(d => d.kind === 'end').start, '2026-02-05');
+  assert.strictEqual(C.startOf(Object.assign({}, k, { startDate: '2026-01-15' })), '2026-01-15');   // دون أساس: المكتوب يدوياً
+});
+t('مراجعة المستورد بأساس المباشرة', () => {
+  const c = { legacy: true, status: 'pending', signDate: '2024-01-08', history: [] };
+  C.reviewLegacy(c, 'active', { startBasis: 'site', siteDate: '2024-02-03', startDate: '2024-09-09' }, 'u');
+  assert.strictEqual(c.startDate, '2024-02-03'); assert.strictEqual(c.startBasis, 'site');
+});
+
 console.log('\nنجحت ' + n + ' اختبارات');

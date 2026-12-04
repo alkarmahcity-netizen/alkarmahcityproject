@@ -110,3 +110,10 @@ input[type=date], input.num { direction: ltr; text-align: end; }
 .kpi.click:hover { background: #f6f8fb; }
 details summary { cursor: pointer; }
 #prf, #stf, #yrf, #dlfw, #bankf { inline-size: auto; }
+/* المباشرة: الأساس وتواريخ الأحداث */
+.form .startbox { grid-column: 1 / -1; border: 1px solid #e3dcc8; border-radius: 8px; padding: 8px 12px 12px; background: #fcfbf7; }
+.startbox h3 { margin: 0 0 8px; font-size: 13px; color: var(--navy); }
+.startbox label.on { color: var(--navy); font-weight: 700; }
+.startbox label.on input { border-color: var(--gold); box-shadow: 0 0 0 2px #b8913a33; }
+.startbox input:disabled { background: #f6f3ea; color: var(--navy); font-weight: 700; }
+.hint .wait, .hint.wait, .startHint.wait { color: #b3261e; }

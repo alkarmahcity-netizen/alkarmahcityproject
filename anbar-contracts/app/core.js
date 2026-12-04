@@ -20,6 +20,13 @@
     other: 'أخرى'
   };
   const CONTRACT_TYPES = { works: 'أشغال', supply: 'تجهيز', consult: 'خدمات استشارية', services: 'خدمات' };
+  /* أساس المباشرة حسب بنود العقد: تبدأ مدة العقد من تاريخ الحدث المذكور في العقد */
+  const START_BASES = {
+    sign: { label: 'مباشرة بعد توقيع العقد', field: 'signDate', event: 'توقيع العقد' },
+    ratify: { label: 'مباشرة بعد تصديق العقد', field: 'ratifyDate', event: 'تصديق العقد' },
+    site: { label: 'مباشرة بعد تسليم الموقع', field: 'siteDate', event: 'تسليم الموقع' },
+    engineer: { label: 'مباشرة بعد مباشرة المهندس المقيم', field: 'engineerDate', event: 'مباشرة المهندس المقيم' }
+  };
   const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', direct_inv: 'دعوة مباشرة', direct: 'تعاقد مباشر' };   // OCDS: open / selective / limited / direct
 
   const STATUSES = {
@@ -125,7 +132,12 @@
   }
   function stoppedDays(c, today) { return stopPeriods(c, today).reduce((s, p) => s + Math.max(0, diffDays(p.from, p.to) || 0), 0); }
   /* تاريخ الإنجاز الحالي = المباشرة + المدة الأصلية + المدد المضافة + أيام التوقف (اليوم الأول هو يوم المباشرة) */
-  function completionDate(c, today) { if (!c.startDate || !num(c.duration)) return ''; return addDays(c.startDate, currentDuration(c) + stoppedDays(c, today) - 1); }
+  /* تاريخ المباشرة: من حدث أساس المباشرة إن حُدد في العقد، وإلا المكتوب يدوياً. '' = لم تبدأ المدة بعد */
+  function startOf(c) { const b = START_BASES[c.startBasis]; return b ? (c[b.field] || '') : (c.startDate || ''); }
+  /* ما ينتظره العقد ليبدأ: اسم الحدث إن كان الأساس محدداً وتاريخه فارغاً */
+  function startWaiting(c) { const b = START_BASES[c.startBasis]; return b && !c[b.field] ? b.event : ''; }
+  function syncStart(c) { if (START_BASES[c.startBasis]) c.startDate = startOf(c); return c; }
+  function completionDate(c, today) { const s = startOf(c); if (!s || !num(c.duration)) return ''; return addDays(s, currentDuration(c) + stoppedDays(c, today) - 1); }
   function suggestFramework(c, rules) { const d = c.signDate || c.award && c.award.date || ''; if (!d) return ''; return d >= ((rules || RULES_DEFAULT).framework2025From || '9999') ? '2025' : '2014'; }
   const perfGuarantees = c => (c.guarantees || []).filter(g => g.type === 'performance');
   const liveGuarantee = g => !['released', 'liquidated'].includes(g.status);
@@ -161,7 +173,8 @@
     const h = { from: c.status || 'pending', to, at, by: user || '', data: Object.assign({}, data || {}) };
     c.history = (c.history || []).concat([h]);
     c.status = to;
-    if (to === 'active' && h.from === 'pending' && !c.startDate && h.data.docDate) c.startDate = h.data.docDate;
+    if (to === 'active' && h.from === 'pending' && !START_BASES[c.startBasis] && !c.startDate && h.data.docDate) c.startDate = h.data.docDate;
+    syncStart(c);
     if (to === 'prelim') c.prelimDate = h.data.docDate;
     if (to === 'final') c.finalDate = h.data.docDate;
     if (to === 'closed') c.closedAt = at;
@@ -175,7 +188,9 @@
     const d = Object.assign({}, data || {});
     c.history = (c.history || []).concat([{ from: 'legacy', to, at: now || new Date().toISOString(), by: user || '', data: Object.assign({ note: 'مراجعة سجل مستورد' }, d) }]);
     c.status = to; c.legacy = false; c.reviewedAt = now || new Date().toISOString();
-    if (d.startDate) c.startDate = d.startDate;
+    for (const k of ['startBasis', 'ratifyDate', 'siteDate', 'engineerDate']) if (d[k] != null && d[k] !== '') c[k] = d[k];
+    if (d.startDate && !START_BASES[c.startBasis]) c.startDate = d.startDate;
+    syncStart(c);
     if (to === 'prelim' || to === 'final') c.prelimDate = d.prelimDate || c.prelimDate || d.docDate;
     if (to === 'final') c.finalDate = d.docDate || c.finalDate;
     if (to === 'closed') c.closedAt = c.reviewedAt;
@@ -193,7 +208,9 @@
     if (c.overheadPct !== '' && c.overheadPct != null && num(c.overheadPct) > R.overhead.max) errors.push('التحميلات الإدارية ' + num(c.overheadPct) + '٪ تتجاوز ' + R.overhead.max + '٪ (' + R.overhead.ref + ')');
     if (num(c.amount) < 0) errors.push('مبلغ العقد لا يكون سالباً');
     if (c.signDate && c.award && c.award.date && c.signDate < c.award.date) errors.push('تاريخ التوقيع أقدم من تاريخ الإحالة');
-    if (c.startDate && c.signDate && c.startDate < c.signDate) warnings.push('تاريخ المباشرة أقدم من تاريخ التوقيع');
+    const st0 = startOf(c), b0 = START_BASES[c.startBasis];
+    if (st0 && c.signDate && st0 < c.signDate) warnings.push((b0 ? 'تاريخ ' + b0.event : 'تاريخ المباشرة') + ' أقدم من تاريخ التوقيع');
+    if (b0 && !c[b0.field] && ['active', 'lagging', 'stopped'].includes(c.status)) warnings.push('أساس المباشرة «' + b0.label + '» وتاريخ ' + b0.event + ' فارغ: لم تبدأ مدة العقد ولا يُحسب تاريخ الإنجاز');
     const sug = suggestFramework(c, R); if (c.framework && sug && sug !== c.framework) warnings.push('الإطار المختار ' + c.framework + ' بينما يقترح تاريخ الإبرام إطار ' + sug + ' — تأكد');
     return { errors, warnings };
   }
@@ -270,7 +287,7 @@
     if (fw && (R.archive || {})[fw] && c.signDate) { const r = R.archive[fw]; push({ id: c.id + ':archive', subject: 'contract', kind: 'archive', title: 'أرشفة العقد على المنصة', start: c.signDate, due: addPeriod(c.signDate, r.days, r.work, R), metDate: c.archiveDate || (c.archiveNo ? c.signDate : ''), ref: r.ref, action: 'تسجيل رقم الأرشفة وتاريخها' }); }
     // تجاوز المدة دون استلام أولي
     const end = completionDate(c, T);
-    if (end && ['active', 'lagging', 'stopped'].includes(st)) push({ id: c.id + ':end', subject: 'contract', kind: 'end', title: 'تاريخ الإنجاز الحالي', start: c.startDate, due: end, metDate: '', ref: R.overdue.ref, action: end < T ? 'المدة منتهية دون استلام أولي: تُحتسب الغرامات التأخيرية' : 'متابعة الإنجاز' });
+    if (end && ['active', 'lagging', 'stopped'].includes(st)) push({ id: c.id + ':end', subject: 'contract', kind: 'end', title: 'تاريخ الإنجاز الحالي', start: startOf(c), due: end, metDate: '', ref: R.overdue.ref, action: end < T ? 'المدة منتهية دون استلام أولي: تُحتسب الغرامات التأخيرية' : 'متابعة الإنجاز' });
     // التوقف: إشعار المقاول (30 يوماً) وبلوغ 90 يوماً
     if (st === 'stopped') { const p = stopPeriods(c, T).filter(x => x.open)[0]; if (p) {
       push({ id: c.id + ':stopnotice', subject: 'contract', kind: 'stopNotice', title: 'مهلة إشعار المقاول بالتعويض عن الإيقاف', start: p.from, due: addDays(p.from, R.stopNotice.days), metDate: c.stopNoticeDate || '', ref: R.stopNotice.ref, action: 'تسجيل تاريخ إشعار المقاول إن ورد' });
@@ -317,6 +334,7 @@
     if (c.legacy) return { score: 0, level: 'grey', reasons: ['سجل مستورد لم يُراجع بعد'] };
     if (['lagging', 'withdrawn'].includes(c.status)) add(40, 'العقد ' + STATUSES[c.status].label);
     if (c.status === 'stopped') { const sd = stoppedDays(c, T); add(sd >= R.stop90.days ? 30 : 15, 'متوقف منذ ' + sd + ' يوماً'); }
+    const sw = startWaiting(c); if (sw && ['active', 'lagging'].includes(c.status)) add(15, 'بانتظار ' + sw + ': مدة العقد لم تبدأ');
     const end = completionDate(c, T); if (end && end < T && ['active', 'lagging', 'stopped'].includes(c.status)) add(25, 'متجاوز المدة بـ ' + diffDays(end, T) + ' يوماً');
     const dls = contractDeadlines(c, R, T); const missed = dls.filter(d => d.state === 'missed' && d.kind !== 'end').length; if (missed) add(Math.min(30, 10 * missed), missed + ' مهلة فائتة');
     const soon = (c.guarantees || []).filter(g => liveGuarantee(g) && g.expiryDate && diffDays(T, g.expiryDate) <= num(R.guaranteeExpiry.before)).length; if (soon) add(10, soon + ' ضمان قريب الانتهاء أو منتهٍ');
@@ -335,13 +353,13 @@
   }
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
+  function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
-    FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
+    FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,
-    currentAmount, currentDuration, addedDuration, stoppedDays, stopPeriods, completionDate, suggestFramework,
+    currentAmount, currentDuration, addedDuration, stoppedDays, stopPeriods, completionDate, startOf, startWaiting, syncStart, suggestFramework,
     allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
     contractDeadlines, bucket, health, linkSummary, uid, newContract

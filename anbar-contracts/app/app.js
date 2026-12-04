@@ -63,6 +63,20 @@
   const inp = (k, label, v, type, extra) => '<label' + (extra && extra.wide ? ' class="wide"' : '') + '>' + esc(label) + (type === 'textarea' ? '<textarea data-k="' + k + '" rows="2">' + esc(v) + '</textarea>' : '<input data-k="' + k + '" type="' + (type || 'text') + '"' + (type === 'number' ? ' class="num" step="any"' : '') + ' value="' + esc(v) + '">') + (extra && extra.hint ? '<span class="hint">' + extra.hint + '</span>' : '') + '</label>';
   const selF = (k, label, map, v, blank, extra) => '<label>' + esc(label) + '<select data-k="' + k + '">' + sel(map, v, blank) + '</select>' + (extra && extra.hint ? '<span class="hint">' + extra.hint + '</span>' : '') + '</label>';
   const calc = (label, v) => '<label>' + esc(label) + '<div class="calc">' + v + '</div></label>';
+  /* أساس المباشرة حسب بنود العقد: الأساس وتواريخ الأحداث، وتاريخ المباشرة يُحسب منها (أو يُكتب يدوياً إن لم يُحدد الأساس) */
+  const basisMap = Object.fromEntries(Object.entries(C.START_BASES).map(([k, b]) => [k, b.label]));
+  const startFields = c => '<div class="startbox wide"><h3>المباشرة</h3><div class="form">' +
+    selF('startBasis', 'أساس المباشرة (حسب بنود العقد)', basisMap, c.startBasis, '— غير محدد: يُكتب تاريخ المباشرة —') +
+    inp('startDate', 'تاريخ المباشرة', C.startOf(c), 'date', { hint: '<span class="startHint"></span>' }) +
+    inp('ratifyDate', 'تاريخ تصديق العقد', c.ratifyDate, 'date') + inp('siteDate', 'تاريخ تسليم الموقع', c.siteDate, 'date') +
+    inp('engineerDate', 'تاريخ مباشرة المهندس المقيم', c.engineerDate, 'date') + '</div></div>';
+  function syncStartUI(root, c) {
+    if (!root) return; const el = root.querySelector('[data-k=startDate]'), hint = root.querySelector('.startHint'); if (!el) return;
+    const f = Object.assign({}, c, readForm(root)), b = C.START_BASES[f.startBasis];
+    root.querySelectorAll('[data-k=ratifyDate],[data-k=siteDate],[data-k=engineerDate]').forEach(x => x.closest('label').classList.toggle('on', !!b && x.dataset.k === b.field));
+    if (b) { el.value = f[b.field] || ''; el.disabled = true; hint.textContent = f[b.field] ? 'من تاريخ ' + b.event : 'بانتظار ' + b.event + ': لم تبدأ مدة العقد'; hint.classList.toggle('wait', !f[b.field]); }
+    else { el.disabled = false; hint.textContent = 'يُكتب يدوياً، أو حدّد أساس المباشرة'; hint.classList.remove('wait'); }
+  }
   const partyMap = role => Object.fromEntries(DB.parties.filter(p => p.role === role).map(p => [p.id, p.name]));
 
   /* ---------------- التنقل ---------------- */
@@ -90,6 +104,7 @@
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
     const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
+    if (['startBasis', 'ratifyDate', 'siteDate', 'engineerDate', 'signDate'].includes(e.target.dataset.k)) syncStartUI(e.target.closest('#cform,#rvform'), byId(S.cid) || {});
   });
 
   /* ---------------- مركز المهل ---------------- */
@@ -166,8 +181,8 @@
   ACT.clearCo = () => { S.co = ''; render(); };
   ACT.clearF = () => { Object.assign(S, { q: '', st: '', year: '', fund: '', ben: '', co: '' }); render(); };
   ACT.csv = async () => {
-    const rows = [['ت', 'السنة', 'رقم العقد', 'رقم الاضبارة', 'المشروع', 'الشركة', 'الإطار', 'المبلغ الأصلي', 'المبلغ الحالي', 'المدة الأصلية', 'المدة الحالية', 'تاريخ الإحالة', 'رقم كتاب الإحالة', 'تاريخ التوقيع', 'تاريخ المباشرة', 'تاريخ الإنجاز', 'التخصيص', 'الجهة المستفيدة', 'أسلوب التعاقد', 'الحالة', 'ملاحظات الاستيراد']];
-    filtered().forEach((c, i) => rows.push([i + 1, yearOfC(c), c.contractNo, c.fileNo, c.title, supplierName(c), c.framework, C.num(c.amount), C.currentAmount(c), C.num(c.duration), C.currentDuration(c), (c.award || {}).date, (c.award || {}).letterNo, c.signDate, c.startDate, C.completionDate(c, TODAY), c.funding, c.beneficiary, C.METHODS[c.method] || '', c.legacy ? 'مستورد لم يُراجع' : C.STATUSES[c.status].label, (c.importNotes || []).join(' · ')]));
+    const rows = [['ت', 'السنة', 'رقم العقد', 'رقم الاضبارة', 'المشروع', 'الشركة', 'الإطار', 'المبلغ الأصلي', 'المبلغ الحالي', 'المدة الأصلية', 'المدة الحالية', 'تاريخ الإحالة', 'رقم كتاب الإحالة', 'تاريخ التوقيع', 'أساس المباشرة', 'تاريخ المباشرة', 'تاريخ الإنجاز', 'التخصيص', 'الجهة المستفيدة', 'أسلوب التعاقد', 'الحالة', 'ملاحظات الاستيراد']];
+    filtered().forEach((c, i) => rows.push([i + 1, yearOfC(c), c.contractNo, c.fileNo, c.title, supplierName(c), c.framework, C.num(c.amount), C.currentAmount(c), C.num(c.duration), C.currentDuration(c), (c.award || {}).date, (c.award || {}).letterNo, c.signDate, (C.START_BASES[c.startBasis] || {}).label || '', C.startOf(c) || (C.startWaiting(c) ? 'بانتظار ' + C.startWaiting(c) : ''), C.completionDate(c, TODAY), c.funding, c.beneficiary, C.METHODS[c.method] || '', c.legacy ? 'مستورد لم يُراجع' : C.STATUSES[c.status].label, (c.importNotes || []).join(' · ')]));
     const text = '﻿' + rows.map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
     const p = await host.exportFile('العقود_' + TODAY + '.csv', text); if (p) toast('صُدّر: ' + p);
   };
@@ -232,15 +247,16 @@
   ACT.review = () => {
     const c = byId(S.cid), opts = Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label]));
     openDlg('<h3>مراجعة السجل المستورد: ' + esc(c.contractNo) + '</h3><div class="reasons">حدد الحالة الفعلية للعقد اليوم. تُسجَّل في سجل الحالات، وتبدأ متابعة مهله. راجع قبلها التواريخ والمبلغ والإطار في «البيانات».</div>' +
-      '<div class="form" id="rvform" style="margin-block-start:10px">' + selF('status', 'الحالة الفعلية', opts, 'active') + inp('startDate', 'تاريخ المباشرة (إن عُرف)', c.startDate, 'date') +
+      '<div class="form" id="rvform" style="margin-block-start:10px">' + selF('status', 'الحالة الفعلية', opts, 'active') + startFields(c) +
       inp('docNo', 'رقم آخر كتاب / شهادة', '') + inp('docDate', 'تاريخه', '', 'date', { hint: 'للاستلام الأولي أو النهائي: تاريخ الشهادة' }) + inp('prelimDate', 'تاريخ الاستلام الأولي (للمستلم نهائياً)', '', 'date') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
-      '<div id="rvmsg"></div><div class="row"><button class="btn gold" data-act="reviewDo">اعتماد الحالة وبدء المتابعة</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+      '<div id="rvmsg"></div><div class="row"><button class="btn gold" data-act="reviewDo">اعتماد الحالة وبدء المتابعة</button><button class="btn ghost" data-act="close">إلغاء</button></div>', d => syncStartUI(d.querySelector('#rvform'), c));
   };
   ACT.reviewDo = async () => {
     const c = byId(S.cid), f = readForm($('#rvform')), errs = [];
     if (['prelim', 'final'].includes(f.status) && !f.docDate) errs.push('تاريخ شهادة الاستلام مطلوب');
     if (f.status === 'closed' && (c.actualSpent == null || c.actualSpent === '' || !c.settlement)) errs.push('للإغلاق أدخل المصروف الفعلي ونتيجة التصفية في «البيانات» أولاً');
-    if (f.status === 'active' && !f.startDate && !c.startDate) errs.push('تاريخ المباشرة مطلوب للعقد النافذ (تُحسب منه مدة الإنجاز)');
+    const nb = Object.assign({}, c, f); if (!C.START_BASES[nb.startBasis] && !f.startDate) nb.startDate = c.startDate;
+    if (f.status === 'active' && !C.startOf(nb) && !C.startWaiting(nb)) errs.push('تاريخ المباشرة مطلوب للعقد النافذ (تُحسب منه مدة الإنجاز)، أو حدّد أساس المباشرة حسب بنود العقد');
     if (errs.length) { $('#rvmsg').innerHTML = msgs(errs); return; }
     C.reviewLegacy(c, f.status, f, boot.user); touch(c);
     await persist({ action: 'مراجعة سجل مستورد', fileNo: c.fileNo || c.contractNo, detail: C.STATUSES[f.status].label });
@@ -250,7 +266,7 @@
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
-  AFTER.contract = () => { const c = byId(S.cid); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
+  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
 
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
@@ -263,7 +279,7 @@
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
-      selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'نوع العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method) + '</div>' +
+      selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'نوع العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
       '<h2>المناقصة والإحالة والمنصة</h2><div class="form">' +
       inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +
@@ -271,8 +287,8 @@
       '<h2>المبالغ والمدة</h2><div class="form">' +
       inp('amount', 'المبلغ الأصلي (د.ع)', c.amount, 'number') + calc('المبلغ الحالي (من الملاحق الموقّعة)', money(C.currentAmount(c)) || '—') +
       inp('duration', 'المدة الأصلية (يوم)', c.duration, 'number') + calc('المدد المضافة / المدة الحالية', C.addedDuration(c) + ' / ' + C.currentDuration(c) + ' يوماً') +
-      inp('startDate', 'تاريخ المباشرة', c.startDate, 'date') + calc('تاريخ الإنجاز الحالي', (D(C.completionDate(c, TODAY)) || '—') + (C.stoppedDays(c, TODAY) ? ' (منها ' + C.stoppedDays(c, TODAY) + ' يوم توقف)' : '')) +
-      inp('maintenanceMonths', 'مدة الصيانة (شهر)', c.maintenanceMonths, 'number', { hint: 'فارغ = ' + RULES.maintenance.months + ' شهراً' }) + '</div>' +
+      calc('تاريخ الإنجاز الحالي', (D(C.completionDate(c, TODAY)) || '—') + (C.stoppedDays(c, TODAY) ? ' (منها ' + C.stoppedDays(c, TODAY) + ' يوم توقف)' : '')) +
+      inp('maintenanceMonths', 'مدة الصيانة (شهر)', c.maintenanceMonths, 'number', { hint: 'فارغ = ' + RULES.maintenance.months + ' شهراً' }) + startFields(c) + '</div>' +
       '<h2>شروط التطبيق الخاص (القسم الثاني)</h2><div class="form">' +
       inp('penaltyPct', 'سقف الغرامة التأخيرية ٪', c.penaltyPct, 'number', { hint: 'بين ' + RULES.penalty.min + ' و' + RULES.penalty.max + '٪' }) + inp('special.dailyPenalty', 'مبلغ الغرامة اليومية (د.ع)', sp.dailyPenalty, 'number') +
       inp('overheadPct', 'التحميلات الإدارية ٪', c.overheadPct, 'number', { hint: 'لا تزيد على ' + RULES.overhead.max + '٪' }) + inp('special.perfPct', 'نسبة ضمان التنفيذ ٪', sp.perfPct, 'number', { hint: 'القاعدة ' + RULES.perfBond.pct + '٪' }) +
@@ -286,7 +302,7 @@
   ACT.saveC = async () => {
     const c = byId(S.cid), f = readForm($('#cform'));
     const next = Object.assign(deep(c), f, { award: Object.assign({}, c.award, f.award), special: Object.assign({}, c.special, f.special) });
-    next.afforest = !!next.afforest;
+    next.afforest = !!next.afforest; C.syncStart(next);
     const v = C.validateContract(next, RULES);
     if (next.fileNo && DB.records.some(r => r.id !== c.id && String(r.fileNo).trim() === String(next.fileNo).trim())) v.errors.push('رقم الاضبارة مستعمل في عقد آخر');
     if (v.errors.length) { $('#cmsg').innerHTML = msgs(v.errors, v.warnings); return; }
@@ -445,7 +461,7 @@
   function tabLife(c) {
     const ev = [];
     const add = (date, label, color, row) => { if (date) ev.push({ date, label, color: color || '#13294b', row: row || 0 }); };
-    add((c.award || {}).date, 'الإحالة'); add(c.signDate, 'التوقيع'); add(c.startDate, 'المباشرة', '#1f6f43');
+    add((c.award || {}).date, 'الإحالة'); add(c.signDate, 'التوقيع'); add(C.startOf(c), 'المباشرة', '#1f6f43'); add(c.ratifyDate, 'التصديق'); add(c.siteDate, 'تسليم الموقع', '#13294b', 1); add(c.engineerDate, 'مباشرة المقيم', '#13294b', 1);
     (c.amendments || []).filter(a => a.status === 'signed').forEach(a => add(a.date, 'ملحق ' + (a.no || ''), '#b8913a', 1));
     (c.history || []).forEach(h => { if (['lagging', 'withdrawn', 'terminated', 'cancelled'].includes(h.to)) add(h.data && h.data.docDate || h.at.slice(0, 10), C.STATUSES[h.to].label, C.STATUSES[h.to].color, 1); });
     add(c.prelimDate, 'الاستلام الأولي', '#1d5f8a'); add(c.finalDate, 'القبول النهائي', '#0f4c6e');
@@ -455,7 +471,7 @@
     let t0 = dates[0], t1 = dates[dates.length - 1]; const span = Math.max(30, C.diffDays(t0, t1)); t0 = C.addDays(t0, -Math.round(span * .04)); t1 = C.addDays(t1, Math.round(span * .06));
     const W = 1200, H = 230, P = 40, tot = C.diffDays(t0, t1), x = s => W - P - (C.diffDays(t0, s) / tot) * (W - 2 * P), Y = 120;
     let svg = '<svg class="tl" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" font-family="Tahoma, Segoe UI" font-size="12">';
-    if (c.startDate && end) svg += '<rect x="' + x(end) + '" y="' + (Y - 10) + '" width="' + (x(c.startDate) - x(end)) + '" height="20" fill="#e8f4ec" stroke="#1f6f43" stroke-width=".6"/>';
+    if (C.startOf(c) && end) svg += '<rect x="' + x(end) + '" y="' + (Y - 10) + '" width="' + (x(C.startOf(c)) - x(end)) + '" height="20" fill="#e8f4ec" stroke="#1f6f43" stroke-width=".6"/>';
     C.stopPeriods(c, TODAY).forEach(p => { svg += '<rect x="' + x(p.to) + '" y="' + (Y - 10) + '" width="' + Math.max(2, x(p.from) - x(p.to)) + '" height="20" fill="#f3c98b" opacity=".9"><title>توقف ' + esc(C.fmtAr(p.from)) + ' — ' + esc(C.fmtAr(p.to)) + '</title></rect>'; });
     svg += '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + Y + '" y2="' + Y + '" stroke="#13294b" stroke-width="2"/>';
     // تدريج سنوي/شهري

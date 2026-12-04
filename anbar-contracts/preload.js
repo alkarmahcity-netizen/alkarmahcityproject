@@ -10,5 +10,8 @@ contextBridge.exposeInMainWorld('ct', {
   exportFile: (name, text) => ipcRenderer.invoke('ct:export', name, text),
   pdf: name => ipcRenderer.invoke('ct:pdf', name),
   print: () => ipcRenderer.invoke('ct:print'),
-  pickXlsx: () => ipcRenderer.invoke('ct:pickXlsx')
+  pickXlsx: () => ipcRenderer.invoke('ct:pickXlsx'),
+  letters: o => ipcRenderer.invoke('ct:letters', o),          // فتح المخاطبات، أو كتاب جديد لعقد { newFor }، أو كتاب محفوظ { open }
+  lettersOf: id => ipcRenderer.invoke('ct:lettersOf', id),   // كتب العقد
+  onLetters: cb => ipcRenderer.on('lt:changed', () => cb())
 });

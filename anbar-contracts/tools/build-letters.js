@@ -1,0 +1,60 @@
+'use strict';
+/* يولّد app/letters.html (المخاطبات والمطالعات) من برنامج المخاطبات في النظام الموحد (anbar-unified/unified/app/lt.html)
+   بكل تفاصيله، مع ترويسة قسم العقود بدل قسم الشؤون الهندسية.
+   الاستعمال: node tools/build-letters.js [مسار lt.html]
+   كل استبدال يُتحقق من وجوده، فإن تغيّر المصدر بما يمنع الاستبدال يتوقف البناء ولا يُكتب ملف ناقص. */
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const SRC = process.argv[2] || path.join(ROOT, '..', 'anbar-unified', 'unified', 'app', 'lt.html');
+const OUT = path.join(ROOT, 'app', 'letters.html');
+const HEAD = path.join(ROOT, 'assets', 'letterhead-top.jpg');   // الترويسة: «قسم العقود» و Contracts Department
+
+let s = fs.readFileSync(SRC, 'utf8');
+const rep = (a, b, n) => {
+  const c = s.split(a).length - 1;
+  if (n != null ? c !== n : c < 1) throw new Error('الاستبدال «' + a.slice(0, 60) + '» وُجد ' + c + ' مرة (المتوقع ' + (n == null ? '1 أو أكثر' : n) + ')');
+  s = s.split(a).join(b);
+};
+
+// صورة الترويسة العليا
+const m = /IMG_LHT='data:image\/jpeg;base64,[A-Za-z0-9+/=]+'/.exec(s);
+if (!m) throw new Error('لم تُعثر على صورة الترويسة IMG_LHT');
+s = s.slice(0, m.index) + "IMG_LHT='data:image/jpeg;base64," + fs.readFileSync(HEAD).toString('base64') + "'" + s.slice(m.index + m[0].length);
+
+// «صورة عنه الى»: قسم الشؤون الهندسية يبقى جهة يُرسل إليها، ويُحذف القسم نفسه
+rep("'قسم العقود الحكومية / للتفضل بالاطلاع.',", '', 1);
+const KEEP = '\u0000CC_ENG\u0000';
+rep("'قسم الشؤون الهندسية / للتفضل بالاطلاع.'", "'" + KEEP + "'", 1);
+// قاعدة التدقيق اللغوي «الشئون ← الشؤون» تبقى بمثالها
+const KEEP2 = '\u0000SP_ENG\u0000';
+rep('همزة على واو — «قسم الشؤون الهندسية»', KEEP2, 1);
+
+// مدير القسم: الاسم يُكتب في الإعدادات (صاحب التوقيع)
+rep("{name:'قاسم محمد رشيد',title:'مدير قسم الشؤون الهندسية'}", "{name:'',title:'مدير قسم العقود'}", 1);
+rep("name:x?x.name:'قاسم محمد رشيد'", "name:x?x.name:''", 1);
+rep("'مدير قسم الشؤون الهندسية','مدير القسم الهندسي',", "'مدير قسم العقود',", 1);
+rep('بترويسة القسم الهندسي', 'بترويسة قسم العقود', 1);
+rep('/* لجان القسم الهندسي', '/* اللجان', 1);
+
+// كل ما بقي: الترويسة، والعنوان، ورمز QR وشهادة التحقق، ووورد
+rep('قسم الشؤون الهندسية', 'قسم العقود');
+s = s.split(KEEP).join('قسم الشؤون الهندسية / للتفضل بالاطلاع.').split(KEEP2).join('همزة على واو — «قسم الشؤون الهندسية»');
+
+// مخزن المتصفح منفصل عن مخاطبات الموحد
+rep("'anbar_letters_v1'", "'anbar_ct_letters_v1'", 1);
+rep('<title>المخاطبات والمطالعات</title>', '<title>المخاطبات والمطالعات — قسم العقود</title>', 1);
+
+/* ربط الكتاب بالعقد: برنامج العقود ينشئ من ملف العقد كتاباً أو مطالعة باسم المشروع والشركة ورقم العقد (ctId يربطه بالعقد)،
+   ويفتح الكتاب المحفوظ من تبويب «المخاطبات» في ملف العقد */
+rep('</body>', `<script>
+window.__ctNewLetter=function(o){o=o||{};const n=newRecord(o.type||'letter');
+  if(n.type==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
+  n.subject=String(o.subject||'');n.body=String(o.body||'');if(o.fileNo)n.fileNo=String(o.fileNo);n.ctId=String(o.ctId||'');n.ctRef=String(o.ctRef||'');
+  DB.records.push(comStamp(n));persist();openRec(n.id);return n.id;};
+window.__ctOpen=function(id){if(DB.records.some(x=>x.id===id)){openRec(id);return true;}return false;};
+</script>
+</body>`, 1);
+const NOTE ='<!-- مولَّد بـ tools/build-letters.js من مخاطبات النظام الموحد (lt.html) بترويسة قسم العقود. لا يُعدَّل يدوياً -->';
+rep('<!doctype html>', '<!doctype html>\n' + NOTE, 1);
+fs.writeFileSync(OUT, s);
+console.log('✓ ' + path.relative(ROOT, OUT) + ' (' + Math.round(s.length / 1024) + ' ك.ب)');

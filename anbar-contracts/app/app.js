@@ -23,7 +23,8 @@
     audit: async () => JSON.parse(localStorage.getItem(LSA) || '[]').reverse(),
     openFolder: async () => {}, exportFile: async (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); return name; },
     pdf: async () => { window.print(); return null; }, print: async () => window.print(),
-    pickXlsx: async () => window.__xlsxFiles || []   // للتجربة في المتصفح
+    pickXlsx: async () => window.__xlsxFiles || [],   // للتجربة في المتصفح
+    letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
   const boot = host.load();
   if (boot.error) document.body.innerHTML = '<div class="empty">تعذّرت قراءة البيانات: ' + esc(boot.error) + '</div>';
@@ -225,7 +226,7 @@
   };
 
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['lt', 'المخاطبات'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
@@ -237,8 +238,32 @@
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
-      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, lt: tabLetters, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
   }
+  /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
+  const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
+  function tabLetters(c) {
+    return '<div class="card"><div class="row"><h2 style="margin:0">المخاطبات والمطالعات</h2><span class="sp"></span>' +
+      '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button><button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
+      '<div class="reasons" style="margin-block:6px 10px">يُفتح الكتاب في نافذة المخاطبات وفيه اسم المشروع والشركة ورقم العقد وتاريخه، ويبقى مربوطاً بهذا العقد. الطباعة وPDF وWord و«صورة عنه الى» من النافذة نفسها.</div>' +
+      '<div id="ltList"><div class="reasons">…</div></div></div>';
+  }
+  async function paintLetters() {
+    const el = $('#ltList'), c = byId(S.cid); if (!el || !c) return;
+    const L = (await host.lettersOf(c.id) || []).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    if (!$('#ltList')) return;
+    $('#ltList').innerHTML = L.length ? '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>النوع</th><th>العدد</th><th>التاريخ</th><th>الموضوع</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+      L.map((x, i) => '<tr class="click" data-act="ltOpen" data-id="' + esc(x.id) + '"><td class="n">' + (i + 1) + '</td><td>' + esc(LT_TYPES[x.type] || x.type) + '</td><td>' + esc(x.no) + '</td><td>' + D(x.date) + '</td><td>' + esc(x.subject) + '</td><td>' + (x.status === 'out' || x.out ? 'صادر' : 'مسودة') + '</td><td><button class="btn sm ghost" data-act="ltOpen" data-id="' + esc(x.id) + '">فتح</button></td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="empty" style="padding:18px">لا كتب لهذا العقد بعد.</div>';
+  }
+  ACT.letters = () => host.letters({});
+  ACT.ltOpen = d => host.letters({ open: d.id });
+  ACT.ltNew = d => {
+    const c = byId(S.cid), co = supplierName(c), no = c.contractNo || '';
+    const ref = 'العقد المرقم (' + no + ')' + (c.signDate ? ' في ' + C.fmtAr(c.signDate) : '') + (co ? ' المبرم مع (' + co + ')' : '') + ' لتنفيذ مشروع (' + (c.title || '') + ')' + (c.fileNo ? ' — رقم الاضبارة (' + c.fileNo + ')' : '');
+    host.letters({ newFor: { type: d.t, ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: c.title || '', body: (d.t === 'memo' ? 'نعرض ' : 'إشارة إلى ') + ref + ' .\n' } });
+  };
+  host.onLetters(() => { if (S.view === 'contract' && S.tab === 'lt') paintLetters(); });
   function legacyBanner(c) {
     const src = c.source || {}, notes = c.importNotes || [], fixes = c.importFixes || [];
     if (!c.legacy && !notes.length && !fixes.length) return '';
@@ -267,7 +292,7 @@
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
-  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
+  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
 
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};

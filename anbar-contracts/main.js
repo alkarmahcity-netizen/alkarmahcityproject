@@ -293,7 +293,7 @@ function exportText() {
       awardDate: (c.award || {}).date || '', signDate: c.signDate || '', startDate: C.startOf(c) || '', prelimDate: c.prelimDate || '', finalDate: c.finalDate || '', maintenanceMonths: c.maintenanceMonths || '',
       sbd: doc ? C.Sbd.DOCS[doc].short : '', perfExpiry: perf ? perf.expiryDate || '' : '', perfAmount: perf ? C.num(perf.amount) || '' : '', projectFileNo: (c.link || {}).fileNo || '', updated: c.updated || 0 });
   });
-  return JSON.stringify({ app: 'anbar-contracts', kind: 'contracts-export', version: 1, from: device(), at: Date.now(), contracts: L }, null, 1);
+  return JSON.stringify({ app: 'anbar-contracts', kind: 'contracts-export', version: 1, from: (sync && (sync.get() || {}).name) || device(), at: Date.now(), contracts: L }, null, 1);
 }
 function importRegistry(text, mtime) {
   const j = JSON.parse(text), P = Array.isArray(j) ? j : j && j.projects; if (!Array.isArray(P)) return false;

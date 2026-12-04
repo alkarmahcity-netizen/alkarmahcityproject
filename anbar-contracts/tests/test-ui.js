@@ -27,7 +27,7 @@ const shots = process.argv[2] || '';
 
   // قائمة العقود والبحث
   await click('nav [data-view=contracts]');
-  assert.strictEqual(await page.locator('tbody tr.click').count(), 4);
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 5);
   await page.fill('#q', 'الفلوجة');
   assert.strictEqual(await page.locator('tbody tr.click').count(), 1);
   await page.fill('#q', '');
@@ -66,6 +66,9 @@ const shots = process.argv[2] || '';
   await page.fill('#gform [data-k=amount]', '50000');
   await page.fill('#gform [data-k=issueDate]', '2026-11-19');
   await page.fill('#gform [data-k=expiryDate]', '2027-11-19');
+  await click('[data-act=gSave]');
+  assert.ok(await page.isVisible('#gmsg >> text=/والمطلوب حتى/'));   // نفاذ حسن التنفيذ: التوقيع + المدة + سنة
+  await page.fill('#gform [data-k=expiryDate]', '2028-03-01');
   await click('[data-act=gSave]');
   assert.strictEqual(await page.locator('#main tbody tr').count(), 1);
   // إطلاق حسن التنفيذ ممنوع قبل القبول النهائي
@@ -165,10 +168,33 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('#audit >> text=توقيع ملحق'));
   await shot('7-settings');
 
+  // المناقصة: من الإعلان إلى المصادقة، والتأمينات الأولية، ونماذج المراحل
+  await click('nav [data-view=contracts]');
+  await page.fill('#q', 'مركز صحي');
+  await click('tbody tr.click');
+  await click('[data-act=tab][data-tab=tender]');
+  assert.ok(await page.isVisible('.stg.on >> text=الفتح والتحليل'));
+  assert.strictEqual(await page.locator('#main tbody tr').count(), 3);
+  assert.ok(await page.isVisible('#main td >> text=/خارج 1–3٪/'));
+  await click('[data-act=tab][data-tab=dl]');
+  assert.ok(await page.isVisible('#main >> text=/انتهاء نفاذية العطاءات/'));
+  await click('[data-act=trans][data-to=review]');
+  await page.fill('#tform [data-k=docNo]', 'محضر تحليل 9');
+  await page.fill('#tform [data-k=docDate]', '2026-12-01');
+  await page.fill('#tform [data-k=winner]', 'شركة الفرات للمقاولات (مثال)');
+  await click('[data-act=doTrans]');
+  await click('[data-act=tab][data-tab=lt]');
+  assert.ok(await page.isVisible('.fst.on >> text=لجنة المصادقة على الإحالة'));
+  await click('[data-act=ltForm][data-k=analysis]');
+  assert.ok(await page.isVisible('#lfform [data-k=recommendation]'));
+  await click('#dlg [data-act=close]');
+  await shot('8-tender');
+  await page.fill('#q', '').catch(() => {});
+
   // الحفظ يبقى بعد إعادة التحميل
   await page.reload();
   await click('nav [data-view=contracts]');
-  assert.strictEqual(await page.locator('tbody tr.click').count(), 5);
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 6);
   await click('nav [data-view=settings]');
   assert.strictEqual(await page.inputValue('[data-k="guaranteeExpiry.before"]'), '45');
   await click('[data-act=undemo]');

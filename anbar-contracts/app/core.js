@@ -32,6 +32,9 @@
   const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', direct_inv: 'دعوة مباشرة', direct: 'تعاقد مباشر' };   // OCDS: open / selective / limited / direct
 
   const STATUSES = {
+    tender:     { label: 'معلن (مناقصة)',    color: '#4a6a8a', effect: 'تبدأ مدة تقديم العطاءات، ثم نفاذيتها من الغلق' },
+    evaluation: { label: 'فتح وتحليل',      color: '#3f5f7f', effect: 'لجنتا الفتح والتحليل، والتأمينات الأولية تُتابع حتى انتهاء النفاذية' },
+    review:     { label: 'لدى لجنة المصادقة على الإحالة', color: '#5b4f8a', effect: 'المراجعة والمصادقة على قرار الإحالة' },
     pending:    { label: 'بانتظار التوقيع', color: '#8a6d1f', effect: 'تبدأ مهلة التوقيع' },
     cancelled:  { label: 'ملغى',            color: '#7a7a7a', effect: 'مصادرة التأمينات الأولية', terminal: true },
     active:     { label: 'نافذ',            color: '#1f6f43', effect: 'تبدأ مدة العقد ومهله' },
@@ -48,7 +51,13 @@
   /* الانتقالات المسموحة، ولكل انتقال الحقول التي يطلبها (تُملأ في معالج الانتقال وتُحفظ في سجل الحالات) */
   const F = (key, label, type, extra) => Object.assign({ key, label, type: type || 'text' }, extra || {});
   const DOC_NO = F('docNo', 'رقم الكتاب / القرار'), DOC_DATE = F('docDate', 'تاريخه', 'date');
+  const CANCEL_TENDER = [F('reason', 'سبب إلغاء المناقصة'), DOC_NO, DOC_DATE];
   const TRANSITIONS = {
+    tender:     { evaluation: [F('openDate', 'تاريخ فتح العطاءات', 'date'), F('docNo', 'رقم محضر لجنة الفتح', 'text', { opt: true }), F('bidsCount', 'عدد العطاءات المقدمة', 'number', { opt: true })], cancelled: CANCEL_TENDER },
+    evaluation: { review: [F('docNo', 'رقم محضر لجنة التحليل'), F('docDate', 'تاريخ المحضر', 'date'), F('winner', 'المرشح الأول (توصية اللجنة)')],
+                  tender: [F('reason', 'سبب إعادة الإعلان'), DOC_NO, DOC_DATE], cancelled: CANCEL_TENDER },
+    review:     { pending: [F('docNo', 'رقم كتاب المصادقة على الإحالة'), F('docDate', 'تاريخ المصادقة', 'date')],
+                  evaluation: [F('reason', 'ملاحظات اللجنة (إعادة إلى لجنة التحليل)'), DOC_NO, DOC_DATE], cancelled: CANCEL_TENDER },
     pending:    { active: [DOC_DATE], cancelled: [F('reason', 'سبب الإلغاء (النكول)'), DOC_NO, DOC_DATE] },
     active:     { stopped: [F('docNo', 'رقم أمر التوقف'), F('docDate', 'تاريخ أمر التوقف', 'date'), F('reason', 'سبب التوقف')],
                   lagging: [F('deviation', 'نسبة الانحراف ٪', 'number'), F('docNo', 'رقم محضر اللجنة الفنية'), F('docDate', 'تاريخ المحضر', 'date')],
@@ -99,6 +108,10 @@
     extensionCap: { pct: 25, ref: 'التمديدات التراكمية فوق 25٪ من المدة تُعرض على اللجنة المركزية' },
     changeCap: { '2025': { pct: 30, ref: Law.cite('changeCap', '2025') } },
     amendGuarantee: { days: 30, work: true, ref: Law.cite('amendGuarantee', '2025') },
+    bidBond:   { min: 1, max: 3, ref: 'التأمينات الأولية بين 1٪ و3٪ من الكلفة التخمينية، وتسري طوال نفاذية العطاء' },
+    awardLetter: { days: 7, work: true, ref: 'كتاب الإحالة خلال 7 أيام عمل من المصادقة على الإحالة' },
+    signWarn:  { days: 15, ref: 'الممتنع عن التوقيع خلال 15 يوماً من إنذاره ناكل تُصادر تأميناته الأولية' },
+    perfCover: { ref: 'نفاذ خطاب حسن التنفيذ: من التوقيع حتى نهاية مدة العقد ومدة الصيانة' },
     guaranteeExpiry: { before: 30, ref: 'تنبيه قبل انتهاء خطاب الضمان (قابل للضبط)' },
     stop90:    { days: 90, decide: 60, ref: 'التوقف أكثر من 90 يوماً في المقاولات: الإنهاء أو الاستئناف خلال 60 يوماً' },
     stopNotice:{ days: 30, ref: Law.cite('stopNotice', '2025') },
@@ -169,6 +182,36 @@
   }
   const perfGuarantees = c => (c.guarantees || []).filter(g => g.type === 'performance');
   const liveGuarantee = g => !['released', 'liquidated'].includes(g.status);
+  const PRE_AWARD = ['tender', 'evaluation', 'review'];
+  const isPreAward = c => PRE_AWARD.includes(c.status);
+  /* المناقصة: نهاية نفاذية العطاءات = تاريخ الغلق + مدة النفاذية، ونسبة التأمينات الأولية من الكلفة التخمينية */
+  function tenderInfo(c) {
+    const t = c.tender || {}, est = num(t.estimate), bond = num(t.bondAmount), days = num(t.validityDays);
+    return { est, bond, days, bondPct: est > 0 && bond > 0 ? bond / est * 100 : null, validityEnd: t.closeDate && days > 0 ? addDays(t.closeDate, days) : '' };
+  }
+  /* مدة نفاذ خطاب حسن التنفيذ المطلوبة: تاريخ التوقيع + مدة العقد (مع التمديد والتوقف) + مدة الصيانة؛
+     وبعد الاستلام الأولي: تاريخه + مدة الصيانة */
+  function perfRequiredExpiry(c, rules, today) {
+    const R = rules || RULES_DEFAULT, months = hasMaintenance(c) ? (num(c.maintenanceMonths) || R.maintenance.months) : 0;
+    let base = '', how = '';
+    if (c.prelimDate) { base = c.prelimDate; how = 'تاريخ الاستلام الأولي'; }
+    else {
+      const bySign = c.signDate && currentDuration(c) > 0 ? addDays(c.signDate, currentDuration(c) + stoppedDays(c, today)) : '', byEnd = completionDate(c, today);
+      if (byEnd && (!bySign || byEnd > bySign)) { base = byEnd; how = 'تاريخ الإنجاز الحالي'; } else if (bySign) { base = bySign; how = 'تاريخ التوقيع + مدة العقد'; }
+    }
+    if (!base) return null;
+    return { date: months ? addMonths(base, months) : base, base, how, months };
+  }
+  /* فحص التأمينات الأولية: النسبة 1–3٪ من الكلفة التخمينية، ونفاذها يغطي نفاذية العطاء */
+  function bidBondIssues(c, b, rules) {
+    const R = rules || RULES_DEFAULT, I = tenderInfo(c), out = [], r = R.bidBond || RULES_DEFAULT.bidBond, amt = num(b.bondAmount != null ? b.bondAmount : b.amount);
+    const est = I.est || num(c.amount);
+    if (est > 0 && amt > 0) { const p = amt / est * 100; if (p + 1e-9 < r.min || p - 1e-9 > r.max) out.push('التأمينات الأولية ' + p.toFixed(2) + '٪ من ' + (I.est ? 'الكلفة التخمينية' : 'مبلغ العقد') + '، خارج ' + r.min + '–' + r.max + '٪'); }
+    if (I.bond > 0 && amt > 0 && amt + 1 < I.bond) out.push('مبلغ التأمينات الأولية أقل من المطلوب في وثائق المناقصة (' + Math.round(I.bond).toLocaleString('en-US') + ' د.ع)');
+    const exp = b.bondExpiry != null ? b.bondExpiry : b.expiryDate;
+    if (exp && I.validityEnd && exp < I.validityEnd) out.push('نفاذ التأمينات الأولية ينتهي ' + fmtAr(exp) + ' قبل نهاية نفاذية العطاء ' + fmtAr(I.validityEnd));
+    return out;
+  }
 
   /* ---------------- آلة الحالات ---------------- */
   function allowedTransitions(c) { return c.legacy ? [] : Object.keys(TRANSITIONS[c.status || 'pending'] || {}); }
@@ -178,7 +221,10 @@
     const R = rules || RULES_DEFAULT, from = c.status || 'pending', d = data || {}, block = [], warn = [];
     if (!TRANSITIONS[from] || !TRANSITIONS[from][to]) return { ok: false, block: ['لا يجوز الانتقال من «' + STATUSES[from].label + '» إلى «' + ((STATUSES[to] || {}).label || to) + '»'], warn };
     for (const f of transitionFields(from, to)) if (!f.opt && (d[f.key] == null || String(d[f.key]).trim() === '')) block.push('الحقل «' + f.label + '» مطلوب');
-    const fw = c.framework;
+    const fw = c.framework, TI = tenderInfo(c);
+    if (to === 'evaluation' && from === 'tender' && d.openDate && c.tender && c.tender.closeDate && d.openDate < c.tender.closeDate) block.push('تاريخ الفتح أقدم من موعد غلق المناقصة (' + fmtAr(c.tender.closeDate) + ')');
+    if (to === 'pending' && from === 'review' && d.docDate && TI.validityEnd && d.docDate > TI.validityEnd) warn.push('المصادقة بعد انتهاء نفاذية العطاءات (' + fmtAr(TI.validityEnd) + '): يلزم تمديد النفاذية والتأمينات الأولية بموافقة المرشحين');
+    if (to === 'cancelled' && PRE_AWARD.includes(from)) warn.push('عند إلغاء المناقصة تُعاد التأمينات الأولية لجميع مقدمي العطاءات (' + refOf(R, 'bidReturn', fw) + ')');
     if (to === 'active' && from === 'pending') {
       if (!c.contractNo) block.push('رقم العقد مطلوب قبل النفاذ');
       if (!c.signDate) block.push('تاريخ توقيع العقد مطلوب قبل النفاذ');
@@ -212,6 +258,10 @@
     if (to === 'active' && h.from === 'pending' && !START_BASES[c.startBasis] && !c.startDate && h.data.docDate) c.startDate = h.data.docDate;
     syncStart(c);
     if (to === 'prelim') c.prelimDate = h.data.docDate;
+    const t = c.tender = c.tender || {};
+    if (to === 'evaluation' && h.from === 'tender') { t.openDate = h.data.openDate; if (h.data.docNo) t.openNo = h.data.docNo; }
+    if (to === 'review') { t.analysisNo = h.data.docNo; t.analysisDate = h.data.docDate; t.winner = h.data.winner; }
+    if (to === 'pending' && h.from === 'review') { c.award = c.award || {}; c.award.approvalNo = h.data.docNo; c.award.approvalDate = h.data.docDate; }
     if (to === 'final') c.finalDate = h.data.docDate;
     if (to === 'closed') c.closedAt = at;
     return c;
@@ -269,6 +319,8 @@
     if (!(num(g.amount) > 0)) errors.push('مبلغ الضمان مطلوب');
     if (g.form === 'lg' && !g.bankId && !g.bankName) errors.push('المصرف مطلوب لخطاب الضمان');
     if (g.issueDate && g.expiryDate && g.expiryDate <= g.issueDate) errors.push('تاريخ الانتهاء يجب أن يكون بعد تاريخ الإصدار');
+    if (g.type === 'bid') bidBondIssues(c, g, R).forEach(x => warnings.push(x + ' (' + refOf(R, 'bidBond', c.framework) + ')'));
+    if (g.type === 'performance' && g.expiryDate) { const q = perfRequiredExpiry(c, R); if (q && g.expiryDate < q.date) warnings.push('نفاذ خطاب حسن التنفيذ ينتهي ' + fmtAr(g.expiryDate) + ' والمطلوب حتى ' + fmtAr(q.date) + ' (' + q.how + ' ' + fmtAr(q.base) + (q.months ? ' + الصيانة ' + q.months + ' شهراً' : '') + ')'); }
     if (g.type === 'performance' && num(c.amount) > 0 && num(g.amount) > 0) {
       const pct = num(g.amount) / num(c.amount) * 100;
       if (pct + 1e-9 < R.perfBond.pct) warnings.push('خطاب حسن التنفيذ ' + pct.toFixed(2) + '٪ من مبلغ العقد، أقل من ' + R.perfBond.pct + '٪ (' + refOf(R, 'perfBond', c.framework) + ')');
@@ -330,7 +382,20 @@
   function contractDeadlines(c, rules, today) {
     const R = rules || RULES_DEFAULT, T = today || todayISO(), out = [], fw = c.framework, st = c.status || 'pending';
     const push = o => { o.contractId = c.id; o.state = o.state || deadlineState(o.due, o.metDate, T); out.push(o); };
-    if (st === 'closed' || st === 'cancelled' || c.legacy) return manualDeadlines(c, T);   // المستورد لا تُحسب مهله حتى يُراجع
+    if (st === 'closed' || c.legacy || st === 'cancelled' && !(c.bids || []).some(b => !b.returnDate && (b.bondAmount || b.bondExpiry))) return manualDeadlines(c, T);   // المستورد لا تُحسب مهله حتى يُراجع
+    // المناقصة: الغلق، ونفاذية العطاءات، وكتاب الإحالة، وإنذار التوقيع، والتأمينات الأولية
+    const TI = tenderInfo(c), TF = fw || Law.frameworkOf(T, R.framework2025From), tn = c.tender || {}, aw = c.award || {};
+    if (st === 'tender' && tn.closeDate) push({ id: c.id + ':tclose', subject: 'contract', kind: 'tenderClose', title: 'غلق المناقصة وفتح العطاءات', start: tn.announceDate || tn.closeDate, due: tn.closeDate, metDate: '', ref: 'وثائق المناقصة — موعد الغلق', action: 'فتح العطاءات علناً في موعد الغلق بحضور مقدميها، وتنظيم محضر الفتح' });
+    if ((PRE_AWARD.includes(st) || st === 'pending') && TI.validityEnd) push({ id: c.id + ':tvalid', subject: 'contract', kind: 'bidValidity', title: 'انتهاء نفاذية العطاءات (' + TI.days + ' يوماً من الغلق)', start: tn.closeDate, due: TI.validityEnd, metDate: c.signDate || '', ref: refOf(R, 'bidBond', TF), action: 'إكمال الإحالة والتوقيع قبلها، وإلا طلب تمديد النفاذية والتأمينات الأولية من المرشحين' });
+    if (st === 'pending' && aw.approvalDate) { const r = R.awardLetter || RULES_DEFAULT.awardLetter; push({ id: c.id + ':aletter', subject: 'contract', kind: 'awardLetter', title: 'إصدار كتاب الإحالة', start: aw.approvalDate, due: addPeriod(aw.approvalDate, r.days, r.work, R), metDate: aw.date || '', ref: refOf(R, 'awardLetter', TF), action: 'إصدار كتاب الإحالة وتبليغ الفائز، وإعلام الآخرين بالنتيجة' }); }
+    if (st === 'pending' && aw.warnDate) { const r = R.signWarn || RULES_DEFAULT.signWarn; push({ id: c.id + ':swarn', subject: 'contract', kind: 'signWarn', title: 'انتهاء مدة إنذار الفائز بالتوقيع', start: aw.warnDate, due: addDays(aw.warnDate, r.days), metDate: c.signDate || '', ref: refOf(R, 'signWarn', TF), action: 'عند الامتناع: ناكل، تُصادر تأميناته الأولية دون حكم قضائي، ويُفاتح المرشح الثاني ضمن النفاذية' }); }
+    for (const b of (c.bids || [])) {
+      if (b.returnDate || !b.bondExpiry && !b.bondAmount) continue;
+      const rank = num(b.rank), top = rank >= 1 && rank <= 3 && !b.excluded, signed = !!c.signDate && !PRE_AWARD.includes(st) && st !== 'pending';
+      const back = st === 'cancelled' ? (c.cancelledAt || '') : signed ? c.signDate : (!top && aw.approvalDate ? aw.approvalDate : '');
+      if (back) push({ id: c.id + ':bret:' + b.id, subject: 'bid', subjectId: b.id, kind: 'bidReturn', title: 'إعادة التأمينات الأولية — ' + (b.company || 'مقدم عطاء'), start: back, due: back, metDate: '', ref: refOf(R, 'bidReturn', TF), action: 'إعادة التأمينات وتسجيل تاريخ إعادتها' });
+      else if (b.bondExpiry && (PRE_AWARD.includes(st) || st === 'pending')) { const before = num(R.guaranteeExpiry.before); push({ id: c.id + ':bexp:' + b.id, subject: 'bid', subjectId: b.id, kind: 'bidBond', title: 'انتهاء التأمينات الأولية — ' + (b.company || 'مقدم عطاء'), start: addDays(b.bondExpiry, -before), due: b.bondExpiry, metDate: '', ref: refOf(R, 'bidBond', TF), action: TI.validityEnd && b.bondExpiry < TI.validityEnd ? 'نفاذها أقصر من نفاذية العطاء: مطالبة المصرف أو مقدم العطاء بتمديدها حتى ' + fmtAr(TI.validityEnd) : 'تمديدها إن امتدت النفاذية' }); }
+    }
     // مهلة التوقيع (من التبلغ بالإحالة)
     const notif = c.award && (c.award.notifyDate || c.award.date);
     if (fw && R.sign[fw] && notif) { const r = R.sign[fw]; push({ id: c.id + ':sign', subject: 'contract', kind: 'sign', title: 'توقيع العقد', start: notif, due: addPeriod(notif, r.days, r.work, R), metDate: c.signDate || '', ref: r.ref + ' — ' + r.days + (r.work ? ' يوم عمل' : ' يوماً'), action: 'إنذار الفائز بالتوقيع، وإلا يُلغى وتُصادر التأمينات الأولية' }); }
@@ -370,6 +435,12 @@
       const before = num(R.guaranteeExpiry.before);
       push({ id: c.id + ':g:' + g.id, subject: 'guarantee', subjectId: g.id, kind: 'gExpiry', title: 'انتهاء ' + (GUARANTEE_TYPES[g.type] || 'ضمان') + (g.letterNo ? ' رقم ' + g.letterNo : ''), start: addDays(g.expiryDate, -before), due: g.expiryDate, metDate: '', ref: R.guaranteeExpiry.ref + ' — ' + before + ' يوماً', action: 'مفاتحة المصرف بالتمديد أو إلزام المقاول بتمديده' });
     }
+    // نفاذ خطاب حسن التنفيذ: التوقيع + مدة العقد + الصيانة
+    const PQ = !['final', 'closed', 'terminated', 'cancelled'].includes(st) && !PRE_AWARD.includes(st) ? perfRequiredExpiry(c, R, T) : null;
+    if (PQ) for (const g of perfGuarantees(c)) {
+      if (!liveGuarantee(g) || !g.expiryDate || g.expiryDate >= PQ.date) continue;
+      push({ id: c.id + ':pc:' + g.id, subject: 'guarantee', subjectId: g.id, kind: 'perfCover', title: 'خطاب حسن التنفيذ' + (g.letterNo ? ' رقم ' + g.letterNo : '') + ' لا يغطي المدة المطلوبة (حتى ' + fmtAr(PQ.date) + ')', start: g.issueDate || c.signDate || T, due: g.expiryDate, metDate: '', ref: refOf(R, 'perfCover', fw) + ' — ' + PQ.how + ' ' + fmtAr(PQ.base) + (PQ.months ? ' + ' + PQ.months + ' شهراً' : ''), action: 'إلزام المقاول بتمديد الخطاب حتى ' + fmtAr(PQ.date) + ' قبل انتهائه' });
+    }
     // ضمان ملحق أمر الغيار
     for (const a of (c.amendments || [])) {
       if (a.status === 'draft' || !(num(a.amountDelta) > 0) || !a.date) continue;
@@ -403,6 +474,8 @@
     const sw = startWaiting(c); if (sw && ['active', 'lagging'].includes(c.status)) add(15, 'بانتظار ' + sw + ': مدة العقد لم تبدأ');
     const end = completionDate(c, T); if (end && end < T && ['active', 'lagging', 'stopped'].includes(c.status)) add(25, 'متجاوز المدة بـ ' + diffDays(end, T) + ' يوماً');
     const dls = contractDeadlines(c, R, T); const missed = dls.filter(d => d.state === 'missed' && d.kind !== 'end').length; if (missed) add(Math.min(30, 10 * missed), missed + ' مهلة فائتة');
+    const PQ = ['active', 'lagging', 'stopped', 'prelim', 'pending'].includes(c.status) ? perfRequiredExpiry(c, R, T) : null;
+    if (PQ && perfGuarantees(c).some(g => liveGuarantee(g) && g.expiryDate && g.expiryDate < PQ.date)) add(10, 'خطاب حسن التنفيذ لا يغطي المدة حتى ' + fmtAr(PQ.date));
     const soon = (c.guarantees || []).filter(g => liveGuarantee(g) && g.expiryDate && diffDays(T, g.expiryDate) <= num(R.guaranteeExpiry.before)).length; if (soon) add(10, soon + ' ضمان قريب الانتهاء أو منتهٍ');
     const base = num(c.amount); if (base > 0) { const chg = signedAmends(c).filter(a => a.reason === 'change_order').reduce((s, a) => s + num(a.amountDelta), 0) / base * 100; if (chg >= 25) add(10, 'أوامر التغيير ' + chg.toFixed(0) + '٪'); }
     const dur = num(c.duration); if (dur > 0) { const p = addedDuration(c) / dur * 100; if (p > R.extensionCap.pct) add(10, 'التمديدات ' + p.toFixed(0) + '٪ من المدة'); }
@@ -440,6 +513,18 @@
     if (base > 0) { const need = currentAmount(c) * R.perfBond.pct / 100, have = perfGuarantees(c).filter(liveGuarantee).reduce((s2, g) => s2 + num(g.amount), 0);
       add('guarantee', 'التأمينات النهائية (حسن التنفيذ)', R.perfBond.pct + '٪ من المبلغ الحالي = ' + M(need) + '، والمسجّل ساريًا ' + M(have) + '. تُمدَّد مع التوقف والتمديد، ويُحتفظ بها عند السحب أو الإخلال في الصيانة، وتُطلق بعد القبول النهائي وتصفية الحسابات' + (F === '2025' ? '، ويجوز تخفيضها بعد الاستلام الأولي بنسبة ما لا تشمله الصيانة (الضابطة 12). ويُستقطع 10٪ من كل سلفة أمانات حتى 5٪ من المبلغ، يُطلق نصفها بعد الاستلام الأولي (م31).' : '.'),
         refOf(R, 'perfBond', F), have + 1 < need && !['pending', 'cancelled'].includes(st) ? 'warn' : 'info'); }
+    const PQ = !PRE_AWARD.includes(st) ? perfRequiredExpiry(c, R, T) : null;
+    if (PQ) { const short = perfGuarantees(c).filter(g => liveGuarantee(g) && g.expiryDate && g.expiryDate < PQ.date);
+      add('guarantee', 'نفاذ خطاب حسن التنفيذ', 'يلزم أن يبقى نافذاً حتى ' + fmtAr(PQ.date) + ' = ' + PQ.how + ' ' + fmtAr(PQ.base) + (PQ.months ? ' + الصيانة ' + PQ.months + ' شهراً' : '') + '، ويُمدَّد مع كل تمديد أو توقف.' + (short.length ? ' الخطاب' + (short[0].letterNo ? ' رقم ' + short[0].letterNo : '') + ' ينتهي ' + fmtAr(short[0].expiryDate) + ': يُلزم المقاول بتمديده.' : ''), refOf(R, 'perfCover', F), short.length ? 'warn' : 'info'); }
+    if (PRE_AWARD.includes(st) || st === 'pending' || (c.bids || []).length) { const TI = tenderInfo(c), r = R.bidBond || RULES_DEFAULT.bidBond, tn = c.tender || {};
+      const bad = (c.bids || []).map(b => [b, bidBondIssues(c, b, R)]).filter(x => x[1].length);
+      add('tender', 'التأمينات الأولية ونفاذية العطاء', 'تُحدَّد في وثائق المناقصة بين ' + r.min + '٪ و' + r.max + '٪ من الكلفة التخمينية' + (TI.est ? ' (' + M(TI.est * r.min / 100) + ' – ' + M(TI.est * r.max / 100) + ')' : '') + (TI.bondPct != null ? '، والمحددة ' + M(TI.bond) + ' = ' + TI.bondPct.toFixed(2) + '٪' : '') + '. ' +
+        (TI.validityEnd ? 'نفاذية العطاءات ' + TI.days + ' يوماً من الغلق ' + fmtAr(tn.closeDate) + ' حتى ' + fmtAr(TI.validityEnd) + '، ويجب أن يغطيها نفاذ التأمينات. ' : 'أدخل موعد الغلق ومدة النفاذية لتُحسب نهايتها. ') +
+        'تُصادر دون حكم قضائي عند امتناع الفائز عن التوقيع بعد إنذاره 15 يوماً، أو سحب العطاء خلال النفاذية، أو عدم تقديم حسن التنفيذ؛ وتُعاد عند التوقيع، ولغير الثلاثة الأوائل بعد المصادقة على التوصية.' +
+        (bad.length ? ' ملاحظات: ' + bad.map(x => (x[0].company || '؟') + ': ' + x[1].join('، ')).join(' | ') : ''), refOf(R, 'bidBond', F) + ' — ' + refOf(R, 'bidReturn', F), bad.length || (TI.bondPct != null && (TI.bondPct < r.min || TI.bondPct > r.max)) ? 'warn' : 'info');
+      const w = (c.bids || []).find(b => num(b.rank) === 1);
+      if (w && TI.est > 0 && num(w.amount) > 0) { const dv = (num(w.amount) - TI.est) / TI.est * 100; if (Math.abs(dv) > 20) add('tender', 'انحراف العطاء الفائز عن الكلفة التخمينية', 'عطاء ' + (w.company || 'المرشح الأول') + ' ينحرف ' + dv.toFixed(1) + '٪ عن الكلفة التخمينية: يُبيَّن تحليل اللجنة لسبب الانحراف قبل المصادقة.', 'تعليمات الإحالة — تحليل العطاءات', 'warn'); }
+    }
     // التوقف
     const lim = stopLimitOf(c, R);
     if (st === 'stopped') { const sd = stoppedDays(c, T);
@@ -468,7 +553,7 @@
       if (type === 'works' && (c.prelimDate || c.finalDate)) { const from = c.prelimDate || c.finalDate; add('decennial', 'الضمان العشري', 'يضمن المقاول والمهندس متضامنين ما يحدث من تهدم كلي أو جزئي في المنشأة حتى ' + fmtAr(addMonths(from, 120)) + ' (عشر سنوات من التسليم)، ويبقى بعد القبول النهائي.', 'م870 من القانون المدني العراقي'); }
     }
     if (st === 'terminated') add('termination', 'إنهاء العقد', 'الإنهاء دون موافقة المتعاقد يُعوَّض عنه بما لا يزيد على ' + (F === '2025' ? '4٪ من قيمة الأعمال غير المنفذة (م25)' : '5٪ من 80٪ من قيمة غير المنفذ (الضوابط 7)') + '. ويُطلق خطاب حسن التنفيذ مع بقاء ضمان صيانة المنفَّذ. الإنهاء الرضائي: تُستلم المواد المطروحة وتُدفع أقيامها (إعمام 1788/2021).', Law.basis('termination', F, { ar: false }));
-    add('contract', 'القواعد العامة', 'العقد شريعة المتعاقدين فلا يُعدَّل إلا بالتراضي أو بنص (م146/1)، ويُنفَّذ بحسن نية (م150). الحوادث الاستثنائية العامة غير المتوقعة تُجيز للمحكمة رد الالتزام المرهق (م146/2)، واستحالة التنفيذ لسبب أجنبي تُنهي الالتزام (م425). المنازعات: ودياً ثم بالتحكيم ثم بالقضاء' + (F === '2025' ? ' (م35)' : '') + '.', 'القانون المدني العراقي رقم (40) لسنة 1951');
+    add('contract', 'القواعد العامة', 'إذا نفذ العقد كان لازماً، فلا يُرجع عنه ولا يُعدَّل إلا بنص في القانون أو بالتراضي (م146/1)، ويُنفَّذ بحسن نية (م150). الحوادث الاستثنائية العامة غير المتوقعة تُجيز للمحكمة رد الالتزام المرهق (م146/2)، واستحالة التنفيذ لسبب أجنبي تُنهي الالتزام (م425). المنازعات: ودياً ثم بالتحكيم ثم بالقضاء' + (F === '2025' ? ' (م35)' : '') + '.', 'القانون المدني العراقي رقم (40) لسنة 1951');
     return out;
   }
 
@@ -481,6 +566,7 @@
   }
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function newTender() { const c = newContract(); c.status = 'tender'; c.tender = {}; c.bids = []; return c; }
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
@@ -491,6 +577,7 @@
     currentAmount, currentDuration, addedDuration, stoppedDays, stopPeriods, completionDate, startOf, startWaiting, syncStart, suggestFramework,
     allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
-    contractDeadlines, hasMaintenance, bucket, health, linkSummary, uid, newContract
+    contractDeadlines, hasMaintenance, bucket, health, linkSummary, uid, newContract, newTender,
+    PRE_AWARD, isPreAward, tenderInfo, perfRequiredExpiry, bidBondIssues
   };
 });

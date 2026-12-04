@@ -362,7 +362,8 @@
     'يلتزم المجهز بمتطلبات السلامة المهنية والبيئية أثناء النقل والتداول والتجهيز والتسليم وتوفير العبوات المناسبة المثبت عليها بيانات المنشأ والتحذيرات وتواريخ الإنتاج والصلاحية بحسب طبيعة المادة.'] : [];
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const dayDate = s => { const d = C.parseD(s); return d ? 'يوم (' + DAYS[d.getUTCDay()] + ') الموافق ' + dAr(s) : 'يوم ( ' + DOTS + ' ) الموافق ' + DOTS; };
-  const tenderDefaults = c => { const k = kindKey(c); return { tenderNo: (c.award || {}).tenderNo || '', year: String(new Date().getFullYear()), finPct: '60', simPct: '30', bidPct: '1', confPlace: 'قاعة دار الضيافة', docsPrice: '250000', validity: '120', framework: c.framework || '2025', similar: c.title || '',
+  const tenderDefaults = c => { const k = kindKey(c), T = c.tender || {}, TI = C.tenderInfo ? C.tenderInfo(c) : {}; return { tenderNo: T.no || (c.award || {}).tenderNo || '', estimate: T.estimate || '', closeDate: T.closeDate || '', year: String(new Date().getFullYear()), finPct: '60', simPct: '30', bidPct: '1', confPlace: 'قاعة دار الضيافة', docsPrice: '250000', validity: '120', framework: c.framework || '2025', similar: c.title || '',
+    ...(TI.bondPct ? { bidPct: String(Math.round(TI.bondPct * 100) / 100) } : {}), ...(T.validityDays ? { validity: String(T.validityDays) } : {}),
     tech: TECH_DEFAULT[k].join('\n'), extra: EXTRA_DEFAULT(k, c).join('\n'), attach: 'جدول كميات.\n' + TENDER_KIND[k].doc + '.\nقرص CD.' }; };
   const nl = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
   function tenderLetter(c, D, f) {
@@ -433,6 +434,7 @@
         'لجنة استلام وفتح العطاءات' + CCL, 'لجنة التحليل والإحالة' + CCL, 'قسم تكنولوجيا المعلومات / لنشر الإعلان على الموقع الالكتروني لديوان المحافظة ... مع التقدير.',
         'قسم الاعلام والاتصال الحكومي / لنشر الإعلان في صحيفتين رسميتين معتمدة ... مع التقدير.', 'شعبة المنصة الالكترونية / للنشر على المنصة الالكترونية للإعلانات والمناقصات.', 'شعبة المناقصات / للحفظ.'] };
   }
+  const MEMBERS_HINT = 'سطر لكل عضو: الاسم / العنوان الوظيفي — الرئيس أولاً';
   const CITE_OPTS = { auto: 'حسب إطار العقد (تلقائي)', none: 'بلا سند' };
   const FORMS = {
     tender: { label: 'إعلان مناقصة عامة', type: 'letter', fields: [['tenderNo', 'رقم المناقصة'], ['year', 'السنة'], ['estimate', 'الكلفة التخمينية (فارغ = مبلغ العقد)', 'number'], ['finPct', 'الكفاءة المالية ٪ من الكلفة', 'number'], ['simPct', 'الأعمال المماثلة ٪ من الكلفة', 'number'], ['bidPct', 'التأمينات الأولية ٪ من الكلفة', 'number'],
@@ -443,9 +445,84 @@
     warn: { label: 'كتاب إنذار', type: 'letter', fields: [['dept', 'الجهة المصدرة (الترويسة)', 'select', { legal: 'قسم الشؤون القانونية', eng: 'قسم الشؤون الهندسية', ct: 'قسم العقود' }], ['level', 'الإنذار', 'select', { '1': 'إنذار (أول)', '2': 'إنذار ثاني', final: 'إنذار نهائي' }], ['cite', 'السند القانوني في المتن', 'select', CITE_OPTS], ['days', 'مدة بيان الموقف (يوم)', 'number'],
       ['reason', 'سبب الإنذار (فارغ = التأخير وتدني نسبة الإنجاز)'], ['prev1No', 'رقم الإنذار السابق'], ['prev1Date', 'تاريخه', 'date'], ['prev2No', 'رقم الإنذار الثاني'], ['prev2Date', 'تاريخه', 'date'],
       ['consequence', 'ما يترتب على عدم الالتزام (فارغ = حسب الإنذار)'], ['district', 'القضاء (قائممقامية)'], ['committee', 'لجنة المتابعة لمشاريع (مثال: قضاء (الفلوجة – الكرمة – الصقلاوية))'], ['memoDate', 'تاريخ مذكرة لجنة المتابعة', 'date']] },
+    committees: { label: 'أمر تشكيل لجنتي الفتح والتحليل', type: 'order', fields: [['tenderNo', 'رقم المناقصة'], ['no', 'رقم الأمر (يُستعمل في المحاضر)'], ['date', 'تاريخ الأمر', 'date'], ['openMembers', 'لجنة الفتح — ' + MEMBERS_HINT, 'textarea'], ['anaMembers', 'لجنة التحليل — ' + MEMBERS_HINT, 'textarea']] },
+    openMin: { label: 'محضر لجنة فتح العطاءات', type: 'memo', fields: [['tenderNo', 'رقم المناقصة'], ['openDate', 'تاريخ الفتح (فارغ = من ملف المناقصة)', 'date'], ['hour', 'الساعة'], ['orderNo', 'رقم أمر تشكيل اللجنة (فارغ = من نموذج التشكيل)'], ['orderDate', 'تاريخه', 'date'], ['members', 'الأعضاء (فارغ = من نموذج التشكيل) — ' + MEMBERS_HINT, 'textarea'], ['notes', 'ملاحظات اللجنة', 'textarea']] },
+    analysis: { label: 'محضر لجنة تحليل العطاءات', type: 'memo', fields: [['tenderNo', 'رقم المناقصة'], ['meetDate', 'تاريخ اجتماع اللجنة', 'date'], ['orderNo', 'رقم أمر تشكيل اللجنة (فارغ = من نموذج التشكيل)'], ['orderDate', 'تاريخه', 'date'], ['members', 'الأعضاء (فارغ = من نموذج التشكيل) — ' + MEMBERS_HINT, 'textarea'], ['recommendation', 'التوصية (فارغ = الإحالة على المرشح الأول)', 'textarea'], ['notes', 'ملاحظات', 'textarea']] },
+    central: { label: 'طلب المصادقة على قرار الإحالة', type: 'letter', fields: [['tenderNo', 'رقم المناقصة'], ['analysisNo', 'رقم محضر التحليل (فارغ = من المرحلة)'], ['analysisDate', 'تاريخه', 'date']] },
+    signWarn: { label: 'إنذار الفائز بتوقيع العقد', type: 'letter', fields: [['awardNo', 'رقم كتاب الإحالة (فارغ = من البيانات)'], ['awardDate', 'تاريخه', 'date'], ['days', 'المدة (يوم)', 'number']] },
+    bidReturn: { label: 'إعادة التأمينات الأولية', type: 'letter', fields: [['tenderNo', 'رقم المناقصة'], ['scope', 'الشركات', 'select', { auto: 'حسب المرحلة (غير الثلاثة الأوائل، أو الجميع بعد التوقيع)', others: 'كل غير الفائز', all: 'الجميع (إلغاء المناقصة)' }]] },
     terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     unwithdraw: { label: 'أمر إلغاء سحب العمل', type: 'order', fields: [['approval', 'الجهة الموافقة'], ['approvalNo', 'رقم كتاب الموافقة'], ['approvalDate', 'تاريخه', 'date'], ['nth', 'سحب العمل (للمرة ...)'], ['withdrawNo', 'رقم أمر سحب العمل'], ['withdrawDate', 'تاريخه', 'date'], ['amendRef', 'ملاحق العقد (مثال: وملحقه رقم ١ في ٢٠١٨/١١/١٢)'], ['pledgeNo', 'رقم التعهد القانوني (إن وُجد)'], ['pledgeDate', 'تاريخه', 'date']] }
   };
+  /* نماذج مراحل المناقصة: تشكيل اللجان، محضر الفتح، محضر التحليل، المصادقة على الإحالة، إنذار التوقيع، إعادة التأمينات الأولية */
+  const FW_OF = c => c.framework || (C.Law ? C.Law.frameworkOf(C.todayISO()) : '2025') || '2025';
+  const INST = fw => fw === '2014' ? 'تعليمات تنفيذ العقود الحكومية رقم (٢) لسنة ٢٠١٤' : 'تعليمات تنفيذ العقود العامة رقم (١) لسنة ٢٠٢٥';
+  const members = t => nl(t).map(x => { const [n, ti] = x.split('/').map(y => y.trim()); return { name: n || '', title: ti || '' }; });
+  const memberLines = L => L.length ? L.map((m, i) => AR(i + 1) + '- ' + m.name + (m.title ? ' / ' + m.title : '') + (i === 0 ? ' — رئيساً' : ' — عضواً')).join('\n') : DOTS;
+  const committeeSigners = L => ({ sign: L[0] ? { hon: '', name: L[0].name, title: 'رئيس اللجنة' } : null, signers: L.slice(1).reverse().map(m => ({ hon: '', name: m.name, title: 'عضواً' })) });
+  const tn = c => c.tender || {}, bidsOf = c => (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
+  const money = n => C.num(n) ? numAr(C.num(n)) : DOTS;
+  const tenderRef = (c, f) => 'المناقصة العامة المرقمة (' + AR(v(f.tenderNo || tn(c).no)) + ')';
+  const winnerOf = c => (bidsOf(c).find(b => C.num(b.rank) === 1) || {});
+  const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['لجنة المصادقة على الإحالة', ['central']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn']], ['التنفيذ', ['urge', 'warn', 'terminate', 'unwithdraw']]];
+  function stageLetter(kind, c, f, sign, co) {
+    const fw = FW_OF(c), T = tn(c), title = '( ' + v(c.title) + ' )', saved = ((c.doc || {}).forms || {}).committees || {};
+    if (kind === 'committees') {
+      const O = members(f.openMembers), A = members(f.anaMembers);
+      const body = 'استناداً إلى أحكام ' + INST(fw) + ' والضوابط الملحقة بها، ولغرض استلام وفتح وتحليل العطاءات المقدمة لل' + tenderRef(c, f).slice(2) + ' الخاصة بمشروع ' + title + ' قررنا ما يأتي :-\n' +
+        '١- تشكيل لجنة استلام وفتح العطاءات من السادة المدرجة أسماؤهم أدناه :-\n' + memberLines(O) + '\n' +
+        '٢- تشكيل لجنة تحليل العطاءات من السادة المدرجة أسماؤهم أدناه :-\n' + memberLines(A) + '\n' +
+        '٣- تتولى لجنة الفتح فتح العطاءات علناً في الموعد المحدد بحضور مقدميها أو ممثليهم، وتنظيم محضر يُثبت فيه أسماء مقدمي العطاءات ومبالغها والتأمينات الأولية المقدمة ونفاذها، وتسليمها إلى لجنة التحليل.\n' +
+        '٤- تتولى لجنة التحليل تدقيق العطاءات وتحليلها ومقارنتها بالكلفة التخمينية وفق معايير التأهيل المعلنة، ورفع توصيتها بالإحالة إلى رئيس جهة التعاقد ضمن مدة نفاذية العطاءات.\n' +
+        '٥- يُنفذ الأمر من تاريخ صدوره.';
+      return { type: 'order', subject: 'تشكيل لجنتي فتح وتحليل العطاءات — ' + v(c.title), body, closing: '', sign,
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'قسم الشؤون المالية' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون الهندسية' + CC_OK, 'قسم التدقيق والرقابة الداخلية' + CC_OK, 'أعضاء اللجنتين / للعمل بموجبه.', 'شعبة المناقصات / للحفظ.']) };
+    }
+    if (kind === 'openMin') {
+      const L = members(f.members || saved.openMembers), B = bidsOf(c), S = committeeSigners(L);
+      const rows = B.map(b => [v(b.company), money(b.amount), money(b.bondAmount), v([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')), b.bondExpiry ? dAr(b.bondExpiry) : DOTS, v(b.note, ' ')]);
+      const body = 'اجتمعت اللجنة المشكلة بالأمر الإداري المرقم ' + ref(f.orderNo || saved.no, f.orderDate || saved.date) + ' ' + dayDate(f.openDate || T.openDate) + ' في الساعة ' + v(f.hour, 'التاسعة صباحاً') +
+        ' وبحضور مقدمي العطاءات أو ممثليهم، وتم فتح صندوق العطاءات الخاصة ب' + tenderRef(c, f) + ' لمشروع ' + title + ' والمغلقة بتاريخ ' + v(dAr(T.closeDate)) + '، وتبيّن ورود (' + AR(B.length || DOTS) + ') عطاءً وكما مبين في الجدول أدناه :-\n[[جدول 1]]\n' +
+        'وقد قرئت أسعار العطاءات علناً ووقّعت اللجنة على أصل كل عطاء وجدول كمياته، وتقرر إحالة العطاءات إلى لجنة تحليل العطاءات لإجراء التدقيق والتحليل.' + (f.notes ? '\n' + f.notes : '');
+      return { type: 'memo', to: 'لجنة تحليل العطاءات', subject: 'محضر لجنة فتح العطاءات — ' + tenderRef(c, f), body, closing: 'للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير', sign: S.sign || sign, signers: S.signers,
+        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'التأمينات الأولية (د.ع)', 'شكلها والمصرف', 'نافذة لغاية', 'ملاحظات'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, ' ']], serial: true }] };
+    }
+    if (kind === 'analysis') {
+      const L = members(f.members || saved.anaMembers), B = bidsOf(c), S = committeeSigners(L), est = C.num(T.estimate), W = winnerOf(c);
+      const dev = b => est && C.num(b.amount) ? AR(((C.num(b.amount) - est) / est * 100).toFixed(2)) + '٪' : DOTS;
+      const rows = B.map(b => [v(b.company), money(b.amount), dev(b), C.bidBondIssues && C.bidBondIssues(c, b).length ? 'غير مطابقة: ' + AR(C.bidBondIssues(c, b).join('، ')) : 'مطابقة', b.excluded ? 'غير مستجيب' + (b.note ? ': ' + b.note : '') : 'مستجيب', b.rank ? AR(b.rank) : '—']);
+      const rec = f.recommendation || (W.company ? 'توصي اللجنة بإحالة المناقصة على شركة (' + W.company + ') بمبلغ (' + money(W.amount) + ') ' + (C.num(W.amount) ? words(C.num(W.amount)) + ' دينار عراقي' : '') + ' كونه أوطأ العطاءات المستجيبة للشروط والمعايير المعلنة' + (B.filter(b => !b.excluded).length >= 3 ? '، وتُعتمد الشركتان التاليتان بالتسلسل مرشحتين ثانية وثالثة ضمن مدة نفاذية العطاءات.' : '.') : 'توصي اللجنة بإحالة المناقصة على ' + DOTS);
+      const body = 'استناداً إلى الأمر الإداري المرقم ' + ref(f.orderNo || saved.no, f.orderDate || saved.date) + ' اجتمعت اللجنة بتاريخ ' + v(dAr(f.meetDate)) + ' لتدقيق وتحليل العطاءات المقدمة لل' + tenderRef(c, f).slice(2) + ' الخاصة بمشروع ' + title +
+        ' والبالغ عددها (' + AR(B.length || DOTS) + ') عطاءً بكلفة تخمينية (' + money(est) + ') دينار، وبعد التدقيق الحسابي ومطابقة التأمينات الأولية ومتطلبات التأهيل القانونية والمالية والفنية وجدت اللجنة ما يأتي :-\n[[جدول 1]]\n' + rec + (f.notes ? '\n' + f.notes : '');
+      return { type: 'memo', to: 'السيد محافظ الأنبار المحترم', subject: 'محضر لجنة تحليل العطاءات — ' + tenderRef(c, f), body, closing: 'للتفضل بالاطلاع والمصادقة ... مع التقدير', sign: S.sign || sign, signers: S.signers,
+        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'الانحراف عن الكلفة التخمينية', 'التأمينات الأولية', 'الاستجابة', 'التسلسل'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, DOTS]], serial: true }] };
+    }
+    if (kind === 'central') {
+      const W = winnerOf(c), art = fw === '2014' ? 'المادة (٥) من ' + INST(fw) : 'المادة (١٦) من ' + INST(fw);
+      const body = 'استناداً إلى أحكام ' + art + '، نرفق لكم طياً أوليات ' + tenderRef(c, f) + ' الخاصة بمشروع ' + title + ' بكلفة تخمينية (' + money(T.estimate) + ') دينار، ومحضر لجنة تحليل العطاءات المرقم ' + ref(f.analysisNo || T.analysisNo, f.analysisDate || T.analysisDate) +
+        ' المتضمن التوصية بإحالة المشروع على شركة (' + v(W.company || T.winner) + ') بمبلغ (' + money(W.amount) + ') دينار، علماً أن نفاذية العطاءات تنتهي بتاريخ ' + v(dAr(C.tenderInfo ? C.tenderInfo(c).validityEnd : '')) + '.\nللتفضل بالاطلاع ومراجعة قرار الإحالة والمصادقة عليه ... مع التقدير.';
+      return { type: 'letter', to: 'لجنة مراجعة ومصادقة قرارات الإحالة', subject: 'مصادقة قرار إحالة', body, closing: '', sign, attach: 'إعلان المناقصة.\nمحضر لجنة فتح العطاءات.\nمحضر لجنة تحليل العطاءات وجدول المقارنة.\nالكلفة التخمينية.',
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'شعبة المناقصات / اضبارة المناقصة.']) };
+    }
+    if (kind === 'signWarn') {
+      const aw = c.award || {}, perf = C.num((c.special || {}).perfPct) || 5;
+      const cit = fw === '2014' ? INST(fw) + ' والضوابط الملحقة بها' : 'المادة (٢٩) من ' + INST(fw) + ' والضابطة رقم (١٢) الملحقة بها';
+      const body = 'إشارة إلى كتابنا المرقم ' + ref(f.awardNo || aw.letterNo, f.awardDate || aw.date) + ' المتضمن إحالة مشروع ' + title + ' بعهدتكم، ولعدم مراجعتكم لتوقيع العقد خلال المدة المحددة، واستناداً إلى أحكام ' + cit +
+        '، ننذركم بضرورة مراجعة قسم العقود لتوقيع العقد مستصحبين معكم خطاب ضمان حسن التنفيذ بنسبة (' + AR(perf) + '٪) من مبلغ الإحالة خلال مدة (' + AR(C.num(f.days) || 15) + ') يوماً من تاريخ تبلغكم بهذا الإنذار، وبخلافه تُعدّون ناكلين وتُصادر تأميناتكم الأولية دون حاجة إلى حكم قضائي، ويُفاتح المرشح الثاني، وتُتخذ بحقكم الإجراءات القانونية المقررة.';
+      return { type: 'letter', to: co, subject: 'إنذار بتوقيع العقد', body, closing: '', sign,
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون المالية' + CC_OK, 'شعبة التعاقدات / اضبارة المشروع.']) };
+    }
+    if (kind === 'bidReturn') {
+      const signed = !!c.signDate, B = bidsOf(c).filter(b => !b.returnDate && (b.bondAmount || b.bondExpiry) && (f.scope === 'all' || (f.scope === 'others' ? C.num(b.rank) !== 1 : signed || C.num(b.rank) > 3 || b.excluded || !b.rank)));
+      const why = f.scope === 'all' ? 'لإلغاء المناقصة' : signed ? 'لتوقيع العقد مع الشركة الفائزة بتاريخ ' + dAr(c.signDate) : 'لعدم كونها ضمن المرشحين الثلاثة الأوائل بعد المصادقة على توصية لجنة التحليل';
+      const cit = fw === '2014' ? INST(fw) + ' والضوابط الملحقة بها' : 'الضابطة رقم (١٢) الملحقة ب' + INST(fw);
+      const body = 'استناداً إلى أحكام ' + cit + '، يرجى إعادة التأمينات الأولية المقدمة ضمن ' + tenderRef(c, f) + ' لمشروع ' + title + ' إلى الشركات المدرجة في الجدول أدناه ' + why + ' :-\n[[جدول 1]]';
+      return { type: 'letter', to: 'قسم الشؤون المالية', subject: 'إعادة تأمينات أولية', body, closing: 'للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير', sign,
+        tables: [{ cols: ['اسم الشركة', 'مبلغ التأمينات (د.ع)', 'شكلها والمصرف', 'نافذة لغاية'], rows: B.length ? B.map(b => [v(b.company), money(b.bondAmount), v([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')), b.bondExpiry ? dAr(b.bondExpiry) : DOTS]) : [[DOTS, DOTS, DOTS, DOTS]], serial: true }],
+        cc: ccL(['شعبة المناقصات / اضبارة المناقصة.']) };
+    }
+    return null;
+  }
   /* السند في متن الحث والإنذار: من المرجع القانوني (law.js) حسب إطار العقد — الضوابط 18 للتلكؤ، وضوابط سحب العمل للإنذار النهائي، والمادة 177 مدني (الإعذار) */
   const citeOf = (topic, c, f) => f.cite === 'none' || !C.Law ? '' : C.Law.basis(topic, c.framework || C.suggestFramework(c) || '2025', { civil: topic === 'withdrawal' });
   const FORM_DEFAULTS = c => ({ warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
@@ -454,6 +531,7 @@
     f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});
     const sign = signOf(D, f), co = 'شركة ' + coParen(p), title = '( ' + v(c.title) + ' )';
     if (kind === 'tender') return Object.assign(tenderLetter(c, D, f), { sign });
+    const st = stageLetter(kind, c, f, sign, p || (c.tender && c.tender.winner) ? (p ? co : 'شركة (' + c.tender.winner + ')') : co); if (st) return st;
     if (kind === 'urge') {
       const area = String(f.area || '').trim();
       const src = f.source || ('مطالعة لجنة المتابعة لمشاريع ' + (area ? 'قضاء (' + area + ')' : '( ' + DOTS + ' )'));
@@ -524,5 +602,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, coParen, noYear, BASIS_EVENT };
+  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

@@ -18,7 +18,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(await win.evaluate(() => !!window.ct), 'واجهة window.ct');
   await win.click('[data-act=demo]'); await win.waitForTimeout(300);
   const data = JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8'));
-  assert.strictEqual(data.records.length, 4);
+  assert.strictEqual(data.records.length, 5);
   assert.ok(fs.readFileSync(path.join(dir, 'audit.log'), 'utf8').includes('تحميل أمثلة تجريبية'));
   await win.click('nav [data-view=settings]'); await win.waitForSelector('#audit table');
   await win.click('[data-act=sSave]'); await win.waitForTimeout(200);
@@ -52,6 +52,15 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.strictEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBrowserView() === null), true, 'أُخفيت المخاطبات');
   await win.click('[data-act=tab][data-tab=info]'); await win.click('[data-act=tab][data-tab=lt]'); await win.waitForTimeout(300);
   assert.strictEqual(await win.locator('#ltList tbody tr').count(), 1, 'الكتاب في تبويب المخاطبات');
+  assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
+  // نماذج مراحل المناقصة: محضر لجنة الفتح من جدول العطاءات وتواقيع الأعضاء
+  await win.click('nav [data-view=contracts]'); await win.fill('#q', 'مركز صحي'); await win.click('tbody tr.click >> nth=0'); await win.waitForTimeout(150);
+  await win.click('[data-act=tab][data-tab=lt]'); await win.click('[data-act=ltForm][data-k=openMin]');
+  await win.fill('#lfform [data-k=members]', 'رئيس اللجنة (مثال) / مهندس\nعضو أول (مثال) / محاسب\nعضو ثان (مثال) / قانوني');
+  await win.click('[data-act=ltFormDo]'); await lw.waitForTimeout(700);
+  const om = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { t: r.type, s: r.subject, rows: (r.tables[0] || { rows: [] }).rows.length, sg: r.signers.length, sign: r.sign.name, ct: r.ctId }; });
+  assert.ok(om && om.t === 'memo' && /محضر لجنة فتح العطاءات/.test(om.s) && om.rows === 3 && om.sg === 2 && om.sign === 'رئيس اللجنة (مثال)', 'محضر الفتح: ' + JSON.stringify(om));
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
   // الربط بمشاريع النظام الموحد: معاينة ثم حفظ
   await win.click('nav [data-view=contracts]'); await win.click('[data-act=regLink]'); await win.waitForSelector('[data-act=regLinkDo]');

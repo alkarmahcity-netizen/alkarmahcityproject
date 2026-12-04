@@ -88,4 +88,17 @@ t('النموذج والكتب حسب الإطار: أرقام الضوابط، 
   assert.ok(!D.formLetter('warn', c25, { party: p }, { cite: 'none' }).body.includes('استناداً'));
   assert.ok(D.formLetter('urge', c25, { party: p }, {}).body.includes('لذا واستناداً إلى أحكام الضابطة رقم (١٨)'));
 });
+t('نص القانون المدني الكامل: التحميل والبحث والربط بالمواد الملخصة', () => {
+  const I = Law.civilInfo(); assert.ok(I && I.count > 1200, 'عدد المواد ' + (I && I.count));
+  const a870 = Law.civilText(870); assert.ok(/عشر سنوات/.test(a870.x) && /المهندس المعماري والمقاول/.test(a870.x)); assert.ok(/عقد المقاولة/.test(a870.head));
+  assert.strictEqual(Law.civilText('م146/2').n, 146); assert.ok(/كان لازماً/.test(Law.civilText(146).x));
+  assert.ok(Law.civilSearch('870').some(x => x.n === 870)); assert.strictEqual(Law.civilSearch('870')[0].n, 870);
+  assert.ok(Law.civilSearch('عشر سنوات تهدم').some(x => x.n === 870));
+  assert.strictEqual(Law.civilText(470), null);   // ملغاة بقانون الإثبات
+  for (const a of Law.ARTICLES.filter(x => x.src === 'civil')) assert.ok(Law.civilText(a.ref), 'لا نص رسمي للمادة ' + a.ref);
+});
+t('المناقصة في المرجع: التأمينات الأولية والإحالة وإنذار التوقيع', () => {
+  assert.ok(/1٪ إلى 3٪/.test(Law.cite('bidBond', '2025'))); assert.ok(/7 أيام عمل/.test(Law.cite('awardLetter', '2025'))); assert.ok(/15 يوماً/.test(Law.cite('signWarn', '2025')));
+  assert.ok(Law.TOPICS.tender);
+});
 console.log('law: ' + n + ' passed');

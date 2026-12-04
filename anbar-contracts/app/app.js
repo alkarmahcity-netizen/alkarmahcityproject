@@ -133,7 +133,7 @@
     return '<div class="dl"><div class="t">' + esc(d.title) + '</div><div class="c">' + esc(d.c.title) + ' — اضبارة ' + esc(d.c.fileNo) + (supplierName(d.c) ? ' — ' + esc(supplierName(d.c)) : '') + '</div>' +
       '<div class="d"><span>الاستحقاق: ' + D(d.due) + '</span>' + left + '</div>' + (d.action ? '<div class="a">' + esc(d.action) + '</div>' : '') +
       (why ? '<div class="why"><b>السند:</b> ' + esc(d.ref || 'مهلة يدوية') + (d.start ? '<br>تبدأ من: ' + D(d.start) : '') + '<br>الإطار الحاكم: ' + esc(d.c.framework || 'غير محدد') + '</div>' : '') +
-      '<div class="row" style="margin-block-start:8px"><button class="btn sm" data-act="openC" data-id="' + d.c.id + '" data-tab="' + (d.subject === 'guarantee' ? 'guar' : d.subject === 'amendment' ? 'amend' : 'dl') + '">فتح العقد</button><button class="btn sm ghost" data-act="why" data-id="' + esc(d.id) + '">لماذا؟</button>' +
+      '<div class="row" style="margin-block-start:8px"><button class="btn sm" data-act="openC" data-id="' + d.c.id + '" data-tab="' + (d.subject === 'guarantee' ? 'guar' : d.subject === 'bid' || ['tenderClose', 'bidValidity', 'awardLetter', 'signWarn'].includes(d.kind) ? 'tender' : d.subject === 'amendment' ? 'amend' : 'dl') + '">فتح العقد</button><button class="btn sm ghost" data-act="why" data-id="' + esc(d.id) + '">لماذا؟</button>' +
       (d.manualId ? '<button class="btn sm ghost" data-act="dlMet" data-c="' + d.c.id + '" data-id="' + d.manualId + '">تحققت</button>' : '') + '</div></div>';
   }
   function viewDeadlines() {
@@ -142,8 +142,8 @@
     const live = cs.filter(c => !c.legacy && !['closed', 'cancelled'].includes(c.status));
     const gSoon = cs.reduce((s, c) => s + (c.guarantees || []).filter(g => !['released', 'liquidated'].includes(g.status) && g.expiryDate && C.diffDays(TODAY, g.expiryDate) <= C.num(RULES.guaranteeExpiry.before)).length, 0);
     const over = B('overdue'), week = B('week'), up = B('upcoming');
-    if (!cs.length) return '<h1>مركز المهل</h1><div class="card empty">لا توجد عقود بعد.<br><br><button class="btn gold" data-act="newC">＋ عقد جديد</button> <button class="btn ghost" data-act="demo">تحميل أمثلة للتجربة</button></div>';
-    return '<div class="row"><h1>مركز المهل</h1><span class="sp"></span><label class="row" style="gap:6px">الإطار <select id="dlfw" style="inline-size:auto">' + sel({ '2014': '2014', '2025': '2025' }, S.dlFw, 'الكل') + '</select></label><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
+    if (!cs.length) return '<h1>مركز المهل</h1><div class="card empty">لا توجد عقود بعد.<br><br><button class="btn gold" data-act="newC">＋ عقد جديد</button> <button class="btn ghost" data-act="newT">＋ مناقصة جديدة</button> <button class="btn ghost" data-act="demo">تحميل أمثلة للتجربة</button></div>';
+    return '<div class="row"><h1>مركز المهل</h1><span class="sp"></span><label class="row" style="gap:6px">الإطار <select id="dlfw" style="inline-size:auto">' + sel({ '2014': '2014', '2025': '2025' }, S.dlFw, 'الكل') + '</select></label><button class="btn ghost" data-act="newT">＋ مناقصة جديدة</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="kpis">' +
       '<div class="kpi"><div class="v">' + live.length + '</div><div class="l">عقود قائمة متابَعة (من ' + cs.length + ')</div></div>' +
       '<div class="kpi red"><div class="v">' + over.length + '</div><div class="l">مهل فائتة</div></div>' +
@@ -177,7 +177,7 @@
     const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary), typN = distinct(c => c.type || 'works');
     const opt = (m, v, blank) => '<option value="">' + blank + '</option>' + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(k.length > 60 ? k.slice(0, 60) + '…' : k) + ' (' + n + ')</option>').join('');
     const stMap = Object.assign({ legacy: 'مستوردة لم تُراجع' + (nLeg ? ' (' + nLeg + ')' : '') }, Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label])));
-    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
+    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn ghost" data-act="newT" title="يبدأ الملف من الإعلان ثم الفتح والتحليل والمصادقة والإحالة والتوقيع">＋ مناقصة جديدة</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="row filters"><input id="q" placeholder="بحث: اضبارة، مشروع، رقم عقد، شركة، تخصيص، جهة" style="inline-size:280px" value="' + esc(S.q) + '">' +
       '<select id="stf">' + sel(stMap, S.st, 'كل الحالات') + '</select>' +
       '<select id="yrf"><option value="">كل السنوات</option>' + years.map(y => '<option' + (y === S.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select>' +
@@ -237,24 +237,32 @@
     await persist({ action: 'إنشاء ملف عقد', fileNo: '', detail: c.id }); go('contract', c.id, 'info');
   };
 
+  ACT.newT = async () => {
+    const c = C.newTender(); c.buyer = 'ديوان محافظة الأنبار'; c.method = 'open'; c.framework = C.Law.frameworkOf(TODAY, RULES.framework2025From); DB.records.push(c);
+    await persist({ action: 'إنشاء ملف مناقصة', fileNo: '', detail: c.id }); go('contract', c.id, 'tender');
+  };
+
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['info', 'البيانات'], ['tender', 'المناقصة'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
     const nG = (c.guarantees || []).length, nA = (c.amendments || []).length, dls = C.contractDeadlines(c, RULES, TODAY), nMiss = dls.filter(d => d.state === 'missed').length;
-    const count = { guar: nG, amend: nA, dl: dls.length };
+    const count = { guar: nG, amend: nA, dl: dls.length, tender: (c.bids || []).length || null };
     const trans = locked ? '' : C.allowedTransitions(c).map(to => '<button class="btn sm' + (['cancelled', 'withdrawn', 'terminated'].includes(to) ? ' ghost' : '') + '" data-act="trans" data-to="' + to + '">← ' + esc(C.STATUSES[to].label) + '</button>').join('');
     return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || 'عقد جديد') + '</div><div class="sub">اضبارة ' + esc(c.fileNo || '—') + (c.contractNo ? ' · عقد ' + esc(c.contractNo) : '') + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
       chipC(c) + '<span title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> <span class="reasons">' + esc(h.reasons.join(' · ') || 'لا ملاحظات') + '</span></span><span class="sp"></span>' +
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
-      ({ info: tabInfo, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+      ({ info: tabInfo, tender: tabTender, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
   }
   /* --- الأحكام النافذة على العقد (law.js و legalFacts): محسوبة بأرقامه ومن إطاره الحاكم والقانون المدني --- */
   const LAW = C.Law, LV = { info: '', warn: ' warn', bad: ' bad' };
-  const artHtml = a => '<div class="art' + (a.verify ? ' vf' : '') + '"><div class="ah"><span class="src s' + a.src + '">' + esc(LAW.SOURCES[a.src].short) + '</span><b>' + esc(a.ref) + '</b> — ' + esc(a.t) + (a.verify ? '<span class="vfy" title="ملخص؛ يُطابق رقم المادة ونصها مع النص الرسمي قبل الاستشهاد">يُطابق مع النص</span>' : '') + '</div><div>' + esc(a.x) + '</div></div>';
+  const civHtml = t => '<div class="civx">' + esc(t.x).replace(/\n/g, '<br>') + '</div>';
+  const artHtml = a => { const T = a.src === 'civil' ? LAW.civilText(a.ref) : null;
+    return '<div class="art"><div class="ah"><span class="src s' + a.src + '">' + esc(LAW.SOURCES[a.src].short) + '</span><b>' + esc(a.ref) + '</b> — ' + esc(a.t) + '</div><div>' + esc(a.x) + '</div>' +
+      (T ? '<details class="civd"><summary>النص الرسمي للمادة (' + T.n + ')</summary><div class="reasons">' + esc(T.head) + '</div>' + civHtml(T) + '</details>' : '') + '</div>'; };
   function tabLaw(c) {
     const F = C.legalFacts(c, RULES, TODAY), fw = c.framework || C.suggestFramework(c, RULES);
     const arts = LAW.articlesFor(Object.assign({}, c, { framework: fw })), topics = [...new Set(arts.flatMap(a => a.k))];
@@ -266,20 +274,26 @@
   }
   /* --- المرجع القانوني: مكتبة المواد بالبحث والتصفية --- */
   function viewLaw() {
-    const L = LAW.search(S.lawQ, { src: S.lawSrc, topic: S.lawTopic });
+    const full = S.lawSrc === 'civilFull', CI = LAW.civilInfo();
+    const L = full ? [] : LAW.search(S.lawQ, { src: S.lawSrc, topic: S.lawTopic }), CF = full ? LAW.civilSearch(S.lawQ, 80) : [];
     return '<div class="row"><h1>المرجع القانوني</h1><span class="sp"></span><span class="reasons">' + LAW.ARTICLES.length + ' مادة وضابطة</span></div>' +
       '<div class="card"><div class="lawsrc">' + ['2014', '2025', 'civil'].map(k => '<div><span class="src s' + k + '">' + esc(LAW.SOURCES[k].short) + '</span> <b>' + esc(LAW.SOURCES[k].name) + '</b><div class="reasons">' + esc(LAW.SOURCES[k].note) + '</div></div>').join('') + '</div>' +
-      '<div class="reasons" style="margin-block-start:8px">الإطار الحاكم للعقد من تاريخ إبرامه: قبل ' + D(RULES.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025. أرقام الضوابط مختلفة بين الإطارين (سحب العمل 23 في 2014 و17 في 2025، والإسراع 19 و16). مواد القانون المدني ملخصة، وما وُسم «يُطابق مع النص» يُراجع رقمه ونصه في النص الرسمي قبل الاستشهاد.</div></div>' +
+      '<div class="reasons" style="margin-block-start:8px">الإطار الحاكم للعقد من تاريخ إبرامه: قبل ' + D(RULES.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025. أرقام الضوابط مختلفة بين الإطارين (سحب العمل 23 في 2014 و17 في 2025، والإسراع 19 و16). مواد القانون المدني ملخصة ومعها نصها الرسمي، ويمكن البحث في نص القانون كاملاً باختيار «نص القانون المدني الكامل».</div></div>' +
       '<div class="row filters"><input id="lawQ" placeholder="بحث: سحب، توقف، غرامة، 870، كفالة …" style="inline-size:280px" value="' + esc(S.lawQ) + '">' +
-      '<select id="lawSrc">' + sel(Object.fromEntries(Object.entries(LAW.SOURCES).map(([k, v]) => [k, v.short])), S.lawSrc, 'كل المصادر') + '</select>' +
-      '<select id="lawTopic">' + sel(LAW.TOPICS, S.lawTopic, 'كل الموضوعات') + '</select><span class="reasons">' + L.length + ' نتيجة</span></div>' +
-      '<div class="card">' + (L.map(artHtml).join('') || '<div class="empty">لا نتائج</div>') + '</div>';
+      '<select id="lawSrc">' + sel(Object.assign(Object.fromEntries(Object.entries(LAW.SOURCES).map(([k, v]) => [k, v.short])), CI ? { civilFull: 'نص القانون المدني الكامل (' + CI.count + ' مادة)' } : {}), S.lawSrc, 'كل المصادر') + '</select>' +
+      (full ? '' : '<select id="lawTopic">' + sel(LAW.TOPICS, S.lawTopic, 'كل الموضوعات') + '</select>') + '<span class="reasons">' + (full ? (S.lawQ ? CF.length + (CF.length >= 80 ? '+' : '') + ' مادة' : 'اكتب رقم مادة أو كلمات للبحث') : L.length + ' نتيجة') + '</span></div>' +
+      (full ? '<div class="card"><div class="reasons">' + esc(CI.name + ' — ' + CI.pub + '. ' + CI.source + '. ') + 'المواد الملغاة لا تظهر (مثل 444–505 بقانون الإثبات 107 لسنة 1979).</div>' +
+        CF.map(t => '<div class="art"><div class="ah"><span class="src scivil">المدني</span><b>المادة (' + t.n + ')</b> <span class="reasons">' + esc(t.head) + '</span></div>' + civHtml(t) + '</div>').join('') + (S.lawQ && !CF.length ? '<div class="empty">لا نتائج</div>' : '') + '</div>'
+        : '<div class="card">' + (L.map(artHtml).join('') || '<div class="empty">لا نتائج</div>') + '</div>');
   }
   /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
+  const STAGE_OF = { tender: 'الإعلان', evaluation: 'الفتح والتحليل', review: 'لجنة المصادقة على الإحالة', pending: 'الإحالة' };
+  const stageOn = (c, l) => (STAGE_OF[c.status] || 'التنفيذ') === l || (c.status === 'pending' && l === 'التوقيع');
   function tabLetters(c) {
     return '<div class="card"><div class="row"><h2 style="margin:0">المخاطبات والمطالعات</h2><span class="sp"></span>' +
-      '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button>' + Object.entries(CD.FORMS).map(([k, x]) => '<button class="btn sm" data-act="ltForm" data-k="' + k + '">' + esc(x.label) + '</button>').join('') + '<button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
+      '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button><button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
+      '<div class="fstages">' + CD.STAGE_FORMS.map(([l, ks]) => '<div class="fst' + (stageOn(c, l) ? ' on' : '') + '"><div class="fsl">' + esc(l) + '</div>' + ks.filter(k => CD.FORMS[k]).map(k => '<button class="btn sm' + (stageOn(c, l) ? '' : ' ghost') + '" data-act="ltForm" data-k="' + k + '">' + esc(CD.FORMS[k].label) + '</button>').join('') + '</div>').join('') + '</div>' +
       '<div class="reasons" style="margin-block:6px 10px">يُفتح الكتاب في نافذة المخاطبات وفيه اسم المشروع والشركة ورقم العقد وتاريخه، ويبقى مربوطاً بهذا العقد. الطباعة وPDF وWord و«صورة عنه الى» من النافذة نفسها.</div>' +
       '<div id="ltList"><div class="reasons">…</div></div></div>';
   }
@@ -579,7 +593,7 @@
       '<h2>الإغلاق</h2><div class="form">' +
       inp('actualSpent', 'المصروف الفعلي (د.ع)', c.actualSpent, 'number', { hint: 'إلزامي للإغلاق' }) + inp('settlement', 'نتيجة التصفية', c.settlement, 'text', { hint: 'إلزامية للإغلاق' }) +
       inp('notes', 'ملاحظات', c.notes, 'textarea', { wide: true }) + '</div>' +
-      '<div id="cmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveC">حفظ</button><span class="sp"></span>' + (['pending', 'cancelled'].includes(c.status) ? '<button class="btn danger sm" data-act="delC">حذف الملف</button>' : '') + '</div>') + '</div>';
+      '<div id="cmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveC">حفظ</button><span class="sp"></span>' + (['tender', 'evaluation', 'review', 'pending', 'cancelled'].includes(c.status) ? '<button class="btn danger sm" data-act="delC">حذف الملف</button>' : '') + '</div>') + '</div>';
   }
   ACT.saveC = async () => {
     const c = byId(S.cid), f = readForm($('#cform'));
@@ -617,11 +631,77 @@
   };
   ACT.close = () => closeDlg();
 
+  /* --- المناقصة: الإعلان والغلق والنفاذية والتأمينات الأولية والعطاءات (من الإعلان حتى التوقيع) --- */
+  const BID_RESULT = b => b.excluded ? 'غير مستجيب' : C.num(b.rank) === 1 ? 'المرشح الأول' : C.num(b.rank) === 2 ? 'المرشح الثاني' : C.num(b.rank) === 3 ? 'المرشح الثالث' : b.rank ? 'التسلسل ' + b.rank : '—';
+  function tabTender(c, locked) {
+    const T = c.tender || {}, I = C.tenderInfo(c), aw = c.award || {}, r = RULES.bidBond || C.RULES_DEFAULT.bidBond, B = (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
+    const est = I.est, steps = [['tender', 'الإعلان'], ['evaluation', 'الفتح والتحليل'], ['review', 'لجنة المصادقة على الإحالة'], ['pending', 'الإحالة والتوقيع'], ['active', 'التنفيذ']];
+    const at = steps.findIndex(x => x[0] === c.status), cur = at < 0 ? steps.length : at;
+    return '<div class="card"><div class="stages">' + steps.map(([k, l], i) => '<span class="stg' + (i < cur ? ' done' : i === cur ? ' on' : '') + '">' + (i + 1) + '. ' + esc(l) + '</span>').join('') + '</div>' +
+      '<div class="reasons" style="margin-block-start:6px">تُنقل المرحلة من أزرار «نقل الحالة» أعلاه، ونماذج كل مرحلة في تبويب «المخاطبات».</div></div>' +
+      '<div class="card" id="tdform"><h2 style="margin-block-start:0">الإعلان والغلق والنفاذية</h2><div class="form">' +
+      inp('tender.no', 'رقم المناقصة', T.no) + inp('tender.announceDate', 'تاريخ الإعلان', T.announceDate, 'date') + inp('tender.closeDate', 'تاريخ الغلق', T.closeDate, 'date') +
+      inp('tender.validityDays', 'نفاذية العطاء (يوم من الغلق)', T.validityDays, 'number') + calc('نهاية نفاذية العطاءات', D(I.validityEnd) || '—') +
+      inp('tender.estimate', 'الكلفة التخمينية (د.ع)', T.estimate, 'number') +
+      inp('tender.bondAmount', 'مبلغ التأمينات الأولية المطلوب (د.ع)', T.bondAmount, 'number', { hint: est ? 'بين ' + r.min + '٪ و' + r.max + '٪: ' + money(est * r.min / 100) + ' – ' + money(est * r.max / 100) : 'بين ' + r.min + '٪ و' + r.max + '٪ من الكلفة التخمينية' }) +
+      calc('نسبة التأمينات من الكلفة', I.bondPct != null ? '<b style="color:' + (I.bondPct < r.min || I.bondPct > r.max ? 'var(--red)' : 'inherit') + '">' + I.bondPct.toFixed(2) + '٪</b>' : '—') + '</div>' +
+      '<h2>الفتح والتحليل والمصادقة</h2><div class="form">' +
+      inp('tender.openDate', 'تاريخ فتح العطاءات', T.openDate, 'date') + inp('tender.analysisNo', 'رقم محضر لجنة التحليل', T.analysisNo) + inp('tender.analysisDate', 'تاريخه', T.analysisDate, 'date') + inp('tender.winner', 'المرشح الأول (التوصية)', T.winner) +
+      inp('award.approvalNo', 'رقم المصادقة على الإحالة', aw.approvalNo) + inp('award.approvalDate', 'تاريخ المصادقة', aw.approvalDate, 'date', { hint: 'منه ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل لكتاب الإحالة' }) +
+      inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>' +
+      '<div id="tmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveT">حفظ</button></div>') + '</div>' +
+      '<div class="card"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
+      '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء</th><th>الانحراف عن التخمينية</th><th>التأمينات الأولية</th><th>نافذة لغاية</th><th>الفحص</th><th>النتيجة</th><th>الإعادة</th><th></th></tr></thead><tbody>' +
+      (B.map((b, i) => { const iss = C.bidBondIssues(c, b, RULES), dv = est && C.num(b.amount) ? (C.num(b.amount) - est) / est * 100 : null;
+        return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td class="n">' + (dv == null ? '—' : '<span' + (Math.abs(dv) > 20 ? ' style="color:var(--red);font-weight:700"' : '') + '>' + dv.toFixed(1) + '٪</span>') + '</td><td class="m">' + money(b.bondAmount) + '<div class="reasons">' + esc([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')) + '</div></td><td>' + D(b.bondExpiry) + '</td>' +
+          '<td>' + (iss.length ? '<span style="color:var(--red)">' + esc(iss.join('؛ ')) + '</span>' : b.bondAmount || b.bondExpiry ? '<span style="color:var(--green)">مطابقة</span>' : '—') + '</td><td>' + esc(BID_RESULT(b)) + (b.note ? '<div class="reasons">' + esc(b.note) + '</div>' : '') + '</td><td>' + (b.returnDate ? D(b.returnDate) : '—') + '</td>' +
+          '<td class="n">' + (locked ? '' : '<button class="btn sm ghost" data-act="bidForm" data-id="' + b.id + '">تعديل</button>') + '</td></tr>'; }).join('') ||
+       '<tr><td colspan="10" class="empty">لا عطاءات مسجلة. تُسجَّل بعد الفتح، وتُفحص تأميناتها (' + r.min + '–' + r.max + '٪ ونفاذها حتى نهاية نفاذية العطاء).</td></tr>') + '</tbody></table></div>' +
+      '<div class="reasons" style="margin-block-start:6px">' + esc(C.refOf(RULES, 'bidBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'bidReturn', c.framework)) + '</div></div>';
+  }
+  ACT.saveT = async () => {
+    const c = byId(S.cid), f = readForm($('#tdform'));
+    const next = Object.assign(deep(c), { tender: Object.assign({}, c.tender, f.tender), award: Object.assign({}, c.award, f.award) });
+    const e = [], T = next.tender;
+    if (T.announceDate && T.closeDate && T.closeDate < T.announceDate) e.push('تاريخ الغلق أقدم من تاريخ الإعلان');
+    if (T.openDate && T.closeDate && T.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق');
+    if (e.length) { $('#tmsg').innerHTML = msgs(e); return; }
+    const I = C.tenderInfo(next), r = RULES.bidBond || C.RULES_DEFAULT.bidBond, w = [];
+    if (I.bondPct != null && (I.bondPct < r.min || I.bondPct > r.max)) w.push('التأمينات الأولية ' + I.bondPct.toFixed(2) + '٪ من الكلفة التخمينية، خارج ' + r.min + '–' + r.max + '٪ (' + C.refOf(RULES, 'bidBond', next.framework) + ')');
+    Object.assign(c, next); if (!c.award.tenderNo && T.no) c.award.tenderNo = T.no; touch(c);
+    await persist({ action: 'حفظ بيانات المناقصة', fileNo: c.fileNo, detail: T.no || '' });
+    render(); if (w.length) $('#tmsg').innerHTML = msgs([], w); toast('حُفظ');
+  };
+  ACT.bidForm = d => {
+    const c = byId(S.cid), b = d.id ? (c.bids || []).find(x => x.id === d.id) : { bondForm: 'lg', bondAmount: (c.tender || {}).bondAmount || '' }, I = C.tenderInfo(c);
+    openDlg('<h3>' + (d.id ? 'تعديل عطاء' : 'عطاء جديد') + '</h3><div class="form" id="bform">' +
+      inp('company', 'مقدم العطاء (الشركة)', b.company) + inp('amount', 'مبلغ العطاء (د.ع)', b.amount, 'number') +
+      inp('bondAmount', 'التأمينات الأولية (د.ع)', b.bondAmount, 'number', { hint: I.bond ? 'المطلوب ' + money(I.bond) : '' }) + selF('bondForm', 'شكلها', C.GUARANTEE_FORMS, b.bondForm) +
+      inp('bondBank', 'المصرف', b.bondBank) + inp('bondExpiry', 'نافذة لغاية', b.bondExpiry, 'date', { hint: I.validityEnd ? 'يجب ألا تنتهي قبل ' + D(I.validityEnd) + ' (نهاية النفاذية)' : 'تغطي نفاذية العطاء' }) +
+      inp('rank', 'التسلسل بعد التحليل (1 = الفائز)', b.rank, 'number') + selF('excluded', 'الاستجابة', { '': 'مستجيب', '1': 'غير مستجيب (مستبعد)' }, b.excluded ? '1' : '') +
+      inp('returnDate', 'تاريخ إعادة التأمينات', b.returnDate, 'date', { hint: 'تُعاد عند التوقيع، ولغير الثلاثة الأوائل بعد المصادقة' }) + inp('note', 'ملاحظات / سبب الاستبعاد', b.note, 'textarea', { wide: true }) + '</div>' +
+      '<div id="bmsg"></div><div class="row"><button class="btn gold" data-act="bidSave" data-id="' + (d.id || '') + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button><span class="sp"></span>' + (d.id ? '<button class="btn danger sm" data-act="bidDel" data-id="' + d.id + '">حذف</button>' : '') + '</div>');
+  };
+  ACT.bidSave = async d => {
+    const c = byId(S.cid), f = readForm($('#bform'));
+    if (!f.company) { $('#bmsg').innerHTML = msgs(['اسم مقدم العطاء مطلوب']); return; }
+    const b = d.id ? c.bids.find(x => x.id === d.id) : { id: C.uid() };
+    const next = Object.assign({}, b, f, { amount: f.amount === '' ? '' : C.num(f.amount), bondAmount: f.bondAmount === '' ? '' : C.num(f.bondAmount), rank: f.rank === '' ? '' : C.num(f.rank), excluded: f.excluded === '1' });
+    const iss = C.bidBondIssues(c, next, RULES);
+    if (iss.length && !$('#bmsg').dataset.warned) { $('#bmsg').dataset.warned = '1'; $('#bmsg').innerHTML = msgs([], iss, ['اضغط «حفظ» مرة أخرى للمتابعة']); return; }
+    Object.assign(b, next); if (!d.id) c.bids = (c.bids || []).concat([b]);
+    if (C.num(b.rank) === 1 && !b.excluded) { c.tender = Object.assign({}, c.tender, { winner: b.company }); if (!c.supplierId && !c.supplierName) c.supplierName = b.company; if (!c.amount && b.amount) c.amount = b.amount; }
+    touch(c); await persist({ action: d.id ? 'تعديل عطاء' : 'إضافة عطاء', fileNo: c.fileNo, detail: b.company });
+    closeDlg(); render();
+  };
+  ACT.bidDel = async d => { const c = byId(S.cid); if (!confirm('حذف العطاء؟')) return; c.bids = c.bids.filter(b => b.id !== d.id); touch(c); await persist({ action: 'حذف عطاء', fileNo: c.fileNo }); closeDlg(); render(); };
+
   /* --- الضمانات --- */
   function gLeft(g) { if (!g.expiryDate || ['released', 'liquidated'].includes(g.status)) return '—'; const n = C.diffDays(TODAY, g.expiryDate); return n < 0 ? '<b style="color:var(--red)">منتهٍ منذ ' + (-n) + '</b>' : n <= C.num(RULES.guaranteeExpiry.before) ? '<b style="color:var(--amber)">' + n + ' يوماً</b>' : n + ' يوماً'; }
   function tabGuar(c, locked) {
     const gs = c.guarantees || [];
-    return '<div class="row"><span class="reasons">' + esc(C.refOf(RULES, 'perfBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'perfRelease', c.framework)) + '</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="gForm">＋ ضمان</button>') + '</div>' +
+    const PQ = C.perfRequiredExpiry(c, RULES, TODAY);
+    return '<div class="row"><span class="reasons">' + esc(C.refOf(RULES, 'perfBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'perfRelease', c.framework)) + (PQ ? '<br><b>نفاذ حسن التنفيذ المطلوب: حتى ' + D(PQ.date) + '</b> = ' + esc(PQ.how) + ' ' + D(PQ.base) + (PQ.months ? ' + الصيانة ' + PQ.months + ' شهراً' : '') : '') + '</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="gForm">＋ ضمان</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>النوع</th><th>الشكل</th><th>المصرف</th><th>رقم الخطاب</th><th>المبلغ</th><th>الإصدار</th><th>الانتهاء</th><th>متبقٍ</th><th>تأييد الصدور</th><th>الحالة</th><th></th></tr></thead><tbody>' +
       (gs.map((g, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(C.GUARANTEE_TYPES[g.type]) + (g.amendmentId ? '<div class="reasons">ملحق ' + esc(((c.amendments || []).find(a => a.id === g.amendmentId) || {}).no || '') + '</div>' : '') + '</td><td>' + esc(C.GUARANTEE_FORMS[g.form] || '') + '</td><td>' + esc(bankName(g)) + '</td><td>' + esc(g.letterNo) + '</td><td class="m">' + money(g.amount) + '</td><td>' + D(g.issueDate) + '</td><td>' + D(g.expiryDate) + '</td><td>' + gLeft(g) + '</td><td>' + (g.confirmDate ? esc(g.confirmNo || '') + ' ' + D(g.confirmDate) : '<span style="color:var(--amber)">لم يُؤيَّد</span>') + '</td><td>' + esc(C.GUARANTEE_STATUSES[g.status] || '') + '</td>' +
         '<td class="n">' + (locked ? '' : '<button class="btn sm ghost" data-act="gForm" data-id="' + g.id + '">تعديل</button> <button class="btn sm" data-act="mvForm" data-id="' + g.id + '">حركة</button>') + '</td></tr>' +
@@ -631,12 +711,12 @@
   ACT.gForm = d => {
     const c = byId(S.cid), g = d.id ? (c.guarantees || []).find(x => x.id === d.id) : { type: 'performance', form: 'lg', status: 'valid' };
     const amMap = Object.fromEntries((c.amendments || []).map(a => [a.id, 'ملحق ' + (a.no || '؟') + ' — ' + (C.AMEND_REASONS[a.reason] || '')]));
-    const perf = C.num(c.amount) ? Math.round(C.num(c.amount) * C.num((c.special || {}).perfPct || RULES.perfBond.pct) / 100) : 0;
+    const perf = C.num(c.amount) ? Math.round(C.num(c.amount) * C.num((c.special || {}).perfPct || RULES.perfBond.pct) / 100) : 0, PQ = C.perfRequiredExpiry(c, RULES, TODAY), TI = C.tenderInfo(c);
     openDlg('<h3>' + (d.id ? 'تعديل ضمان' : 'ضمان جديد') + '</h3><div class="form" id="gform">' +
       selF('type', 'النوع', C.GUARANTEE_TYPES, g.type) + selF('form', 'الشكل', C.GUARANTEE_FORMS, g.form) +
       selF('bankId', 'المصرف', partyMap('bank'), g.bankId, '— اختر أو اكتب —') + inp('bankName', 'اسم المصرف (إن لم يكن في الأطراف)', g.bankName) +
       inp('letterNo', 'رقم الخطاب / الصك', g.letterNo) + inp('amount', 'المبلغ (د.ع)', g.amount, 'number', { hint: perf ? 'حسن التنفيذ المتوقع: ' + perf.toLocaleString('en-US') + ' د.ع' : '' }) +
-      inp('issueDate', 'تاريخ الإصدار', g.issueDate, 'date') + inp('expiryDate', 'تاريخ الانتهاء', g.expiryDate, 'date', { hint: 'يولّد تنبيهاً قبل ' + RULES.guaranteeExpiry.before + ' يوماً' }) +
+      inp('issueDate', 'تاريخ الإصدار', g.issueDate, 'date') + inp('expiryDate', 'تاريخ الانتهاء', g.expiryDate || (!d.id && PQ ? PQ.date : ''), 'date', { hint: (PQ ? 'حسن التنفيذ: نافذ حتى ' + D(PQ.date) + ' على الأقل (' + PQ.how + ' + الصيانة ' + PQ.months + ' شهراً). ' : '') + (TI.validityEnd ? 'التأمينات الأولية: حتى ' + D(TI.validityEnd) + ' (نهاية النفاذية). ' : '') + 'يولّد تنبيهاً قبل ' + RULES.guaranteeExpiry.before + ' يوماً' }) +
       selF('amendmentId', 'الملحق (لضمان أمر الغيار)', amMap, g.amendmentId, '—') + inp('notes', 'ملاحظات', g.notes, 'textarea', { wide: true }) + '</div>' +
       '<div id="gmsg"></div><div class="row"><button class="btn gold" data-act="gSave" data-id="' + (d.id || '') + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button><span class="sp"></span>' + (d.id && !(g.moves || []).length ? '<button class="btn danger sm" data-act="gDel" data-id="' + d.id + '">حذف</button>' : '') + '</div>');
   };
@@ -872,6 +952,7 @@
 
   /* ---------------- الإعدادات ---------------- */
   const RULE_FIELDS = [
+    ['bidBond.min', 'أدنى نسبة للتأمينات الأولية ٪'], ['bidBond.max', 'أعلى نسبة للتأمينات الأولية ٪'], ['awardLetter.days', 'كتاب الإحالة بعد المصادقة (يوم عمل)'], ['signWarn.days', 'مدة إنذار الفائز بالتوقيع (يوم)'],
     ['framework2025From', 'تاريخ نفاذ تعليمات 2025 (لاقتراح الإطار)', 'date'],
     ['sign.2014.days', 'مهلة التوقيع — 2014 (يوم عمل)'], ['sign.2025.days', 'مهلة التوقيع — 2025 (يوم تقويمي)'], ['archive.2025.days', 'مهلة الأرشفة على المنصة — 2025 (يوم عمل)'],
     ['penalty.min', 'أدنى سقف للغرامة ٪'], ['penalty.max', 'أعلى سقف للغرامة ٪'], ['overhead.max', 'أعلى نسبة تحميلات إدارية ٪'], ['perfBond.pct', 'نسبة خطاب حسن التنفيذ ٪'],
@@ -933,8 +1014,14 @@
     d.guarantees.push({ id: C.uid(), type: 'performance', form: 'lg', bankId: bank.id, letterNo: '5120', amount: 20000000, issueDate: C.addDays(T, -262), expiryDate: C.addDays(T, 200), status: 'valid', moves: [] });
     C.applyTransition(d, 'active', { docDate: C.addDays(T, -250) }, 'مثال');
     C.applyTransition(d, 'stopped', { docNo: 'أمر توقف 3', docDate: C.addDays(T, -84), reason: 'عدم توفر التخصيص المالي' }, 'مثال');
-    DB.records.push(a, b, c, d);
-    await persist({ action: 'تحميل أمثلة تجريبية' }); render(); toast('حُمّلت 4 عقود تجريبية — تُحذف من الإعدادات');
+    const e = Object.assign(C.newTender(), { demo: true, buyer: 'ديوان محافظة الأنبار', method: 'open', fileNo: 'مثال-105', title: 'إنشاء مركز صحي في هيت (مثال)', framework: '2025', duration: 300,
+      tender: { no: '41/2026', announceDate: C.addDays(T, -40), closeDate: C.addDays(T, -19), validityDays: 90, estimate: 900000000, bondAmount: 9000000 } });
+    e.bids = [{ id: C.uid(), company: 'شركة الفرات للمقاولات (مثال)', amount: 860000000, bondAmount: 9000000, bondForm: 'lg', bondBank: 'مصرف الرافدين', bondExpiry: C.addDays(T, 80), rank: 1 },
+      { id: C.uid(), company: 'شركة البادية للإنشاءات (مثال)', amount: 885000000, bondAmount: 9000000, bondForm: 'cheque', bondBank: 'مصرف الرشيد', bondExpiry: C.addDays(T, 40), rank: 2 },
+      { id: C.uid(), company: 'شركة الجزيرة (مثال)', amount: 700000000, bondAmount: 4000000, bondForm: 'lg', bondBank: 'مصرف الرافدين', bondExpiry: C.addDays(T, 90), rank: 4, excluded: true, note: 'تأمينات أولية ناقصة' }];
+    C.applyTransition(e, 'evaluation', { openDate: C.addDays(T, -18), docNo: 'محضر فتح 7' }, 'مثال');
+    DB.records.push(a, b, c, d, e);
+    await persist({ action: 'تحميل أمثلة تجريبية' }); render(); toast('حُمّلت 5 ملفات تجريبية (منها مناقصة) — تُحذف من الإعدادات');
   };
   ACT.undemo = async () => {
     if (!confirm('حذف كل العقود والأطراف التجريبية؟')) return;

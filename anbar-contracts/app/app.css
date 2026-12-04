@@ -189,3 +189,14 @@ details summary { cursor: pointer; }
 details { border-block-end: 1px solid var(--line); padding-block: 6px; }
 details summary { cursor: pointer; font-weight: 700; color: var(--navy); }
 .lawsrc { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.civx { line-height: 1.95; font-size: 14.5px; white-space: normal; background: #f8faf8; border-inline-start: 3px solid var(--green); padding: 6px 10px; margin-block-start: 4px; }
+.civd summary { font-weight: 400; color: var(--green); font-size: 13px; }
+.civd { border: 0; padding-block: 2px; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.stg { padding: 4px 12px; border-radius: 16px; border: 1px solid var(--line, #d0d5dd); font-size: 13px; color: #667; }
+.stg.done { background: #e8f2ec; color: var(--green); border-color: #b9d6c4; }
+.stg.on { background: var(--green); color: #fff; border-color: var(--green); font-weight: 700; }
+.fstages { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-block: 8px; }
+.fst { border: 1px solid var(--line, #d0d5dd); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
+.fst.on { border-color: var(--green); background: #f3f8f5; }
+.fsl { inline-size: 100%; font-weight: 700; font-size: 13px; color: var(--green); }

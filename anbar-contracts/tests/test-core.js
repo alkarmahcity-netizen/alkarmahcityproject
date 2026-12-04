@@ -10,7 +10,7 @@ function sample(over) {
 }
 function activate(c, start) {
   c.contractNo = '7/2026'; c.signDate = '2026-01-20';
-  c.guarantees.push({ id: 'g1', type: 'performance', form: 'lg', bankName: 'الرافدين', amount: 50000, issueDate: '2026-01-15', expiryDate: '2027-01-15', status: 'valid' });
+  c.guarantees.push({ id: 'g1', type: 'performance', form: 'lg', bankName: 'الرافدين', amount: 50000, issueDate: '2026-01-15', expiryDate: '2027-06-30', status: 'valid' });
   const ck = C.checkTransition(c, 'active', { docDate: start || '2026-02-01' }, R); assert.ok(ck.ok, ck.block.join(' | '));
   C.applyTransition(c, 'active', { docDate: start || '2026-02-01' }, 'test');
 }
@@ -129,7 +129,7 @@ t('المهل: التوقيع حسب الإطار، والأرشفة، وانت�
   d = C.contractDeadlines(c, R, '2026-02-02');
   assert.strictEqual(d.find(x => x.kind === 'sign').state, 'met');
   assert.strictEqual(d.find(x => x.kind === 'archive').due, C.addWorkDays('2026-01-20', 14, R));
-  assert.ok(d.find(x => x.kind === 'gExpiry' && x.due === '2027-01-15'));
+  assert.ok(d.find(x => x.kind === 'gExpiry' && x.due === '2027-06-30'));
   c.archiveNo = 'A-1'; c.archiveDate = '2026-01-25';
   assert.strictEqual(C.contractDeadlines(c, R, '2026-02-02').find(x => x.kind === 'archive').state, 'met');
 });
@@ -160,6 +160,44 @@ t('الاستلام الأولي يولّد الصيانة والقبول الن
   assert.strictEqual(C.contractDeadlines(c, R, '2027-06-01').length, 0);
 });
 
+t('نفاذ خطاب حسن التنفيذ: التوقيع + المدة + الصيانة', () => {
+  const c = sample(); activate(c);
+  const q = C.perfRequiredExpiry(c, R, '2026-02-10');
+  assert.strictEqual(q.date, '2027-05-11'); assert.strictEqual(q.months, 12);
+  c.guarantees[0].expiryDate = '2027-01-15';
+  assert.ok(C.contractDeadlines(c, R, '2026-02-10').find(d => d.kind === 'perfCover' && d.due === '2027-01-15'));
+  assert.ok(C.validateGuarantee(c, c.guarantees[0], R).warnings.some(w => /2027\/05\/11/.test(w)));
+  assert.ok(C.legalFacts(c, R, '2026-02-10').some(f => f.t === 'نفاذ خطاب حسن التنفيذ' && f.lv === 'warn'));
+  c.guarantees[0].expiryDate = '2027-06-30';
+  assert.ok(!C.contractDeadlines(c, R, '2026-02-10').some(d => d.kind === 'perfCover'));
+});
+
+t('المناقصة: المراحل والتأمينات الأولية ونفاذية العطاء', () => {
+  const c = C.newTender(); Object.assign(c, { title: 'مدرسة (مثال)', framework: '2025', tender: { no: '3/2026', announceDate: '2026-03-01', closeDate: '2026-03-22', validityDays: 90, estimate: 1000000000, bondAmount: 20000000 } });
+  assert.strictEqual(c.status, 'tender');
+  assert.strictEqual(C.tenderInfo(c).validityEnd, '2026-06-20'); assert.strictEqual(C.tenderInfo(c).bondPct, 2);
+  c.bids = [{ id: 'b1', company: 'الف (مثال)', amount: 950000000, bondAmount: 20000000, bondExpiry: '2026-07-01', rank: 1 },
+            { id: 'b2', company: 'باء (مثال)', amount: 990000000, bondAmount: 5000000, bondExpiry: '2026-05-01', rank: 4 }];
+  assert.deepStrictEqual(C.bidBondIssues(c, c.bids[0], R), []);
+  const iss = C.bidBondIssues(c, c.bids[1], R); assert.strictEqual(iss.length, 3);   // النسبة 0.5٪، أقل من المطلوب، نفاذ أقصر
+  let d = C.contractDeadlines(c, R, '2026-03-10');
+  assert.ok(d.find(x => x.kind === 'tenderClose' && x.due === '2026-03-22'));
+  assert.ok(d.find(x => x.kind === 'bidValidity' && x.due === '2026-06-20'));
+  assert.ok(d.find(x => x.kind === 'bidBond' && x.subjectId === 'b2'));
+  assert.ok(!C.checkTransition(c, 'evaluation', { openDate: '2026-03-20' }, R).ok);   // قبل الغلق
+  C.applyTransition(c, 'evaluation', { openDate: '2026-03-22' });
+  C.applyTransition(c, 'review', { docNo: '5', docDate: '2026-04-01', winner: 'الف (مثال)' });
+  assert.strictEqual(c.tender.winner, 'الف (مثال)');
+  assert.ok(C.checkTransition(c, 'pending', { docNo: '9', docDate: '2026-04-10' }, R).ok);
+  C.applyTransition(c, 'pending', { docNo: '9', docDate: '2026-04-10' });
+  d = C.contractDeadlines(c, R, '2026-04-12');
+  const al = d.find(x => x.kind === 'awardLetter'); assert.strictEqual(al.due, '2026-04-20');   // 7 أيام عمل
+  assert.ok(d.find(x => x.kind === 'bidReturn' && x.subjectId === 'b2'));   // خارج الثلاثة الأوائل: تُعاد بعد المصادقة
+  c.award.warnDate = '2026-04-25'; assert.strictEqual(C.contractDeadlines(c, R, '2026-04-26').find(x => x.kind === 'signWarn').due, '2026-05-10');
+  assert.ok(C.legalFacts(c, R, '2026-04-12').some(f => f.topic === 'tender' && f.lv === 'warn'));
+  assert.ok(C.checkTransition(c, 'cancelled', { reason: 'x', docNo: '1', docDate: '2026-04-12' }, R).ok);
+});
+
 t('التصنيف ومؤشر الصحة', () => {
   assert.strictEqual(C.bucket({ state: 'missed', due: '2026-01-01' }, '2026-01-05'), 'overdue');
   assert.strictEqual(C.bucket({ state: 'scheduled', due: '2026-01-08' }, '2026-01-05'), 'week');
@@ -173,7 +211,7 @@ t('التصنيف ومؤشر الصحة', () => {
 t('الملخص للنظام الموحد', () => {
   const c = sample(); activate(c);
   const s = C.linkSummary(c, R, '2026-02-10');
-  assert.strictEqual(s.fileNo, '125'); assert.strictEqual(s.statusLabel, 'نافذ'); assert.strictEqual(s.nextGuarantee.expiry, '2027-01-15');
+  assert.strictEqual(s.fileNo, '125'); assert.strictEqual(s.statusLabel, 'نافذ'); assert.strictEqual(s.nextGuarantee.expiry, '2027-06-30');
 });
 
 t('أساس المباشرة: الحالات الأربع حسب بنود العقد', () => {

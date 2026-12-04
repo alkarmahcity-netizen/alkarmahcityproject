@@ -437,15 +437,24 @@
       ['confDate', 'تاريخ مؤتمر الاستفسارات', 'date'], ['confPlace', 'مكانه في ديوان المحافظة'], ['closeDate', 'تاريخ الغلق', 'date'], ['docsPrice', 'ثمن وثائق المناقصة (د.ع)', 'number'], ['validity', 'نفاذية العطاء (يوم)', 'number'], ['framework', 'تعليمات تنفيذ العقود (2014 أو 2025)'],
       ['similar', 'مجال الأعمال المماثلة'], ['legalB', 'متطلب التأهيل القانوني (ب) — فارغ = حسب صيغة العقد', 'textarea'], ['tech', 'العرض الفني (سطر لكل بند)', 'textarea'], ['extra', 'تعليمات خاصة بصيغة العقد بعد البند ١٣ (سطر لكل بند)', 'textarea'], ['attach', 'المرفقات (سطر لكل مرفق)', 'textarea']] },
     referral: { label: 'كتاب إحالة', type: 'letter', fields: [['committeeNo', 'رقم الأمر الإداري للجنة مراجعة ومصادقة قرارات الإحالة'], ['committeeDate', 'تاريخه', 'date'], ['site', 'موقع المشروع'], ['dept', 'القسم المعني بالأوليات في «صورة عنه الى»']] },
+    urge: { label: 'كتاب حث', type: 'letter', fields: [['area', 'قضاء لجنة المتابعة (مثال: الكرمة والنواحي التابعة لها)'], ['source', 'الكتاب أو المطالعة المستند إليها (فارغ = مطالعة لجنة المتابعة)'], ['sourceDate', 'تاريخها', 'date']] },
     terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     unwithdraw: { label: 'أمر إلغاء سحب العمل', type: 'order', fields: [['approval', 'الجهة الموافقة'], ['approvalNo', 'رقم كتاب الموافقة'], ['approvalDate', 'تاريخه', 'date'], ['nth', 'سحب العمل (للمرة ...)'], ['withdrawNo', 'رقم أمر سحب العمل'], ['withdrawDate', 'تاريخه', 'date'], ['amendRef', 'ملاحق العقد (مثال: وملحقه رقم ١ في ٢٠١٨/١١/١٢)'], ['pledgeNo', 'رقم التعهد القانوني (إن وُجد)'], ['pledgeDate', 'تاريخه', 'date']] }
   };
-  const FORM_DEFAULTS = c => ({ tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
+  const FORM_DEFAULTS = c => ({ urge: { signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
   function formLetter(kind, c, ctx, f) {
     const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner;
     f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});
     const sign = signOf(D, f), co = 'شركة ' + coParen(p), title = '( ' + v(c.title) + ' )';
     if (kind === 'tender') return Object.assign(tenderLetter(c, D, f), { sign });
+    if (kind === 'urge') {
+      const area = String(f.area || '').trim();
+      const src = f.source || ('مطالعة لجنة المتابعة لمشاريع ' + (area ? 'قضاء (' + area + ')' : '( ' + DOTS + ' )'));
+      const body = 'بناءً على ما جاء ب' + src + ' المؤرخة في ' + v(dAr(f.sourceDate)) + ' حول مشروع ' + title + ' والمحال بعهدتكم. وبالنظر لتلكؤكم في إنجاز العمل لذا نحثكم على تكثيف الجهود وانجاز المشروع ضمن المدة التعاقدية وبعكسه سوف يتم اتخاذ جميع الإجراءات القانونية بحقكم.';
+      return { type: 'letter', to: co + (pt ? ' وشريكه شركة ' + coParen(pt) : ''), subject: 'حث', body, closing: '', sign,
+        cc: ['مكتب السيد المحافظ المحترم للتفضل بالاطلاع ... مع التقدير.', 'مكتب السيد نائب المحافظ للشؤون الفنية / للتفضل بالاطلاع ... مع التقدير.', 'مكتب السيد معاون المحافظ للشؤون الفنية / للتفضل بالاطلاع ... مع التقدير.',
+          'قسم الشؤون القانونية / للتفضل بالاطلاع ... مع التقدير.', 'لجنة المتابعة لمشاريع ( ' + (area || '          ') + ' ) / لاتخاذ ما يلزم ... لطفاً.', 'الاضبارة.'] };
+    }
     if (kind === 'referral') {
       const amt = C.num(c.amount), dur = C.num(c.duration), maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
       const perf = C.num((c.special || {}).perfPct) || D.perfPct;

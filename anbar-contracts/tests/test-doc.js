@@ -88,4 +88,9 @@ assert.strictEqual(L.cc[0], 'وزارة التخطيط / دائرة العقود
 assert.strictEqual(L.attach, 'جدول كميات.\nالوثيقة القياسية الخاصة بتجهيز السلع.\nقرص CD.');
 L = D.formLetter('tender', Object.assign({}, ct, { type: 'works' }), {}, {});
 assert.ok(L.subject.endsWith('/ تنفيذ') && L.tables[0].cols[2] === 'مدة التنفيذ' && L.body.includes('هوية تصنيف شركات المقاولات') && !L.body.includes('يلتزم المجهز'));
-console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة');
+// كتاب حث (من كتاب صادر من القسم الهندسي)
+L = D.formLetter('urge', c, { party: p }, Object.assign(D.FORM_DEFAULTS(c).urge, { area: 'الكرمة', sourceDate: '2026-10-27' }));
+assert.ok(L.subject === 'حث' && L.to === 'شركة (النور) للمقاولات' && L.body.startsWith('بناءً على ما جاء بمطالعة لجنة المتابعة لمشاريع قضاء (الكرمة) المؤرخة في ٢٠٢٦/١٠/٢٧'));
+assert.ok(L.body.includes('نحثكم على تكثيف الجهود') && L.closing === '' && L.sign.name === 'جاسم محمد عسل' && L.sign.hon === '');
+assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
+console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث');

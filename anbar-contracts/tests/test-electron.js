@@ -5,7 +5,7 @@ const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-e2e-'));
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -49,6 +49,16 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   if (process.argv[2]) fs.copyFileSync(path.join(dir, pdfF), path.join(process.argv[2], 'contract-sample.pdf'));
   await win.click('[data-act=docWord]'); await win.waitForTimeout(500);
   assert.ok(fs.readdirSync(dir).some(f => /^عقد .*\.docx$/.test(f)), 'Word العقد');
+  // سجل الضمانات: حفظ القالب، تعديل مبلغ ضمان فيه، ثم استيراده
+  await win.click('nav [data-view=guarantees]'); await win.click('[data-act=gTpl]'); await win.waitForTimeout(500);
+  const tplF = fs.readdirSync(dir).find(f => /^سجل الضمانات .*\.xlsx$/.test(f)); assert.ok(tplF, 'قالب الضمانات');
+  const tpl = fs.readFileSync(path.join(dir, tplF)), { readXlsx } = require('../xlsx-read');
+  assert.strictEqual(readXlsx(tpl).sheets[0].rows.filter(r => r[0] && /\|./.test(r[0].v)).length, 3, 'ضمانات الأمثلة في القالب');
+  const filled = path.join(dir, 'filled.xlsx'); fs.writeFileSync(filled, Buffer.from(tpl.toString('latin1').replace('<v>20000000</v>', '<v>30000000</v>'), 'latin1'));
+  await win.click('[data-act=gImp]'); await win.waitForSelector('[data-act=gImpDo]');
+  assert.ok(await win.isVisible('text=يتغير: مبلغ الضمان'), 'معاينة التحديث');
+  await win.click('[data-act=gImpDo]'); await win.waitForTimeout(400);
+  assert.ok(await win.isVisible('#main td:has-text("30,000,000")'), 'المبلغ المستورد في المحفظة');
   await app.close();
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Contracts-Data_')), 'نسخة يومية عند الإغلاق');
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');

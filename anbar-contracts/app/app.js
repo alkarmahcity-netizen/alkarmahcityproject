@@ -640,13 +640,36 @@
     const banks = [...new Set(rows.map(r => r.bank).filter(Boolean))].sort();
     const list = (S.bank ? live.filter(r => r.bank === S.bank) : live).sort((a, b) => (a.g.expiryDate || '9') < (b.g.expiryDate || '9') ? -1 : 1);
     const byBank = {}; live.forEach(r => { const k = r.bank || 'بلا مصرف'; byBank[k] = byBank[k] || { n: 0, s: 0 }; byBank[k].n++; byBank[k].s += C.num(r.g.amount); });
-    return '<div class="row"><h1>محفظة الضمانات</h1><span class="sp"></span><select id="bankf" style="inline-size:auto">' + sel(Object.fromEntries(banks.map(b => [b, b])), S.bank, 'كل المصارف') + '</select><button class="btn ghost" data-act="pdf">حفظ PDF</button></div>' +
+    return '<div class="row"><h1>محفظة الضمانات</h1><span class="sp"></span><select id="bankf" style="inline-size:auto">' + sel(Object.fromEntries(banks.map(b => [b, b])), S.bank, 'كل المصارف') + '</select><button class="btn ghost" data-act="gTpl" title="ملف Excel بعقود البرنامج وضماناتها يكمله القسم المعني ثم يُستورد">قالب Excel للإكمال</button><button class="btn ghost" data-act="gImp">استيراد سجل الضمانات</button><button class="btn ghost" data-act="pdf">حفظ PDF</button></div>' +
       '<div class="kpis">' + Object.entries(byBank).map(([b, v]) => '<div class="kpi"><div class="v">' + v.n + '</div><div class="l">' + esc(b) + ' — ' + money(v.s) + '</div></div>').join('') + '</div>' +
       '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الاضبارة</th><th>المشروع</th><th>النوع</th><th>المصرف</th><th>رقم الخطاب</th><th>المبلغ</th><th>الانتهاء</th><th>متبقٍ</th><th>تأييد الصدور</th><th>الحالة</th></tr></thead><tbody>' +
       (list.map((r, i) => '<tr class="click" data-act="openC" data-id="' + r.c.id + '" data-tab="guar"><td class="n">' + (i + 1) + '</td><td>' + esc(r.c.fileNo) + '</td><td>' + esc(r.c.title) + '</td><td>' + esc(C.GUARANTEE_TYPES[r.g.type]) + '</td><td>' + esc(r.bank) + '</td><td>' + esc(r.g.letterNo) + '</td><td class="m">' + money(r.g.amount) + '</td><td>' + D(r.g.expiryDate) + '</td><td>' + gLeft(r.g) + '</td><td>' + (r.g.confirmDate ? D(r.g.confirmDate) : '<span style="color:var(--amber)">لم يُؤيَّد</span>') + '</td><td>' + esc(C.GUARANTEE_STATUSES[r.g.status]) + '</td></tr>').join('') ||
        '<tr><td colspan="11" class="empty">لا ضمانات سارية</td></tr>') + '</tbody></table></div>';
   }
   ACT.pdf = async () => { const p = await host.pdf('محفظة الضمانات ' + TODAY); if (p) toast('حُفظ: ' + p); };
+  /* سجل الضمانات بملف Excel (guarxlsx.js): قالب يكمله القسم المعني، ثم استيراد بمعاينة قبل الحفظ */
+  ACT.gTpl = async () => { const p = await host.saveBin('سجل الضمانات ' + TODAY + '.xlsx', GuarXlsx.template(DB, { date: TODAY })); if (p) toast('حُفظ القالب: ' + p); };
+  const G_LABEL = Object.fromEntries(GuarXlsx.COLS.map(([k, h]) => [k, h.replace(/\s*\*$/, '')])); G_LABEL.bankId = G_LABEL.bankName = G_LABEL.bank;
+  ACT.gImp = async () => {
+    const files = await host.pickXlsx('اختر ملف سجل الضمانات'); if (!files || !files.length) return;
+    const f = files[0]; S.gimp = f.error ? { error: f.error } : GuarXlsx.parse(f.sheets, DB, RULES); S.gimp.fileName = f.fileName;
+    const r = S.gimp, ACTN = { add: 'ضمان جديد', update: 'تحديث', error: 'مرفوض' };
+    if (r.error) { openDlg('<h3>استيراد سجل الضمانات</h3><div class="msg err">' + esc(r.fileName + ': ' + r.error) + '</div><div class="row"><button class="btn ghost" data-act="close">إغلاق</button></div>'); return; }
+    const shown = r.rows.filter(x => x.action !== 'same' || x.notes.length);
+    openDlg('<h3>استيراد سجل الضمانات — معاينة قبل الحفظ</h3><div class="reasons">' + esc(r.fileName) + ' · ورقة «' + esc(r.sheet) + '». الخلية الفارغة لا تمسح قيمة مسجّلة، والصف المرفوض لا يُستورد حتى يُصحَّح في الملف.</div>' +
+      '<div class="kpis"><div class="kpi"><div class="v">' + r.added + '</div><div class="l">ضمانات جديدة</div></div><div class="kpi"><div class="v">' + r.updated + '</div><div class="l">تُحدَّث</div></div><div class="kpi"><div class="v">' + r.same + '</div><div class="l">بلا تغيير</div></div><div class="kpi"><div class="v" style="' + (r.errors ? 'color:var(--red)' : '') + '">' + r.errors + '</div><div class="l">مرفوضة</div></div><div class="kpi"><div class="v">' + r.newBanks.length + '</div><div class="l">مصارف تُضاف للأطراف</div></div></div>' +
+      (r.newBanks.length ? '<div class="msg info">مصارف جديدة: ' + esc(r.newBanks.join('، ')) + '</div>' : '') +
+      (shown.length ? '<div class="tw" style="max-block-size:320px"><table class="t"><thead><tr><th class="n">الصف</th><th>رقم العقد</th><th>المشروع</th><th>الإجراء</th><th>التفاصيل</th></tr></thead><tbody>' +
+        shown.map(x => '<tr><td class="n">' + x.row + '</td><td>' + esc(x.contractNo || '') + '</td><td>' + esc(String(x.title || '').slice(0, 60)) + '</td><td' + (x.action === 'error' ? ' style="color:var(--red)"' : '') + '>' + (ACTN[x.action] || 'بلا تغيير') + '</td><td class="reasons">' +
+          esc([].concat(x.errors || [], x.action === 'update' ? ['يتغير: ' + [...new Set(x.changes.map(k => G_LABEL[k] || k))].join('، ')] : [], x.action === 'add' ? [(C.GUARANTEE_TYPES[x.f.type] || '') + ' ' + (x.f.letterNo || '') + ' — ' + money(x.f.amount)] : [], x.notes).join(' · ')) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">لا صفوف مكتملة في الملف</div>') +
+      '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="gImpDo"' + (r.added + r.updated ? '' : ' disabled') + '>استيراد وحفظ (' + (r.added + r.updated) + ')</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.gImpDo = async () => {
+    const r = S.gimp; if (!r || r.error) return;
+    const a = GuarXlsx.apply(DB, r);
+    await persist({ action: 'استيراد سجل الضمانات', detail: r.fileName + ' — جديدة ' + r.added + '، محدَّثة ' + r.updated + '، مرفوضة ' + r.errors + (a.banks ? '، مصارف جديدة ' + a.banks : '') });
+    S.gimp = null; closeDlg(); render(); toast('استُورد ' + r.added + ' ضماناً جديداً وحُدِّث ' + r.updated);
+  };
 
   /* ---------------- الأطراف: ملف الشركة ---------------- */
   function partyStats() {

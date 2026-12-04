@@ -1,0 +1,142 @@
+'use strict';
+// اختبار الواجهة في متصفح (Playwright + Chromium) دون Electron: الصفحة تحفظ في localStorage
+// node tests/test-ui.js [مجلد-لقطات-الشاشة]
+const { chromium } = require('playwright');
+const path = require('path');
+const assert = require('assert');
+const URL_ = 'file://' + path.join(__dirname, '..', 'app', 'index.html');
+const shots = process.argv[2] || '';
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('dialog', d => d.accept());
+  await page.goto(URL_);
+  const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png'), fullPage: false }); };
+  const click = async sel => { await page.click(sel); await page.waitForTimeout(60); };
+
+  // البداية فارغة ثم الأمثلة
+  assert.ok(await page.isVisible('text=لا توجد عقود بعد'));
+  await click('[data-act=demo]');
+  assert.strictEqual(await page.locator('.col.overdue .dl').count() > 0, true, 'مهل فائتة في الأمثلة');
+  assert.ok(await page.isVisible('.col.week .dl'), 'مهلة هذا الأسبوع (انتهاء الضمان بعد 12 يوماً لا، الإنذار نعم)');
+  await click('.col.overdue [data-act=why]');
+  assert.ok(await page.isVisible('.why'));
+  await shot('1-deadlines');
+
+  // قائمة العقود والبحث
+  await click('nav [data-view=contracts]');
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 4);
+  await page.fill('#q', 'الفلوجة');
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 1);
+  await page.fill('#q', '');
+  await shot('2-contracts');
+
+  // عقد جديد: التحقق ثم النفاذ
+  await click('[data-act=newC]');
+  await click('[data-act=saveC]');
+  assert.ok(await page.isVisible('.msg.err >> text=رقم الاضبارة مطلوب'));
+  await page.fill('[data-k=fileNo]', '777');
+  await page.fill('[data-k=title]', 'مشروع اختبار');
+  await page.fill('[data-k=penaltyPct]', '30');
+  await click('[data-act=saveC]');
+  assert.ok(await page.isVisible('.msg.err >> text=خارج الحدود'));
+  await page.fill('[data-k=penaltyPct]', '10');
+  await page.selectOption('[data-k=framework]', '2025');
+  await page.fill('[data-k="award.date"]', '2026-11-01');
+  await page.fill('[data-k="award.notifyDate"]', '2026-11-02');
+  await page.fill('[data-k=amount]', '1000000');
+  await page.fill('[data-k=duration]', '90');
+  await click('[data-act=saveC]');
+  assert.ok(await page.isVisible('.chead >> text=مشروع اختبار'));
+  // محاولة النفاذ قبل الشروط: الزر معطّل
+  await click('[data-act=trans][data-to=active]');
+  assert.ok(await page.isVisible('#dlg >> text=رقم العقد مطلوب قبل النفاذ'));
+  assert.ok(await page.isDisabled('[data-act=doTrans]'));
+  await click('#dlg [data-act=close]');
+  await page.fill('[data-k=contractNo]', '99/2026');
+  await page.fill('[data-k=signDate]', '2026-11-20');
+  await click('[data-act=saveC]');
+  // الضمان
+  await click('[data-act=tab][data-tab=guar]');
+  await click('[data-act=gForm]');
+  await page.selectOption('#gform [data-k=form]', 'cash');
+  await page.fill('#gform [data-k=amount]', '50000');
+  await page.fill('#gform [data-k=issueDate]', '2026-11-19');
+  await page.fill('#gform [data-k=expiryDate]', '2027-11-19');
+  await click('[data-act=gSave]');
+  assert.strictEqual(await page.locator('#main tbody tr').count(), 1);
+  // إطلاق حسن التنفيذ ممنوع قبل القبول النهائي
+  await click('[data-act=mvForm]');
+  await page.selectOption('#mvform [data-k=type]', 'release');
+  await click('[data-act=mvSave]');
+  assert.ok(await page.isVisible('#mvmsg >> text=لا يُطلق إلا بعد القبول النهائي'));
+  await click('#dlg [data-act=close]');
+  // النفاذ
+  await click('[data-act=trans][data-to=active]');
+  await page.fill('#tform [data-k=docDate]', '2026-11-25');
+  await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('.chead .chip >> text=نافذ'));
+  // ملحق أمر تغيير يتجاوز 30٪ يُمنع
+  await click('[data-act=tab][data-tab=amend]');
+  await click('[data-act=aForm]');
+  await page.fill('#aform [data-k=date]', '2026-12-01');
+  await page.fill('#aform [data-k=amountDelta]', '400000');
+  await click('[data-act=aSave]');
+  assert.ok(await page.isVisible('#amsg >> text=تتجاوز 30'));
+  await page.fill('#aform [data-k=amountDelta]', '100000');
+  await click('[data-act=aSave]');
+  await click('[data-act=aSign]');
+  await click('[data-act=aSignDo]');
+  assert.ok(await page.isVisible('#main td >> text=موقّع (مقفل)'));
+  await click('[data-act=tab][data-tab=info]');
+  assert.ok(await page.isVisible('.calc >> text=1,100,000 د.ع'));
+  // المهل: ضمان الملحق والأرشفة
+  await click('[data-act=tab][data-tab=dl]');
+  assert.ok(await page.isVisible('#main td >> text=ضمان الملحق رقم 1'));
+  assert.ok(await page.isVisible('#main td >> text=أرشفة العقد على المنصة'));
+  await shot('3-deadlines-tab');
+  await click('[data-act=tab][data-tab=life]');
+  assert.ok(await page.isVisible('svg.tl'));
+  await shot('4-timeline');
+
+  // عقد متلكئ من الأمثلة: الملف والسجل
+  await click('nav [data-view=contracts]');
+  await page.click('tbody tr.click >> text=مثال-102'); await page.waitForTimeout(60);
+  await click('[data-act=tab][data-tab=hist]');
+  assert.ok(await page.isVisible('#main td >> text=محضر 14'));
+  await click('[data-act=tab][data-tab=info]');
+  await shot('5-contract');
+
+  // المحفظة والأطراف والإعدادات
+  await click('nav [data-view=guarantees]');
+  assert.ok(await page.locator('#main tbody tr.click').count() >= 3);
+  await shot('6-guarantees');
+  await click('nav [data-view=parties]');
+  assert.ok(await page.isVisible('text=مصرف الرافدين'));
+  await click('nav [data-view=settings]');
+  await page.fill('[data-k="guaranteeExpiry.before"]', '45');
+  await page.fill('#hol', '2026-12-25\nخطأ');
+  await click('[data-act=sSave]');
+  assert.ok(await page.isVisible('#smsg >> text=تواريخ عطل غير صحيحة'));
+  await page.fill('#hol', '2026-12-25');
+  await click('[data-act=sSave]');
+  await page.waitForTimeout(100);
+  assert.ok(await page.isVisible('#audit >> text=توقيع ملحق'));
+  await shot('7-settings');
+
+  // الحفظ يبقى بعد إعادة التحميل
+  await page.reload();
+  await click('nav [data-view=contracts]');
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 5);
+  await click('nav [data-view=settings]');
+  assert.strictEqual(await page.inputValue('[data-k="guaranteeExpiry.before"]'), '45');
+  await click('[data-act=undemo]');
+  await click('nav [data-view=contracts]');
+  assert.strictEqual(await page.locator('tbody tr.click').count(), 1);
+
+  await browser.close();
+  assert.deepStrictEqual(errors, [], 'أخطاء في الصفحة: ' + errors.join(' | '));
+  console.log('✓ الواجهة: المهل، القائمة، النفاذ، الضمان، الملحق، المحفظة، الإعدادات، الحفظ');
+})().catch(e => { console.error(e); process.exit(1); });

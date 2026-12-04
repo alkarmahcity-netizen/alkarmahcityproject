@@ -200,3 +200,17 @@ details summary { cursor: pointer; font-weight: 700; color: var(--navy); }
 .fst { border: 1px solid var(--line, #d0d5dd); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
 .fst.on { border-color: var(--green); background: #f3f8f5; }
 .fsl { inline-size: 100%; font-weight: 700; font-size: 13px; color: var(--green); }
+/* الوثيقة القياسية */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 10px; }
+.pills button { border: 1px solid var(--line, #d5dbe3); background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.pills button.on { background: var(--navy, #1d3557); color: #fff; border-color: transparent; }
+.sbdh { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-block-start: 10px; align-items: start; }
+.sbdh .ttl { font-weight: 700; margin-block-end: 4px; }
+.sbdh .prec ol { margin: 4px 0 0; padding-inline-start: 22px; font-size: 13px; }
+.sbdh .sbdn { grid-column: 1 / -1; }
+.warnline { color: #9a5b00; font-weight: 600; margin-block-start: 4px; }
+.tag { display: inline-block; font-size: 11px; background: #eef2f7; color: #4a5568; border-radius: 4px; padding: 0 6px; }
+tr.dim td { opacity: .6; }
+.src.ssbd { background: #5b4a8a; color: #fff; }
+.card.sub { background: #f8fafc; }
+@media (max-width: 700px) { .sbdh { grid-template-columns: 1fr; } }

@@ -191,6 +191,46 @@ const shots = process.argv[2] || '';
   await shot('8-tender');
   await page.fill('#q', '').catch(() => {});
 
+  // الوثيقة القياسية: قلب العقد — الاختيار والبيانات والمهل والشروط والنماذج والتعارض
+  await click('nav [data-view=contracts]');
+  await page.fill('#q', 'الرمادي');
+  await click('tbody tr.click');
+  await click('[data-act=tab][data-tab=sbd]');
+  assert.ok(await page.isVisible('.sbdh .ttl >> text=/الأشغال الصغيرة/'), 'المقترح لقيمة 2.5 مليار: الأشغال الصغيرة');
+  assert.ok(await page.isVisible('.prec li >> text=اتفاقية العقد'));
+  await page.fill('#sbdform [data-k=programDays]', '21');
+  await click('[data-act=sbdSave]');
+  await click('[data-act=sbdPart][data-p=dl]');
+  assert.ok(await page.isVisible('#sbdevform td >> text=تقديم منهاج العمل الزمني المفصل'));
+  assert.ok(await page.isVisible('#sbdevform td >> text=21 يوماً'));
+  await shot('11-sbd-deadlines');
+  await click('[data-act=sbdPart][data-p=gcc]');
+  await page.fill('#sbdQ', 'ضمان حسن'); await page.waitForTimeout(120);
+  assert.ok(await page.locator('.sbdp .art').count() >= 1);
+  await page.fill('#sbdQ', ''); await page.waitForTimeout(80);
+  await click('[data-act=sbdPart][data-p=forms]');
+  assert.ok(await page.locator('[data-act=sbdForm]').count() >= 5);
+  await click('[data-act=sbdPart][data-p=notes]');
+  assert.ok(await page.isVisible('h3 >> text=ما تقدّمه التعليمات على الوثيقة'));
+  await shot('11-sbd-notes');
+  await click('[data-act=sbdPart][data-p=data]');
+  await shot('11-sbd');
+  await click('[data-act=tab][data-tab=law]');
+  assert.ok(await page.isVisible('.ft >> text=الوثيقة القياسية: الأشغال الصغيرة'));
+  await click('[data-act=tab][data-tab=dl]');
+  assert.ok(await page.locator('#main td', { hasText: 'تقديم منهاج العمل الزمني المفصل' }).count() === 1);
+  assert.ok(await page.locator('#main td', { hasText: 'الوثيقة القياسية (الأشغال الصغيرة)' }).count() >= 3);
+  // مكتبة الوثائق في المرجع القانوني
+  await click('nav [data-view=law]');
+  await page.selectOption('#lawSrc', 'sbdLib'); await page.waitForTimeout(80);
+  await click('[data-act=sbdLib][data-id=goods]');
+  assert.ok(await page.isVisible('.sbdh .ttl >> text=/تجهيز السلع/'));
+  await click('[data-act=sbdPart][data-p=tl]');
+  assert.ok(await page.locator('.sbdp tbody tr').count() > 30);
+  await shot('12-sbd-library');
+  await page.selectOption('#lawSrc', ''); await page.waitForTimeout(60);
+  await click('nav [data-view=contracts]'); await page.fill('#q', '').catch(() => {});
+
   // الحفظ يبقى بعد إعادة التحميل
   await page.reload();
   await click('nav [data-view=contracts]');

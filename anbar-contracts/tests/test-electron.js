@@ -61,6 +61,16 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   const om = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { t: r.type, s: r.subject, rows: (r.tables[0] || { rows: [] }).rows.length, sg: r.signers.length, sign: r.sign.name, ct: r.ctId }; });
   assert.ok(om && om.t === 'memo' && /محضر لجنة فتح العطاءات/.test(om.s) && om.rows === 3 && om.sg === 2 && om.sign === 'رئيس اللجنة (مثال)', 'محضر الفتح: ' + JSON.stringify(om));
   await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
+  // نموذج الوثيقة القياسية مملوءاً من العقد يُفتح في المخاطبات (إشعار الإحالة)
+  await win.fill('#q', 'مركز صحي'); await win.click('tbody tr.click >> nth=0'); await win.waitForTimeout(150);
+  await win.click('[data-act=tab][data-tab=sbd]'); await win.click('[data-act=sbdPart][data-p=forms]');
+  const fi = await win.$$eval('[data-act=sbdForm]', b => b.findIndex(x => /إشعار|الإحالة/.test(x.closest('.art').querySelector('b').textContent)));
+  assert.ok(fi >= 0, 'نموذج الإحالة في الوثيقة');
+  await win.click('[data-act=sbdForm] >> nth=' + fi); await lw.waitForTimeout(700);
+  const sf = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { s: r.subject, b: r.body, ct: r.ctId }; });
+  assert.ok(sf && /إنشاء مركز صحي في هيت/.test(sf.s) && /^يسرنا/.test(sf.b) && sf.ct && !/أدخل|ادخل/.test(sf.b.slice(0, 200)), 'إشعار الإحالة من الوثيقة: ' + JSON.stringify(sf).slice(0, 300));
+  if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'sbd-letter.png'), v); }
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
   assert.deepStrictEqual(lerr, [], 'أخطاء المخاطبات: ' + lerr.join(' | '));
   // الربط بمشاريع النظام الموحد: معاينة ثم حفظ
   await win.click('nav [data-view=contracts]'); await win.click('[data-act=regLink]'); await win.waitForSelector('[data-act=regLinkDo]');

@@ -4,9 +4,9 @@
    كل قاعدة تأخذ نسختها من الإطار الحاكم للعقد (2014 / 2025)، والأرقام القابلة للتغيير في RULES_DEFAULT
    ويمكن للقسم تعديلها من «الإعدادات» دون إصدار جديد. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./law'));
-  else root.Core = factory(root.Law);
-})(typeof self !== 'undefined' ? self : this, function (Law) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./law'), require('./sbd'));
+  else root.Core = factory(root.Law, root.Sbd);
+})(typeof self !== 'undefined' ? self : this, function (Law, Sbd) {
 
   /* ---------------- القوائم الثابتة ---------------- */
   const FRAMEWORKS = { '2014': Law.SOURCES['2014'].name, '2025': Law.SOURCES['2025'].name };
@@ -187,7 +187,9 @@
   /* المناقصة: نهاية نفاذية العطاءات = تاريخ الغلق + مدة النفاذية، ونسبة التأمينات الأولية من الكلفة التخمينية */
   function tenderInfo(c) {
     const t = c.tender || {}, est = num(t.estimate), bond = num(t.bondAmount), days = num(t.validityDays);
-    return { est, bond, days, bondPct: est > 0 && bond > 0 ? bond / est * 100 : null, validityEnd: t.closeDate && days > 0 ? addDays(t.closeDate, days) : '' };
+    const validityEnd = t.closeDate && days > 0 ? addDays(t.closeDate, days) : '', doc = Sbd.docOf(c), extra = doc ? num(Sbd.valueOf(c, doc, 'bondExtra')) : 0;
+    // الوثائق القياسية: نفاذ ضمان العطاء 28 يوماً بعد انتهاء نفاذية العطاء
+    return { est, bond, days, bondPct: est > 0 && bond > 0 ? bond / est * 100 : null, validityEnd, bondEnd: validityEnd && extra ? addDays(validityEnd, extra) : validityEnd, bondExtra: extra, doc };
   }
   /* مدة نفاذ خطاب حسن التنفيذ المطلوبة: تاريخ التوقيع + مدة العقد (مع التمديد والتوقف) + مدة الصيانة؛
      وبعد الاستلام الأولي: تاريخه + مدة الصيانة */
@@ -200,7 +202,10 @@
       if (byEnd && (!bySign || byEnd > bySign)) { base = byEnd; how = 'تاريخ الإنجاز الحالي'; } else if (bySign) { base = bySign; how = 'تاريخ التوقيع + مدة العقد'; }
     }
     if (!base) return null;
-    return { date: months ? addMonths(base, months) : base, base, how, months };
+    // الوثيقة القياسية: يبقى الضمان نافذاً حتى إصدار شهادة الأداء (28 يوماً بعد آخر فترة صيانة) أو 28 يوماً بعد الإكمال في الخدمات
+    const doc = Sbd.docOf(c), mk = { works: 'perfCert', supply: 'perfReturn', services: 'perfValid' }[(Sbd.DOCS[doc] || {}).kind], extra = mk ? num(Sbd.valueOf(c, doc, mk)) : 0;
+    const date = months ? addMonths(base, months) : base;
+    return { date: extra ? addDays(date, extra) : date, base, how: how + (extra ? ' + ' + extra + ' يوماً (الوثيقة القياسية)' : ''), months, extra };
   }
   /* فحص التأمينات الأولية: النسبة 1–3٪ من الكلفة التخمينية، ونفاذها يغطي نفاذية العطاء */
   function bidBondIssues(c, b, rules) {
@@ -210,6 +215,7 @@
     if (I.bond > 0 && amt > 0 && amt + 1 < I.bond) out.push('مبلغ التأمينات الأولية أقل من المطلوب في وثائق المناقصة (' + Math.round(I.bond).toLocaleString('en-US') + ' د.ع)');
     const exp = b.bondExpiry != null ? b.bondExpiry : b.expiryDate;
     if (exp && I.validityEnd && exp < I.validityEnd) out.push('نفاذ التأمينات الأولية ينتهي ' + fmtAr(exp) + ' قبل نهاية نفاذية العطاء ' + fmtAr(I.validityEnd));
+    else if (exp && I.bondEnd && exp < I.bondEnd) out.push('نفاذ التأمينات الأولية ينتهي ' + fmtAr(exp) + '، والوثيقة القياسية (' + Sbd.DOCS[I.doc].short + ') تطلبه ' + I.bondExtra + ' يوماً بعد نفاذية العطاء: حتى ' + fmtAr(I.bondEnd));
     return out;
   }
 
@@ -447,8 +453,20 @@
       const r = R.amendGuarantee, has = (c.guarantees || []).find(g => g.type === 'amendment' && g.amendmentId === a.id);
       push({ id: c.id + ':ag:' + a.id, subject: 'amendment', subjectId: a.id, kind: 'amendGuarantee', title: 'ضمان الملحق رقم ' + (a.no || '؟'), start: a.date, due: addPeriod(a.date, r.days, r.work, R), metDate: has ? (has.issueDate || a.date) : '', ref: refOf(R, 'amendGuarantee', fw), action: 'تسجيل ضمان الملحق، وإلا يُجمَّد الملحق' });
     }
+    // مهل الوثيقة القياسية الحاكمة للعقد (الشروط العامة والخاصة وورقة البيانات)
+    if (!PRE_AWARD.includes(st) && !['terminated', 'cancelled'].includes(st)) for (const o of Sbd.deadlines(c, sbdEvents(c, R, T), sbdAdd(R), T)) push(o);
     return out.concat(manualDeadlines(c, T));
   }
+  /* أحداث العقد التي تُحسب منها مهل الوثيقة القياسية */
+  function sbdEvents(c, rules, today) {
+    const R = rules || RULES_DEFAULT, aw = c.award || {}, months = num(c.maintenanceMonths) || R.maintenance.months;
+    const perf = perfGuarantees(c), rel = perf.map(g => (g.moves || []).filter(m => m.type === 'release').map(m => m.date)[0]).filter(Boolean)[0] || '';
+    return { loa: aw.notifyDate || aw.date || '', sign: c.signDate || '', start: startOf(c), end: completionDate(c, today), prelim: c.prelimDate || '',
+      defEnd: c.prelimDate && hasMaintenance(c) ? addMonths(c.prelimDate, months) : '', final: c.finalDate || '',
+      perf: (perf[0] || {}).issueDate || (perf[0] ? c.signDate || '' : ''), perfFree: rel };
+  }
+  const sbdAdd = R => (d, n, u) => u === 'm' ? addMonths(d, n) : u === 'w' ? addWorkDays(d, n, R) : addDays(d, n);
+  function sbdOf(c) { return Sbd.docOf(c); }
   function manualDeadlines(c, T) {
     return (c.deadlines || []).map(d => ({ id: c.id + ':m:' + d.id, manualId: d.id, contractId: c.id, subject: 'manual', kind: d.kind || 'manual', title: d.title, start: d.start, due: d.due || (d.start && d.days ? addPeriod(d.start, num(d.days), !!d.work, null) : ''), metDate: d.metDate || '', ref: d.ref || '', action: d.note || '', state: d.partial && !d.metDate ? 'partial' : undefined })).map(o => { o.state = o.state || deadlineState(o.due, o.metDate, T); return o; });
   }
@@ -492,6 +510,15 @@
     if (!fw) add('framework', 'الإطار الحاكم غير محدد', sug ? 'تاريخ الإبرام يقتضي ' + Law.SOURCES[sug].name + '.' : 'يُحدَّد من تاريخ الإبرام: قبل ' + fmtAr(R.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025.', 'م41/أولاً من تعليمات 1/2025', 'bad');
     else add('framework', Law.SOURCES[fw].name, Law.SOURCES[fw].note + (sug && sug !== fw ? ' تنبيه: تاريخ الإبرام يقتضي إطار ' + sug + '.' : ''), 'م41/أولاً من تعليمات 1/2025', sug && sug !== fw ? 'warn' : 'info');
     const F = fw || sug || '2025';
+    // الوثيقة القياسية: عمود العقد وترتيبه
+    const doc = Sbd.docOf(c), sd = Sbd.suggest(c);
+    if (!doc) add('sbd', 'الوثيقة القياسية غير محددة', 'المقترح لصيغة العقد وقيمته: ' + Sbd.DOCS[sd].name + '. تُحدَّد من تبويب «الوثيقة القياسية» لتُحسب مهل شروطها العامة وتُملأ نماذجها.', 'وثائق المناقصات القياسية — وزارة التخطيط', 'warn');
+    else { const D = Sbd.DOCS[doc], V = Sbd.values(c, doc), sz = Sbd.sizeNote(c, doc), key = Sbd.params(doc).filter(p => ['signDays', 'perfDays', 'perfPct', 'defects', 'retentionPct', 'advancePct', 'interimPay', 'complStmt', 'claimNotice', 'payDays', 'acceptPay', 'tw'].includes(p.key) && V[p.key] !== '' && V[p.key] != null);
+      add('sbd', 'الوثيقة القياسية: ' + D.short, D.name + '. ' + (D.precedence.length ? 'أولوية وثائق العقد: ' + D.precedence.join(' ← ') + ' (' + D.precRef + '). ' : '') +
+        key.map(p => p.label + ': ' + Sbd.fmtVal(p, V[p.key]) + ' [' + p.ref + ']').join('؛ ') + '. وتُقدَّم التعليمات على الوثيقة عند التعارض.' + (sz ? ' تنبيه: ' + sz : '') + (doc !== sd && D.kind === Sbd.DOCS[sd].kind ? ' المقترح لقيمة العقد: ' + Sbd.DOCS[sd].short + '.' : ''),
+        'إعمام 8035/2026', sz || D.kind !== (Sbd.DOCS[sd] || {}).kind ? 'warn' : 'info');
+      const X = Sbd.conflicts(c, R, F);
+      if (X.length) add('sbd', 'ما تقدّمه التعليمات على الوثيقة القياسية', X.map(x => x.t + ': الوثيقة «' + x.sbd + '» والتعليمات «' + x.ins + '» (' + x.ref + ')').join('؛ ') + '.', 'إعمام 8035/2026: التعليمات مقدمة على الوثائق القياسية', 'info'); }
     if (st === 'pending') { const r = (R.sign || {})[F]; if (r) add('sign', 'مهلة توقيع العقد', r.days + (r.work ? ' يوم عمل' : ' يوماً') + ' من التبلغ بالإحالة. الممتنع بعد إنذاره 15 يوماً ناكلٌ تُصادر تأميناته الأولية دون حكم قضائي ويُدرج في القائمة السوداء.', refOf(R, 'sign', F)); }
     // الغرامات
     const P = penaltyInfo(c, T);
@@ -578,6 +605,6 @@
     allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
     contractDeadlines, hasMaintenance, bucket, health, linkSummary, uid, newContract, newTender,
-    PRE_AWARD, isPreAward, tenderInfo, perfRequiredExpiry, bidBondIssues
+    PRE_AWARD, isPreAward, tenderInfo, perfRequiredExpiry, bidBondIssues, Sbd, sbdEvents, sbdAdd, sbdOf
   };
 });

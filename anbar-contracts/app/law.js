@@ -23,7 +23,7 @@
     payment: 'صرف المستحقات', lagging: 'التلكؤ والحث والإنذار', acceleration: 'لجان الإسراع', withdrawal: 'سحب العمل', completion: 'الإكمال والتصفية',
     guarantee: 'التأمينات والضمانات', change: 'أوامر التغيير والكميات', deviation: 'الحيود عن المواصفة', partner: 'الشريك والمقاول الثانوي',
     maintenance: 'الاستلام والصيانة', termination: 'إنهاء العقد', dispute: 'المنازعات', blacklist: 'القائمة السوداء', force: 'القوة القاهرة والظروف الطارئة',
-    tender: 'المناقصة والإحالة', contract: 'قوة العقد وتنفيذه', liability: 'المسؤولية والتعويض', decennial: 'الضمان العشري'
+    sbd: 'الوثيقة القياسية', tender: 'المناقصة والإحالة', contract: 'قوة العقد وتنفيذه', liability: 'المسؤولية والتعويض', decennial: 'الضمان العشري'
   };
   /* t: عنوان، x: ملخص الحكم، k: موضوعات، n: أرقام يقرؤها البرنامج، types: صيغ العقود التي ينطبق عليها (فارغ = الكل)، verify: يُطابق مع الأصل */
   const A = (src, ref, t, x, k, extra) => Object.assign({ id: src + ':' + ref, src, ref, t, x, k }, extra || {});

@@ -108,12 +108,13 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
     if (e.target.id === 'dlfw') { S.dlFw = e.target.value; render(); }
     if (e.target.id === 'lawSrc') { S.lawSrc = e.target.value; render(); }
+    if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
     if (e.target.id === 'lawTopic') { S.lawTopic = e.target.value; render(); }
     const F = { yrf: 'year', fundf: 'fund', benf: 'ben', prf: 'prole', typf: 'typ' }[e.target.id]; if (F) { S[F] = e.target.value; render(); }
     if (e.target.dataset.k && e.target.closest('#dform')) saveDoc(e.target.dataset.k);
@@ -133,8 +134,8 @@
     return '<div class="dl"><div class="t">' + esc(d.title) + '</div><div class="c">' + esc(d.c.title) + ' — اضبارة ' + esc(d.c.fileNo) + (supplierName(d.c) ? ' — ' + esc(supplierName(d.c)) : '') + '</div>' +
       '<div class="d"><span>الاستحقاق: ' + D(d.due) + '</span>' + left + '</div>' + (d.action ? '<div class="a">' + esc(d.action) + '</div>' : '') +
       (why ? '<div class="why"><b>السند:</b> ' + esc(d.ref || 'مهلة يدوية') + (d.start ? '<br>تبدأ من: ' + D(d.start) : '') + '<br>الإطار الحاكم: ' + esc(d.c.framework || 'غير محدد') + '</div>' : '') +
-      '<div class="row" style="margin-block-start:8px"><button class="btn sm" data-act="openC" data-id="' + d.c.id + '" data-tab="' + (d.subject === 'guarantee' ? 'guar' : d.subject === 'bid' || ['tenderClose', 'bidValidity', 'awardLetter', 'signWarn'].includes(d.kind) ? 'tender' : d.subject === 'amendment' ? 'amend' : 'dl') + '">فتح العقد</button><button class="btn sm ghost" data-act="why" data-id="' + esc(d.id) + '">لماذا؟</button>' +
-      (d.manualId ? '<button class="btn sm ghost" data-act="dlMet" data-c="' + d.c.id + '" data-id="' + d.manualId + '">تحققت</button>' : '') + '</div></div>';
+      '<div class="row" style="margin-block-start:8px"><button class="btn sm" data-act="openC" data-id="' + d.c.id + '" data-tab="' + (d.subject === 'sbd' ? 'sbd' : d.subject === 'guarantee' ? 'guar' : d.subject === 'bid' || ['tenderClose', 'bidValidity', 'awardLetter', 'signWarn'].includes(d.kind) ? 'tender' : d.subject === 'amendment' ? 'amend' : 'dl') + '">فتح العقد</button><button class="btn sm ghost" data-act="why" data-id="' + esc(d.id) + '">لماذا؟</button>' +
+      (d.manualId ? '<button class="btn sm ghost" data-act="dlMet" data-c="' + d.c.id + '" data-id="' + d.manualId + '">تحققت</button>' : '') + (d.sbdKey && d.state !== 'met' ? '<button class="btn sm ghost" data-act="sbdMet" data-c="' + d.c.id + '" data-key="' + d.sbdKey + '">تحققت</button>' : '') + '</div></div>';
   }
   function viewDeadlines() {
     const all = allDeadlines(), B = k => all.filter(d => d.bucket === k);
@@ -243,7 +244,7 @@
   };
 
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['tender', 'المناقصة'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['info', 'البيانات'], ['sbd', 'الوثيقة القياسية'], ['tender', 'المناقصة'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
@@ -255,7 +256,7 @@
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
-      ({ info: tabInfo, tender: tabTender, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
+      ({ info: tabInfo, sbd: tabSbd, tender: tabTender, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
   }
   /* --- الأحكام النافذة على العقد (law.js و legalFacts): محسوبة بأرقامه ومن إطاره الحاكم والقانون المدني --- */
   const LAW = C.Law, LV = { info: '', warn: ' warn', bad: ' bad' };
@@ -280,9 +281,9 @@
       '<div class="card"><div class="lawsrc">' + ['2014', '2025', 'civil'].map(k => '<div><span class="src s' + k + '">' + esc(LAW.SOURCES[k].short) + '</span> <b>' + esc(LAW.SOURCES[k].name) + '</b><div class="reasons">' + esc(LAW.SOURCES[k].note) + '</div></div>').join('') + '</div>' +
       '<div class="reasons" style="margin-block-start:8px">الإطار الحاكم للعقد من تاريخ إبرامه: قبل ' + D(RULES.framework2025From) + ' تعليمات 2/2014، ومن بعده تعليمات 1/2025. أرقام الضوابط مختلفة بين الإطارين (سحب العمل 23 في 2014 و17 في 2025، والإسراع 19 و16). مواد القانون المدني ملخصة ومعها نصها الرسمي، ويمكن البحث في نص القانون كاملاً باختيار «نص القانون المدني الكامل».</div></div>' +
       '<div class="row filters"><input id="lawQ" placeholder="بحث: سحب، توقف، غرامة، 870، كفالة …" style="inline-size:280px" value="' + esc(S.lawQ) + '">' +
-      '<select id="lawSrc">' + sel(Object.assign(Object.fromEntries(Object.entries(LAW.SOURCES).map(([k, v]) => [k, v.short])), CI ? { civilFull: 'نص القانون المدني الكامل (' + CI.count + ' مادة)' } : {}), S.lawSrc, 'كل المصادر') + '</select>' +
-      (full ? '' : '<select id="lawTopic">' + sel(LAW.TOPICS, S.lawTopic, 'كل الموضوعات') + '</select>') + '<span class="reasons">' + (full ? (S.lawQ ? CF.length + (CF.length >= 80 ? '+' : '') + ' مادة' : 'اكتب رقم مادة أو كلمات للبحث') : L.length + ' نتيجة') + '</span></div>' +
-      (full ? '<div class="card"><div class="reasons">' + esc(CI.name + ' — ' + CI.pub + '. ' + CI.source + '. ') + 'المواد الملغاة لا تظهر (مثل 444–505 بقانون الإثبات 107 لسنة 1979).</div>' +
+      '<select id="lawSrc">' + sel(Object.assign(Object.fromEntries(Object.entries(LAW.SOURCES).map(([k, v]) => [k, v.short])), CI ? { civilFull: 'نص القانون المدني الكامل (' + CI.count + ' مادة)' } : {}, { sbdLib: 'الوثائق القياسية (' + Object.keys(SB.DOCS).length + ')' }), S.lawSrc, 'كل المصادر') + '</select>' +
+      (full || S.lawSrc === 'sbdLib' ? '' : '<select id="lawTopic">' + sel(LAW.TOPICS, S.lawTopic, 'كل الموضوعات') + '</select>') + '<span class="reasons">' + (S.lawSrc === 'sbdLib' ? 'سبع وثائق قياسية: النص الكامل للشروط والنماذج والتوقيتات' : full ? (S.lawQ ? CF.length + (CF.length >= 80 ? '+' : '') + ' مادة' : 'اكتب رقم مادة أو كلمات للبحث') : L.length + ' نتيجة') + '</span></div>' +
+      (S.lawSrc === 'sbdLib' ? viewSbdLib() : full ? '<div class="card"><div class="reasons">' + esc(CI.name + ' — ' + CI.pub + '. ' + CI.source + '. ') + 'المواد الملغاة لا تظهر (مثل 444–505 بقانون الإثبات 107 لسنة 1979).</div>' +
         CF.map(t => '<div class="art"><div class="ah"><span class="src scivil">المدني</span><b>المادة (' + t.n + ')</b> <span class="reasons">' + esc(t.head) + '</span></div>' + civHtml(t) + '</div>').join('') + (S.lawQ && !CF.length ? '<div class="empty">لا نتائج</div>' : '') + '</div>'
         : '<div class="card">' + (L.map(artHtml).join('') || '<div class="empty">لا نتائج</div>') + '</div>');
   }
@@ -564,6 +565,148 @@
     await persist({ action: 'ربط بمشاريع النظام الموحد', detail: 'ربط ' + linked + '، تحديث ' + refreshed + '، أرقام اضبارة ' + filled });
     S.reg = null; closeDlg(); render(); toast('رُبط ' + linked + ' عقداً، وحُدِّث ' + refreshed + (filled ? '، وأُكمل رقم الاضبارة لـ' + filled : ''));
   };
+  /* --- الوثيقة القياسية: قلب العقد (sbd.js للقواعد والمهل، standards.js للنص الكامل) ---
+     اختيار الوثيقة واقتراحها، وأولوية وثائق العقد، وبيانات العقد (ورقة البيانات والشروط الخاصة) حقولاً للملف، ومهل الشروط العامة من أحداث العقد،
+     ومتصفح الشروط العامة والخاصة وورقة البيانات، ونماذج الوثيقة مملوءة من العقد تُفتح في المخاطبات، والتعارض مع التعليمات، وتقييم المستشارين. */
+  const SB = C.Sbd, STD = (window.Standards || { DOCS: {} }).DOCS;
+  const SB_PARTS = [['data', 'بيانات العقد'], ['dl', 'مهل الوثيقة'], ['gcc', 'الشروط العامة'], ['scc', 'الشروط الخاصة'], ['bds', 'ورقة البيانات'], ['itb', 'التعليمات لمقدمي العطاء'], ['forms', 'النماذج'], ['tl', 'التوقيتات'], ['struct', 'البنية'], ['notes', 'التعارض والملاحظات']];
+  const SB_CONSULT = [['qcbs', 'التقييم (الجودة والكلفة)'], ['cforms', 'استمارات التقرير'], ['struct', 'البنية'], ['notes', 'الملاحظات']];
+  const SRC_L = { BDS: 'ورقة البيانات', SCC: 'الشروط الخاصة', GCC: 'الشروط العامة', ITB: 'التعليمات', RFP: 'طلب العروض' };
+  const sbdMap = () => Object.fromEntries(Object.entries(SB.DOCS).map(([k, d]) => [k, d.short]));
+  const hit = (q, ...xs) => !q || xs.some(x => String(x || '').includes(q));
+  function sbdPart(id, c, part, locked) {
+    const X = STD[id] || {}, q = (S.sbdQ || '').trim(), qbox = '<div class="row filters"><input id="sbdQ" placeholder="بحث في نص الوثيقة: ضمان، سلفة، 14/7، صيانة …" style="inline-size:300px" value="' + esc(S.sbdQ || '') + '"></div>';
+    const list = (arr, f) => { const L = (arr || []).filter(f); return L.length ? L : null; };
+    if (part === 'data') {
+      const V = c ? SB.values(c, id) : {};
+      return '<div class="reasons">قيم بيانات العقد من ورقة البيانات والشروط الخاصة. الفارغ يأخذ قيمة الوثيقة، والمربوط يكتب في حقل الملف نفسه فتتبعه المهل والأحكام.</div>' +
+        '<div class="tw" id="sbdform" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>البيانة</th><th>القيمة</th><th>قيمة الوثيقة</th><th>المصدر</th><th>البند</th></tr></thead><tbody>' +
+        SB.params(id).map((p, i) => { const own = c ? (p.field ? p.field.split('.').reduce((a, k) => a == null ? a : a[k], c) : (c.sbdData || {})[p.key]) : '';
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(p.label) + (p.field ? ' <span class="tag">مربوط بالملف</span>' : '') + '</td><td>' + (c && !locked ? '<input data-k="' + p.key + '" ' + (p.u === 't' ? '' : 'type="number" class="num" ') + 'value="' + esc(own == null ? '' : own) + '" placeholder="' + esc(p.def) + '" style="inline-size:' + (p.u === 't' ? '220' : '90') + 'px"> <span class="reasons">' + esc(SB.U[p.u]) + '</span>' : esc(SB.fmtVal(p, c ? V[p.key] : p.def))) + '</td><td>' + esc(SB.fmtVal(p, p.def)) + '</td><td>' + esc(SRC_L[p.src] || p.src) + '</td><td class="reasons">' + esc(p.ref) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (c && !locked ? '<div class="row" style="margin-block-start:8px"><button class="btn gold" data-act="sbdSave">حفظ بيانات العقد</button></div>' : '');
+    }
+    if (part === 'dl') {
+      if (!c) return '<div class="empty">تُحسب مهل الوثيقة داخل ملف العقد.</div>';
+      const E = C.sbdEvents(c, RULES, TODAY), P = SB.deadlinePlan(c, E, C.sbdAdd(RULES)), ev = c.sbdEv || {}, dn = c.sbdDone || {};
+      return '<div class="reasons">مهل الشروط العامة محسوبة من أحداث العقد. الأحداث المؤشرة بحقل تاريخ يسجلها القسم عند وقوعها (طلب الاستلام، كشف السلفة، المطالبة…)، و«تحققت» يُسجَّل بتاريخ التنفيذ. المحسوبة تظهر أيضاً في «المهل» و«مركز المهل».</div>' +
+        '<div class="tw" id="sbdevform" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>المهلة</th><th>تبدأ من</th><th>المدة</th><th>الاستحقاق</th><th>تحققت في</th><th>البند</th><th>الإجراء</th></tr></thead><tbody>' +
+        P.map((d, i) => '<tr' + (d.need ? ' class="dim"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(d.title) + (d.need ? '<div class="reasons">لا تنطبق: البيانة «' + esc((SB.params(id).find(p => p.key === d.need) || {}).label || d.need) + '» غير محددة</div>' : '') + '</td><td>' + esc(d.fromLabel) + '<br>' +
+          (d.user && !locked ? '<input type="date" data-ev="' + d.from + '" value="' + esc(ev[d.from] || '') + '">' : D(d.fromDate) || '<span class="reasons">لم يقع بعد</span>') + '</td><td>' + esc(d.period) + '</td><td>' + (D(d.due) || '—') + '</td><td>' +
+          (locked ? D(d.done) : '<input type="date" data-done="' + d.key + '" value="' + esc(dn[d.key] || '') + '"' + (d.done && !dn[d.key] ? ' placeholder="' + esc(d.done) + '"' : '') + '>' + (d.done && !dn[d.key] ? '<div class="reasons">من الملف: ' + D(d.done) + '</div>' : '')) + '</td><td class="reasons">' + esc(d.ref) + '</td><td class="reasons">' + esc(d.action) + '</td></tr>').join('') +
+        '</tbody></table></div>' + (locked ? '' : '<div class="row" style="margin-block-start:8px"><button class="btn gold" data-act="sbdEvSave">حفظ الأحداث والتحقق</button><span class="reasons">ولإضافة مهلة أخرى من نص الوثيقة: تبويب «التوقيتات».</span></div>');
+    }
+    if (part === 'gcc') { const L = list(X.gcc, g => hit(q, g.no, g.title, g.summary));
+      return qbox + '<div class="reasons">' + (X.gcc || []).length + ' بنداً. الشروط الخاصة تسود على العامة، وورقة البيانات على التعليمات، وتُقدَّم التعليمات النافذة على الوثيقة عند التعارض (إعمام 8035/2026).</div>' +
+        (L || []).map(g => '<div class="art"><div class="ah"><span class="src ssbd">عامة</span><b>' + esc(g.no) + '</b> — ' + esc(g.title) + '</div><div>' + esc(g.summary) + '</div>' +
+          ((g.times || []).length || (g.pcts || []).length ? '<div class="reasons">' + esc([].concat(g.times || [], g.pcts || []).map(t => typeof t === 'string' ? t : Object.values(t).filter(Boolean).join(' ')).join(' · ')) + '</div>' : '') + '</div>').join('') + (L ? '' : '<div class="empty">لا نتائج</div>'); }
+    if (part === 'scc' || part === 'bds') { const arr = part === 'scc' ? X.scc : X.bds, L = list(arr, b => hit(q, b.gcc, b.ref, b.label, b.value, b.note));
+      return qbox + '<div class="reasons">' + (part === 'scc' ? 'بنود الشروط الخاصة (بيانات العقد) كما في الوثيقة: ما بين قوسين يملؤه صاحب العمل لكل عقد. القيم المؤثرة في المهل تُدخل من «بيانات العقد».' : 'ورقة بيانات العطاء: تُكمل التعليمات لمقدمي العطاء وتسود عليها.') + '</div>' +
+        '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>البند</th><th>البيان</th><th>النوع</th><th>قيمة الوثيقة</th></tr></thead><tbody>' +
+        (L || []).map((b, i) => '<tr><td class="n">' + (i + 1) + '</td><td class="reasons">' + esc(b.gcc || b.ref || '') + '</td><td>' + esc(b.label) + (b.note ? '<div class="reasons">' + esc(b.note) + '</div>' : '') + '</td><td class="reasons">' + esc({ text: 'نص', days: 'أيام', date: 'تاريخ', pct: 'نسبة', amount: 'مبلغ', bool: 'نعم/لا', choice: 'خيار' }[b.kind] || b.kind || '') + '</td><td>' + esc(b.value == null ? '—' : b.value) + '</td></tr>').join('') +
+        '</tbody></table></div>' + ((arr || []).length ? '' : '<div class="empty">هذا القسم غير مرفق في نسخة الوثيقة المزودة.</div>'); }
+    if (part === 'itb') { const L = list(X.itb, b => hit(q, b.no, b.title, b.summary));
+      return qbox + (L || []).map(b => '<div class="art"><div class="ah"><span class="src ssbd">تعليمات</span><b>' + esc(b.no) + '</b> — ' + esc(b.title) + '</div><div>' + esc(b.summary) + '</div></div>').join('') + (L ? '' : '<div class="empty">لا نتائج</div>'); }
+    if (part === 'forms') {
+      return '<div class="reasons">نماذج الوثيقة كما وردت فيها. «فتح مملوءاً» يملأ العناصر النائبة من بيانات العقد (الجهة، المشروع، الشركة، المبلغ، المدة، رقم المناقصة، التاريخ) ويترك الباقي نقاطاً، ثم يفتحه في نافذة المخاطبات مربوطاً بالعقد.</div>' +
+        (X.forms || []).map((f, i) => { const R = c ? SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c) }) : null;
+          return '<div class="art"><div class="ah"><span class="src ssbd">' + esc(f.section || 'نموذج') + '</span><b>' + esc(f.name) + '</b></div><div class="reasons">' + esc(f.purpose || '') + '</div>' +
+            '<div class="row" style="margin-block-start:6px">' + (c && f.text ? '<button class="btn sm gold" data-act="sbdForm" data-i="' + i + '">فتح مملوءاً من العقد</button><span class="reasons">يملأ ' + R.filled + ' ويترك ' + R.blank + '</span>' : '') + '</div>' +
+            (f.text ? '<details class="civd"><summary>نص النموذج</summary><div class="civx">' + esc(R ? R.text : f.text).replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>'; }).join('') +
+        ((X.forms_missing || []).length ? '<div class="fact warn"><div class="ft">نماذج غير مرفقة في الوثيقة</div><div>' + esc((X.forms_missing || []).join('؛ ')) + '</div></div>' : '');
+    }
+    if (part === 'tl') { const ST = { tender: 'الإعلان والعطاءات', evaluation: 'التقييم', award: 'الإحالة', signing: 'التوقيع والضمانات', execution: 'التنفيذ', delivery: 'التسليم', acceptance: 'القبول', completion: 'الإنجاز', defects: 'الصيانة', warranty: 'الضمان', final: 'الختام' };
+      const L = (X.timeline || []).map((t, i) => Object.assign({ i }, t)).filter(t => hit(q, t.what, t.from, t.ref));
+      return qbox + '<div class="reasons">كل التوقيتات الواردة في الوثيقة بمراحلها. «＋ مهلة» يضيفها مهلةً يدوية لهذا العقد بمدتها وسندها.</div>' +
+        '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>المرحلة</th><th>الإجراء</th><th>المدة</th><th>تبدأ من</th><th>البند</th><th></th></tr></thead><tbody>' +
+        L.map((t, k) => '<tr><td class="n">' + (k + 1) + '</td><td class="reasons">' + esc(ST[t.stage] || t.stage || '') + '</td><td>' + esc(t.what) + '</td><td>' + esc([t.value, t.unit].filter(Boolean).join(' ')) + '</td><td class="reasons">' + esc(t.from || '') + '</td><td class="reasons">' + esc(t.ref || '') + '</td><td>' + (c && !locked ? '<button class="btn sm ghost" data-act="sbdTl" data-i="' + t.i + '">＋ مهلة</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'; }
+    if (part === 'struct') {
+      return '<div class="card sub"><b>نطاق الوثيقة</b><div>' + esc(SB.DOCS[id].scope) + '</div>' + (X.scope ? '<details class="civd"><summary>نص الوثيقة</summary><div class="civx">' + esc(typeof X.scope === 'string' ? X.scope : JSON.stringify(X.scope)).replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>' +
+        (X.structure || []).map(p => '<h3>' + esc(p.part) + '</h3><div class="tw"><table class="t"><tbody>' + (p.sections || []).map(s => '<tr' + (s.present_in_file === false ? ' class="dim"' : '') + '><td style="white-space:nowrap"><b>' + esc(s.no) + '</b></td><td>' + esc(s.title) + (s.present_in_file === false ? ' <span class="tag">غير مرفق</span>' : '') + '</td><td class="reasons">' + esc(s.purpose || '') + '</td></tr>').join('') + '</tbody></table></div>').join('') +
+        ((X.sections || []).length ? '<div class="tw"><table class="t"><tbody>' + X.sections.map(s => '<tr><td>' + esc(typeof s === 'string' ? s : (s.no || '') + ' ' + (s.title || '')) + '</td><td class="reasons">' + esc(typeof s === 'string' ? '' : s.purpose || s.summary || '') + '</td></tr>').join('') + '</tbody></table></div>' : '');
+    }
+    if (part === 'notes') { const F = c ? c.framework || C.suggestFramework(c, RULES) : '2025', K = c ? SB.conflicts(c, RULES, F) : [];
+      return (K.length ? '<h3>ما تقدّمه التعليمات على الوثيقة (إعمام 8035/2026)</h3><div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الموضوع</th><th>الوثيقة القياسية</th><th>التعليمات (النافذ)</th><th>السند</th></tr></thead><tbody>' +
+        K.map((x, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(x.t) + '</td><td>' + esc(x.sbd) + '</td><td><b>' + esc(x.ins) + '</b></td><td class="reasons">' + esc(x.ref) + '</td></tr>').join('') + '</tbody></table></div>' : '') +
+        '<h3>ملاحظات على الوثيقة</h3><div class="facts">' + (SB.DOC_NOTES[id] || []).map(n => '<div class="fact warn"><div>' + esc(n) + '</div></div>').join('') +
+        (X.notes || []).map(n => '<div class="fact"><div>' + esc(n) + '</div></div>').join('') + '</div>';
+    }
+    if (part === 'qcbs') {
+      const V = c ? SB.values(c, id) : { tw: 80, fw: 20, minTech: 70 }, Q = (c && c.qcbs) || { offers: [] }, R = SB.qcbs(Q.offers || [], V.tw, V.fw, V.minTech);
+      return '<div class="reasons">طريقة الجودة والكلفة: الدرجة المالية = أقل سعر ÷ سعر العرض × 100، والمجموع = الفنية × ' + V.tw + '٪ + المالية × ' + V.fw + '٪. لا يُفتح العرض المالي لمن لم يبلغ الحد الأدنى الفني (' + V.minTech + '). الأوزان من «بيانات العقد».</div>' +
+        (c ? '<div class="tw" id="qform" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>الاستشاري</th><th>الدرجة الفنية (من 100)</th><th>السعر (د.ع)</th><th>المالية</th><th>المجموع</th><th>التسلسل</th></tr></thead><tbody>' +
+          R.rows.concat([{ name: '', tech: '', price: '' }]).map((o, i) => '<tr><td class="n">' + (i + 1) + '</td><td><input data-q="name" data-i="' + i + '" value="' + esc(o.name) + '"></td><td><input data-q="tech" data-i="' + i + '" type="number" class="num" value="' + esc(o.tech) + '" style="inline-size:80px"></td><td><input data-q="price" data-i="' + i + '" type="number" class="num" value="' + esc(o.price) + '" style="inline-size:140px"></td><td class="n">' + (o.name ? (o.pass ? o.fin : '<span class="reasons">لم يتأهل</span>') : '') + '</td><td class="n"><b>' + (o.total || '') + '</b></td><td class="n">' + (o.rank ? (o.rank === 1 ? '<b style="color:var(--green,#2e7d32)">الأول</b>' : o.rank) : '') + '</td></tr>').join('') +
+          '</tbody></table></div>' + (locked ? '' : '<div class="row" style="margin-block-start:8px"><button class="btn gold" data-act="qSave">حفظ واحتساب</button>' + (R.winner ? '<span class="reasons">الأعلى: ' + esc(R.winner.name) + ' (' + R.winner.total + ')</span>' : '') + '</div>') : '') +
+        '<h3>معايير التقييم في النموذج</h3>' + (X.scoring || []).map(s => '<div class="art"><div>' + esc(typeof s === 'string' ? s : Object.values(s).filter(v => typeof v !== 'object').join(' — ')) + '</div></div>').join('');
+    }
+    if (part === 'cforms') return (X.forms || []).map(f => '<div class="art"><div class="ah"><b>' + esc(f.name || f.title || '') + '</b></div><div class="reasons">' + esc(f.purpose || '') + '</div>' +
+      (f.columns ? '<div class="tw"><table class="t"><thead><tr>' + f.columns.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + (f.rows || []).map(r => '<tr>' + (Array.isArray(r) ? r : [r]).map(v => '<td>' + esc(typeof v === 'object' ? JSON.stringify(v) : v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '') +
+      (f.text ? '<details class="civd"><summary>النص</summary><div class="civx">' + esc(f.text).replace(/\n/g, '<br>') + '</div></details>' : '') + '</div>').join('');
+    return '';
+  }
+  function sbdBody(id, c, locked) {
+    const parts = (SB.DOCS[id].kind === 'consult' ? SB_CONSULT : SB_PARTS).filter(p => c || p[0] !== 'dl'), part = parts.some(p => p[0] === S.sbdPart) ? S.sbdPart : parts[0][0];
+    return '<div class="pills">' + parts.map(([k, l]) => '<button class="' + (part === k ? 'on' : '') + '" data-act="sbdPart" data-p="' + k + '">' + esc(l) + '</button>').join('') + '</div><div class="sbdp">' + sbdPart(id, c, part, locked) + '</div>';
+  }
+  function sbdHead(id, c) {
+    const d = SB.DOCS[id], X = STD[id] || {}, sz = c ? SB.sizeNote(c, id) : '';
+    return '<div class="sbdh"><div><div class="ttl">' + esc(d.name) + '</div><div class="reasons">' + esc(d.scope) + '</div>' + (sz ? '<div class="warnline">' + esc(sz) + '</div>' : '') + '</div>' +
+      (d.precedence.length ? '<div class="prec"><div class="reasons">أولوية وثائق العقد (' + esc(d.precRef) + ')</div><ol>' + d.precedence.map(p => '<li>' + esc(p) + '</li>').join('') + '</ol></div>' : '') +
+      '<div class="sbdn reasons">' + [['gcc', 'بنداً عاماً'], ['scc', 'بنداً خاصاً'], ['bds', 'بيانة'], ['forms', 'نموذجاً'], ['timeline', 'توقيتاً']].filter(([k]) => (X[k] || []).length).map(([k, l]) => (X[k] || []).length + ' ' + l).join(' · ') + '</div></div>';
+  }
+  function tabSbd(c, locked) {
+    const id = SB.docOf(c), sg = SB.suggest(c);
+    const pick = '<div class="row"><h2 style="margin:0">الوثيقة القياسية الحاكمة للعقد</h2><span class="sp"></span>' + (locked ? '' : '<select id="sbdPick">' + sel(Object.fromEntries(Object.entries(sbdMap()).map(([k, l]) => [k, l + (k === sg ? ' (المقترح)' : '')])), id, '— حدّد —') + '</select>' +
+      (id !== sg ? '<button class="btn sm" data-act="sbdSet" data-id="' + sg + '">اعتماد المقترح: ' + esc(SB.DOCS[sg].short) + '</button>' : '')) + '</div>';
+    if (!id) return '<div class="card">' + pick + '<div class="fact warn" style="margin-block-start:10px"><div class="ft">لم تُحدَّد الوثيقة القياسية</div><div>الوثيقة القياسية عمود العقد وترتيبه: منها أولوية الوثائق، وبيانات العقد، ومهل الشروط العامة، ونماذج الإحالة والعقد والضمانات. المقترح لصيغة العقد (' + esc(C.CONTRACT_TYPES[c.type] || '') + ') وقيمته: <b>' + esc(SB.DOCS[sg].name) + '</b>.</div></div>' + sbdHead(sg, c) + '</div>';
+    return '<div class="card">' + pick + sbdHead(id, c) + '</div><div class="card">' + sbdBody(id, c, locked) + '</div>';
+  }
+  /* مكتبة الوثائق القياسية (من «المرجع القانوني») */
+  function viewSbdLib() {
+    const id = SB.DOCS[S.sbdLib] ? S.sbdLib : 'works_public';
+    return '<div class="card"><div class="pills">' + Object.entries(SB.DOCS).map(([k, d]) => '<button class="' + (k === id ? 'on' : '') + '" data-act="sbdLib" data-id="' + k + '">' + esc(d.short) + '</button>').join('') + '</div>' + sbdHead(id, null) + '</div><div class="card">' + sbdBody(id, null, true) + '</div>';
+  }
+  ACT.sbdLib = d => { S.sbdLib = d.id; render(); };
+  ACT.sbdPart = d => { S.sbdPart = d.p; render(); };
+  async function sbdSetDoc(id) {
+    const c = byId(S.cid); c.sbd = id;
+    // الوثيقة تعطي شروط العقد: تُحدَّث «وثيقة الشروط» القديمة لتطابقها
+    const back = Object.entries(SB.FROM_CONDITIONS).find(([, v]) => v === id); if (back) c.conditions = back[0]; else if (/^sbd_/.test(c.conditions || '')) c.conditions = 'other';
+    touch(c); await persist({ action: 'تحديد الوثيقة القياسية', fileNo: c.fileNo, detail: SB.DOCS[id] ? SB.DOCS[id].short : '' }); render(); toast('الوثيقة: ' + (SB.DOCS[id] ? SB.DOCS[id].short : '—'));
+  }
+  ACT.sbdSet = d => sbdSetDoc(d.id);
+  ACT.sbdSave = async () => {
+    const c = byId(S.cid), id = SB.docOf(c);
+    $('#sbdform').querySelectorAll('[data-k]').forEach(el => SB.setValue(c, id, el.dataset.k, el.value.trim()));
+    touch(c); await persist({ action: 'حفظ بيانات العقد من الوثيقة القياسية', fileNo: c.fileNo }); render(); toast('حُفظ');
+  };
+  ACT.sbdEvSave = async () => {
+    const c = byId(S.cid), ev = Object.assign({}, c.sbdEv), dn = Object.assign({}, c.sbdDone), root = $('#sbdevform');
+    root.querySelectorAll('[data-ev]').forEach(el => { if (el.value) ev[el.dataset.ev] = el.value; else delete ev[el.dataset.ev]; });
+    root.querySelectorAll('[data-done]').forEach(el => { if (el.value) dn[el.dataset.done] = el.value; else delete dn[el.dataset.done]; });
+    c.sbdEv = ev; c.sbdDone = dn; touch(c); await persist({ action: 'أحداث الوثيقة القياسية', fileNo: c.fileNo }); render(); toast('حُفظ');
+  };
+  ACT.sbdMet = async d => { const c = byId(d.c); c.sbdDone = Object.assign({}, c.sbdDone, { [d.key]: TODAY }); touch(c); await persist({ action: 'تحقق مهلة الوثيقة', fileNo: c.fileNo, detail: d.key }); render(); };
+  ACT.sbdForm = d => {
+    const c = byId(S.cid), id = SB.docOf(c), f = (STD[id].forms || [])[+d.i]; if (!f) return;
+    const R = SB.fillText(f.text, c, { today: C.fmtAr(TODAY), tenderNo: (c.award || {}).tenderNo, contractor: supplierName(c) }), no = c.contractNo || '';
+    const isMemo = /محضر|تقرير|مطالعة/.test(f.name);
+    const Lt = SB.asLetter(R.text, f.name), subj = Lt.subject && !/…/.test(Lt.subject) ? Lt.subject : f.name.replace(/^[\d.\-\s]+/, '') + ' — ' + (c.title || '');
+    host.letters({ newFor: Object.assign({ type: isMemo ? 'memo' : 'letter', ctId: c.id, ctRef: no, fileNo: c.fileNo || '', subject: subj, body: Lt.body }, Lt.to ? { to: Lt.to } : {}) });
+  };
+  ACT.sbdTl = d => {
+    const c = byId(S.cid), t = (STD[SB.docOf(c)].timeline || [])[+d.i]; if (!t) return;
+    const n = parseInt(String(t.value || '').replace(/[^\d]/g, ''), 10), months = /شهر/.test(t.unit || ''), work = /عمل/.test(t.unit || '');
+    openDlg('<h3>مهلة من الوثيقة القياسية</h3><div class="reasons">' + esc(t.what) + ' — ' + esc([t.value, t.unit].filter(Boolean).join(' ')) + ' من ' + esc(t.from || '') + '</div><div class="form" id="dlform" style="margin-block-start:10px">' +
+      inp('title', 'موضوع المهلة', t.what) + inp('start', 'تاريخ البدء (' + (t.from || 'الحدث') + ')', TODAY, 'date') + inp('days', 'عدد الأيام', n ? (months ? n * 30 : n) : '', 'number', { hint: months ? 'الوثيقة بالأشهر: حُوِّلت تقريباً — يمكن كتابة تاريخ الاستحقاق مباشرة' : '' }) +
+      '<label>نوع الأيام<select data-k="work"><option value="">تقويمية</option><option value="1"' + (work ? ' selected' : '') + '>أيام عمل</option></select></label>' +
+      inp('due', 'أو تاريخ الاستحقاق مباشرة', '', 'date') + inp('ref', 'السند', 'الوثيقة القياسية (' + SB.DOCS[SB.docOf(c)].short + ') — ' + (t.ref || '')) + inp('note', 'الإجراء المطلوب', '', 'textarea', { wide: true }) + '</div>' +
+      '<div id="dlmsg"></div><div class="row"><button class="btn gold" data-act="dlSave">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.qSave = async () => {
+    const c = byId(S.cid), rows = {};
+    $('#qform').querySelectorAll('[data-q]').forEach(el => { (rows[el.dataset.i] = rows[el.dataset.i] || {})[el.dataset.q] = el.value.trim(); });
+    c.qcbs = { offers: Object.values(rows).filter(o => o.name) }; touch(c); await persist({ action: 'تقييم المستشارين', fileNo: c.fileNo }); render(); toast('احتُسب');
+  };
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
     return linkCard(c) + '<div class="card" id="cform">' +
@@ -575,7 +718,7 @@
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
-      selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
+      selF('sbd', 'الوثيقة القياسية', sbdMap(), SB.docOf(c), '— حدّد —', { hint: 'المقترح: ' + SB.DOCS[SB.suggest(c)].short + ' — عمود العقد: تفاصيلها في تبويبها' }) + selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
       '<h2>المناقصة والإحالة والمنصة</h2><div class="form">' +
       inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +
@@ -999,7 +1142,7 @@
     const bank = { id: C.uid(), updated: Date.now(), name: 'مصرف الرافدين — فرع الرمادي', role: 'bank' }, bank2 = { id: C.uid(), updated: Date.now(), name: 'مصرف الرشيد — فرع الفلوجة', role: 'bank' };
     const co1 = { id: C.uid(), updated: Date.now(), name: 'شركة الفرات للمقاولات (مثال)', role: 'supplier' }, co2 = { id: C.uid(), updated: Date.now(), name: 'شركة البادية للإنشاءات (مثال)', role: 'supplier' };
     DB.parties.push(bank, bank2, co1, co2);
-    const T = TODAY, mk = o => Object.assign(C.newContract(), { demo: true, buyer: 'ديوان محافظة الأنبار', conditions: 'civil', penaltyPct: 10, overheadPct: 5 }, o);
+    const T = TODAY, mk = o => { const c = Object.assign(C.newContract(), { demo: true, buyer: 'ديوان محافظة الأنبار', conditions: 'civil', penaltyPct: 10, overheadPct: 5 }, o); c.sbd = c.sbd || SB.suggest(c); return c; };
     const a = mk({ fileNo: 'مثال-101', title: 'تأهيل طريق الرمادي — هيت (مثال)', framework: '2025', supplierId: co1.id, amount: 2500000000, duration: 365, contractNo: '12/2026', signDate: C.addDays(T, -200), award: { date: C.addDays(T, -230), notifyDate: C.addDays(T, -228) }, archiveNo: 'AR-55', archiveDate: C.addDays(T, -190) });
     a.guarantees.push({ id: C.uid(), type: 'performance', form: 'lg', bankId: bank.id, letterNo: '4471', amount: 125000000, issueDate: C.addDays(T, -205), expiryDate: C.addDays(T, 12), status: 'valid', moves: [] });
     C.applyTransition(a, 'active', { docDate: C.addDays(T, -185) }, 'مثال');
@@ -1020,6 +1163,7 @@
       { id: C.uid(), company: 'شركة البادية للإنشاءات (مثال)', amount: 885000000, bondAmount: 9000000, bondForm: 'cheque', bondBank: 'مصرف الرشيد', bondExpiry: C.addDays(T, 40), rank: 2 },
       { id: C.uid(), company: 'شركة الجزيرة (مثال)', amount: 700000000, bondAmount: 4000000, bondForm: 'lg', bondBank: 'مصرف الرافدين', bondExpiry: C.addDays(T, 90), rank: 4, excluded: true, note: 'تأمينات أولية ناقصة' }];
     C.applyTransition(e, 'evaluation', { openDate: C.addDays(T, -18), docNo: 'محضر فتح 7' }, 'مثال');
+    e.sbd = SB.suggest(e);
     DB.records.push(a, b, c, d, e);
     await persist({ action: 'تحميل أمثلة تجريبية' }); render(); toast('حُمّلت 5 ملفات تجريبية (منها مناقصة) — تُحذف من الإعدادات');
   };

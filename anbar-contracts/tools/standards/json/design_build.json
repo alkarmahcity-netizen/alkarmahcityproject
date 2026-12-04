@@ -1,0 +1,3695 @@
+{
+ "id": "design_build",
+ "title": "وثائق العطاء النموذجية للمناقصات المحدودة لعقود تصميم و تنفيذ الأشغال العامة",
+ "title_lines_verbatim": "﻿\nوثائق العطاء النموذجية\nللمناقصات المحدودة\nلعقود تصميم و تنفيذ الأشغال\nالعامة",
+ "scope": "أعدت هذه الوثائق للمناقصات المحدودة لعقود تنفيذ الأشغال الحكومية بأسلوب التصميم والتنفيذ و لمشاريع البنى التحتية عندما:\n• يتضمن العقد أعداد التصاميم و تجهيزالمواد والمعدات و التنفيذ و النصب و التشغيل التجريبي للمعدات التخصصية .\n• تكون كلفة المعدات الداخلة في الأشغال تشكل نسبة عالية من كلفة المشروع .\n• أن تكون طبيعة المعدات و الأليات الداخلة في الأشغال من التعقيد التي لا تسمح لصاحب العمل أستلام المشروع بدون فحوصات شاملة و أجراءات الاختبار ما قبل التشغيل و التشغيل التجريبي و أجراءات الأستلام للأشغال.\nأن هذا النوع من العقود يضمن ألتزام المقاول لأكمال المشروع متضمنا أعداد التصاميم والتصنيع للمعدات و التجهيز و تنفيذ الأشغال و نصب المعدات و الفحوصات و التشغيل التجريبي و قبول الأشغال من  صاحب العمل و صيانة الأشغال و التدريب كمسؤولية كاملة ،  عدا الألتزامات التي من مسؤولية الأطراف الأخرى، مثال على ذلك ( التصاميم الأولية أو تهيئة الموقع أو غيرها ) .",
+ "structure": [
+  {
+   "part": "الجزء الاول – اجراءات التعاقد",
+   "sections": [
+    {
+     "no": "القسم الاول",
+     "title": "التعليمات لمقدمي العطاء",
+     "purpose": "Bidding procedure rules ITB 1–43 (eligibility, bid preparation, submission/opening, evaluation, award, signing, performance security)."
+    },
+    {
+     "no": "القسم الثاني",
+     "title": "ورقة بيانات العطاء",
+     "purpose": "Tender-specific data overriding/complementing ITB. NOTE: listed in TOC but its content is ABSENT from this text file."
+    },
+    {
+     "no": "القسم الثالث",
+     "title": "معايير التقييم والتاهيل ( بعد التأهيل المسبق)",
+     "purpose": "Technical/financial evaluation adjustments and post-prequalification qualification update (finance, personnel, equipment, subcontractors)."
+    },
+    {
+     "no": "القسم الرابع",
+     "title": "استمارات العطاء",
+     "purpose": "Bid forms: letter of bid, bid appendix (price adjustment/currency tables), priced schedules 1–8, technical proposal, qualification forms, bid security."
+    },
+    {
+     "no": "القسم الخامس",
+     "title": "الدول المؤهلة",
+     "purpose": "Eligible countries / exclusions (blank lists to fill)."
+    }
+   ]
+  },
+  {
+   "part": "الجزء الثاني- متطلبات الاشغال",
+   "sections": [
+    {
+     "no": "القسم السادس",
+     "title": "متطلبات صاحب العمل",
+     "purpose": "Employer's Requirements: scope of works, special requirements, specifications, supporting information (headings only; filled by contracting entity)."
+    }
+   ]
+  },
+  {
+   "part": "الجزء الثالث- شروط العقد وأستمارات العقد",
+   "sections": [
+    {
+     "no": "القسم السابع",
+     "title": "الشروط العامة للعقد",
+     "purpose": "General Conditions (FIDIC Yellow-Book-like, 20 articles)."
+    },
+    {
+     "no": "القسم الثامن",
+     "title": "الشروط الخاصة للعقد",
+     "purpose": "Part A Contract Data (بيانات العقد) + Part B special conditions (14/1 alt., 6/23, 6/24)."
+    },
+    {
+     "no": "القسم التاسع",
+     "title": "الملاحق الخاصة بالشروط الخاصة للعقد وأستمارات العقد",
+     "purpose": "Contract forms: letter of acceptance, contract agreement, performance security, advance payment security, retention release guarantee."
+    }
+   ]
+  }
+ ],
+ "itb": [
+  {
+   "no": "1",
+   "title": "نطاق العطاء",
+   "summary": "Employer defined in BDS invites bids for works; defines 'in writing' (any written means with proof of receipt) and 'day' = Gregorian calendar day."
+  },
+  {
+   "no": "2",
+   "title": "مصادر التمويل",
+   "summary": "Funding source: federal budget of the Government of Iraq (2-1)."
+  },
+  {
+   "no": "3",
+   "title": "الفساد والاحتيال",
+   "summary": "Defines corrupt, fraudulent, collusive, coercive and obstructive practices; award rejected and sanctions/debarment imposed if involved; bidder must note GCC 15/6."
+  },
+  {
+   "no": "4",
+   "title": "مقدمو العطاءات المؤهلون",
+   "summary": "Eligible bidders (persons, private/state companies, JV with joint and several liability), conflict-of-interest exclusions, state-owned enterprise conditions; only prequalified bidders invited (4-8)."
+  },
+  {
+   "no": "5",
+   "title": "المواد والمعدات والخدمات المؤهلة",
+   "summary": "Goods/equipment/services must originate from eligible countries; defines origin."
+  },
+  {
+   "no": "6",
+   "title": "أجزاء وثائق المناقصة",
+   "summary": "Bidding documents = Parts 1–3 plus addenda; invitation letter is not part of documents."
+  },
+  {
+   "no": "7",
+   "title": "توضيح وثائق المناقصة و زيارة الموقع ومؤتمر ما قبل تقديم العطاء",
+   "summary": "Written clarification requests, optional site visit, pre-bid meeting if stated in BDS; questions at least one week before the meeting; minutes circulated; changes only via addendum."
+  },
+  {
+   "no": "8",
+   "title": "تعديل وثائق المناقصة",
+   "summary": "Employer may amend documents by addendum before deadline; may extend deadline to allow bidders to consider changes."
+  },
+  {
+   "no": "9",
+   "title": "كلفة وثائق المناقصة",
+   "summary": "Bidder bears all bid preparation costs."
+  },
+  {
+   "no": "10",
+   "title": "لغة العطاء",
+   "summary": "Bid language as in BDS; other-language literature needs accurate translation which governs."
+  },
+  {
+   "no": "11",
+   "title": "الوثائق المكونة للعطاء",
+   "summary": "Bid contents: letter of bid + appendix, priced schedules, bid security, alternatives (if allowed), signatory authorization, eligibility/qualification/conformity documents, technical proposal, JV agreement, subcontractor list, others per BDS."
+  },
+  {
+   "no": "12",
+   "title": "خطاب العطاء والجداول",
+   "summary": "Letter of bid and schedules prepared on Section 4 standard forms."
+  },
+  {
+   "no": "13",
+   "title": "العطاءات البديلة",
+   "summary": "Alternatives only if BDS allows: alternative completion times (13-2) and technical alternatives for parts of works (13-4); base bid required first."
+  },
+  {
+   "no": "14",
+   "title": "الوثائق التي تؤكد أهلية المواد والتجهيزات الألية والمعدات والخدمات",
+   "summary": "Bidder completes origin information in Section 4 schedules."
+  },
+  {
+   "no": "15",
+   "title": "الوثائق الداعمة لتأهيل مقدم العطاء",
+   "summary": "Updated qualification documents since prequalification, authenticated by bidder's MFA and Iraqi diplomatic mission; domestic-preference claimants submit info per ITB 35."
+  },
+  {
+   "no": "16",
+   "title": "الوثائق التي توكد مطابقة التجهيزات الألية والمعدات والخدمات والمواد لمتطلبات صاحب العمل",
+   "summary": "Technical literature, component/spare-parts lists for period in BDS, commentary on Employer's Requirements; standards are descriptive not restrictive."
+  },
+  {
+   "no": "17",
+   "title": "المقترح الفني والمقاولون الثانويون",
+   "summary": "Technical proposal (method, work plan, staff, equipment, programme); names/nationalities of proposed subcontractors and manufacturers for major items; prices valid for any proposed alternative."
+  },
+  {
+   "no": "18",
+   "title": "اسعار العطاء والحسومات",
+   "summary": "Single-responsibility lump pricing incl. design, supply, construction, commissioning, O&M/training; unpriced items deemed covered; deviations priced; Schedules 1–7; prices include taxes in force 28 days before deadline; fixed vs adjustable prices per BDS; discounts for lots."
+  },
+  {
+   "no": "19",
+   "title": "عملات العطاء والدفعات",
+   "summary": "Currencies per BDS; local-currency portion stated; up to three foreign currencies."
+  },
+  {
+   "no": "20",
+   "title": "فترة نفاذ العطاء",
+   "summary": "Bid valid for period in BDS after deadline; extension on request (security extended to 28 days after new expiry; bidder may refuse without forfeit); if award delayed >56 days beyond initial validity, price adjusted by BDS factor (evaluation on unadjusted price)."
+  },
+  {
+   "no": "20-1",
+   "title": "فترة نفاذ العطاء – مدة النفاذ",
+   "summary": "Bids with shorter validity than BDS are rejected as non-responsive."
+  },
+  {
+   "no": "20-3",
+   "title": "تأخر التعاقد اكثر من 56 يوما",
+   "summary": "Fixed-price: contract price = bid price × BDS factor; adjustable: non-adjustable portion × BDS factor."
+  },
+  {
+   "no": "21",
+   "title": "ضمان العطاء",
+   "summary": "Bid security in form/amount/currency per BDS: unconditional bank guarantee or certified cheque from approved bank (with Iraqi correspondent), valid 28 days beyond bid validity; missing security = non-responsive; returned on winner's performance security + signing; forfeited if winner fails to sign or furnish performance security; optional debarment period per BDS (21-7)."
+  },
+  {
+   "no": "22",
+   "title": "نموذج العطاء وتوقيع العطاء",
+   "summary": "One original + copies per BDS; marking 'نسخة اصلية'/'نسخة اضافية'/'العطاء البديل'; original prevails; signed by authorized person with written authorization; JV signature requirements."
+  },
+  {
+   "no": "23",
+   "title": "تسليم وإغلاق وتأشير العطاءات",
+   "summary": "Sealed separate envelopes, outer/inner marking with bidder, employer, tender name/no., and do-not-open warning."
+  },
+  {
+   "no": "24",
+   "title": "الموعد النهائي لتسليم العطاءات",
+   "summary": "Deadline per BDS; electronic submission if BDS allows; deadline extension via addendum carries over rights/obligations."
+  },
+  {
+   "no": "25",
+   "title": "العطاءات المتأخرة",
+   "summary": "Late bids rejected and returned unopened."
+  },
+  {
+   "no": "26",
+   "title": "سحب وتبديل وتعديل العطاءات",
+   "summary": "Withdrawal/substitution/modification by signed notice before deadline; none allowed between deadline and expiry of validity."
+  },
+  {
+   "no": "27",
+   "title": "فتح العطاءات",
+   "summary": "Public opening by opening committee at BDS time/place; withdrawal, substitution, modification envelopes first; read out names, prices, discounts, alternatives, security presence; letter and schedules signed by committee; minutes signed and circulated."
+  },
+  {
+   "no": "28",
+   "title": "السرية",
+   "summary": "Evaluation information confidential until award announced; influence attempts may cause rejection; written contact allowed."
+  },
+  {
+   "no": "29",
+   "title": "توضيح العطاءات",
+   "summary": "Committee may request written clarification without price change except arithmetic correction; failure to answer may cause exclusion."
+  },
+  {
+   "no": "30",
+   "title": "الأنحرافات , التحفظات, والحذف",
+   "summary": "Defines deviation, reservation, omission."
+  },
+  {
+   "no": "31",
+   "title": "تحديد الاستجابة",
+   "summary": "Responsiveness judged on bid content; material deviations defined; non-responsive bid rejected and cannot be cured."
+  },
+  {
+   "no": "32",
+   "title": "لعطاءات غير المهمة وغير المطابقة",
+   "summary": "Non-material non-conformities may be waived/cured (no price effect) or priced per Section 3."
+  },
+  {
+   "no": "33",
+   "title": "تصحيح الأخطاء الحسابية",
+   "summary": "Unit rate prevails over line total (unless decimal error); sub-totals prevail; words prevail over figures (unless arithmetic); lowest bidder refusing corrections is rejected."
+  },
+  {
+   "no": "34",
+   "title": "التحويل الى عملة واحدة",
+   "summary": "Conversion to single currency per BDS for comparison."
+  },
+  {
+   "no": "35",
+   "title": "هامش الأفضلية",
+   "summary": "Domestic margin of preference applied unless BDS states otherwise, at BDS value."
+  },
+  {
+   "no": "36",
+   "title": "تقييم العطاءات",
+   "summary": "Only the stated methodology: technical evaluation (conformity, deviations, performance, climate suitability, control system, spares/maintenance, Section 3 factors) then financial evaluation (excluding provisional sums, arithmetic corrections, discounts, currency conversion, Section 3 factors); price adjustment ignored; abnormally low bids may require increased security."
+  },
+  {
+   "no": "36-7",
+   "title": "العطاء المنخفض بشكل غير طبيعي",
+   "summary": "If bid significantly below real cost, employer may require cost breakdown and increase the security at bidder's expense."
+  },
+  {
+   "no": "37",
+   "title": "مقارنة العطاءات",
+   "summary": "Compare all substantially responsive bids to determine best."
+  },
+  {
+   "no": "38",
+   "title": "مؤهلات مقدمي العطاءات",
+   "summary": "Post-qualification check of lowest responsive bidder (still meets prequalification); if fails, next lowest; subcontractor/manufacturer names inserted in Contract Agreement annexes before signing."
+  },
+  {
+   "no": "39",
+   "title": "حق صاحب العمل في قبول او رفض العطاء",
+   "summary": "Employer may accept any bid or cancel and reject all before award without liability; bids and securities returned."
+  },
+  {
+   "no": "40",
+   "title": "منهجية الاحالة",
+   "summary": "Award to lowest evaluated substantially responsive bidder deemed capable."
+  },
+  {
+   "no": "41",
+   "title": "اعلان الاحالة",
+   "summary": "Before bid validity expires, notify winner in writing (Letter of Acceptance stating Contract Price); notify all bidders and publish results (own site, UNDB, dgMarket) with listed data; losers may request reasons in writing; LoA binding until contract signed."
+  },
+  {
+   "no": "42",
+   "title": "توقيع العقد",
+   "summary": "Employer sends contract form after LoA; winner signs, dates and returns within 29 days of receipt (incl. notice period or after expiry of challenge period)."
+  },
+  {
+   "no": "43",
+   "title": "ضمان حسن الاداء",
+   "summary": "Within 29 days of LoA (incl. notice period) furnish performance security per GCC using Section 9 forms from approved bank in Iraq or foreign bank with Iraqi correspondent; failure → award cancelled, bid security forfeited, award to second-ranked bidder."
+  }
+ ],
+ "bds": [
+  {
+   "ref": "1-1",
+   "label": "صاحب العمل / رقم واسم المناقصة",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "4-1 أ",
+   "label": "مسؤولية الشركاء في المشروع المشترك (ما لم ينص على خلاف ذلك في ورقة بيانات العطاء)",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "7-4",
+   "label": "مؤتمر ما قبل تقديم العطاء (أذا أشير الى ذلك في ورقة بيانات العطاء)",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "10-1",
+   "label": "لغة العطاء",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "11-1 و",
+   "label": "الجهات المصادقة على وثائق الأهلية والمطابقة",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "11-1 ك",
+   "label": "أية وثائق أخرى تم النص عليها في ورقة بيانات العطاء",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "13-1",
+   "label": "قبول العطاءات البديلة",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "13-2",
+   "label": "مدد بديلة لإكمال الأعمال",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "13-4",
+   "label": "الحلول الفنية البديلة لبعض أجزاء المنشآت",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "16-1 ب",
+   "label": "الفترة المحددة لضمان الاشتغال/المواد الاحتياطية بعد النصب",
+   "kind": "days",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "18-1",
+   "label": "استثناءات من مبدأ المسؤولية المتكاملة",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "18-4",
+   "label": "أعفاء أسعار العطاء من الضرائب والكمارك والرسوم",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "18-5",
+   "label": "أسعار العقد ثابتة أو قابلة للمراجعة",
+   "kind": "choice",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "19-1",
+   "label": "عملة /عملات العطاء و الدفعات",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "20-1",
+   "label": "فترة نفاذ العطاء",
+   "kind": "days",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "20-3 أ",
+   "label": "معامل تعديل سعر العطاء (عقود السعر الثابت)",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "20-3 ب",
+   "label": "معامل تعديل الأجزاء غير المشمولة بمراجعة الأسعار",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "21-1",
+   "label": "صيغة ومبلغ وعملة ضمان العطاء",
+   "kind": "amount",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "21-2 ج",
+   "label": "اية صيغة اخرى لضمان العطاء",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "21-7",
+   "label": "اعلان عدم اهلية المقاول والفترة الزمنية",
+   "kind": "days",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "22-1",
+   "label": "عدد النسخ الاضافية",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "22-2",
+   "label": "خطاب التخويل بالتوقيع",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "24-1",
+   "label": "تاريخ وزمان الموعد النهائي لتسليم العطاءات / التقديم الالكتروني",
+   "kind": "date",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "27-1",
+   "label": "عنوان وزمان فتح العطاءات / اجراءات الفتح الالكتروني",
+   "kind": "date",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "27-3",
+   "label": "دراسة العطاءات البديلة والخصومات عند التقييم",
+   "kind": "bool",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "34-1",
+   "label": "العملة الواحدة للمقارنة",
+   "kind": "text",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  },
+  {
+   "ref": "35",
+   "label": "هامش الأفضلية للمقاولين المحليين وقيمته",
+   "kind": "pct",
+   "value": null,
+   "source": "ITB text reference – ورقة بيانات العطاء content absent from source file"
+  }
+ ],
+ "evaluation": {
+  "criteria": [
+   "ITB 36-2 technical: (أ) مطابقة وتكامل العطاءات مع متطلبات صاحب العمل (ب) الأنحرافات عن متطلبات صاحب العمل (ج) مطابقة التجهيزات الألية والمعدات والخدمات لمعايير الأداء (د) ملائمة التجهيزات للظروف البيئية والمناخ (هـ) نوعية وأداء وتشغيل منظومة السيطرة (و) نوعية وكمية وتوفر المواد الأحتياطية وخدمات الصيانة (ز) أية مؤشرات أخرى في القسم الثالث",
+   "ITB 36-4 financial: bid price excluding provisional sums and general contingency; arithmetic corrections (33-1); discounts; conversion to single currency (34); Section 3 factors",
+   "Section 3 §1.2.1 الأنحرافات القابلة للقياس و الحذف – costed by Employer for fair comparison",
+   "Section 3 §2.2.1 الجدول الزمني – completion time from commencement date ]أدخل المدة بالأيام [; لا يعطى أي هامش أفضلية للأنجاز المبكر",
+   "Section 3 §3.2.1 كلفة التشغيل و الصيانة (heading only)",
+   "Section 3 §4.2.1 ضمانات فعاليةالمنشئات (heading only)",
+   "Section 3 §5.2.1 الأشغال و الخدمات و المنشئات المطلوب تأمينها من قبل صاحب العمل (heading only)",
+   "Section 3 §6.2.1 معايير خاصة أضافية (heading only)",
+   "Section 3 §3.1 البدائل الفنية (if allowed under 13/4) – method left blank"
+  ],
+  "qualification": [
+   {
+    "item": "1.2 تحديث المعلومات",
+    "requirement": "على مقدم العطاء الاستمرار في تحقيق المعايير التي كانت مطلوبه بالتأهيل المسبق ."
+   },
+   {
+    "item": "2.2 الموارد المالية",
+    "requirement": "بأستخدام الاستمارات ذات العلاقه المرقمه .......... المدرجة في الفصل الرابع                                        (أستمارات العطاء) ، على مقدم العطاء اثبات ملكية او توفر الموارد الماليه مثال على ذلك السيولة النقدية ، العقارات غير المرهونة ، الديون المتحققة له او أية موارد مالية اخرى ، عدا عن الدفعات المقدمه المتوقع استلامها .\n1. ادرج الارصده للحساب الجاري المطلوب للعقد :\n…………………………………………………………………\n2. ادرج الارصده لحساباته الجاريه لهذا العقد والالتزامات التعاقديه الاخرى\n…………………………………………………………………"
+   },
+   {
+    "item": "3.2 العاملين",
+    "requirement": "على مقدم العطاء إثبات توفر العاملين للمناصب الرئيسيه لتنفيذ العقد وتحقيق المتطلبات التالية: (table: التسلسل / المنصـب / الخبره الكليه من تنفيذ الاشغال ( )سنه / الخبره التخصصيه في الاعمال المماثله (   ) سنه – blank)"
+   },
+   {
+    "item": "4.2 المعدات",
+    "requirement": "على مقدم العطاء اثبات ملكيته او حيازته للمعدات الرئيسية المدرجة لاحقاَ : (table: التسلسل / نوع المعدات ومواصفاتها / العدد المطلوب – blank)"
+   },
+   {
+    "item": "5.2 المقاولون الثانويون",
+    "requirement": "يتعين على المقاولين الثانويين و المصنعون لفقرات التجهيز أو الخدمات الرئيسية تحقيق الحد الأدنى من معايير المؤهلات المبينة أدناه أزاء كل فقرة رئيسية . الفشل في تحقيق هذه المتطلبات سوف ينجم عنه رفض المقاول الثانوي المرشح. في حالة تضمن مقدم العطاء عرض بتجهيز ونصب الفقرات الأساسية المحددة في العقد غير المصنعة أو المنتجة من قبله ، يتوجب على مقدم العطاء تضمين عطاءه تخويل من الجهة المصنعة أو المنتجة ، يخول بموجبه مقدم العطاء لتجهيز ونصب المنشئات والمعدات و الأجزاء لهذه الفقرات الأساسية في دولة صاحب العمل . و يتحمل مقدم العطاء المسؤولية لضمان التزام المصنعين والمجهزيين بمتطلبات الفقرة (4 ) و(5) من التعليمات لمقدمي العطاءات و تحقيق الحد الأدنى من المعايير المحددة أنفا."
+   }
+  ],
+  "rules": [
+   "Only ITB 36 / Section 3 methodology may be used (36-1).",
+   "Price adjustments from evaluation are for comparison only; quoted bid prices remain unchanged (Section 3 §2.1).",
+   "Arithmetic correction rules ITB 33-1 (unit rate prevails; sub-totals prevail; words prevail) – refusal by lowest bidder → rejection (33-2).",
+   "Margin of preference for domestic bidders unless BDS says otherwise (35).",
+   "Price-adjustment provisions ignored in evaluation (36-5); bids with delayed-award factor evaluated on unadjusted price (20-3 ج).",
+   "Abnormally low bid → cost breakdown and higher security at bidder's cost (36-7).",
+   "Award to lowest evaluated substantially responsive bidder who still meets prequalification (38, 40); if fails, next lowest.",
+   "Alternative bids evaluated only if allowed (36-3); late bids returned unopened (25)."
+  ]
+ },
+ "gcc": [
+  {
+   "no": "1/1",
+   "title": "التعاريف / العقد",
+   "summary": "Definitions: Contract documents, parties (Employer, Contractor, Engineer, DAB), dates (Base Date, Commencement, Time for Completion, Tests on/after Completion, Taking-Over Certificate, Defects Notification Period 'فترة الصيانة', Performance Certificate), money terms (Accepted Contract Amount, retention 'الأستقطاعات النقدية', provisional sum), Works, Section, Contractor's Documents, Unforeseeable, Variation.",
+   "times": [
+    {
+     "what": "Base date",
+     "value": "28",
+     "unit": "days",
+     "from": "before bid submission deadline"
+    },
+    {
+     "what": "Defects notification period (default)",
+     "value": "12",
+     "unit": "months",
+     "from": "completion date stated in Taking-Over Certificate (unless Contract Data differs)"
+    },
+    {
+     "what": "Year",
+     "value": "365",
+     "unit": "days",
+     "from": ""
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "1/2",
+   "title": "التفسير",
+   "summary": "Interpretation rules; approvals must be written; default profit margin for 'cost + profit'.",
+   "times": [],
+   "pcts": [
+    {
+     "what": "Profit on cost (unless Contract Data differs)",
+     "value": "5%"
+    }
+   ]
+  },
+  {
+   "no": "1/3",
+   "title": "الاتصالات",
+   "summary": "Communications must be written and delivered to Contract Data addresses by hand/post/courier/electronic as stated; approvals not unreasonably withheld; copies to Engineer/other party.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/4",
+   "title": "القانون واللغة",
+   "summary": "Contract governed by Iraqi law; contract/communication language per Contract Data with ruling language if several.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/5",
+   "title": "أولوية الوثائق",
+   "summary": "Order of precedence: 1 اتفاقية العقد، 2 الشروط الخاصة (أ)، 3 الشروط الخاصة (ب)، 4 الشروط العامة، 5 كتاب الأحالة، 6 متطلبات صاحب العمل، 7 الجداول، 8 العطاء، 9 مقترح المقاول. Engineer resolves ambiguities.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/6",
+   "title": "أتفاقية العقد",
+   "summary": "Parties sign Contract Agreement (form attached to SCC) within 28 days of Contractor receiving Letter of Acceptance; Contractor pays stamp duties.",
+   "times": [
+    {
+     "what": "Sign Contract Agreement",
+     "value": "28",
+     "unit": "days",
+     "from": "Contractor's receipt of Letter of Acceptance (unless Contract Data differs)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "1/7",
+   "title": "التنازل",
+   "summary": "No assignment without other party's prior consent, except assignment of receivables to a bank as security.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/8",
+   "title": "العناية بالوثائق والتزويد بها",
+   "summary": "Contractor keeps Contractor's Documents until handed over; supplies Engineer 6 copies; keeps contract copy on site; notice of technical errors.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/9",
+   "title": "الاخطاء في متطلبات صاحب العمل",
+   "summary": "Errors in Employer's Requirements not discoverable by experienced contractor: notice to Engineer → EOT and cost + profit via 20/1 and 3/5.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/10",
+   "title": "أستخدام صاحب العمل لوثائق المقاول",
+   "summary": "Contractor retains copyright in its documents/designs but grants Employer a perpetual licence to copy, use, modify for the works' life; third-party use needs Contractor consent.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/11",
+   "title": "أستعمال المقاول لوثائق صاحب العمل",
+   "summary": "Employer retains IP in its specifications/drawings; Contractor may use them only for the Contract.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/12",
+   "title": "التفاصيل السرية",
+   "summary": "Confidential disclosure as reasonably needed; treat contract details as confidential.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/13",
+   "title": "التقيد بالقوانين",
+   "summary": "Contractor complies with laws; Employer obtains planning/zoning permits for permanent works; Contractor gives notices, pays fees, obtains other permits.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/14",
+   "title": "المسؤوليات المشتركة والمفردة",
+   "summary": "JV/consortium members jointly and severally liable; must name a leader; composition not changed without Employer consent.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "1/15",
+   "title": "الكشف والتدقيق من قبل صاحب العمل",
+   "summary": "Employer (and auditors) may inspect site, accounts and records – in contracts awarded by direct invitation or single-bid procedure.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "2/1",
+   "title": "حق الدخول في الموقع",
+   "summary": "Employer gives right of access to and possession of site at times stated in Contract Data.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "2/2",
+   "title": "التصاريح أو التراخيص أو الموافقات",
+   "summary": "Employer assists Contractor in obtaining laws, permits, licences, approvals.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "2/3",
+   "title": "أفراد صاحب العمل",
+   "summary": "Employer responsible for its personnel/other contractors cooperating and complying with safety/environment.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "2/4",
+   "title": "الترتيبات المالية لصاحب العمل",
+   "summary": "Employer must give evidence of financial arrangements 28 days before Commencement Date and notify changes.",
+   "times": [
+    {
+     "what": "Evidence of Employer's financial arrangements",
+     "value": "28",
+     "unit": "days",
+     "from": "before Commencement Date"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "2/5",
+   "title": "مطالبات صاحب العمل",
+   "summary": "Employer's claims: notice with particulars to Contractor as soon as practicable and within 28 days of awareness; DNP extension notice before expiry; Engineer determines under 3/5; may be deducted from payments.",
+   "times": [
+    {
+     "what": "Employer's claim notice",
+     "value": "28",
+     "unit": "days",
+     "from": "Employer becoming aware of event"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "3/1",
+   "title": "واجبات وصلاحية المهندس",
+   "summary": "Engineer appointed by Employer; qualified staff; cannot amend Contract; acts on Contractor requests in writing within 28 days; certain actions require Employer approval.",
+   "times": [
+    {
+     "what": "Engineer response to Contractor request",
+     "value": "28",
+     "unit": "days",
+     "from": "submission of request (unless stated otherwise)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "3/2",
+   "title": "التفويض من المهندس",
+   "summary": "Engineer may delegate duties to assistants (resident engineer, inspectors) in writing; can revoke.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "3/3",
+   "title": "تعليمات المهندس",
+   "summary": "Contractor takes instructions only from Engineer/delegated assistants; instructions in writing; instructions constituting variation handled under Art. 13.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "3/4",
+   "title": "استبدال المهندس",
+   "summary": "Employer must give at least 21 days' notice before replacing Engineer with name/details; Contractor may object reasonably.",
+   "times": [
+    {
+     "what": "Notice of replacing Engineer",
+     "value": "21",
+     "unit": "days",
+     "from": "before replacement date"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "3/5",
+   "title": "التقديرات",
+   "summary": "Engineer consults parties to agree; otherwise makes fair determination; notifies both within 28 days of receiving objection/request.",
+   "times": [
+    {
+     "what": "Engineer determination notice",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of objection or request"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "4/1",
+   "title": "الالتزامات العامة على المقاول",
+   "summary": "Contractor designs, executes, completes works fit for purpose per Contract, remedies defects, provides plant, Contractor's Documents, personnel; responsible for adequacy of site operations.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/2",
+   "title": "ضمان حسن الاداء",
+   "summary": "Performance security in amount/currency of Contract Data (not applicable if none) within 28 days of LoA from approved bank on SCC form; valid until completion and defects remedied (extend if expiring <28 days before Performance Certificate); returned within 28 days of Performance Certificate; adjusted proportionally if contract amount changes by >25% in any currency.",
+   "times": [
+    {
+     "what": "Deliver performance security",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of Letter of Acceptance"
+    },
+    {
+     "what": "Extend validity if expiry within",
+     "value": "28",
+     "unit": "days",
+     "from": "before Performance Certificate entitlement"
+    },
+    {
+     "what": "Employer returns performance security",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of Performance Certificate"
+    }
+   ],
+   "pcts": [
+    {
+     "what": "Contract value change triggering security adjustment",
+     "value": ">25%"
+    }
+   ]
+  },
+  {
+   "no": "4/3",
+   "title": "ممثل المقاول",
+   "summary": "Contractor's Representative with full authority; if not named, submitted for Engineer approval before Commencement.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/4",
+   "title": "المقاولون الثانويون(المقاولون من الباطن)",
+   "summary": "No subcontracting of whole works; parts with Engineer's written consent; Contractor liable for subcontractors; 28 days' notice before subcontractor starts.",
+   "times": [
+    {
+     "what": "Notice before subcontractor commencement",
+     "value": "28",
+     "unit": "days",
+     "from": "before intended start of subcontract work"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "4/5",
+   "title": "المقاول المسمى",
+   "summary": "Nominated subcontractor imposed by Engineer under Art.13; Contractor may reasonably object.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/6",
+   "title": "التعاون",
+   "summary": "Contractor allows opportunities for Employer's personnel, other contractors, public authorities.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/7",
+   "title": "تثبيت الابعاد",
+   "summary": "Setting out from reference points; Contractor rectifies errors.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/8",
+   "title": "اجراءات السلامة",
+   "summary": "Safety procedures: comply with regulations, care for persons, fencing, lighting, guarding.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/9",
+   "title": "ضمان النوعية",
+   "summary": "Quality assurance system per Contract; details submitted to Engineer before each design/execution stage; Engineer may audit.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/10",
+   "title": "بيانات الموقع",
+   "summary": "Employer provides subsurface/hydrological/environmental data before Base Date; Contractor responsible for interpreting it.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/11",
+   "title": "كفاية “مبلغ العقد الذي وافق عليه”",
+   "summary": "Contractor deemed satisfied with sufficiency of Accepted Contract Amount.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/12",
+   "title": "الاوضاع المادية غير المنظورة (العوائق الخارجة عن ارادة المقاول)",
+   "summary": "Unforeseeable physical conditions: notice to Engineer within 28 days per 20/1 → EOT/cost.",
+   "times": [
+    {
+     "what": "Notice of unforeseeable physical conditions",
+     "value": "28",
+     "unit": "days",
+     "from": "encountering conditions (per 20/1)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "4/13",
+   "title": "حق المرور والتسهيلات",
+   "summary": "Employer provides access route and site possession incl. rights of way; Contractor obtains additional off-site facilities.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/14",
+   "title": "تجنب التدخل",
+   "summary": "Avoid interference with public convenience and roads; indemnify Employer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/15",
+   "title": "الطرق الموصلة",
+   "summary": "Access route: Contractor deemed satisfied; avoid damage to roads/bridges; obtain permissions.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/16",
+   "title": "نقل مستلزمات التنفيذ",
+   "summary": "Contractor notifies Engineer within 21 days of arrival of plant or major goods; responsible for packing, transport, customs.",
+   "times": [
+    {
+     "what": "Notice of arrival of plant/major goods",
+     "value": "21",
+     "unit": "days",
+     "from": "arrival on site"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "4/17",
+   "title": "معدات المقاول",
+   "summary": "Contractor responsible for its equipment; major items not removed without Engineer consent.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/18",
+   "title": "حماية البيئة",
+   "summary": "Environmental protection; emissions and discharges within specified/legal limits.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/19",
+   "title": "الكهرباء والماء والغاز",
+   "summary": "Contractor provides power, water and services; may use site utilities at specified prices.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/20",
+   "title": "معدات والمواد التي يقدمها صاحب العمل",
+   "summary": "Employer's equipment and free-issue materials per specification and prices.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/21",
+   "title": "تقارير تقدم العمل",
+   "summary": "Monthly progress reports (6 copies) within 7 days after period end, first covering to end of month after Commencement, continuing until completion of outstanding work after TOC; contents: charts/progress of design, documents, procurement, manufacture, delivery; photos; manufacturer milestones; personnel/equipment; QA and test results; claim notices; safety statistics; actual vs planned progress.",
+   "times": [
+    {
+     "what": "Monthly progress report",
+     "value": "7",
+     "unit": "days",
+     "from": "last day of reporting period"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "4/22",
+   "title": "الأمن في المواقع",
+   "summary": "Site security: keep unauthorized persons off site.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/23",
+   "title": "عمليات المقاول في الموقع",
+   "summary": "Contractor confines operations to site and agreed areas; keeps site tidy; clears on Taking-Over.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "4/24",
+   "title": "الاثريات",
+   "summary": "Antiquities/fossils belong to Employer; Contractor notifies and may claim EOT/cost under 20/1.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/1",
+   "title": "التصاميم",
+   "summary": "Contractor carries out design by qualified designers; submits designers' names for Engineer consent; scrutinises Employer's Requirements and notifies errors.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/2",
+   "title": "وثائق المقاول",
+   "summary": "Contractor's Documents in contract language; if subject to Engineer review/approval: review period max 21 days from receipt with notice; resubmit if non-compliant; no construction of a part before review period expires/approval; approval does not relieve Contractor.",
+   "times": [
+    {
+     "what": "Engineer review period for Contractor's Documents",
+     "value": "21",
+     "unit": "days",
+     "from": "Engineer's receipt of documents with notice (max)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "5/3",
+   "title": "تعهدات المقاول",
+   "summary": "Contractor undertakes designs/documents/works comply with local laws and contract documents as varied.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/4",
+   "title": "المواصفات والتعليمات الفنية",
+   "summary": "Design and works per technical standards, building/environmental laws and standards in Employer's Requirements; changes in standards handled as variations.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/5",
+   "title": "التدريب",
+   "summary": "Training of Employer's staff per Employer's Requirements; if before taking over, Taking-Over Certificate not issued until done.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/6",
+   "title": "وثائق كما تم تنفيذه",
+   "summary": "As-built documents kept on site and submitted before Tests on Completion.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/7",
+   "title": "ادلة التشغيل والصيانة",
+   "summary": "Provisional O&M manuals before Tests on Completion; works not complete for taking over until final manuals supplied.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "5/8",
+   "title": "اخطاء تصميمية",
+   "summary": "Errors in Contractor's Documents corrected with works at Contractor's cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/1",
+   "title": "تعيين المستخدمين والعمال",
+   "summary": "Contractor engages and pays staff/labour; preference to qualified local labour.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/2",
+   "title": "معدلات الاجور وشروط العمل",
+   "summary": "Wages and conditions not lower than local trade standards.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/3",
+   "title": "الاشخاص المستخدمون لدى صاحب العمل",
+   "summary": "No recruitment of Employer's personnel.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/4",
+   "title": "قوانين العمل",
+   "summary": "Comply with labour laws (employment, health, safety, immigration).",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/5",
+   "title": "ساعات العمل",
+   "summary": "No work on official holidays or outside normal hours in Contract Data unless allowed/approved/unavoidable.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/6",
+   "title": "مرافق المستخدمين والعمال",
+   "summary": "Staff facilities and welfare per Employer's Requirements.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/7",
+   "title": "الصحة و السلامة",
+   "summary": "Health & safety: medical staff, first aid, sick bay, ambulance with local health authorities; qualified safety officer; report accidents to Engineer; HIV/AIDS awareness campaigns at least every two months during contract incl. defects period.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/8",
+   "title": "رقابة المقاول",
+   "summary": "Contractor's superintendence with adequate competent staff speaking the communication language.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/9",
+   "title": "مستخدمو المقاول",
+   "summary": "Contractor's personnel qualified; Engineer may require removal of any person incl. Representative for misconduct/incompetence.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/10",
+   "title": "سجلات العمال ومعدات المقاول",
+   "summary": "Monthly records of personnel and equipment on site to Engineer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/11",
+   "title": "السلوك غير المنضبط",
+   "summary": "Prevent disorderly conduct.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/12",
+   "title": "العمالة الاجنبية",
+   "summary": "Foreign labour per law with visas/permits; Employer assists; repatriation at Contractor cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/13",
+   "title": "التجهيزات اللازمة للغذاء",
+   "summary": "Adequate food supply.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/14",
+   "title": "تجهيز الماء",
+   "summary": "Drinking water supply.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/15",
+   "title": "الوقاية من الحشرات الضارة و المزعجة",
+   "summary": "Insect and pest control.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/16",
+   "title": "المشروبات الكحولية و المخدرات",
+   "summary": "Alcohol and drugs restrictions.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/17",
+   "title": "الأسلحة والأعتدة",
+   "summary": "No arms and ammunition.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/18",
+   "title": "الاحتفالات والمناسبات الدينية",
+   "summary": "Respect festivals and religious customs.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/19",
+   "title": "مراسيم الجنازات",
+   "summary": "Funeral arrangements for local employees.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/20",
+   "title": "استخدام القوة والتهديد في تعيين العمال",
+   "summary": "No forced labour.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/21",
+   "title": "عدم جواز تشغيل الاطفال",
+   "summary": "No child labour.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "6/22",
+   "title": "تقارير اشتغال العمال",
+   "summary": "Labour employment records, summarized monthly, available to Engineer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/1",
+   "title": "طريقة التنفيذ",
+   "summary": "Manufacture and workmanship in specified, proper, workmanlike manner with properly equipped facilities.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/2",
+   "title": "العينات",
+   "summary": "Submit material samples for Engineer approval before use.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/3",
+   "title": "التفتيش",
+   "summary": "Employer's personnel may inspect on/off site; Contractor notifies when work ready before covering.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/4",
+   "title": "الفحص",
+   "summary": "Testing (other than after completion): Contractor provides apparatus; Engineer gives at least 24 hours' notice of attendance; delays caused by Engineer → EOT/cost.",
+   "times": [
+    {
+     "what": "Engineer notice of intention to attend tests",
+     "value": "24",
+     "unit": "hours",
+     "from": "before test (at least)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "7/5",
+   "title": "الرفض",
+   "summary": "Engineer may reject defective plant/materials/workmanship; Contractor remedies and retests at own cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/6",
+   "title": "اعمال الاصلاحات",
+   "summary": "Engineer may instruct remedial work notwithstanding prior tests; if Contractor fails Employer may do it at Contractor's cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/7",
+   "title": "ملكية التجهيزات الالية والمواد",
+   "summary": "Plant and materials become Employer's property on delivery to site or when Contractor entitled to payment of their value (whichever earlier).",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "7/8",
+   "title": "عوائد حق الملكية",
+   "summary": "Contractor pays royalties and tipping fees unless specification states otherwise.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/1",
+   "title": "مباشرة العمل",
+   "summary": "Commencement Date = date when all preconditions met and Engineer instructs: (أ) agreement signed/approved, (ب) evidence of Employer's financing, (ج) site, data and permits handed over, (د) advance payment received after advance-payment guarantee. If no commencement notice within 180 days of LoA, Contractor may terminate under 16/2. Contractor starts design and execution promptly.",
+   "times": [
+    {
+     "what": "Contractor may terminate if no commencement notice",
+     "value": "180",
+     "unit": "days",
+     "from": "issue of Letter of Acceptance"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "8/2",
+   "title": "مدة الاكمال",
+   "summary": "Complete works/Sections within Time for Completion incl. passing Tests on Completion.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/3",
+   "title": "منهاج العمل",
+   "summary": "Detailed time programme within 28 days of commencement notice covering design, documents, procurement, manufacture, delivery, construction, testing, commissioning, review periods; Engineer may comment within 21 days else Contractor proceeds; revised programme when required; prompt notice of probable future events.",
+   "times": [
+    {
+     "what": "Submit detailed programme",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of commencement notice"
+    },
+    {
+     "what": "Engineer comments on programme",
+     "value": "21",
+     "unit": "days",
+     "from": "receipt of programme"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "8/4",
+   "title": "تمديد مدة الاكمال",
+   "summary": "EOT (subject to 20/1) for variations, causes under any clause, exceptionally adverse climate, unforeseeable shortages from epidemic/government action, Employer delays; Engineer may increase but not decrease total extension.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/5",
+   "title": "التأخير بسبب السلطات",
+   "summary": "Delays caused by public authorities count as cause for EOT if Contractor diligently followed procedures and delay unforeseeable.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/6",
+   "title": "نسبة تقدم العمل",
+   "summary": "Rate of progress: if too slow (not EOT cause), Engineer may require revised programme/acceleration at Contractor's cost plus Employer's extra costs and delay damages; acceleration for EOT causes paid by Employer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/7",
+   "title": "الغرمات التأخيرية",
+   "summary": "Delay damages at Contract Data daily rate from Time for Completion to date in Taking-Over Certificate, capped at Contract Data maximum; they are the only damages for delay except on termination under 15/2.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/8",
+   "title": "تعليق العمل",
+   "summary": "Engineer may suspend all or part of works; Contractor protects works; if suspension Contractor's fault, 8/9–8/11 do not apply.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/9",
+   "title": "تبعات تعليق العمل",
+   "summary": "Consequences of suspension: notice and claim under 20/1 for EOT and cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "8/10",
+   "title": "الدفع مقابل التجهيزات الآلية والمواد في حالة تعليق العمـل",
+   "summary": "Payment for plant/materials not delivered if suspended >28 days and marked as Employer's property.",
+   "times": [
+    {
+     "what": "Suspension of plant work/delivery before payment entitlement",
+     "value": ">28",
+     "unit": "days",
+     "from": "start of suspension"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "8/11",
+   "title": "التعليق المطول",
+   "summary": "Prolonged suspension >84 days (unless SCC differs): Contractor may request permission to proceed; if not given within 28 days, may treat as omission (Art. 13) or, if whole works, terminate under 16/2.",
+   "times": [
+    {
+     "what": "Prolonged suspension threshold",
+     "value": "84",
+     "unit": "days",
+     "from": "start of suspension (unless SCC differs)"
+    },
+    {
+     "what": "Engineer permission to proceed",
+     "value": "28",
+     "unit": "days",
+     "from": "Contractor's request"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "8/12",
+   "title": "أستئناف العمل",
+   "summary": "Resumption: joint inspection; Contractor makes good deterioration after Engineer instruction under Art. 13.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "9/1",
+   "title": "التزامات المقاول",
+   "summary": "Tests on Completion after as-built docs and O&M manuals; Contractor gives at least 21 days' notice of readiness; tests within 14 days thereafter on Engineer's dates; commissioning sequence and results report.",
+   "times": [
+    {
+     "what": "Notice of readiness for Tests on Completion",
+     "value": "21",
+     "unit": "days",
+     "from": "date Contractor ready (at least)"
+    },
+    {
+     "what": "Tests carried out within",
+     "value": "14",
+     "unit": "days",
+     "from": "after that date"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "9/2",
+   "title": "الاختبارات المتأخرة",
+   "summary": "Delayed tests: if Employer delays, 7/4 and 10/3 apply; if Contractor delays, Engineer may require tests within 21 days of notice, else Employer's personnel test at Contractor's risk/cost.",
+   "times": [
+    {
+     "what": "Contractor to carry out delayed tests",
+     "value": "21",
+     "unit": "days",
+     "from": "receipt of Engineer's notice"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "9/3",
+   "title": "اعادة الفحص",
+   "summary": "Retesting under same conditions after failure.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "9/4",
+   "title": "الاخفاق في اجتياز الفحوصات عند الاكمال",
+   "summary": "Failure after retest: Engineer may order further retest, reject works (Employer recovers sums paid), or issue Taking-Over Certificate with reduced Contract Price.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "10/1",
+   "title": "تسلم الاشغال واقسام الاشغال",
+   "summary": "Taking over: Contractor applies for Taking-Over Certificate not earlier than 14 days before expected completion; Engineer within 28 days issues certificate or rejects with reasons; if silent and substantially complete, deemed issued on last day.",
+   "times": [
+    {
+     "what": "Application for Taking-Over Certificate",
+     "value": "14",
+     "unit": "days",
+     "from": "before works complete in Contractor's opinion (not earlier)"
+    },
+    {
+     "what": "Engineer issues TOC or rejects",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of Contractor's application"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "10/2",
+   "title": "تسلم اجزاء من الاشغال",
+   "summary": "Taking over parts at Employer's discretion; Employer's use deems taking over; delay damages reduced proportionally.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "10/3",
+   "title": "التدخل في إجراء الفحوصات عند الاكمال",
+   "summary": "If Employer prevents Tests on Completion >14 days, works deemed taken over; tests later on 14 days' notice; Contractor claims cost + profit.",
+   "times": [
+    {
+     "what": "Employer-caused prevention of tests",
+     "value": ">14",
+     "unit": "days",
+     "from": ""
+    },
+    {
+     "what": "Engineer notice to carry out tests",
+     "value": "14",
+     "unit": "days",
+     "from": ""
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "10/4",
+   "title": "الأسطح التي يطلب اعادتها الى وضعها السابق",
+   "summary": "TOC does not certify restoration of ground surfaces unless stated.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/1",
+   "title": "إكمال الاعمال المتبقية واصلاح العيوب",
+   "summary": "During DNP Contractor completes outstanding work and remedies defects notified by Employer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/2",
+   "title": "كلفة اصلاح العيوب",
+   "summary": "Contractor bears cost of remedying defects due to its design, plant/materials, improper O&M by Contractor, or other breach; otherwise treated as variation.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/3",
+   "title": "تمديد فترة الصيانة (خلال فترة الصيانة)",
+   "summary": "Employer may extend DNP (via 2/5) by period equal to Contract Data DNP, max two years, if works/major plant unusable due to defect.",
+   "times": [
+    {
+     "what": "Maximum extension of DNP",
+     "value": "2",
+     "unit": "years",
+     "from": "expiry of original DNP"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "11/4",
+   "title": "الاخفاق في اصلاح العيوب",
+   "summary": "Failure to remedy: Employer fixes date; then may do work at Contractor's cost, reduce price, or terminate for whole/part with refund.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/5",
+   "title": "إزالة الاشغال المعيبة",
+   "summary": "Removal of defective plant off site for repair with Employer consent; may require increased performance security.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/6",
+   "title": "الفحوصات اللاحقة",
+   "summary": "Engineer may require repeat tests within 28 days of completing remedy.",
+   "times": [
+    {
+     "what": "Request for further tests after remedy",
+     "value": "28",
+     "unit": "days",
+     "from": "completion of remedy"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "11/7",
+   "title": "حق الدخول الى الموقع",
+   "summary": "Contractor right of access until Performance Certificate.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/8",
+   "title": "واجب المقاول في البحث عن الاسباب",
+   "summary": "Contractor searches for cause of defect if instructed; paid cost + profit unless defect its liability.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/9",
+   "title": "شهادة الأستلام النهائي (شهادة الأداء)",
+   "summary": "Performance Certificate (شهادة الاستلام النهائي) issued by Engineer within 28 days after latest DNP expiry or after all documents provided and defects remedied; only it constitutes acceptance; copy to Employer.",
+   "times": [
+    {
+     "what": "Issue Performance Certificate",
+     "value": "28",
+     "unit": "days",
+     "from": "expiry of latest Defects Notification Period"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "11/10",
+   "title": "الالتزامات غير المستوفاه",
+   "summary": "Unfulfilled obligations remain after Performance Certificate.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "11/11",
+   "title": "اخلاء الموقع",
+   "summary": "Site clearance after Performance Certificate; if not removed within 28 days Employer may sell/dispose.",
+   "times": [
+    {
+     "what": "Remove remaining equipment/surplus",
+     "value": "28",
+     "unit": "days",
+     "from": "Employer's receipt of Performance Certificate copy"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "12/1",
+   "title": "اجراءات فحوصات بعد الاكمال",
+   "summary": "Tests after Completion (if specified) per SCC: Employer provides power, fuel, staff; Employer gives 21 days' notice; tests within 14 days; results compiled by Contractor.",
+   "times": [
+    {
+     "what": "Employer notice of Tests after Completion",
+     "value": "21",
+     "unit": "days",
+     "from": "before expected test date"
+    },
+    {
+     "what": "Tests after Completion carried out within",
+     "value": "14",
+     "unit": "days",
+     "from": "that date"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "12/2",
+   "title": "تأخير الفحوصات",
+   "summary": "Delayed tests after completion by Employer: Contractor notifies and claims cost + profit (20/1).",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "12/3",
+   "title": "أعادة الفحص",
+   "summary": "Retesting after failure at Contractor's cost where failure attributable to it.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "12/4",
+   "title": "الفشل في تحقيق النجاح في فحوصات بعد الاكمال",
+   "summary": "Failure in Tests after Completion: non-performance damages per Contract if stated; Contractor may propose adjustments.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/1",
+   "title": "صلاحية احداث التغيير",
+   "summary": "Engineer may initiate variations before TOC with Employer approval, by instruction or request for proposal; Contractor executes unless cannot obtain goods; omissions not for work by others.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/2",
+   "title": "التقييم الهندسي",
+   "summary": "Value engineering proposals by Contractor (accelerate, reduce cost, improve efficiency/value) at own cost.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/3",
+   "title": "أجراءات التغيير",
+   "summary": "Variation procedure: Contractor proposal (description, programme, valuation); Engineer responds; valuation agreed/determined under 3/5 incl. profit.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/4",
+   "title": "الدفع بالعملات الواجب الدفع بها",
+   "summary": "Variations in multiple currencies: proportions of each currency specified.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/5",
+   "title": "المبالغ الاحتياطية",
+   "summary": "Provisional sums used only on Engineer's instruction; valued as variation or actual cost + overhead/profit percentage from Schedules.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/6",
+   "title": "العمل باليومية",
+   "summary": "Daywork for minor/incidental work per daywork schedule; daily statements in two copies.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/7",
+   "title": "التعديلات بسبب تغيير التشريعات",
+   "summary": "Adjustment for changes in Iraqi law after Base Date (unless SCC differs) – EOT/cost via 20/1.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "13/8",
+   "title": "التعديلات بسبب تغير التكاليف",
+   "summary": "If price adjustment applies (per SCC): factor Pn = a + b(Ln/Lo) + c(En/Eo) + d(Mn/Mo)... using adjustment-data table in bid appendix; current indices on 49th day before the period; base indices at Base Date; Engineer sets provisional index if unavailable; after Time for Completion use index 49 days before expiry of Time for Completion or current index, whichever more favourable to Employer; weightings revised only if varied.",
+   "times": [
+    {
+     "what": "Index date for price adjustment",
+     "value": "49",
+     "unit": "days",
+     "from": "before end of period of each payment certificate"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/1",
+   "title": "مبلغ العقد",
+   "summary": "Lump-sum Contract Price subject to adjustments; Contractor pays all taxes (except 13/7); quantities in schedule are estimates for payment only; measurement per SCC if applicable.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "14/2",
+   "title": "السلفة المقدمة",
+   "summary": "Advance payment (interest-free) per Contract Data against advance-payment guarantee (SCC form) and performance security; recovery by deductions starting when certified IPCs exceed 30% of Accepted Contract Amount less provisional sums, at Contract Data amortization rate, fully recovered before 90%; balance due on TOC or termination.",
+   "times": [],
+   "pcts": [
+    {
+     "what": "Advance recovery starts when certified payments exceed",
+     "value": "30% of Accepted Contract Amount less provisional sums"
+    },
+    {
+     "what": "Advance fully recovered before payments reach",
+     "value": "90% of Accepted Contract Amount less provisional sums"
+    }
+   ]
+  },
+  {
+   "no": "14/3",
+   "title": "تقديم طلبات السلف المرحلية",
+   "summary": "Monthly statements (copies as required) in Engineer-approved form: value of work, price/legislative adjustments, retention at bid-appendix rate up to Contract Data limit, advance additions/deductions, plant & materials, other additions/deductions, less previous payments.",
+   "times": [
+    {
+     "what": "Interim payment statement",
+     "value": "1",
+     "unit": "month",
+     "from": "end of each month (unless Contract states otherwise)"
+    }
+   ],
+   "pcts": [
+    {
+     "what": "Retention deduction rate",
+     "value": "per Contract Data / bid appendix (blank)"
+    }
+   ]
+  },
+  {
+   "no": "14/4",
+   "title": "جدول الدفعات",
+   "summary": "Schedule of payments instalments; if none, Contractor submits non-binding quarterly cash-flow estimates, first within 42 days of Commencement.",
+   "times": [
+    {
+     "what": "First cash-flow estimate",
+     "value": "42",
+     "unit": "days",
+     "from": "Commencement Date"
+    },
+    {
+     "what": "Revised estimates",
+     "value": "3",
+     "unit": "months",
+     "from": "quarterly until TOC"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/5",
+   "title": "التجهيزات الآلية و المواد المراد استعمالها في الاشغال (التحضيرات)",
+   "summary": "Payment for plant and materials delivered to site for permanent works when conditions met.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "14/6",
+   "title": "اصدارالسلف المرحلية",
+   "summary": "No certification until performance security received; Engineer issues IPC within 28 days of receiving statement; may withhold for defects/non-performance; corrections allowed.",
+   "times": [
+    {
+     "what": "Engineer issues Interim Payment Certificate",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of statement and supporting documents"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/7",
+   "title": "الدفع للمقاول",
+   "summary": "Employer pays: first advance instalment within 42 days of LoA or 21 days after receiving performance & advance securities (later); each IPC within 56 days of Engineer's receipt of statement; final payment within 56 days of Employer's receipt of final certificate.",
+   "times": [
+    {
+     "what": "First advance payment instalment",
+     "value": "42",
+     "unit": "days",
+     "from": "issue of Letter of Acceptance"
+    },
+    {
+     "what": "First advance payment instalment (alternative trigger, whichever later)",
+     "value": "21",
+     "unit": "days",
+     "from": "Employer's receipt of performance security and advance payment guarantee"
+    },
+    {
+     "what": "Payment of interim certificate",
+     "value": "56",
+     "unit": "days",
+     "from": "Engineer's receipt of statement and supporting documents"
+    },
+    {
+     "what": "Payment of final certificate",
+     "value": "56",
+     "unit": "days",
+     "from": "Employer's receipt of final certificate"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/8",
+   "title": "السلف المتأخرة",
+   "summary": "Delayed payment: financing charges compounded monthly at central bank discount rate of payment currency + 3% (unless SCC differs).",
+   "times": [],
+   "pcts": [
+    {
+     "what": "Financing charge on late payment",
+     "value": "central bank discount rate + 3% per annum"
+    }
+   ]
+  },
+  {
+   "no": "14/9",
+   "title": "دفع الأستقطاعات النقدية",
+   "summary": "Retention release: half on TOC (when all tests incl. after-completion passed; proportional for Sections per Contract Data percentages), balance after latest DNP expiry; Engineer may withhold cost of outstanding remedies; Contractor may obtain second half against bank guarantee (SCC form), Employer releases guarantee within 21 days of receiving Performance Certificate; if performance security exceeds half retention, second half released without new guarantee.",
+   "times": [
+    {
+     "what": "Release of retention guarantee",
+     "value": "21",
+     "unit": "days",
+     "from": "Employer's receipt of Performance Certificate"
+    }
+   ],
+   "pcts": [
+    {
+     "what": "Retention released on TOC",
+     "value": "50% (half)"
+    },
+    {
+     "what": "Remaining retention released after DNP",
+     "value": "50% (half)"
+    }
+   ]
+  },
+  {
+   "no": "14/10",
+   "title": "كشف السلفة النهائية (عند سلفة الأكمال)",
+   "summary": "Statement at Completion within 84 days of TOC in 6 copies: value of works, further sums due, estimate of other sums.",
+   "times": [
+    {
+     "what": "Statement at Completion",
+     "value": "84",
+     "unit": "days",
+     "from": "receipt of Taking-Over Certificate"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/11",
+   "title": "طلب شهادة الحساب النهائي",
+   "summary": "Draft final statement within 56 days of Performance Certificate in 6 copies; additional information within 28 days if Engineer disagrees; agreed version = Final Statement.",
+   "times": [
+    {
+     "what": "Draft Final Statement",
+     "value": "56",
+     "unit": "days",
+     "from": "receipt of Performance Certificate"
+    },
+    {
+     "what": "Further information / revision of draft final statement",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of draft final statement"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/12",
+   "title": "خطاب أطلاق الحساب النهائي",
+   "summary": "Discharge: Contractor gives written discharge confirming Final Statement is full settlement (effective on return of performance security and payment).",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "14/13",
+   "title": "اصدار شهادة الحساب النهائي",
+   "summary": "Engineer issues Final Payment Certificate within 28 days of receiving Final Statement and discharge; if Contractor fails to apply within 28 days, Engineer issues fair certificate.",
+   "times": [
+    {
+     "what": "Issue Final Payment Certificate",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of Final Statement and discharge"
+    },
+    {
+     "what": "Engineer issues FPC on own assessment if Contractor fails to apply",
+     "value": "28",
+     "unit": "days",
+     "from": ""
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "14/14",
+   "title": "انتهاء مسؤولية صاحب العمل",
+   "summary": "Employer's liability ceases except for claims included in Final Statement / Statement at Completion, save indemnities and fraud.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "14/15",
+   "title": "عملات الدفع",
+   "summary": "Payment in currencies per Schedule of Payment Currencies; proportions and exchange rates rules; delay damages paid in stated currency proportions.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "15/1",
+   "title": "الاشعار بالتصحيح",
+   "summary": "Notice to correct: Employer may give written notice to remedy failure within 15 days; failing which may take over works.",
+   "times": [
+    {
+     "what": "Notice to correct",
+     "value": "15",
+     "unit": "days",
+     "from": "receipt of written notice"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "15/2",
+   "title": "سحب العمل  من قبل صاحب العمل",
+   "summary": "Withdrawal of works by Employer without court for listed defaults (no performance security, failing notice to correct, bankruptcy/insolvency, assignment, unauthorized subcontracting, seizure, bribery, delay % above SCC limit, Engineer certifies abandonment/30 days stoppage after notice/30 days failure to remove rejected work/negligence, fraud per 15/6) after 15 days' written notice (immediate termination for cases هـ/و); Contractor leaves site and hands over documents; Employer completes works; 'acceleration committee' option near completion.",
+   "times": [
+    {
+     "what": "Termination notice (withdrawal of work)",
+     "value": "15",
+     "unit": "days",
+     "from": "written notice to Contractor"
+    },
+    {
+     "what": "Stoppage of progress trigger",
+     "value": "30",
+     "unit": "days",
+     "from": "Engineer's written notice to proceed"
+    },
+    {
+     "what": "Failure to remove/replace rejected materials trigger",
+     "value": "30",
+     "unit": "days",
+     "from": "Engineer's written rejection notice"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "15/3",
+   "title": "التقييم بتاريخ سحب العمل",
+   "summary": "Engineer values works, goods and documents at termination date under 3/5.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "15/4",
+   "title": "الدفع بعد سحب العمل",
+   "summary": "After termination Employer may pursue claims, withhold payments until completion costs established, recover losses and extra costs.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "15/5",
+   "title": "انهاء العقد من قبل صاحب العمل",
+   "summary": "Termination by Employer for public interest (effective 28 days after notice or return of performance security, whichever later, per CPA Order 87/2004), or if Contractor unable to execute large part >90 days for reasons beyond control, or impossibility by agreement; not to execute works itself or by others; settlement under 16/3–16/4.",
+   "times": [
+    {
+     "what": "Termination for convenience effective",
+     "value": "28",
+     "unit": "days",
+     "from": "Contractor's receipt of notice or return of performance security (later)"
+    },
+    {
+     "what": "Inability to execute large part (beyond control)",
+     "value": ">90",
+     "unit": "days",
+     "from": ""
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "15/6",
+   "title": "ممارسات الاحتيال والفساد",
+   "summary": "Corrupt/fraudulent practices: Employer may terminate after 14 days' notice and expel Contractor as under 15/2.",
+   "times": [
+    {
+     "what": "Termination for corruption",
+     "value": "14",
+     "unit": "days",
+     "from": "notice to Contractor"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "16/1",
+   "title": "حق المقاول في تعليق العمل",
+   "summary": "Contractor may suspend or slow work after at least 21 days' notice if Engineer fails to certify, Employer fails financing evidence, or Employer fails to pay; EOT and cost + profit.",
+   "times": [
+    {
+     "what": "Contractor notice before suspension",
+     "value": "21",
+     "unit": "days",
+     "from": "notice to Employer (at least)"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "16/2",
+   "title": "انهاء العقد من قبل المقاول",
+   "summary": "Contractor may terminate if: no financing evidence 42 days after notice; Engineer fails IPC within 56 days of statement; unpaid 42 days after payment period; Employer substantial breach; breach of 1/6 or 1/7; prolonged suspension (8/11); Employer insolvency; no commencement notice per 8/1 — 14 days' notice (immediate for و/ز).",
+   "times": [
+    {
+     "what": "No financing evidence after notice",
+     "value": "42",
+     "unit": "days",
+     "from": "Contractor's notice under 16/1"
+    },
+    {
+     "what": "Engineer fails to issue IPC",
+     "value": "56",
+     "unit": "days",
+     "from": "receipt of statement"
+    },
+    {
+     "what": "Non-payment beyond payment period",
+     "value": "42",
+     "unit": "days",
+     "from": "expiry of 14/7 payment period"
+    },
+    {
+     "what": "Contractor's termination notice",
+     "value": "14",
+     "unit": "days",
+     "from": "notice to Employer"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "16/3",
+   "title": "التوقف عن العمل وازالة معدات المقاول",
+   "summary": "Cessation of work and removal of equipment after termination becomes effective; hand over documents and goods paid for.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "16/4",
+   "title": "الدفع عند انهاء العقد",
+   "summary": "Payment on termination by Contractor: return performance security, pay as per 19/6, and pay any other loss or damage suffered by Contractor due to termination.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/1",
+   "title": "الغرامات",
+   "summary": "Indemnities: Contractor indemnifies Employer for injury/death and property damage arising from works; Employer indemnifies for its negligence and excepted matters.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/2",
+   "title": "أعتناء المقاول بالاشغال",
+   "summary": "Contractor responsible for care of works from Commencement until TOC, then passes to Employer; remains liable for its later damage.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/3",
+   "title": "مخاطر صاحب العمل  (المخاطر المستثناة)",
+   "summary": "Employer's risks: war, rebellion/terrorism, riot by non-Contractor persons, munitions/radiation, pressure waves, use/occupation by Employer, Employer's design, unforeseeable natural forces.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/4",
+   "title": "تبعات مخاطر صاحب العمل",
+   "summary": "Consequences of Employer's risks: notify Engineer, rectify; EOT and cost (+profit for some) via 20/1.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/5",
+   "title": "حقوق الملكية الفكرية والصناعية",
+   "summary": "Intellectual property infringement indemnities; party must notify claim within 28 days else waives indemnity.",
+   "times": [
+    {
+     "what": "Notice of third-party IP claim",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of claim"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "17/6",
+   "title": "تحديد المسؤولية",
+   "summary": "No liability for indirect/consequential loss except delay damages and listed items; Contractor's total liability capped at Contract Data factor × Accepted Contract Amount (or the amount itself); not limiting fraud/wilful default.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "17/7",
+   "title": "أستخدام مقرات دوائر وأقامة صاحب العمل",
+   "summary": "Contractor cares for Employer's site offices/residences from site handover until vacated.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "18/1",
+   "title": "المتطلبات العامة للتأمينات",
+   "summary": "General insurance requirements: insuring party, approved insurers/terms; evidence and policies within Contract Data periods from Commencement; premium receipts; default remedies; insurance may be placed with insurers in any eligible country.",
+   "times": [
+    {
+     "what": "Evidence of insurance and policies",
+     "value": "per Contract Data (14–28 per SCC guidance)",
+     "unit": "days",
+     "from": "Commencement Date"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "18/2",
+   "title": "التامين على الاشغال ومعدات المقاول",
+   "summary": "Insurance of works, plant, materials and Contractor's documents for full replacement value plus demolition, debris, fees and profit; from evidence date until TOC; Contractor's equipment.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "18/3",
+   "title": "التامين ضد اصابة الاشخاص والاضرار بالممتلكات",
+   "summary": "Third-party (injury and property) insurance not less than Contract Data minimum per occurrence.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "18/4",
+   "title": "التامين على مستخدمي المقاول",
+   "summary": "Insurance of Contractor's personnel (injury/death), covering Employer and Engineer.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "19/1",
+   "title": "تعريف القوة القاهرة",
+   "summary": "Force majeure definition: exceptional event beyond control, not reasonably foreseeable/avoidable, not attributable to other party (war, terrorism, riot, munitions, natural catastrophes...).",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "19/2",
+   "title": "الاشعار بوجود القوة القاهرة",
+   "summary": "Notice of force majeure within 14 days of awareness, specifying affected obligations.",
+   "times": [
+    {
+     "what": "Force majeure notice",
+     "value": "14",
+     "unit": "days",
+     "from": "party becoming aware of event"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "19/3",
+   "title": "واجب التقليل من التأخر",
+   "summary": "Duty to minimise delay; notify when FM ceases.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "19/4",
+   "title": "تبعات القوة القاهرة",
+   "summary": "Consequences of notified FM: EOT under 8/4 and recovery of costs incl. repair/re-execution/replacement of damaged goods; Engineer determines under 3/5.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "19/5",
+   "title": "القوة القاهرة التي تؤثر على المقاول الثانوي",
+   "summary": "Subcontractor FM broader than this clause does not excuse Contractor.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "19/6",
+   "title": "انهاء العقد اختياريا، الدفع والاخلاء من مسؤولية الأداء",
+   "summary": "Optional termination if FM prevents works for 84 continuous days or >140 days cumulative; effective 7 days after notice; payment of work done, plant ordered, demobilisation etc.",
+   "times": [
+    {
+     "what": "Continuous FM prevention",
+     "value": ">=84",
+     "unit": "days",
+     "from": ""
+    },
+    {
+     "what": "Cumulative FM prevention",
+     "value": ">140",
+     "unit": "days",
+     "from": ""
+    },
+    {
+     "what": "FM termination effective",
+     "value": "7",
+     "unit": "days",
+     "from": "notice"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "19/7",
+   "title": "الاخلاء من مسؤولية الأداء بموجب القانون",
+   "summary": "Release from performance under law when performance impossible/unlawful.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "20/1",
+   "title": "مطالبات المقاول",
+   "summary": "Contractor's claims: notice within 28 days of awareness (else time-barred); keep contemporaneous records; fully detailed claim within 42 days; interim claims monthly for continuing effect; final claim within 28 days after effect ends; Engineer responds within 42 days and determines under 3/5; payment certificates include substantiated amounts.",
+   "times": [
+    {
+     "what": "Claim notice (time bar)",
+     "value": "28",
+     "unit": "days",
+     "from": "Contractor aware or should have been aware of event"
+    },
+    {
+     "what": "Fully detailed claim",
+     "value": "42",
+     "unit": "days",
+     "from": "awareness of event (or as agreed)"
+    },
+    {
+     "what": "Final claim for continuing effect",
+     "value": "28",
+     "unit": "days",
+     "from": "end of effects"
+    },
+    {
+     "what": "Engineer's response to claim",
+     "value": "42",
+     "unit": "days",
+     "from": "receipt of claim/particulars"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "20/2",
+   "title": "تعيين مجلس فض الخلافات (المجلس)",
+   "summary": "DAB of one or three suitably qualified members (per Contract Data) named jointly within 28 days of notice of intention to refer; failure-to-appoint rule 21 days before Contract Data date; members chosen from agreed list if any; agreement references GCC; fees agreed; joint referral for opinion; replacement and termination only jointly.",
+   "times": [
+    {
+     "what": "Joint appointment of DAB",
+     "value": "28",
+     "unit": "days",
+     "from": "notice of intention to refer dispute"
+    },
+    {
+     "what": "Failure to appoint DAB trigger",
+     "value": "21",
+     "unit": "days",
+     "from": "before date in Contract Data"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "20/3",
+   "title": "الأخفاق في الأتفاق على تعيين (المجلس)",
+   "summary": "Failure to agree DAB: appointing entity in Contract Data appoints; including failure to replace member within 42 days.",
+   "times": [
+    {
+     "what": "Replacement member agreement",
+     "value": "42",
+     "unit": "days",
+     "from": "member ceasing to act"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "20/4",
+   "title": "أتخاذ القرار من قبل مجلس فض الخلافات (المجلس)",
+   "summary": "Dispute referred to DAB; decision within 84 days; dissatisfied party gives notice within 28 days of decision (or within 28 days after 84-day period if no decision); else decision final and binding.",
+   "times": [
+    {
+     "what": "DAB decision",
+     "value": "84",
+     "unit": "days",
+     "from": "receipt of referral"
+    },
+    {
+     "what": "Notice of dissatisfaction",
+     "value": "28",
+     "unit": "days",
+     "from": "receipt of DAB decision"
+    },
+    {
+     "what": "Notice of dissatisfaction if no decision",
+     "value": "28",
+     "unit": "days",
+     "from": "expiry of 84-day period"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "20/5",
+   "title": "التسوية الودية",
+   "summary": "Amicable settlement attempt; arbitration may start on/after 56th day from notice of dissatisfaction.",
+   "times": [
+    {
+     "what": "Earliest arbitration start",
+     "value": "56",
+     "unit": "days",
+     "from": "notice of dissatisfaction"
+    }
+   ],
+   "pcts": []
+  },
+  {
+   "no": "20/6",
+   "title": "التحكيم",
+   "summary": "Arbitration: foreign contractors per international rules in Contract Data (ICC/UNCITRAL...); place Iraq unless stated; Iraqi law; communication language; local contractors per Iraqi arbitration law; may start before/after completion.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "20/7",
+   "title": "عدم الأمتثال لقرار (المجلس)",
+   "summary": "Failure to comply with final binding DAB decision may be referred directly to arbitration.",
+   "times": [],
+   "pcts": []
+  },
+  {
+   "no": "20/8",
+   "title": "أنقضاء فترة تعيين (المجلس)",
+   "summary": "If no DAB in place, 20/4 and 20/5 do not apply; dispute goes directly to arbitration.",
+   "times": [],
+   "pcts": []
+  }
+ ],
+ "scc": [
+  {
+   "gcc": "1/1/2/2 و1/3",
+   "label": "اسم صاحب العمل و عنوانه",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "1/1/2/4 و 3/1",
+   "label": "ممثل صاحب العمل",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "1/1/3/3",
+   "label": "مدة أكمال الأشغال",
+   "kind": "days",
+   "value": null
+  },
+  {
+   "gcc": "1/1/3/7",
+   "label": "فترة الصيانة",
+   "kind": "days",
+   "value": null
+  },
+  {
+   "gcc": "1/1/5/6",
+   "label": "أجزاء الأشغال",
+   "kind": "text",
+   "value": "أذا كانت الأشغال مقسمة الى عدة أجزاء فيتم الأشارة الى جدول أجزاء الأشغال"
+  },
+  {
+   "gcc": "1/3",
+   "label": "تقديم العطاءات الكترونيا",
+   "kind": "choice",
+   "value": "( ينطبق ، لا ينطبق ) – not filled"
+  },
+  {
+   "gcc": "1/4",
+   "label": "القانون الذي يحكم العقد",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "1/4",
+   "label": "اللغة المعتمدة في العقد / لغة الأتصال",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "1/6",
+   "label": "تاريخ أبرام العقد",
+   "kind": "date",
+   "value": null
+  },
+  {
+   "gcc": "2/1",
+   "label": "تاريخ تسليم الموقع",
+   "kind": "days",
+   "value": "يجب أن يكون تاريخ أستلام  الموقع  من تاريخ المباشرة, بأستثناء الأجزاء المبينة لاحقاً (أذا كان معمولاً بذلك , مع وصف تفصيلي لهذه الأجزاء : ---------- يوم بعد تاريخ المباشرة."
+  },
+  {
+   "gcc": "4/2",
+   "label": "ضمان حسن الأداء",
+   "kind": "pct",
+   "value": "ضمان حسن الأداء بصيغة ضمان مصرفي قدره (أدخل النسبة المئوية التي يمثلها من قيمة العقد المقبولة وبنفس العملة (العملات) لقيمة العقد المقبولة – percentage blank"
+  },
+  {
+   "gcc": "6/5",
+   "label": "ساعات العمل اليومية",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "8/3",
+   "label": "جدول تقدم العمل",
+   "kind": "amount",
+   "value": "في حالة فشل المقاول في تقديم برنامج تقدم العمل ساري المفعول سيتعرض الى الغرامة البالغة (أدخل الغرامة المقترحة) – amount blank"
+  },
+  {
+   "gcc": "8/7 & 14/15 (ب)",
+   "label": "تعويضات التأخير (الغرامة التأخيرية)",
+   "kind": "amount",
+   "value": "(أدخل مبلغ الغرامة التاخيرية باليوم ومعادلة احتسابها ) أذا تضمن العقد تسليم أجزاء المشروع على مراحل يلاحظ الجدول في نهاية البيانات – blank"
+  },
+  {
+   "gcc": "8/7",
+   "label": "الحد الأعلى للغرامات التاخيرية",
+   "kind": "pct",
+   "value": "----% من مبلغ العقد النهائي – blank"
+  },
+  {
+   "gcc": "8/11",
+   "label": "التعليق الطويل الامد",
+   "kind": "days",
+   "value": "اذا استمر تعليق العمل بموجب الفقرة (8/8) لمدة تتجاوز ( ) يوما جاز للمهندس ان يصرح للمقاول باستئناف العمل – days blank (GCC default 84)"
+  },
+  {
+   "gcc": "13/5 (ب) ثانياَ",
+   "label": "المبالغ الاحتياطية",
+   "kind": "pct",
+   "value": "(في حالة وجود مبلغ الاحتياطي العام أدخل نسبته من مبلغ العقد) – blank"
+  },
+  {
+   "gcc": "13/7",
+   "label": "التعديلات بسبب تغيير التشريعات",
+   "kind": "choice",
+   "value": "ادخل ( يسمح او لا يسمح) – not filled"
+  },
+  {
+   "gcc": "13/8",
+   "label": "التعديلات بسبب متغيرات الكلفة",
+   "kind": "choice",
+   "value": "(أدخل يسمح أو لا يسمح ) في حالة يسمح  ادخل الألية لتعديل الكلفة – not filled"
+  },
+  {
+   "gcc": "14/8",
+   "label": "السلف المتأخرة (نفقات التمويل)",
+   "kind": "choice",
+   "value": "ادخل ( ينطبق ، لا ينطبق ) – not filled"
+  },
+  {
+   "gcc": "14/1 (ب)",
+   "label": "قيمة العقد – مبلغ العقد معفو من الضرائب والرسوم الكمركية",
+   "kind": "bool",
+   "value": "(أدخل نعم أم لا) – not filled"
+  },
+  {
+   "gcc": "14/2",
+   "label": "الحد الأعلى للدفعة المقدمة",
+   "kind": "pct",
+   "value": "----% من مبلغ العقد (على جهة التعاقد مراعاة حدود هذه  النسب وفقا لتعليمات تنفيذ الموازنة الاستثمارية النافذة في حينه والاجراءات الخاصة باستيفاء هذه السلف ) – blank"
+  },
+  {
+   "gcc": "14/2",
+   "label": "أسترداد الدفعة المقدمة – الموعد لأسترداد الاقساط",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "14/2",
+   "label": "أسترداد الدفعة المقدمة – نسبة الأسترداد لكل قسط",
+   "kind": "pct",
+   "value": null
+  },
+  {
+   "gcc": "14/2",
+   "label": "أسترداد الدفعة المقدمة – موعد أسترداد أخر قسط",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "14/3",
+   "label": "نسبة الأستقطاعات النقدية",
+   "kind": "pct",
+   "value": null
+  },
+  {
+   "gcc": "14/3",
+   "label": "حدود الأستقطاعات النقدية",
+   "kind": "pct",
+   "value": "------% من مبلغ العقد المقبول – blank"
+  },
+  {
+   "gcc": "14/8",
+   "label": "أسم الجهة التي تصدر عنها نسبة الخصم السنوية لأغراض تحديد مبلغ نفقات التمويل عن التأخير في صرف الدفعات المرحلية",
+   "kind": "text",
+   "value": "(اذا كان  ينطبق (أدخل أسم المؤسسة المالية) ، لا ينطبق ) – blank"
+  },
+  {
+   "gcc": "14/10",
+   "label": "السلفة النهائية (عند تسلم  الاشغال)",
+   "kind": "days",
+   "value": "يتعين على المقاول ان  يقدم  الى المهندس خلال فترة لا تتجاوز ( ) يوما من تاريخ تسلمه لشهادة الاستلام الاولي للاشغال  كشف السلفة النهائية. – days blank (GCC default 84)"
+  },
+  {
+   "gcc": "15/4",
+   "label": "الدفع بعد سحب العمل",
+   "kind": "text",
+   "value": "( يتم مراعات التشريعات النافذة في دفع مستحقات المقاول  )"
+  },
+  {
+   "gcc": "16/2",
+   "label": "حق المقاول في انهاء العقد",
+   "kind": "choice",
+   "value": "ادخل (ينطبق ، لا ينطبق) – not filled"
+  },
+  {
+   "gcc": "17/6",
+   "label": "الحد الأعلى للمسؤولية الكلية التي يتحملها  المقاول تجاه صاحب العمل",
+   "kind": "choice",
+   "value": "(أدخل أحد البديلين المبينين لاحقاً) حاصل ضرب (معامل يقل أو يزيد على واحد) في قيمة العقد المقبولة, أو (ادخل قيمة أعلى حد لالتزام المقاول) – not filled"
+  },
+  {
+   "gcc": "18/1",
+   "label": "تقديم وثائق التأمين – أ- تأييد أجراء التأمين",
+   "kind": "days",
+   "value": "------- يوم (الفترة تتراوح بين 14-28 يوماً) – blank"
+  },
+  {
+   "gcc": "18/1",
+   "label": "تقديم وثائق التأمين – ب- بوليصات التامين",
+   "kind": "days",
+   "value": "------- يوم (الفترة تتراوح بين 14-28 يوماً) – blank"
+  },
+  {
+   "gcc": "18/2 (د)",
+   "label": "الحد الأعلى لمبلغ الخصومات في التأمين على مخاطر الأضرار الناجمة عن أشغال صاحب العمل لأي جزء من الأشغال",
+   "kind": "amount",
+   "value": null
+  },
+  {
+   "gcc": "18/3",
+   "label": "الحد الأدنى لمبلغ التأمين على مخاطر الطرف الثالث",
+   "kind": "amount",
+   "value": null
+  },
+  {
+   "gcc": "20/2",
+   "label": "فترة تعيين مجلس فض الخلافات",
+   "kind": "days",
+   "value": "اذا كان ينطبق ادخل المدة (   ) يوماَ من تاريخ المباشرة – blank"
+  },
+  {
+   "gcc": "20/2",
+   "label": "تشكيل مجلس فض النزاعات",
+   "kind": "choice",
+   "value": "(      ) أما (عضو واحد) (      ) أو (ثلاثة أعضاء) – not selected"
+  },
+  {
+   "gcc": "20/2",
+   "label": "قائمة بأسماء الخبراء المعتمدين لمجلس فض النزاعات",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "20/3",
+   "label": "الجهة التي تعين أعضاء مجلس فض الخلافات في حالة عدم الاتفاق بين الطرفين",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "20/6 أ",
+   "label": "القواعد الأجرائية للتحكيم",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "20/6 ب",
+   "label": "التحكيم – مكان التحكيم والقانون الحاكم",
+   "kind": "text",
+   "value": null
+  },
+  {
+   "gcc": "8/7 / 1/1/3/3",
+   "label": "جدول: خلاصة الأجزاء المكونة للأشغال (أسم الجزء/ وصفه – تاريخ اكمال الجزء – الغرامة التأخيرية)",
+   "kind": "text",
+   "value": "table with blank rows"
+  },
+  {
+   "gcc": "14/1 (هـ) – الشروط الخاصة ب",
+   "label": "المادة 14-1  قيمة العقد ( النص البديل للفقرة (هـ ) )",
+   "kind": "text",
+   "value": "بالأضافة الى الأحكام المحددة بالفقرة (ب) . تخضع معدات المقاول مع المواد الأحتياطية الأساسية لها  المستوردة حصريا لأغراض تنفيذ المشروع  الى الأعفاء المؤقت من  الضريبة و الرسوم الكمركية  عند دخولها لأول مرة  على أن يعهد المقاول لدى الجهات الكمركية عند الموانيء أو النقاط الحدودية كفالة مصرفية بضمان التصدير نافذة لغاية موعد أكمال العقد مضافا لها ستة أشهر بقيمة مساوية لكامل مبلغ الزسوم الكمركية و الضريبة الواجبة الدفع عن هذه المعدات والمواد الأحتياطية الخاصة بها في حالة عدم قيام المقاول  بتصديرها الى خارج العراق عند أكمال العقد , و على المقاول أيضاً تقديم نسخة من هذه الكفالة مصدقة من هيئة الكمارك الى صاحب العمل حال  دخول أي من معدات التنفيذ المختلفة و موادها الأحتياطية العائدة اليه الى العراق . كما يتعين على المقاول حال أعادة تصدير أي من المعدات والمواد الأحتياطية هذه أو عند أنجاز العقد تقديم كشف بقيمة هذه المعدات والمواد الأحتياطية بوضعها  اللاحق الى هيئة الكمارك المطلوب أخراجها , بأعتماد معايير الأندثاروالمعايير الأخرى المستخدمة من هيئة الكمارك لهذا الغرض وفق القوانين السارية المفعول.\nتتحقق على المقاول  الضريبة والرسوم الكمركية الواجبة الدفع عن معدات التنفيذ و موادها الأحتياطية كما مبين في أدناه:\n( أ )  عن الفرق بين قيمة المعدات والمواد الأحتياطية  بوضعها عند دخولها للعراق لأول مرة و قيمتها  عند تصديرها الى خارج العراق .\n(ب) و عن قيمة المعدات و المواد الأحتياطية  بوضعها عند دخولها للعراق لأول مرة في حالة الأبقاء عليها داخل العراق و عدم تصديرها بعد أنجاز العقد .\nفي حال دفع الضريبة والرسوم الكمركية عن أي من المعدات و المواد الأحتياطية من المقاول خلال 28 يوما من مطالبته بها من  هيئة الكمارك يتم تخفيض مبلغ الكفالة المصرفية لضمان التصدير بنسبة المعدات و المواد الأحتياطية التي تم تصديرها الى خارج العراق , و بخلاف ذلك يتم  الأحتفاظ بمبلغ الكفالة بالكامل من هيئة الكمارك ."
+  },
+  {
+   "gcc": "6/23 – الشروط الخاصة ب",
+   "label": "المادة 6-23  منظمات العمل (فقرة مضافة)",
+   "kind": "text",
+   "value": "يتعين على المقاول العمل الألتزام والتقيد بأحكام قانون العمل و الضمان الأجتماعي النافذ في العراق و يشمل ذلك حقوق العمال للأنضمام و أختيار نقاباتهم المهنية."
+  },
+  {
+   "gcc": "6/24 – الشروط الخاصة ب",
+   "label": "المادة 6-24  عدم التمييز والفرص المتساوية (فقرة مضافة)",
+   "kind": "text",
+   "value": "يتعين على المقاول عدم أصدار قرارات التعيين بالأعتماد على مواصفات الشخصية لا علاقة لها بالمتطلبات المهنية , و عليه أعتماد مبدأ المساواة في الفرص والعدالة في التعيين للعاملين و عدم التمييز و المحاباة في علاقات العمل في كل ما يتعلق بتحديد الأجور أو الحوافزأو ظروف العمل أوفرص التدريب أوالترفيه أو أنهاء العقد أو الأحالة الى التقاعد   أو الأنضباط . و عليه العمل وفق القوانين الوطنية الخاصة بالعمل لتحقيق متطلبات هذه الفقرة , أن أي أجراءات تتخذ من المقاول لتصحيح أي من ممارسات المحاباة السابقة لن تعتبر حالة تمييز ."
+  }
+ ],
+ "scc_preamble": "إن الشروط الخاصة المبينة لاحقاَ تكون مكملة للشروط العامة للعقد و كلما وحيثما يكون هناك نزاع ، وإن أحكامها تسود على تلك المنصوص عليها في الشروط العامة للعقد.",
+ "forms": [
+  {
+   "section": "Front matter",
+   "name": "نموذج دعوة تقديم العطاء",
+   "purpose": "Invitation to prequalified bidders (bid deadline, security amount/type, opening).",
+   "placeholders": [
+    "أدخل اسم الدولة",
+    "أدخل أسم صاحب العمل",
+    "ادخل اسم جهة التعاقد / صاحب العمل",
+    "ادخل وصف مختصر للأشغال المطلوب تنفيذها",
+    "ادخل اسم جهة التعاقد واسم والعنوان الالكتروني للموظف المسؤول",
+    "ادخل ساعات الدوام",
+    "ادخل لغة الوثائق",
+    "ادخل المبلغ بالدينار",
+    "ادخل القيمة بالعملة الاخرى القابلة التحويل",
+    "ادخل اسلوب الدفع",
+    "ادخل اسلوب ارسال الوثائق",
+    "حدد العنوان المشار اليه في التعليمات لمقدمي العطاء",
+    "ادخل الوقت وتاريخ التقديم",
+    "ادخل خطاب ضمان بنكي او صك مصدق",
+    "ادخل العنوان المحدد في التعليمات لمقدمي العطاءات"
+   ],
+   "text": "نموذج دعوة تقديم العطاء\n] أدخل اسم الدولة [\n] أدخل أسم صاحب العمل [\nالعدد:\nالتاريخ:\nالى / أدخل أسم مقدم العطاء\nم/ أدخل رقم و أسم المناقصة\n.\n1.  يسر ] ادخل اسم جهة التعاقد / صاحب العمل [ بدعوة  مقدمي العطاءات المؤهلين  الذي تم أجراء التاهيل المسبق لهم لتقديم عطاءاتهم للعمل الخاص ] ادخل وصف مختصر للأشغال المطلوب تنفيذها [.\n2. يحق لمقدمي العطاء المؤهلين والراغبين في الحصول على معلومات اضافية الاتصال ] ادخل اسم جهة التعاقد واسم والعنوان الالكتروني للموظف المسؤول [ ] ادخل ساعات الدوام [ وكما موضحة بالتعليمات لمقدمي العطاءات.\n3. بامكان مقدمي العطاء المهتمين شراء الوثائق للعطاء باللغة ] ادخل لغة الوثائق [ بعد تقديم طلب تحريري الى العنوان المحدد في التعليمات لمقدمي العطاء وبعد دفع قيمة البيع للوثائق البالغة ] ادخل المبلغ بالدينار [ او ] ادخل القيمة بالعملة الاخرى القابلة التحويل [. ان اسلوب الدفع سيتم من خلال ] ادخل اسلوب الدفع [ وسيتم ارسال الوثائق ] ادخل اسلوب ارسال الوثائق [.\n4.  يتم تسليم العطاءات الى العنوان التالي ] حدد العنوان المشار اليه في التعليمات لمقدمي العطاء[ في الموعد المحدد ] ادخل الوقت وتاريخ التقديم  [. كل العطاءات يجب ان تتضمن ضمان للعطاء ] ادخل خطاب ضمان بنكي او صك مصدق [ وبمبلغ ] ادخل المبلغ بالدينار [ او بالعملة المكافئة القابلة للتحويل.\n5. وسيتم فتح العطاءات بحضور مقدمي العطاءات او ممثليهم الراغبين بالحضور في العنوان التالي ] ادخل العنوان المحدد في التعليمات لمقدمي العطاءات [ في الزمان والتاريخ ] ادخل الوقت والتاريخ\nملاحظة ( بامكان جهة التعاقد اضافة بيانات اخرى تتلائم مع طبيعة المناقصة بشرط ان لا تتعارض مع التشريعات القانونية المنظمة لاجراءات التعاقدات الحكومية في العراق)\nالتوقيع\nأسم الممثل المخول عن جهة التعاقد\nمنصب الممثل المخول عن جهة التعاقد",
+   "lines": "83-110"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "أستمارة تقديم العطاء",
+   "purpose": "Letter of Bid: price, discounts, validity, undertakings (eligibility, COI, blacklist, commissions, binding effect).",
+   "placeholders": [
+    "اسم وعنوان صاحب العمل"
+   ],
+   "text": "أستمارة تقديم العطاء\nالتاريخ :\nرقم المناقصة :\nرقم كتاب الدعوة :\nالى : (اسم وعنوان صاحب العمل )\nنحن الموقعين في ادناه نعلن بأن :\nأ- نؤيد باننا قمنا بدراسة  وتدقيق وثائق العطاء ولا توجد لدينا أية تحفظات بصددها ولا بأي من التعديلات التي تمت بموجب المادة (8) من التعليمات لمقدمي العطاءات ........................\nب- نتقدم بعرضنا هذا  لتنفيذ الاشغال المبينة لاحقا وبموجب ما محدد في وثائق العطاء ..................................................................................................................................................................................\nج- السعر الكلي لعطائنا بعد أستثناء أي من الحسومات الواردة في عطائنا والمبينة في الفقرة (د) أدناه يبلغ :........................................................................................................................................................................\nد- الحسومات الواردة في عطائنا وطريقة تطبيقها هي كما مبين أدناه\n....................................................................................................................................................................................................................................................................................................................................................................\nهـ. يكون عطاءنا نافذا لمدة ................. يوم من التاريخ النهائي المحدد لتسليم العطاء في وثائق العطاء ويبقى ملزماً لنا ومقبولاً منا لحين انتهاء فترة نفاذه .\nو- نتعهد بتقديم ضمان حسن الاداء المشار اليه في وثائق العطاء في حالة قبول عطائنا .\nز- نؤكد باننا وأي من مقاولينا الثانويين , أو المجهزين لاي جزء من العقد نحمل او سوف نحمل جنسيات من الدول المؤهلة وبموجب احكام المادة (4- 2) من التعليمات لمقدمي العطاء .\nح- نؤكد عدم وجود أي تضارب في المصالح لنا ولا لاي من مقاولينا الثانويين والمجهزيين لاي جزء من العقد المشار اليها بالمادة (4-3) من التعليمات لمقدمي العطاء.\nط- نؤكد عدم مشاركتنا بأي عطاء أخر عدا عطائنا هذا ، بأية صفة كانت لمقدم العطاء أو مقاول ثانوي , عملا باحكام المادة (4-3) من التعليمات لمقدمي العطاء , عدا العطاءات البديلة المقدمة منا بموجب المادة 13 من التعليمات لمقدمي العطاء\nي -نؤكد عدم صدور أي قرار من وزارة التخطيط او اي جهة اخرى معتمدة قانونا ملزمة لدولة العراق تتضمن عدم اهليتنا أو الوضع بالقائمة السوداء بحقنا ولا يحق لأي من مقاولينا الثانويين أو مجهزينا لأي جزء من العقد , و كذلك عدم صدور أي قرار من الامم المتحدة / مجلس الامن بهذا الصدد .\nك- نؤكد أننا لسنا جهة حكومية / أو نحن جهة حكومية ملبية للمتطلبات المحددة في المادة (4-5) من التعليمات لمقدمي العطاءات .\nل- نبين أننا قمنا بدفع / أو سندفع العمولات , الهداية أو الاجور ذات العلاقة بإجراءات التقاعد أو تنفيذ العقد .\nاسم المستلم\nالعنوان\nالسبب\nالمبلغ\n( اذا لم يتم الدفع او لن يتم الدفع لأي احد يتم تأشير لايوجد )\nم- ندرك بأن هذا العطاء وقبولكم التحريري له بموجب كتاب خطاب القبول (الاحالة) الذي سيصدر لاحقا سيكون بمثابة عقداٍ ملزماٍ بيننا لحين أعداد صيغة عقد رسمي و إبرامه (وفي حال نكولنا عن توقيع العقد فنحن ملزمين بتحمل التبعات القانونية والمالية التي تترتب بذمتنا جراء ذلك وحسب الاحكام المهنية بهذا الشأن المنصوص عليها في التشريعات القانونية الخاصة بالتعاقدات الحكومية والاجراءات الخاصة بذلك في احكام هذه الوثيقة).\n.\nن- ونحن ندرك بأنكم غير ملزمين بقبول أوطأ العطاءات أو أي عطاء أخر مستلم                 منكم .\nس-  ونتعهد باتخاذنا الإجراءات كافة لضمان أن أي من منتسبينا أو أي شخص يعمل لصالحنا لن يقوم بأية ممارسة للرشوة .\nأسم مقدم العطاء :                                                   المنصب:\nالتوقيع :\nأسم المخول لتوقيع العطاء نيابة عن :\nمؤرخ في:                                                    يوم /شهر/سنة",
+   "lines": "977-1019"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "ملحق العطاء – جداول بيانات تعديل الأسعار (جدول أ، ب، ج / البديل أ و ب)",
+   "purpose": "Bid appendix: price-adjustment indices/weights per currency and payment-currency summary.",
+   "placeholders": [
+    "ادخل اسم الجزء من الاشغال",
+    "أدخل أسم الجزء من الاشغال المشموله بذلك"
+   ],
+   "text": "ملحق العطاء\nجداول بيانات تعديل الأسعار\nفي الجداول (أ) ,(ب) , (ج) , المدرجة لاحقا , على مقدم العطاء أن يحدد ما يأتي (أ) مبلغها بالعملة العراقية الواجبة الدفع(ب) ,المصادر المقترحة  والقيمة الأساسية والمؤشرات لهذه المكونات بالعملات المختلفة ,(ج) الثقل المقترح لكل مكون بالعملة العراقية والاجنبية الواجبة الدفع, (د) معامل التحويل المعتمد لإغراض تحويل المبالغ الى العملة اللأجنبية . في العقود الكبيرة والمعقدة , قد يتطلب أستخدام عدة معادلات لتعديل الاسعار و حسب طبيعة فقرات الأشغال.\nجدول (أ) _الدفع بالعملة العراقية\nرمز المؤشرات لمكونات كلفةالفقرة\nوصف المؤشرات\nمصدر كلفة المؤشرات\nالقيمة الأساسية و التاريخ\nالمبلغ بعملة مقدم العطاء\nثقل  المكونات المقترح من مقدم العطاء\nأ=\nب=\nج=\nد=\nه=\nالمجموع\n1\nجدول(ب)- الدفع بالعملة الأجنبية\nرمز مؤشرات مكونات كلفة الفقرة\nوصف المؤشرات\nمصدر كلفةالمؤشرات\nالقيمة الأساسية و التاريخ\nالمبلغ بعملة مقدم العطاء\nالمبلغ بالعملة الأجنبية الواجبة الدفع\nثقل المكونات المقترح من مقدم العطاء\nأ=\nب=\nج=\nد=\nه=\nالمجموع\n1\nجدول (ج) : خلاصة عملات الدفع\nالبديل – أ في حالة كون العطاء بالعملة العراقية\nلجزء من العمل .......................( ادخل اسم الجزء من الاشغال)\nجدول : خلاصة عملات الدفع\nالبديل ( ب) : في حالة الدفع بعدة عملات\n( بموجب الفقرة (15-1) من التعليمات لمقدمي العطاءات )\nخلاصة الدفع بالعملات :........................( أدخل أسم الجزء من الاشغال المشموله بذلك)\nاسم العملة\nالمبلغ المطلوب دفعه بموجب العطاء\nالعملة العراقية\nالعملة الاجنبية (1)\nالعملة الاجنبية (2)\nالعملة الاجنبية (3)",
+   "lines": "1021-1228"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "الجداول المسعرة – عام",
+   "purpose": "General notes on priced schedules 1–8.",
+   "placeholders": [],
+   "text": "الجداول المسعرة\nعام\n1. تقسم الجداول المسعرة الى جداول منفصلة كما مبين في أدناه:\nجدول رقم 1 : جدول خدمات التصاميم.\nجدول رقم 2 : جدول كميات الاشغال (الاعمال الانشائية وأعمال نصب المعامل       (أن وجدت) والمعدات والخدمات الاخرى).\nجدول رقم 3 : جدول كميات المعامل (أن وجدت) والمعدات مع المواد الأحتياطية الألزامية المجهزة من خارج دولة صاحب العمل .\nجدول رقم (4) – المعامل (أن وجدت) والمعدات مع المواد الاحتياطية الالزامية من داخل دولة صاحب العمل.\nجدول رقم (5) – خلاصة الجداول (1-4).\nجدول رقم (6) – المواد الاحتياطية المقترحة.(اختيارية)\nجدول رقم (7) – خدمات مابعد العقد. (اختيارية)\nجدول رقم (8) – مقترحات التدريب. (اختيارية)\n2. تتضمن فقرات الجداول بصورة عامة وصفاً كاملاً للاعمال الانشائية, المعامل أن وجدت, المعدات والخدمات التي ستجهز.\nيتعين على مقدم العطاء أن يكون قد قرأ متطلبات صاحب العمل وبقية وثائق العطاء ومراجعة المخططات الى ابعد مدى . للتأكد من تضمين المتطلبات كافة في فقرات جداول الكميات قبل البدء بالتسعير.\nأن الاسعار والمبالغ المثبتة في الجداول من مقدم العطاء يجب ان تغطي كلفة تفاصيل العمل بالكامل ومتضمنة التحميلات الادارية والارباح.\n3. في حالة العقود المبنية على المبلغ الاجمالي يتوجب على مقدم العطاء تقديم مقترح لجدول الدفعات وفقا للفعاليات المبينة في (1) أنفا.\n4. أذا شعر مقدمو العطاءات بعدم وضوح وعدم التأكد من نطاق الخدمات لاي من الفقرات, يتعين عليهم طلب التوضيح عملا بأحكام الفقرة (7) من التعليمات لمقدمي العطاءات قبل تقديم عطائهم.",
+   "lines": "1229-1247"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 1 - الخدمات التصميمية",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 1 - الخدمات التصميمية\nالفقرة\nالمواصفات\nالعدد\nسعر الوحدة رقما وكتابة\nالسعر الكلي رقما وكتابة\nالجزء بالعملة المحلية\nالجزء بالعملة الأجنبية\nالجزء بالعملة المحلية\nالجزء بالعملة الأجنبية\n1\n2\n3\n4\n5\n3*4=6\n3*5=7\nالمجاميع في العمود 6 و 7 ترحل الى جدول الخلاصة رقم 5\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1248-1385"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 2 – الأشغال (الأعمال الأنشائية وأعمال النصب)",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 2 – الأشغال (الأعمال الأنشائية وأعمال نصب المعامل والمعدات والخدمات الأخرى)\nالفقرة\nالمواصفات\nالعدد\nسعر الوحدة رقما وكتابة\nالسعر الكلي رقما وكتابة\nالجزء بالعملة المحلية\nالجزء بالعملة الأجنبية\nالجزء بالعملة المحلية\nالجزء بالعملة الأجنبية\n1\n2\n3\n4\n5\n3*4=6\n3*5=7\nالمجاميع في العمود 6 و 7 ترحل الى جدول الخلاصة رقم 5\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1386-1523"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 3 – المعامل والمعدات مع المواد الأحتياطية (من خارج دولة صاحب العمل)",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 3 – المعامل والمعدات مع المواد الأحتياطية الألزامية لها المجهزة من خارج دولة صاحب العمل\nالفقرة\nالمواصفات\nبلد المنشأ\nالعدد\nسعر الوحدة رقما وكتابة\nالسعرالكلي رقما وكتابة\nالضرائب والرسوم\nالعملة الأجنبية\nCIF or CIP\nالعملة الأجنبية\nالعملة المحلية\n1\n2\n3\n4\n5\n6\n4*6=7\n8\nالمجموع في العمود 7 ترحل الى جدول الخلاصة رقم 5\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1524-1680"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "أستمارة أعلان دولة المنشأ",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "أستمارة أعلان دولة المنشأ\nالفقرة\nالمواصفات\nالبلد",
+   "lines": "1681-1736"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 4 – المعامل والمعدات والمواد الأحتياطية (من داخل دولة صاحب العمل)",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 4 – المعامل والمعدات والمواد الأحتياطية الألزامية لها المجهزة من داخل دولة صاحب العمل\nالفقرة\nالمواصفات\nالعدد\nEXW\nسعر الوحدة رقما وكتابة\nEXW\nالسعر الكلي رقما وكتابة\nضريبة المبيعات\nالسعر الكلي رقما وكتابة\n1\n2\n3\n4\n2*1=5\n6\n6+5=7\nالمجموع في العمود 5 ترحل الى جدول الخلاصة رقم 5\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1737-1871"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 5 – الخلاصة",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 5 – الخلاصة\nرقم الجدول\nالعنوان\nالكلي 1\nالأجنبي\nالمحلي\n1\nخدمات التصاميم\n2\nالأعمال المدنية و نصب وخدمات أخرى\n3\nالمعامل والمعدات والمواد الأحتياطية الألزامية لها المجهزة من خارج دولة صاحب العمل\n4\nالمعامل والمعدات والمواد الأحتياطية الألزامية لها المجهزة من داخل دولة صاحب العمل\nينقل المجموع الكلي الى خطاب بالعطاء\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1872-1939"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 6 – المواد الأحتياطية المقترحة",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 6 – المواد الأحتياطية المقترحة\nالفقرة\nالمواصفات\nالعدد\nسعر الوحدة رقما وكتابة\nالسعر الكلي رقما وكتابة\nEXW\nالمواد الأحتياطية\nالعملة المحلية\nCIF or CIP\nالمواد الاحتياطية المستوردة\nالعملة الأجنبية\nالجزء بالعملة المحلية\nالجزء بالعملة الأجنبية\n1\n2\n3\n4\n5\n3*4=6\n3*5=7\nالمجموع\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nحدد العملة بموجب الفقرة 19 من التعليمات لمقدمي العطاءات",
+   "lines": "1940-2078"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 7 - خدمات ما بعد العقد",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 7 - خدمات ما بعد العقد\nت\nوصف الخبراء\nعدد الخبراء\nالمدة بالأشهر\nالأجور الشهرية رقما وكتابة\nالمبلغ رقما وكتابة\nالعملة المحلية\nالعملة الأجنبية\nالعملة المحلية\nالعملة الأجنبية\nالمجموع\nأسم مقدم العطاء\nتوقيع مقدم العطاء",
+   "lines": "2079-2196"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "جدول رقم 8 – مقترحات التدريب",
+   "purpose": "Priced schedule / bid table (columns as in source).",
+   "placeholders": [],
+   "text": "جدول رقم 8 – مقترحات التدريب\nت\nمستوى المتدربين\nعدد المتدربين\nمدة التدريب\nالكلفة الشهرية للمتدرب الواحدرقما وكتابة\nالمبلغ رقما وكتابة\nالمجموع\nأسم مقدم العطاء\nتوقيع مقدم العطاء\nالمقترح الفني",
+   "lines": "2197-2316"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "المقترح الفني (المحتويات + استمارات العاملين والمعدات)",
+   "purpose": "Technical proposal contents, personnel forms 1–2, equipment form, subcontractors/manufacturers.",
+   "placeholders": [],
+   "text": "يتضمن المقترح الفني كلاً مما يأتي:\n• تنظيم الموقع\n• التقرير المتضمن الأفكار التصميمية الأولية والوصف التفصيلي للأشغال المقترحة\n• المخططات متضمنةً المقاطع الأفقية والواجهات ومقطع نموذجي عمودي\n• التعليقات على متطلبات صاحب العمل موضحاَ كيفية تحقيق الأهداف الأساسية\n• منهجية العمل\n• جدول تقدم العمل للأعمال التصميمية\n• جدول فعاليات التهيئة\n• جدول فعاليات تنفيذ للأشغال\n• جدول التفاصيل الدقيقة والمواصفات لمعامل (أن وجدت) والمعدات الداخلة في صلب العمل\n• النشرات الفنية الصادرة من الجهات المصنعة للمعامل (أن وجدت) والمعدات الداخلة والمواد للفقرات الأساسية للأشغال\n• المقترح الخاص بالتدريب\n• المقترح الخاص بالخدمات ما بعد العقد وتجهيز المواد الأحتياطية\n• العاملين\n• المعدات\n• أخرى\n• المقاولون الثانويون – والمصنعون للفقرات الأساسية للمعامل (أن وجدت) والمعدات والخدمات\n• تخويل من الجهات المصنعة\n• برنامج تقدم العمل للمشروع\nتنظيم الموقع\nالتقرير المتضمن الأفكار التصميمية الأولية والوصف التفصيلي للأشغال المقترحة\nالمخططات متضمنةً المقاطع الأفقية والواجهات ومقطع نموذجي عمودي\nالتعليقات على متطلبات صاحب العمل موضحاَ كيفية تحقيق الأهداف الأساسية\nمنهجية العمل\nجدول تقدم العمل للأعمال التصميمية\nجدول فعاليات التهيئة\nجدول فعاليات تنفيذ الأشغال\nجدول التفاصيل الدقيقة والمواصفات للتجهيزات الألية (أن وجدت) والمعدات الداخلة في صلب العمل\nالنشرات الفنية الصادرة من الجهات المصنعة للتجهيزات الألية (أن وجدت) والمعدات الداخلة والمواد للفقرات الأساسية للأشغال\nالمقترح الخاص بالتدريب\nالمقترح الخاص بخدمات ما بعد العقد وتجهيز المواد الأحتياطية\nالعاملون\nاستمارة العاملين رقم (1): اسماء الكادر القيادي المقترح على مقدمي العطاءات تقديم قائمة بالكوادر القيادية الكفؤة لتلبية المتطلبات المحددة في القسم الثالث ويتم تقديم المعلومات عن خبرتهم بموجب الجدول في أدناه:\n1\nالاسم:\nالمنصب :\nالمؤهل العلمي :\nالخبرة:\n2\n: الاسم:\nالمنصب :\nالمؤهل العلمي :\nالخبرة:\n3\nالاسم:\nالمنصب :\nالمؤهل العلمي :\nالخبرة:\n4\nالاسم:\nالمنصب :\nالمؤهل العلمي :\nالخبرة:\nكما محدد في القسم الثالث\nأستمارة العاملين رقم 2 : استمارة الخبرة للكوادر القيادية\nأسم مقدم العطاء\nالمنصب\nمعلومات شخصية\nالاسم\nتأريخ الولادة\nالخبرة المهنية\nالوظيفة الحالية\nاسم رب العمل :\nعنوان العمل:\nالتلفون\nالشخص المسؤل (مدير / موظف / الأفراد)\nفاكس\nالعنوان الالكتروني\nالعنوان الوظيفي\nسنوات الخدمة لدى رب العمل هذا\nأدرج في أدناه خلاصة بالخبرة المهنية للسنوات ال (20) السابقة ابتداء من الوقت الحالي موضحا اية خبرات  فنية وأدارية تتعلق بالمشروع الحالي\nمن\nالى\nالشركة / المشروع / المنصب / الخبرة الفنية والادارية ذات العلاقة\nاستمارة المعدات\nعلى مقدم العطاء تقديم المعلومات لاثبات بصورة دقيقة امكانيتة لتأمين الاحتياجات للمعدات الرئيسة المطلوبة لتنفيذ العقد المشار اليها في القسم الثالث (معايير التقييم والمفاضلة) يتطلب ملءاستمارة منفصلة لكل معدة مدرجة أو يقترحها مقدم العطاء .\nاحذف المعلومات التالية للمعدات العائدة لمقدم العطاء\nاسم مالك المعدة\nملكية المعدة\nعنوان المالك\nاسم ومنصب ممثل المالك\nتلفون فاكس\nالموقع الالكتروني\nتفاصيل تاجير , استئجار , تصنيع المعدات المطلوبة للمشروع\nالاتفاقية\nأخرى\nالمقاولون الثانويون – والمصنعون للفقرات الأساسية للتجهيزات الألية (أن وجدت) والمعدات والخدمات\nتخويل من الجهات المصنعة\nبرنامج تقدم العمل للمشروع",
+   "lines": "2317-2477"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "مؤهلات مقدمي العطاء المطلوبة في حالة عدم أجراء التأهيل المسبق + استمارة رقم (1) شركة منفردة",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "مؤهلات مقدمي العطاء المطلوبة في حالة عدم أجراء التأهيل المسبق\nلغرض أثبات تمتع مقدم العطاء بالمؤهلات المشار اليها في القسم الثالث  (معايير التقييم والمؤهلات ) لتنفيذ العقد على مقدم العطاء تقديم المعلومات المطلوبة بموجب الأستمارات المدرجة لاحقا .\nاستمارة رقم (1) / أستمارة معلومات عن مؤهلات مقدمي العطاء ( شركة منفردة )",
+   "lines": "2478-2526"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة رقم (2)/ استمارة معلومات عن مؤهلات مقدمي العطاء (المشروع المشترك)",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة رقم (2)/ استمارة معلومات عن مؤهلات مقدمي العطاء (المشروع المشترك)\nعلى كل شركة مشاركة في المشروع المشترك أن تملأ هذه الاستمارة\nالمعلومات عن المشروع المشترك أو المقاول الثانوي المتخصص\nالاسم القانوني لمقدم العطاء\nأسماء الشركات في المشروع  المشترك او المقاول الثانوي المتخصص\nبلد تاسيس الشركة المكونة للمشروع المشترك والمقاول الثانوي المتخصص\nسنة التاسيس للشركة المكونة للمشروع المشترك والمقاول الثانوي المتخصص\nالعنوان القانوني في بلد التاسييس  للشركاء في المشروع المشترك والمقاول الثانوي المتخصص\nالاسم والعنوان ورقم الهاتف ورقم الفاكس والعنوان الالكتروني للممثل المخول من قبل المشروع المشترك والمقاول الثانوي المتخصص\nالمرافقات نسخ من الوثائق الأصلية المدرجة في أدناه\n1- وثائق تأسيس  الاتحاد أو المشروع المشترك القانوني المسمى أعلاه بموجب الفقفرة (4-1 ) من تعليمات لمقدمي العطاءات.\n2 - كتاب التخويل بممثل المشروع المشترك المسمى أنفا بموجب الفقرة (20-2) من تعليمات لمقدمي العطاء.\n3- في حالة الشركات المملوكة من الدولة:\nالوثائق التي تثبت الاستقلالية القانونية والمالية\nوأنها تعمل بموجب القوانين التجارية بموجب الفقرة (5-4) من التعليمات لمقدمي العطاء.",
+   "lines": "2527-2559"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة الدعاوى القضائية غير المحسومة",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة الدعاوى القضائية غير المحسومة\nيتم ملء هذه الاستمارة من كل مقدم عطاء ان كان شركة منفردة أو كل شريك في المشروع المشترك\nالمطالبات غير المحسومة\nالسنة\nموضوع المطالبة\nقيمة المطالبة غير\nالمحسومة\nبعملة المناقصة رقما وكتابة\nنسبة قيمة المطالبة غير المحسومة من صافي رأس المال رقما وكتابة",
+   "lines": "2560-2612"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة مالية(1): الوضع المالي",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة مالية(1): الوضع المالي\nيتم ملء هذه الاستمارة من مقدم العطاء سواء كان شركة منفردة أم كل شريك في المشروع المشترك\nالبيانات المالية للسنوات الثلاث بالدولار\nسنة 1\nسنة  2\nسنة  3\nالمعلومات من استمارة الميزانية\nالاصول الكلية\nالديون الكلية\nالرأسمال الصافي\nالأصول الجارية\nالديون الجارية\nالمعلومات من شهادات الوضع المالي\nالواردات الكلية\nالأرباح قبل المحاسبة الضريبية\nالارباح بعد المحاسبة الضريبية\nالمرفقات نسخ من شهادات الوضع المالي ( الميزانية الختامية متضمنة كافة الملاحظات وشهادات الدخل للسنوات الثلاث السابقة كما مبين وبالتطابق مع الشروط الأتية:\n• تعكس هذة الوثائق كافة الوضع المالي لمقدم العطاء او الشركاء في المشروع المشترك ولا تشمل الشركات الأم المنبثقة عنها\n• الوضع المالي السابق يجب ان يكون صادراً من مدقق قانوني\n• الشهادات المالية السابقة يجب ان تكون متكاملة ومتضمة الملاحظات الواردة في الشهادات المالية كافة\n• الشهادات المالية السابقة يجب ان تمثل الفقرات السابقة المنجزة والتي تم صدور شهادة التدقيق القانوني بصددها ( الشهادات المالية المرحلية غير مطلوبة ولن تقبل )",
+   "lines": "2613-2661"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة مالية(2) معدل الإيرادات السنوية لإعمال التشييد",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة مالية(2) معدل الإيرادات السنوية لإعمال التشييد\nتملأ من مقدم الغطاء أو كل شريك في المشروع المشترك\nبيانات الايرادات السنوية للسنوات الثلاث ( الانشائية )\nالسنة\nالأيرادات السنوية بالعملة المعتمدة\nنسبة التحويل الى الدولار\nالمبالغ بالدولار\nمعدل الايرادات السنوي عن الاعمال الانشائية\nيجب ان تمثل المعلومات الخاصة بالايرادات السنوية المقدمة من مقدم العطاء ( شركة منفردة) أو كل شريك في المشروع المشترك مبالغ الاعمال المنجزة التي تم تقديم السلف بموجبها الى رب العمل لكل سنة للأشغال المستمرة أو المنجزة بعد تحويلها الى الدولار بسعر الصرف السائد في نهاية السنة.",
+   "lines": "2662-2709"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة مالية (3) : الموارد المالية",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة مالية (3) : الموارد المالية\nحدد المصادر المالية المقترحة لتمويل العقد مثال ذلك الحسابات الجارية ,الموجودات العقارية غير المرهونة , الديون واية موارد مالية , المستحقات النهائية للالتزامات الحالية والتي تضمن تامين السيولة النقدية لهذا العقد أو العقود وكما محدد في القسم الثالث ( معايير المفاضلة   والتقييم )\nالموارد المالية\nت\nمصادر التمويل\nالمبلغ بعملة المناقصة او اي عملة اخرى\n1\n2\n3",
+   "lines": "2710-2753"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة مالية (4) : الألتزامات التعاقدية الحالية / الأعمال المستمرة",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة مالية (4) : الألتزامات التعاقدية الحالية / الأعمال المستمرة\nعلى كل مقدم عطاء كشركة منفردة او اي شريك في المشروع المشترك تقديم المعلومات عن التزاماتهم المالية عن العقود كافة التي أبرموها أو لتلك التي صدر لهم كتب الإحالة أليها أو للعقود التي أوشكت على الأنجاز ولم تصدر لها شهادة القبول\nأسم العقد\nعنوان ممثل صاحب العمل ورقم الهاتف ورقم الفاكس والعنوان الالكتروني\nقيمة الاعمال غير المنجزة بعملة المناقصة او اي عملة اخرى بما يعادل الدولار\nالتاريخ المتوقع لأنجازها\nمعدل السلف المدفوعة خلال الستة اشهر السابقة بعملة المناقصة او اي عملة اخرى بما يعادل   دولار / شهر",
+   "lines": "2754-2811"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة خبرة (1) : الخبرة العامة في مجال الانشاءات",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة خبرة (1) : الخبرة العامة في مجال الانشاءات\nيجب ان تملأ من مقدم العطاء ان كان شركة منفردة أو كل شريك في المشروع المشترك\nالخبرة العامة في مجال الانشاءات\nشهر وسنة المباشرة\nشهر وسنة الانتهاء\nعدد السنين\nاسم وتعريف بالعقد واسم وعنوان صاحب العمل ووصف مختصر للاشغال المنفذة من مقدم العطاء\nمهام مقدم العطاء",
+   "lines": "2812-2862"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة خبرة(2أ) : الخبرة التخصصية في الانشاءات",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة خبرة(2أ) : الخبرة التخصصية في الانشاءات\nلملء استمارة واحدة لكل عقد.\nالعقود ذات الطبيعة والحجم المماثل لهذا العقد\nرقم العقد – من-\nتعريف العقد\nتاريخ الاحالة\nتاريخ الانتهاء\nدور مقدم العطاء في العقد\nمقاول                      مقاول ادارة عقد                         مقاول ثانوي\nقيمة العقد الكلية\nدولار\nاذا كان شريكاً في مشروع مشترك او مقاولاً ثانوياً حدد حجم الالتزام من مبلغ العقد الكلي\nنسبة من مبلغ العقد الكلي\nمبلغ الالتزام\nاسم صاحب العمل وعنوانه ورقم الهاتف ورقم الفاكس والعنوان الالكتروني\nصف أوجه التماثل بموجب المعايير المحددة بالفقرة 2-4-2(ا) من القسم الثالث",
+   "lines": "2863-2888"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "استمارة خبرة(2ب):الخبرة المتخصصة في الفعاليات الرئيسية",
+   "purpose": "Qualification information form.",
+   "placeholders": [],
+   "text": "استمارة خبرة(2ب):الخبرة المتخصصة في الفعاليات الرئيسية\nالعقود ذات الفعاليات الرئيسة المماثلة\nرقم العقد\nتعريف العقد\nتاريخ الاحالة\nتاريخ الانتهاء\nدوره في العقد\nمقاول              مقاول إدارة عقد               مقاول ثانوي\nالكلفة الكلية للعقد\nدولار\nاذا كان الشريك في مشروع مشترك او مقاول ثانوي حدد حجم الالتزام الكلي الموصوف بالعقد\nالنسبة المئوية لحجم ألتزامه من الالتزام الكلي\nالمبلغ بالدولار\nاسم صاحب العمل عنوانة ورقم الهاتف ورقم الفاكس والعنوان الالكتروني\nوصف الفعاليات الرئيسية بموجب المعايير بالبند 2-4-2 (ب) من القسم الثالث",
+   "lines": "2889-2913"
+  },
+  {
+   "section": "القسم الرابع",
+   "name": "نموذج ضمان العطاء (كفالة مصرفية)",
+   "purpose": "Bid security bank guarantee; payable on withdrawal or failure to sign/furnish performance security; expires 28 days after bid validity.",
+   "placeholders": [
+    "أدخل اسم المصرف وعنوان الفرع أو المكتب المصدّر",
+    "أدخل اسم وعنوان صاحب العمل",
+    "أدخل التاريخ",
+    "أدخل الرقم",
+    "أدخل اسم مقدم العطاء؛ إذا كان مشروعا مشتركا أدرج الأسماء القانونية الكاملة للشركاء",
+    "أدخل اسم العقد",
+    "ادخل الرقم",
+    "أدخل اسم المصرف",
+    "أدخل المبلغ بالأرقام",
+    "أدخل المبلغ بالكلمات"
+   ],
+   "text": "نموذج ضمان العطاء (كفالة مصرفية)\n[إذا لزم الأمر، يملأ المصرف/مقدم العطاء نموذج الكفالة المصرفية هذا حسب التعليمات المشار إليها بين الأقواس.]\n_____________________________________\n[أدخل اسم المصرف وعنوان الفرع أو المكتب المصدّر]\nالمستفيد: [أدخل اسم وعنوان صاحب العمل]\nالتاريخ: [أدخل التاريخ]\nضمان عطاء رقم: [أدخل الرقم]\nتم إبلاغنا بأن [أدخل اسم مقدم العطاء؛ إذا كان مشروعا مشتركا أدرج الأسماء القانونية الكاملة للشركاء] (فيما يلي يسمى \"مقدم العطاء\") قد سلمكم عطاءه المؤرخ [أدخل التاريخ] (فيما يلي يسمى \"العطاء\") لتنفيذ  [أدخل اسم العقد] بموجب الدعوة لمقدمي العطاءات رقم ] ادخل الرقم  [ .\nإضافة، فإننا نعي، وفقا لشروطكم، بأن العطاءات يجب أن تدعّم بضمان عطاء.\nوبموجب طلب من مقدم العطاء، نحن [أدخل اسم المصرف] ملتزمون بموجب هذه الوثيقة بأن ندفع لكم أي مبلغ أو مبالغ لا تتجاوز بمجملها مبلغ [أدخل المبلغ بالأرقام] ([أدخل المبلغ بالكلمات] دينارا عراقيا فور تسلمنا منكم أول طلب خطي مصحوبا بإفادة خطية تفيد بأن مقدم العطاء قد أخل بالتزامه (بالتزاماته) تحت شروط العطاء لأن مقدم العطاء:\n(أ)   قد سحب عطاءه خلال فترة نفاذ العطاء المحددة من مقدم العطاء في نموذج عطاء؛ أو\n(ب) مع تبليغه بقبول عطائه من صاحب العمل خلال فترة نفاذ العطاء، (1) فشل او رفض تنفيذ اتفاقية العقد، إن كان مطلوبا، أو (2) فشل او رفض أن يقدم كفالة حسن التنفيذ بحسب التعليمات لمقدمي العطاء.\nتنتهي صلاحية هذا الضمان: أ) إذا كان مقدم العطاء هو الذي أرسي عليه العطاء، فور تسلمنا لنسخ العقد الموقعة من مقدم العطاء وكفالة حسن التنفيذ الصادرة لكم من مقدم العطاء؛ أو ب) إذا لم يرس العطاء على مقدم العطاء، تحقق الاقرب من الحدثين الأتيين: (1) تسلمنا لنسخة من تبليغكم لمقدم العطاء بأن العطاء لم يرس عليه، أو (2) بعد ثمانية وعشرين يوما من انتهاء نفاذعطاء مقدم العطاء.\nوبالتالي، فإن أي طلب للدفع تحت هذه الكفالة يجب أن يستلم من قبلنا في المكتب في ذلك التاريخ أو قبله.\nتخضع هذه الكفالة للقوانين الموحدة لطلب الضمانات، الصادرة وفقا للقانون العراقي.    .\n____________________________\n[توقيع (تواقيع) الممثل (الممثلين) المخول (المخولين)]",
+   "lines": "2914-2933"
+  },
+  {
+   "section": "القسم التاسع",
+   "name": "إشعار بالإحالة / خطاب القبول",
+   "purpose": "Letter of Acceptance: accepted contract amount; requests performance security within 28 days; encloses Contract Agreement.",
+   "placeholders": [
+    "يكتب على ورق متوج بشعار صاحب العمل",
+    "ادخل العدد",
+    "ادخل التأريخ",
+    "أسم المقاول و عنوانه",
+    "أدخل رقم وتعريف العقد وعنوانه",
+    "اسم العقد ورقمه كما محدد في بيانات العقد",
+    "ادخل المبلغ بالارقام والكلمات",
+    "ادخل العملة"
+   ],
+   "text": "إشعار بالإحالة\nخطاب القبول\n{ يكتب على ورق متوج بشعار صاحب العمل }\n] ادخل العدد [\n] ادخل التأريخ [\nالى :( أسم المقاول و عنوانه )\nم / أحالة اشغال ] أدخل رقم وتعريف العقد وعنوانه [\nنود ان نعلمكم بحصول الموافقة على عطائكم المؤرخ ] ادخل التأريخ [ لتنفيذ الاشغال ]اسم العقد ورقمه كما محدد في بيانات العقد[ وبقيمة العقد المقبولة البالغة ] ادخل المبلغ بالارقام والكلمات [ ] ادخل العملة [ كما تم تصحيحه وتعديله بحسب التعليمات لمقدمي العطاء وقد تم قبوله .\nيرجى التفضل بالاطلاع وتزويدنا بضمان حسن الاداء خلال 28 يوماً من تأريخ خطاب القبول أعلاه وبموجب النموذج المحدد بالقسم التاسع ( ملحق الشروط الخاصة بالعقد واستمارات العقد في وثائق العطاء ) ونرفق لكم طياً نسخة من استمارة اتفاقية العقد.\nمع التقدير\nالمرافقات\nاستمارة اتفاقية العقد\nتوقيع المخول: ....................................\nاسم وصفة الموقع: ................................\nاسم صاحب العمل...................................",
+   "lines": "4866-4884"
+  },
+  {
+   "section": "القسم التاسع",
+   "name": "اتفاقية العقد",
+   "purpose": "Contract Agreement listing contract documents and mutual undertakings.",
+   "placeholders": [
+    "ادخل اليوم ، شهر ، سنه",
+    "ادخل جهة التعاقد وعنوانها",
+    "ادخل اسم وعنوان المقاول",
+    "ادخل اسم ورقم العقد",
+    "ادخل رقم القوانيين وتأريخها",
+    "ادخل اسم ومنصب وعنوان ممثل المقاول"
+   ],
+   "text": "اتفاقية العقد\nابرمت هذه الاتفاقية بتأريخ ] ادخل اليوم ، شهر ، سنه [ بين الطرف الاول ] ادخل جهة التعاقد وعنوانها [ (الذي يدعى صاحب العمل فيما يلي ) والطرف الثاني ] ادخل اسم وعنوان المقاول [ وحيث ان صاحب العمل يرغب في ان ينفذ المقاول الاشغال المحددة في العقد ] ادخل اسم ورقم العقد[ وقد وافق صاحب العمل على عطاء المقاول لتنفيذ واكمال هذه الاشغال ومعالجة اي خلل فيها .\nفلقد اتفق الطرفان على ما يأتي:\n1. معاني الكلمات والعبارات الواردة في هذه الاتفاقية لها نفس المعاني التي وردت ازاءها في وثائق العقد .\n2. كل من الوثائق المدرجة في أدناه تعتبر كأنها تشكل و تقرأ و تفسر ، كجزء لايتجزأ من اتفاقية العقد هذه ، وان اتفاقية العقد هذه تسود على كل بقية وثائق العقد .\n(1) – خطاب القبول ( الاحاله).\n(2) – الشروط الخاصة بالعقد.\n(3) – الشروط العامة.\n(4) – المواصفات .\n(5) – المخططات . و\n(6) – الجداول الكاملة.\n(7) - خطاب العطاء\n(8) - التعديلات على خطاب العطاء المرقمه ..............( اذا وجدت ) .\n3. يتعهد المقاول بتنفيذ الاشغال واكمالها ومعالجة اي خلل فيها من النواحي كافة بموجب متطلبات وشروط العقد مقابل المبالغ التي ستدفع من صاحب العمل اليه وكما محدد في اتفاقية العقد .\n4. يتعهد صاحب العمل بالدفع للمقاول مقابل تنفيذه واكماله للاشغال و معالجته اي خلل فيها قيمة العقد او اي مبلغ اخر مستحق بموجب احكام العقد في الاوقات والطرق المنصوص عليها في العقد .\nتشهد الاطراف الذين قاموا بعقد هذه ألاتفاقية على تنفيذها بموجب القوانين السارية ] ادخل رقم القوانيين وتأريخها [ في اليوم والشهر والسنة المشار اليها انفاَ .\nتوقيع ............................... ] ادخل اسم ومنصب وعنوان ممثل صاحب العمل ]\nتوقيع .............................. ] ادخل اسم ومنصب وعنوان ممثل المقاول [",
+   "lines": "4885-4908"
+  },
+  {
+   "section": "القسم التاسع",
+   "name": "ضمان حسن التنفيذ المصرفي (غير مشروطة)",
+   "purpose": "Unconditional performance guarantee (URDG 458); expires 28 days after issue of acceptance certificate or stated date.",
+   "placeholders": [
+    "أدخل اسم المصرف وعنوان الفرع أو المكتب المُصدِر",
+    "أدخل اسم وعنوان صاحب العمل",
+    "أدخل التاريخ",
+    "أدخل الرقم",
+    "أدخل اسم المقاول",
+    "أدخل رقم العطاء",
+    "أدخل اسم العقد ووصف موجز للأعمال المفروضة عليه",
+    "أدخل اسم المصرف",
+    "أدخل المبلغ بالأرقام",
+    "[أدخل المبلغ بالكلمات]",
+    "أدخل التاريخ باليوم والشهر والسنة"
+   ],
+   "text": "ضمان حسن التنفيذ المصرفي\n(غير مشروطة)\n[يملأ المصرف/مقدم العطاء الفائز، الذي يوفر الضمان، نموذج ضمان حسن التنفيذ هذا حسب التعليمات المشار إليها بين الأقواس، إذا كان صاحب العمل يحتاج الى هذا النوع من الضمان]\n[أدخل اسم المصرف وعنوان الفرع أو المكتب المُصدِر]\nالمستفيد : [أدخل اسم وعنوان صاحب العمل ]\nالتاريخ: [أدخل التاريخ]\nضمان حسن التنفيذ رقم : [أدخل الرقم]\nتم إبلاغنا بأن [أدخل اسم المقاول] (يسمى فيما يلي \"المقاول\" ) قد تعاقد في عقد رقم [أدخل رقم العطاء]  المؤرخ لديكم، لتنفيذ [أدخل اسم العقد ووصف موجز للأعمال المفروضة عليه] (يسمى فيما يلي \"العقد\" )\nوعليه، فإننا نعي، بحسب شروط العقد، بأن ضمان حسن التنفيذ مطلوبا.\nبطلب من المقاول، نحن [أدخل اسم المصرف] نلتزم بشكل غير قابل للنقض بدفع أي مبلغ أو مبالغ لا تتجاوز بمجملها مبلغ [أدخل المبلغ بالأرقام] ([أدخل المبلغ بالكلمات])1 دينارا عراقيا، فور تسلمنا منكم أول طلب خطي مصحوبا بإفادة خطية تفيد بأن مقدم العطاء قد أخل بالتزامه (بالتزاماته) تحت العقد دون الحاجة لأن تثبتوا أو توضحوا الأساس لطلبكم .\nتنتهي صلاحية هذا الضمان بعد 28 يوما من تاريخ إصدار شهادة القبول المحدد في نسخة الشهادة التي ستقدم لنا ، أو في تاريخ [أدخل التاريخ باليوم والشهر والسنة]2، أيهما أولا. وبالتالي، فإن أي طلب للدفع تحت هذا الضمان يجب أن نستلمه في هذا المصرف في ذلك التاريخ أو قبله.\nيخضع هذا الضمان للقوانين الموحدة لطلب الضمانات، إصدارات غرفة التجارة الدولية رقم 458 ، عدا أن الفقرة الفرعية (2) من المادة الفرعية 20 (أ) قد تم حذفها هنا.\n[توقيع (تواقيع) الممثل (الممثلين)  المخول (المخولين) من المصرف]",
+   "lines": "4910-4936"
+  },
+  {
+   "section": "القسم التاسع",
+   "name": "ضمان الدفعة المقدمة",
+   "purpose": "Advance payment guarantee; reduces with recoveries; expires at IPC certifying 80% of contract value or stated date.",
+   "placeholders": [
+    "أدخل اسم المصرف وعنوان الفرع أو المكتب المُصدِر",
+    "أدخل اسم وعنوان صاحب العمل",
+    "أدخل التاريخ",
+    "أدخل الرقم",
+    "أدخل اسم المقاول",
+    "أدخل رقم العطاء",
+    "أدخل اسم العقد ووصفا موجزا للأعمال",
+    "أدخل اسم المصرف",
+    "أدخل المبلغ بالأرقام",
+    "اكتب المبلغ بالكلمات",
+    "أدخل اسم وعنوان المصرف",
+    "أدخل التاريخ باليوم والشهر والسنة",
+    "أدخل توقيع (تواقيع) الممثل (الممثلين) المخول (المخولين) عن البنك"
+   ],
+   "text": "ضمان الدفعة المقدمة\n[يملأ المصرف/مقدم العطاء الفائز، الذي يوفر الضمان، نموذج الضمان المصرفي هذا بحسب التعليمات المشار إليها بين الأقواس، إذا ما طلب صاحب العمل هذا النوع من الضمان]\n[أدخل اسم المصرف وعنوان الفرع أو المكتب المُصدِر]\nالمستفيد : [أدخل اسم وعنوان صاحب العمل]\nالتاريخ: [أدخل التاريخ]\nضمان الدفعة المقدمة : [أدخل الرقم]\nتم إبلاغنا بأن [أدخل اسم المقاول] (يسمى فيما يلي \"المقاول\") قد دخل في العطاء رقم [أدخل رقم العطاء]  المؤرخ لديكم، لتنفيذ [أدخل اسم العقد ووصفا موجزا للأعمال] (يسمى فيما يلي \"العقد\")\nإننا نعي ، حسب شروط العقد، أنه يجب تقديم دفعة مقدمة مقابل ضمان الدفعة المقدمة بالمبلغ المذكور لاحقا.\nبطلب من المقاول، نحن [أدخل اسم المصرف] نلتزم بشكل غير قابل للنقض بدفع أي مبلغ أو مبالغ لا تتجاوز بمجملها مبلغ [أدخل المبلغ بالأرقام] ([اكتب المبلغ بالكلمات]3) فور تسلمنا منكم أول طلب خطي مرفق ببيان خطي ينص على إن المقاول مخل بالتزامه تجاه العقد لأن المقاول قام باستخدام الدفعة المقدمة لأغراض غير تكاليف الإعداد للأشغال.\nيشترط هذا الضمان لدفع أية مطالبة أو دفعة تحت هذا الضمان ضرورة أن يكون المقاول قد استلم الدفعة المقدمة المذكورة سابقا على رقم حسابه [أدخل الرقم] في [أدخل اسم وعنوان المصرف]\nسوف يتم تقليص المبلغ الأقصى لهذه الضمانة باستمرار بمقدار المبلغ المسترد من الدفعة المقدمة المعادة من المقاول كما تشير اليها نسخ البيانات المرحلية أو شهادات الدفع التي تقدم لنا. ستنتهي صلاحية هذا الضمان، بحد أقصى، فور استلامنا لنسخة من شهادة الدفع المرحلية التي تشير إلى أن 80 بالمائة من قيمة العقد قد تم المصادقة عليها للدفع، أو بتاريخ [أدخل التاريخ باليوم والشهر والسنة]،4 أيهما أسبق. وبالتالي، فإن أية مطالبة بالدفع تحت هذا الضمان يجب أن نتسلمها في هذا المكتب في ذلك التاريخ أو قبله.\nيخضع هذا الضمان للقوانين الموحدة لطلب الضمانات، إصدارات غرفة التجارة الدولية رقم 458 .\n[أدخل توقيع (تواقيع) الممثل (الممثلين) المخول (المخولين) عن البنك]",
+   "lines": "4938-4966"
+  },
+  {
+   "section": "القسم التاسع",
+   "name": "ضمان إطلاق النصف الثاني من الاستقطاعات النقدية",
+   "purpose": "Retention-release bank guarantee covering defects obligations; valid until 21 days after Employer receives Performance Certificate.",
+   "placeholders": [
+    "أدخل أسم المصرف وعنوان فرع أو المكتب المصدر",
+    "أدخل أسم وعنوان صاحب العمل",
+    "أدخل التاريخ",
+    "أدخل الرقم",
+    "أدخل أسم المقاول",
+    "أدخل الرقم الرمزي للعقد",
+    "أدخل تاريخ توقيع العقد",
+    "أدخل أسم العقد ووصفا موجزا للأشغال",
+    "أدخل النصف الثاني من الأستقطاعات النقدية أو الفرق بين نصف الأستقطاعات النقدية ومبلغ ضمان حسن الأداء اذا كان مبلغ ضمان حسن الأداء يقل عن نصف الأستقطاعات النقدية بتاريخ شهادة الأستلام الأولي",
+    "أدخل أسم المصرف",
+    "أدخل المبلغ بالأرقام",
+    "أكتب المبلغ بالكلمات",
+    "أدخل أسم وعنوان المصرف",
+    "أدخل التوقيع \"تواقيع\" ,ممثل \"الممثلين\", المخول \"المخولين\", عن المصرف"
+   ],
+   "text": "ضمان إطلاق النصف الثاني من الاستقطاعات النقدية\n]أدخل أسم المصرف وعنوان فرع أو المكتب المصدر[\nالمستفيد: ]أدخل أسم وعنوان صاحب العمل[\nالتاريخ: ]أدخل التاريخ [\nضمان مصرفي للإستقطاعات النقدية: ]أدخل الرقم[\nتم أبلاغنا بان ]أدخل أسم المقاول [ (يسمى فيما يلي المقاول) قد دخل في العقد المرقم ]أدخل الرقم الرمزي للعقد[ المؤرخ ]أدخل تاريخ توقيع العقد[ معكم, لتنفيذ ]أدخل أسم العقد ووصفا موجزا للأشغال[ (يسمى فيما يلي العقد).\nأننا نعي بحسب شروط العقد بأنه متى ما صدرت شهادة الأستلام الأولي للأشغال وحصلت الموافقة على صرف النصف الأول من الأستقطاعات النقدية, وإن اطلاق دفع ] أدخل النصف الثاني من الأستقطاعات النقدية أو الفرق بين نصف الأستقطاعات النقدية ومبلغ ضمان حسن الأداء اذا كان مبلغ ضمان حسن الأداء يقل عن نصف الأستقطاعات النقدية بتاريخ شهادة الأستلام الأولي[ سيتم مقابل ضمان مصرفي للأستقطاعات النقدية.\nبطلب من المقاول, نحن ]أدخل أسم المصرف[ نلتزم بشكل غير قابل للنقض بدفع أي مبلغ أو مبالغ لا تتجاوز بمجملها مبلغ ]أدخل المبلغ بالأرقام[ ] أكتب المبلغ بالكلمات[ فور تسلمنا أول طلب خطي منكم ينص على أن المقاول مخل بألتزاماته بموجب العقد في اصلاح ومعالجة العيوب والنواقص التي تظهر خلال فترة الصيانة (فترة أصلاح العيوب) .\nكما يشترط لصرف أي تعويض أو دفعة بموجب هذا الضمان أليكم أن يكون المقاول قد أستلم النصف الثاني من الأستقطاعات المشار أليها في أعلاه في حسابه المرقم ــــــــ المودع في مصرف ]أدخل أسم وعنوان المصرف[.\nأن هذا الضمان نافذ لغاية (21) يوما من تاريخ أستلام صاحب العمل لنسخة من شهادة الأداء (شهادة القبول النهائي) الصادرة من المهندس. كما أن أية مطالبة لدفع أية مبالغ مستحقة بموجب هذا الضمان يجب أن ترد الى مصرفنا في موعد لا يتجاوز تاريخ نفاذ هذا الضمان المشار اليه أنفا.\nيخضع هذا الضمان للقوانين الموحدة لطلب الضمانات, الصادرة من غرفة التجارة الدولية رقم (458) .\nالتوقيع ] أدخل التوقيع \"تواقيع\" ,ممثل \"الممثلين\", المخول \"المخولين\", عن المصرف[",
+   "lines": "4969-4991"
+  }
+ ],
+ "timeline": [
+  {
+   "stage": "tender",
+   "what": "Bidder written questions before pre-bid meeting",
+   "value": "7",
+   "unit": "days (لا تقل عن أسبوع)",
+   "from": "before meeting date",
+   "ref": "ITB 7-5"
+  },
+  {
+   "stage": "tender",
+   "what": "Base date for taxes/duties in prices",
+   "value": "28",
+   "unit": "days",
+   "from": "before bid submission deadline",
+   "ref": "ITB 18-4; GCC 1/1/3/1"
+  },
+  {
+   "stage": "tender",
+   "what": "Bid submission deadline",
+   "value": null,
+   "unit": "date/time",
+   "from": "BDS (absent)",
+   "ref": "ITB 24-1"
+  },
+  {
+   "stage": "tender",
+   "what": "Bid validity",
+   "value": null,
+   "unit": "days",
+   "from": "bid submission deadline (BDS; letter of bid blank)",
+   "ref": "ITB 20-1"
+  },
+  {
+   "stage": "tender",
+   "what": "Bid security validity beyond bid validity (or extended validity)",
+   "value": "28",
+   "unit": "days",
+   "from": "expiry of bid validity",
+   "ref": "ITB 21-2, 20-2; bid security form"
+  },
+  {
+   "stage": "evaluation",
+   "what": "Delayed award threshold triggering price adjustment factor",
+   "value": "56",
+   "unit": "days",
+   "from": "initial bid validity expiry",
+   "ref": "ITB 20-3"
+  },
+  {
+   "stage": "award",
+   "what": "Notify successful bidder",
+   "value": "before expiry of bid validity",
+   "unit": "",
+   "from": "",
+   "ref": "ITB 41-1"
+  },
+  {
+   "stage": "signing",
+   "what": "Successful bidder signs and returns contract form",
+   "value": "29",
+   "unit": "days",
+   "from": "receipt of contract form (incl. notice period / after challenge period)",
+   "ref": "ITB 42-2"
+  },
+  {
+   "stage": "signing",
+   "what": "Performance security furnished (ITB)",
+   "value": "29",
+   "unit": "days",
+   "from": "issue of Letter of Acceptance (incl. notice period)",
+   "ref": "ITB 43-1"
+  },
+  {
+   "stage": "signing",
+   "what": "Performance security (GCC & LoA form)",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of Letter of Acceptance",
+   "ref": "GCC 4/2; LoA form"
+  },
+  {
+   "stage": "signing",
+   "what": "Contract Agreement signed",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of Letter of Acceptance (unless Contract Data differs)",
+   "ref": "GCC 1/6"
+  },
+  {
+   "stage": "signing",
+   "what": "Employer evidence of financial arrangements",
+   "value": "28",
+   "unit": "days",
+   "from": "before Commencement Date",
+   "ref": "GCC 2/4"
+  },
+  {
+   "stage": "signing",
+   "what": "First advance instalment paid",
+   "value": "42",
+   "unit": "days",
+   "from": "issue of LoA, or 21 days after receipt of performance + advance guarantees (whichever later)",
+   "ref": "GCC 14/7(a)"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor may terminate if no commencement notice",
+   "value": "180",
+   "unit": "days",
+   "from": "issue of Letter of Acceptance",
+   "ref": "GCC 8/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Site possession",
+   "value": null,
+   "unit": "days after commencement for excepted parts",
+   "from": "Commencement Date",
+   "ref": "SCC 2/1"
+  },
+  {
+   "stage": "design",
+   "what": "Detailed programme",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of commencement notice",
+   "ref": "GCC 8/3"
+  },
+  {
+   "stage": "design",
+   "what": "Engineer comments on programme (else Contractor proceeds)",
+   "value": "21",
+   "unit": "days",
+   "from": "receipt of programme",
+   "ref": "GCC 8/3"
+  },
+  {
+   "stage": "design",
+   "what": "Engineer review/approval of Contractor's Documents (max)",
+   "value": "21",
+   "unit": "days",
+   "from": "Engineer's receipt with notice",
+   "ref": "GCC 5/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Notice before subcontractor starts",
+   "value": "28",
+   "unit": "days",
+   "from": "before intended start",
+   "ref": "GCC 4/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Notice of arrival of plant/major goods",
+   "value": "21",
+   "unit": "days",
+   "from": "arrival on site",
+   "ref": "GCC 4/16"
+  },
+  {
+   "stage": "execution",
+   "what": "Monthly progress report",
+   "value": "7",
+   "unit": "days",
+   "from": "end of each month",
+   "ref": "GCC 4/21"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer notice to attend tests",
+   "value": "24",
+   "unit": "hours",
+   "from": "before test",
+   "ref": "GCC 7/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer response to Contractor request",
+   "value": "28",
+   "unit": "days",
+   "from": "request",
+   "ref": "GCC 3/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer determination notice",
+   "value": "28",
+   "unit": "days",
+   "from": "objection/request",
+   "ref": "GCC 3/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Notice of Engineer replacement",
+   "value": "21",
+   "unit": "days",
+   "from": "before replacement",
+   "ref": "GCC 3/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Insurance evidence and policies",
+   "value": null,
+   "unit": "days (14–28 per SCC note)",
+   "from": "Commencement Date",
+   "ref": "GCC 18/1; SCC 18/1"
+  },
+  {
+   "stage": "execution",
+   "what": "First cash-flow estimate (if no payment schedule), then quarterly",
+   "value": "42",
+   "unit": "days",
+   "from": "Commencement Date",
+   "ref": "GCC 14/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Interim payment statement",
+   "value": "1",
+   "unit": "month",
+   "from": "end of month",
+   "ref": "GCC 14/3"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer issues Interim Payment Certificate",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of statement",
+   "ref": "GCC 14/6"
+  },
+  {
+   "stage": "execution",
+   "what": "Employer pays interim certificate",
+   "value": "56",
+   "unit": "days",
+   "from": "Engineer's receipt of statement",
+   "ref": "GCC 14/7(b)"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor may terminate if IPC not issued",
+   "value": "56",
+   "unit": "days",
+   "from": "receipt of statement",
+   "ref": "GCC 16/2(b)"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor may terminate if not paid",
+   "value": "42",
+   "unit": "days",
+   "from": "expiry of payment period",
+   "ref": "GCC 16/2(c)"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor may terminate if no financing evidence",
+   "value": "42",
+   "unit": "days",
+   "from": "Contractor's notice",
+   "ref": "GCC 16/2(a)"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor notice before suspending/slowing work",
+   "value": "21",
+   "unit": "days",
+   "from": "notice",
+   "ref": "GCC 16/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Contractor's termination notice",
+   "value": "14",
+   "unit": "days",
+   "from": "notice",
+   "ref": "GCC 16/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Price-adjustment index date",
+   "value": "49",
+   "unit": "days",
+   "from": "before end of period",
+   "ref": "GCC 13/8"
+  },
+  {
+   "stage": "execution",
+   "what": "Advance recovery starts",
+   "value": "30",
+   "unit": "% of Accepted Contract Amount less provisional sums certified",
+   "from": "",
+   "ref": "GCC 14/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Advance fully recovered by",
+   "value": "90",
+   "unit": "% of Accepted Contract Amount less provisional sums",
+   "from": "",
+   "ref": "GCC 14/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Advance guarantee expires",
+   "value": "80",
+   "unit": "% of contract value certified",
+   "from": "",
+   "ref": "Advance payment guarantee form"
+  },
+  {
+   "stage": "execution",
+   "what": "Suspension: payment for undelivered plant",
+   "value": "28",
+   "unit": "days",
+   "from": "start of suspension",
+   "ref": "GCC 8/10"
+  },
+  {
+   "stage": "execution",
+   "what": "Prolonged suspension → request to proceed",
+   "value": "84",
+   "unit": "days",
+   "from": "start of suspension",
+   "ref": "GCC 8/11"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer permission after request",
+   "value": "28",
+   "unit": "days",
+   "from": "Contractor's request",
+   "ref": "GCC 8/11"
+  },
+  {
+   "stage": "execution",
+   "what": "Claim notice (time-bar)",
+   "value": "28",
+   "unit": "days",
+   "from": "awareness of event",
+   "ref": "GCC 20/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Fully detailed claim",
+   "value": "42",
+   "unit": "days",
+   "from": "awareness of event",
+   "ref": "GCC 20/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Final claim (continuing events)",
+   "value": "28",
+   "unit": "days",
+   "from": "end of effects",
+   "ref": "GCC 20/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Engineer responds to claim",
+   "value": "42",
+   "unit": "days",
+   "from": "receipt of claim",
+   "ref": "GCC 20/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Employer's claim notice",
+   "value": "28",
+   "unit": "days",
+   "from": "awareness",
+   "ref": "GCC 2/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Unforeseeable physical conditions notice",
+   "value": "28",
+   "unit": "days",
+   "from": "encountering",
+   "ref": "GCC 4/12"
+  },
+  {
+   "stage": "execution",
+   "what": "IP claim notice",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of claim",
+   "ref": "GCC 17/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Force majeure notice",
+   "value": "14",
+   "unit": "days",
+   "from": "awareness",
+   "ref": "GCC 19/2"
+  },
+  {
+   "stage": "execution",
+   "what": "FM termination right",
+   "value": "84 continuous / 140 cumulative",
+   "unit": "days",
+   "from": "",
+   "ref": "GCC 19/6"
+  },
+  {
+   "stage": "execution",
+   "what": "FM termination effective",
+   "value": "7",
+   "unit": "days",
+   "from": "notice",
+   "ref": "GCC 19/6"
+  },
+  {
+   "stage": "execution",
+   "what": "Notice to correct",
+   "value": "15",
+   "unit": "days",
+   "from": "notice",
+   "ref": "GCC 15/1"
+  },
+  {
+   "stage": "execution",
+   "what": "Employer withdrawal of works notice",
+   "value": "15",
+   "unit": "days",
+   "from": "written notice",
+   "ref": "GCC 15/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Stoppage / failure to remove rejected work triggers",
+   "value": "30",
+   "unit": "days",
+   "from": "Engineer's notice",
+   "ref": "GCC 15/2"
+  },
+  {
+   "stage": "execution",
+   "what": "Termination for public interest effective",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of notice or return of performance security (later)",
+   "ref": "GCC 15/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Inability to execute large part",
+   "value": "90",
+   "unit": "days",
+   "from": "",
+   "ref": "GCC 15/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Termination for corruption",
+   "value": "14",
+   "unit": "days",
+   "from": "notice",
+   "ref": "GCC 15/6"
+  },
+  {
+   "stage": "execution",
+   "what": "DAB joint appointment",
+   "value": "28",
+   "unit": "days",
+   "from": "notice of intention to refer",
+   "ref": "GCC 20/2"
+  },
+  {
+   "stage": "execution",
+   "what": "DAB decision",
+   "value": "84",
+   "unit": "days",
+   "from": "referral",
+   "ref": "GCC 20/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Notice of dissatisfaction",
+   "value": "28",
+   "unit": "days",
+   "from": "DAB decision (or end of 84 days)",
+   "ref": "GCC 20/4"
+  },
+  {
+   "stage": "execution",
+   "what": "Earliest arbitration",
+   "value": "56",
+   "unit": "days",
+   "from": "notice of dissatisfaction",
+   "ref": "GCC 20/5"
+  },
+  {
+   "stage": "execution",
+   "what": "Replace DAB member",
+   "value": "42",
+   "unit": "days",
+   "from": "vacancy",
+   "ref": "GCC 20/3"
+  },
+  {
+   "stage": "completion",
+   "what": "Notice of readiness for Tests on Completion",
+   "value": "21",
+   "unit": "days",
+   "from": "before ready date",
+   "ref": "GCC 9/1"
+  },
+  {
+   "stage": "completion",
+   "what": "Tests on Completion held",
+   "value": "14",
+   "unit": "days",
+   "from": "after that date",
+   "ref": "GCC 9/1"
+  },
+  {
+   "stage": "completion",
+   "what": "Contractor-delayed tests after Engineer notice",
+   "value": "21",
+   "unit": "days",
+   "from": "receipt of notice",
+   "ref": "GCC 9/2"
+  },
+  {
+   "stage": "completion",
+   "what": "Apply for Taking-Over Certificate",
+   "value": "14",
+   "unit": "days",
+   "from": "before expected completion (not earlier)",
+   "ref": "GCC 10/1"
+  },
+  {
+   "stage": "completion",
+   "what": "Engineer issues/rejects TOC (deemed issued if silent)",
+   "value": "28",
+   "unit": "days",
+   "from": "application",
+   "ref": "GCC 10/1"
+  },
+  {
+   "stage": "completion",
+   "what": "Employer prevents tests → deemed taking over",
+   "value": ">14",
+   "unit": "days",
+   "from": "",
+   "ref": "GCC 10/3"
+  },
+  {
+   "stage": "completion",
+   "what": "Time for Completion",
+   "value": null,
+   "unit": "days",
+   "from": "Commencement Date",
+   "ref": "SCC 1/1/3/3"
+  },
+  {
+   "stage": "completion",
+   "what": "Delay damages per day; cap % of final contract amount",
+   "value": null,
+   "unit": "amount/pct",
+   "from": "Time for Completion → TOC date",
+   "ref": "GCC 8/7; SCC 8/7"
+  },
+  {
+   "stage": "completion",
+   "what": "Retention: first half released",
+   "value": "on TOC",
+   "unit": "",
+   "from": "TOC + all tests passed",
+   "ref": "GCC 14/9"
+  },
+  {
+   "stage": "completion",
+   "what": "Statement at Completion",
+   "value": "84",
+   "unit": "days",
+   "from": "receipt of TOC",
+   "ref": "GCC 14/10; SCC 14/10"
+  },
+  {
+   "stage": "defects",
+   "what": "Defects Notification Period (default)",
+   "value": "12",
+   "unit": "months",
+   "from": "completion date in TOC",
+   "ref": "GCC 1/1/3/7; SCC 1/1/3/7"
+  },
+  {
+   "stage": "defects",
+   "what": "Maximum DNP extension",
+   "value": "2",
+   "unit": "years",
+   "from": "",
+   "ref": "GCC 11/3"
+  },
+  {
+   "stage": "defects",
+   "what": "Engineer may require retests",
+   "value": "28",
+   "unit": "days",
+   "from": "completion of remedy",
+   "ref": "GCC 11/6"
+  },
+  {
+   "stage": "defects",
+   "what": "Tests after Completion notice / execution",
+   "value": "21 / 14",
+   "unit": "days",
+   "from": "before expected date / after",
+   "ref": "GCC 12/1"
+  },
+  {
+   "stage": "final",
+   "what": "Performance Certificate",
+   "value": "28",
+   "unit": "days",
+   "from": "expiry of latest DNP",
+   "ref": "GCC 11/9"
+  },
+  {
+   "stage": "final",
+   "what": "Return performance security",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of Performance Certificate",
+   "ref": "GCC 4/2"
+  },
+  {
+   "stage": "final",
+   "what": "Performance guarantee form expiry",
+   "value": "28",
+   "unit": "days",
+   "from": "issue of acceptance certificate (or stated date)",
+   "ref": "Performance security form"
+  },
+  {
+   "stage": "final",
+   "what": "Retention second half / release of retention guarantee",
+   "value": "21",
+   "unit": "days",
+   "from": "Employer's receipt of Performance Certificate",
+   "ref": "GCC 14/9; retention guarantee form"
+  },
+  {
+   "stage": "final",
+   "what": "Clear site of remaining items",
+   "value": "28",
+   "unit": "days",
+   "from": "Employer's receipt of Performance Certificate",
+   "ref": "GCC 11/11"
+  },
+  {
+   "stage": "final",
+   "what": "Draft Final Statement",
+   "value": "56",
+   "unit": "days",
+   "from": "receipt of Performance Certificate",
+   "ref": "GCC 14/11"
+  },
+  {
+   "stage": "final",
+   "what": "Additional information on draft final statement",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of draft",
+   "ref": "GCC 14/11"
+  },
+  {
+   "stage": "final",
+   "what": "Final Payment Certificate",
+   "value": "28",
+   "unit": "days",
+   "from": "receipt of Final Statement + discharge",
+   "ref": "GCC 14/13"
+  },
+  {
+   "stage": "final",
+   "what": "Payment of final certificate",
+   "value": "56",
+   "unit": "days",
+   "from": "Employer's receipt of certificate",
+   "ref": "GCC 14/7(c)"
+  }
+ ],
+ "notes": [
+  "Order of precedence GCC 1/5: 1- اتفاقية العقد (ان وجدت) 2- الشروط الخاصة (أ) 3- الشروط الخاصة (ب) 4- الشروط العامة 5- كتاب الأحالة (كتاب القبول) 6- متطلبات صاحب العمل 7- الجداول، وأية وثائق أخرى 8- العطاء 9- مقترح المقاول وأية وثائق أخرى. Engineer issues clarification on ambiguity.",
+  "Contract Agreement form lists a DIFFERENT order: (1) خطاب القبول (2) الشروط الخاصة (3) الشروط العامة (4) المواصفات (5) المخططات (6) الجداول الكاملة (7) خطاب العطاء (8) التعديلات على خطاب العطاء – and states the agreement prevails over all. Software should store precedence per contract.",
+  "SCC preamble: special conditions prevail over GCC in case of conflict (line 4612).",
+  "Section 2 ورقة بيانات العطاء appears in the TOC but has NO content in this file; bds[] lists each ITB reference to BDS with value null.",
+  "Section 6 متطلبات صاحب العمل contains only headings (نطاق الأشغال، المتطلبات الخاصة، المواصفات، المعلومات الساندة) – (تملئ من قبل جهة التعاقد وبشكل دقيق).",
+  "Key definitions: التاريخ الاساس = 28 days before bid deadline; فترة الصيانة default 12 months from TOC completion date; شهادة الأستلام الأولي = Taking-Over Certificate (Art.10); شهادة الاستلام النهائي (شهادة الأداء) = Performance Certificate (11/9); الأستقطاعات النقدية = retention; العملة المحلية = الدينار العراقي; اليوم = calendar day, سنة = 365 days; الدولة = جمهورية العراق.",
+  "Who fills what: contracting entity fills invitation, BDS, Section 3 criteria tables, Section 5 lists, Section 6, Contract Data (Section 8A) and LoA/Agreement; bidder fills Letter of Bid, bid appendix (price adjustment tables, currency), priced schedules 1–8, technical proposal, qualification forms, bid security (bank); successful bidder's bank fills performance, advance-payment and retention guarantees.",
+  "Inconsistencies in source: ITB 42-2/43-1 use 29 days while GCC 1/6, 4/2 and LoA use 28 days; ITB 36-4(ج) cites nonexistent 18-7 and 36-5 cites 18-6 for price adjustment (actually 18-5); ITB 8-3 cites 22-2 for deadline extension (actually 24-2); 2/1 Contract Data defines site handover days after Commencement; 16/2(a) cites 4/2 for financing (should be 2/4); 10/2 cites 7/8 for delay damages (should be 8/7); 18/1 cites 5/2 for Employer's claims (should be 2/5); 17/6 cites 7/8 (should be 8/7).",
+  "Bid security and performance guarantee forms reference دينارا عراقيا and Uniform Rules for Demand Guarantees (ICC 458); performance guarantee excludes sub-article 20(a)(2).",
+  "Termination for convenience (15/5) references Coalition Provisional Authority Order 87 of 2004 'او اي قانون يحل محله'. Contract Data 14/2 notes advance limits per investment budget execution instructions.",
+  "Complaints: ITB has no dedicated complaints clause; 42-2 and 43-1 mention 'مدة الانذار' / 'فترة الطعن' (challenge period) only; 41-2/41-3 allow unsuccessful bidders to request reasons in writing.",
+  "Publication of award: Employer's website, UNDB and dgMarket with listed data (ITB 41-2).",
+  "Bid opening and evaluation are by committees: لجنة فتح العطاءات and لجنة تقييم وتحليل العطاءات."
+ ]
+}

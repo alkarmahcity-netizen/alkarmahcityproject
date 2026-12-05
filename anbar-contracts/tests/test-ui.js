@@ -46,6 +46,12 @@ const shots = process.argv[2] || '';
   await page.fill('[data-k=penaltyPct]', '10');
   await page.selectOption('[data-k=framework]', '2025');
   await page.fill('[data-k="award.date"]', '2026-11-01');
+  await click('[data-act=saveC]');
+  assert.ok(await page.isVisible('.msg.err >> text=لا إحالة قبل قرار اللجنة المركزية'), 'قرار اللجنة المركزية إلزامي قبل الإحالة');
+  await page.fill('[data-k="award.approvalDate"]', '2026-11-02');
+  await click('[data-act=saveC]');
+  assert.ok(await page.isVisible('.msg.err >> text=تاريخ كتاب الإحالة أقدم من قرار اللجنة المركزية'));
+  await page.fill('[data-k="award.approvalDate"]', '2026-10-28');
   await page.fill('[data-k="award.notifyDate"]', '2026-11-02');
   await page.fill('[data-k=amount]', '1000000');
   await page.fill('[data-k=duration]', '90');
@@ -109,11 +115,16 @@ const shots = process.argv[2] || '';
   // نموذج العقد: معاينة A4 مقسّمة، ونقص البيانات، والحفظ في سجل الشركة، وWord، وكتاب الإحالة
   await click('[data-act=tab][data-tab=doc]'); await page.waitForTimeout(150);
   assert.ok(await page.locator('.cd-page').count() >= 3, 'صفحات العقد');
-  assert.ok(await page.isVisible('.cd-title >> text=عقد تنفيذ عمل رقم ( ٩٩ ) لسنة ٢٠٢٦'));
-  assert.ok(await page.isVisible('#docPrev >> text=البند الحادي عشر'));
+  // نمط عقود الديوان الحالي: ترويسة قسم العقود في كل صفحة، العنوان والرقم وتاريخ الإبرام، ١٤ بنداً
+  assert.ok(await page.isVisible('.cd-title2 >> text=المرقم ( ٩٩ / ٢٠٢٦ )'));
+  assert.ok(await page.isVisible('.cd-title2 >> text=عقد (مشروع اختبار)'));
+  assert.ok(await page.isVisible('#docPrev >> text=البند الرابع عشر:- نفاذية العقد.'));
+  assert.strictEqual(await page.locator('.cd-page.lh .lht').count(), await page.locator('.cd-page').count());
+  assert.ok(await page.isVisible('.cd-page .cd-meta >> text=العـــدد :'));
+  assert.ok(await page.isVisible('#docPrev >> text=مدير قسم العقود'));
   assert.ok(await page.isVisible('#docMiss >> text=رقم البطاقة الموحدة'));
   const pages = await page.locator('.cd-page').count();
-  assert.ok(await page.isVisible('.cd-foot >> text=(صفحة ١ من ' + pages.toLocaleString('ar-EG') + ')'));
+  assert.ok(await page.isVisible('.cd-foot >> text=الصفحة 1 من ' + pages));
   const over = await page.evaluate(() => [...document.querySelectorAll('.cd-body')].filter(b => b.scrollHeight > b.clientHeight + 1).length);
   assert.strictEqual(over, 0, 'لا صفحة تفيض');
   {
@@ -130,27 +141,33 @@ const shots = process.argv[2] || '';
   {
     const heads = () => page.evaluate(() => [...document.querySelectorAll('#docPrev .cd-h')].map(h => h.textContent.trim()));
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(r => r.contractNo === '99/2026').doc.cl);
-    assert.strictEqual((await heads()).length, 11);
-    await page.click('#clEd [data-key=g8] .clh input'); await page.waitForTimeout(250);   // القوة القاهرة
-    let H = await heads(); assert.strictEqual(H.length, 10); assert.ok(H[7].startsWith('البند الثامن') && H[7].includes('الخلافات'), H[7]);
-    assert.ok(await page.isVisible('#clEd [data-key=g8] >> text=محذوف'));
-    await page.click('#clEd [data-key=g7] .clt'); await page.click('#clEd [data-cl="g7:2"]'); await page.waitForTimeout(250);   // رسم الطابع
-    assert.ok(!(await page.textContent('#docPrev')).includes('رسم الطابع'));
-    await page.click('#clEd [data-key=g1] .clt'); assert.ok(await page.isVisible('#clEd [data-key=g7] [data-cl="g7:3"]'), 'يبقى البند مفتوحاً بعد الحفظ');
-    await page.click('#clEd [data-act=clTxt][data-k="g1:2"]'); await page.fill('#clT', 'حسب جدول الكميات (نص معدّل للاختبار).'); await page.click('#clOk'); await page.waitForTimeout(250);
-    assert.ok(await page.isVisible('#docPrev >> text=حسب جدول الكميات (نص معدّل للاختبار).'));
+    assert.strictEqual((await heads()).length, 14);
+    await page.click('#clEd [data-key=g9] .clh input'); await page.waitForTimeout(250);   // القوة القاهرة
+    let H = await heads(); assert.strictEqual(H.length, 13); assert.ok(H[8].startsWith('البند التاسع') && H[8].includes('تسوية المنازعات'), H[8]);
+    assert.ok(await page.isVisible('#clEd [data-key=g9] >> text=محذوف'));
+    await page.click('#clEd [data-key=g5] .clt'); await page.click('#clEd [data-cl="g5:2"]'); await page.waitForTimeout(250);   // تعديل خطاب الضمان
+    assert.ok(!(await page.textContent('#docPrev')).includes('بتعديل خطاب الضمان'));
+    await page.click('#clEd [data-key=g2] .clt'); assert.ok(await page.isVisible('#clEd [data-key=g5] [data-cl="g5:3"]'), 'يبقى البند مفتوحاً بعد الحفظ');
+    await page.click('#clEd [data-act=clTxt][data-k="g2:1"]'); await page.fill('#clT', 'يلتزم الطرف الثاني بالتنفيذ (نص معدّل للاختبار).'); await page.click('#clOk'); await page.waitForTimeout(250);
+    assert.ok(await page.isVisible('#docPrev >> text=يلتزم الطرف الثاني بالتنفيذ (نص معدّل للاختبار).'));
     await page.click('#clEd [data-act=clAdd]'); await page.selectOption('#clLib', { label: 'التحميلات الإدارية.' });
     assert.ok((await page.inputValue('#clIt')).includes('الضابط رقم (١٦)'));
-    await page.click('#clOk'); await page.waitForTimeout(250);
-    H = await heads(); assert.strictEqual(H.length, 11); assert.ok(H[9].includes('التحميلات الإدارية') && H[10].startsWith('البند الحادي عشر') && H[10].includes('سريان'), H.join(' | '));
-    await page.click('#clEd [data-act=clMore][data-k=g11]'); await page.fill('#clT', 'فقرة مضافة للاختبار.'); await page.click('#clOk'); await page.waitForTimeout(250);
+    await page.fill('#clTi', 'بند مضاف للاختبار.'); await page.click('#clOk'); await page.waitForTimeout(250);
+    H = await heads(); assert.strictEqual(H.length, 14); assert.ok(H[12].includes('بند مضاف للاختبار') && H[13].startsWith('البند الرابع عشر') && H[13].includes('نفاذية'), H.join(' | '));
+    await page.click('#clEd [data-act=clMore][data-k=g14]'); await page.fill('#clT', 'فقرة مضافة للاختبار.'); await page.click('#clOk'); await page.waitForTimeout(250);
     assert.ok(await page.isVisible('#docPrev >> text=فقرة مضافة للاختبار.'));
-    const cl = await stored(); assert.ok(cl.off.includes('g8') && cl.off.includes('g7:2') && cl.add.length === 1 && cl.more.g11.length === 1 && cl.txt['g1:2'], JSON.stringify(cl));
+    assert.ok((await page.textContent('#docPrev')).includes('وفقا لشروط الدفع المبينة في البند الرابع اعلاه'));
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(r => r.contractNo === '99/2026').doc.style), 'ct', 'التحرير يثبّت نمطه');
+    const cl = await stored(); assert.ok(cl.off.includes('g9') && cl.off.includes('g5:2') && cl.add.length === 1 && cl.more.g14.length === 1 && cl.txt['g2:1'], JSON.stringify(cl));
     const over2 = await page.evaluate(() => [...document.querySelectorAll('.cd-body')].filter(b => b.scrollHeight > b.clientHeight + 1).length);
     assert.strictEqual(over2, 0);
     await page.evaluate(() => document.querySelector('#clEd').scrollIntoView({ block: 'start' })); await shot('4c-clauses');
     await page.click('[data-act=clReset]'); await page.waitForTimeout(250);
-    assert.strictEqual((await heads()).length, 11); assert.strictEqual(await stored(), undefined);
+    assert.strictEqual((await heads()).length, 14); assert.strictEqual(await stored(), undefined);
+    await page.selectOption('[data-k="doc.style"]', 'classic'); await page.waitForTimeout(400);
+    assert.ok(await page.isVisible('.cd-title >> text=عقد تنفيذ عمل رقم ( ٩٩ ) لسنة ٢٠٢٦')); assert.strictEqual((await heads()).length, 11);
+    assert.strictEqual(await page.locator('.cd-page.lh').count(), 0);
+    await page.selectOption('[data-k="doc.style"]', ''); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 14);
   }
   await page.evaluate(() => document.querySelector('[data-act=docRef]').click());
   await page.fill('#lfform [data-k=committeeNo]', '6990'); await click('[data-act=ltFormDo]');
@@ -210,10 +227,24 @@ const shots = process.argv[2] || '';
   await page.fill('#tform [data-k=winner]', 'شركة الفرات للمقاولات (مثال)');
   await click('[data-act=doTrans]');
   await click('[data-act=tab][data-tab=lt]');
-  assert.ok(await page.isVisible('.fst.on >> text=لجنة المصادقة على الإحالة'));
+  assert.ok(await page.isVisible('.fst.on >> text=اللجنة المركزية للمصادقة على الإحالة'));
   await click('[data-act=ltForm][data-k=analysis]');
   assert.ok(await page.isVisible('#lfform [data-k=recommendation]'));
   await click('#dlg [data-act=close]');
+  await click('[data-act=ltForm][data-k=centralMin]'); await click('[data-act=ltFormDo]');
+  { const m = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+    assert.ok(m.type === 'memo' && m.body.includes('م / محضر اجتماع') && m.body.includes('اجتمعت اللجنة المركزية للمصادقة على الإحالة') && m.body.includes('شركة الفرات للمقاولات (مثال)'), m.body); }
+  // قرار اللجنة المركزية: الانتقال إلى «بانتظار التوقيع» يطلب تاريخه والمبلغ والمدة، ويُملأ من توصية التحليل
+  await click('[data-act=tab][data-tab=tender]');
+  assert.ok(await page.isVisible('.journey .js.on >> text=قرار اللجنة المركزية'));
+  await click('[data-act=trans][data-to=pending]');
+  assert.strictEqual(await page.inputValue('#tform [data-k=winner]'), 'شركة الفرات للمقاولات (مثال)');
+  await page.fill('#tform [data-k=docDate]', '2026-11-20'); await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('#tmsg >> text=/أقدم من محضر لجنة التحليل/'));
+  await page.fill('#tform [data-k=docDate]', '2026-12-02'); await page.fill('#tform [data-k=duration]', '300'); await shot('8a-central-decision'); await click('[data-act=doTrans]');
+  if (await page.isVisible('#tmsg .msg')) await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('.journey .js.done >> text=قرار اللجنة المركزية'));
+  assert.ok(await page.isVisible('.journey .js.on >> text=الإحالة'));
   await shot('8-tender');
   await page.fill('#q', '').catch(() => {});
 

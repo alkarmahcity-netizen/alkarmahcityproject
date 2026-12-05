@@ -302,7 +302,7 @@
   }
   /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
-  const STAGE_OF = { listed: 'الإعلان', tender: 'الإعلان', evaluation: 'الفتح والتحليل', review: 'لجنة المصادقة على الإحالة', pending: 'الإحالة' };
+  const STAGE_OF = { listed: 'الإعلان', tender: 'الإعلان', evaluation: 'الفتح والتحليل', review: 'اللجنة المركزية للمصادقة على الإحالة', pending: 'الإحالة' };
   const stageOn = (c, l) => (STAGE_OF[c.status] || 'التنفيذ') === l || (c.status === 'pending' && l === 'التوقيع');
   function tabLetters(c) {
     return '<div class="card"><div class="row"><h2 style="margin:0">المخاطبات والمطالعات</h2><span class="sp"></span>' +
@@ -340,21 +340,22 @@
         inp(pre + '.unifiedId', 'رقم البطاقة الموحدة', r.unifiedId) + inp(pre + '.classId', 'رقم هوية التصنيف', r.classId) +
         inp(pre + '.classIssueA', 'تاريخ إصدار الهوية (أ)', r.classIssueA, 'date') + inp(pre + '.classIssueK', 'تاريخ إصدار الهوية (ك)', r.classIssueK, 'date') +
         inp(pre + '.issuer', 'جهة الإصدار', r.issuer || 'وزارة التخطيط') + inp(pre + '.address', 'عنوان الشركة', r.address) + inp(pre + '.managerAddress', 'عنوان المدير المفوض', r.managerAddress) +
-        inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank); };
+        inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank) + inp(pre + '.email', 'البريد الإلكتروني للشركة (معلومات الاتصال في العقد)', r.email); };
+    const STY = { ct: 'نمط عقود الديوان الحالي (ترويسة قسم العقود، ١٤ بنداً)', classic: 'النمط التقليدي (عقد تنفيذ عمل، ١١ بنداً)' };
     const warn = [];
     if (c.type && c.type !== 'works') warn.push('النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. راجع البنود قبل الطباعة.');
     if (!c.framework) warn.push('الإطار الحاكم غير محدد: يُطبع النموذج على تعليمات 2/2014. حدّده في «البيانات».');
     const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
     return '<div class="docwrap"><div class="docin card" id="dform">' +
       '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><button class="btn sm" data-act="docGd" title="يحجز رابطاً في Google Drive لبريد القسم ويضعه في رمز QR آخر العقد، وينشئ PDF العقد ويرفعه على الرابط نفسه">☁ إصدار ورفع إلى Drive</button><button class="btn ghost sm" data-act="gdSet" title="ربط بريد القسم (Google Drive)">⚙</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
-      '<div class="reasons" style="margin-block:6px">نص النموذج من عقد تنفيذ عمل صادر من القسم. رقم العقد والمبلغ والمدة والتخصيص وكتاب الإحالة وأساس المباشرة من «البيانات». ما لم يُعرف يُطبع نقاطاً ليُكتب باليد.</div>' +
+      '<div class="reasons" style="margin-block:6px">نص النموذج من عقود صادرة من القسم (النمط من «بنود هذا العقد»). رقم العقد والمبلغ والمدة والتخصيص وكتاب الإحالة وأساس المباشرة من «البيانات». ما لم يُعرف يُطبع نقاطاً ليُكتب باليد.</div>' +
       '<div id="docMiss"></div>' + (warn.length ? msgs(null, warn) : '') +
       '<h3>الطرف الثاني' + (p ? ': ' + esc(p.name) : '') + '</h3>' + (p && p.id ? '<div class="form">' + coFields('p', p) + '</div><div class="hint">تُحفظ في سجل الشركة بالأطراف وتُستعمل لعقودها التالية</div>'
         : '<div class="msg warn">اختر الشركة من قائمة الأطراف في «البيانات» لتُكتب بياناتها في العقد وتُحفظ لها.</div>') +
       '<div class="form">' + inp('doc.agent.name', 'وكيل المدير المفوض (إن وقّع بالوكالة)', a.name) + inp('doc.agent.poaNo', 'رقم الوكالة', a.poaNo) + inp('doc.agent.poaDate', 'تاريخ الوكالة', a.poaDate, 'date') + '</div>' +
       '<h3>الشريك (عقد مشاركة)</h3><div class="form">' + selF('doc.partnerId', 'الشركة الشريكة', partyMap('supplier'), d.partnerId, '— لا شريك —') +
       (pt ? coFields('q', pt) + inp('doc.partnership.general', 'العدد العمومي', pp.general) + inp('doc.partnership.record', 'السجل', pp.record) + inp('doc.partnership.date', 'تاريخ عقد المشاركة', pp.date, 'date') + inp('doc.partnership.notary', 'دائرة كاتب العدل', pp.notary, 'text', { hint: 'مثال: كاتب العدل في الرمادي' }) : '') + '</div>' +
-      '<h3>بنود هذا العقد</h3><div class="form">' +
+      '<h3>بنود هذا العقد</h3><div class="form">' + selF('doc.style', 'نمط العقد', STY, d.style || '', 'العام: ' + STY[G.style === 'classic' ? 'classic' : 'ct']) +
       '<label>الفارشات الليزرية (طرق وتبليط)<select data-k="doc.roads"><option value="">تلقائي من اسم المشروع (' + (ROADS_RX.test(c.title || '') ? 'نعم' : 'لا') + ')</option><option value="1"' + (roads === '1' ? ' selected' : '') + '>نعم</option><option value="0"' + (roads === '0' ? ' selected' : '') + '>لا</option></select></label>' +
       inp('doc.afforestAmount', 'استقطاع التشجير (د.ع)', d.afforestAmount, 'number', { hint: c.afforest ? 'فارغ = ' + G.afforestAmount.toLocaleString('en-US') : 'التشجير «لا» في البيانات: البند لا يظهر' }) +
       inp('doc.startWithin', 'المباشرة خلال (يوم)', d.startWithin, 'number', { hint: 'فارغ = ' + G.startWithin + ' أيام من تاريخ ' + (CD.BASIS_EVENT[c.startBasis] || 'تصديق العقد') }) +
@@ -366,11 +367,14 @@
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
       inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مدير شعبة التعاقدات (يوقّع تحت التواقيع، فارغ = لا يظهر)', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
       inp('g.contractsManager.name', 'مدير قسم العقود', G.contractsManager.name) + inp('g.signGapCm', 'المسافة بين المتن وتواقيع الطرفين (سم)', G.signGapCm, 'number') +
-      inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) + '</div></details>' +
+      inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) +
+      selF('g.style', 'نمط العقد لكل العقود', STY, G.style === 'classic' ? 'classic' : 'ct') + inp('g.firstAddress', 'عنوان الطرف الأول', G.firstAddress) + inp('g.programFine', 'غرامة تأخير تقديم المنهاج عن كل يوم (د.ع)', G.programFine, 'number') +
+      inp('g.centralOrders', 'أوامر تشكيل اللجنة المركزية للمصادقة على الإحالة (لكتاب الإحالة ومحضرها)', G.centralOrders, 'textarea', { wide: true, hint: 'سطر لكل أمر: الرقم في التاريخ، مثل 1234 في 2026/1/15. الأول أمر التشكيل وما بعده ملحقاته' }) +
+      inp('g.centralMembers', 'أعضاء اللجنة المركزية (لمحضر الاجتماع)', G.centralMembers, 'textarea', { wide: true, hint: 'سطر لكل عضو: الاسم / العنوان الوظيفي / الصفة، الرئيس أولاً' }) + '</div></details>' +
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
   /* ---- تحرير البنود: c.doc.cl (انظر contractdoc.js applyClauses) ---- */
-  const clOf = c => { c.doc = c.doc || {}; const o = c.doc.cl = c.doc.cl || {}; o.off = o.off || []; o.txt = o.txt || {}; o.more = o.more || {}; o.add = o.add || []; return o; };
+  const clOf = c => { c.doc = c.doc || {}; if (!c.doc.style) c.doc.style = CD.docStyle(c, { doc: RULES.contractDoc });   /* التحرير مرتبط بترتيب بنود النمط */ const o = c.doc.cl = c.doc.cl || {}; o.off = o.off || []; o.txt = o.txt || {}; o.more = o.more || {}; o.add = o.add || []; return o; };
   const clOutline = c => { const x = docCtx(c); return CD.clauseOutline(c, { party: x.party, partner: x.partner, doc: RULES.contractDoc }); };
   function clEdHtml(c) {
     const O = clOutline(c), cl = (c.doc || {}).cl || {}; let n = 0;
@@ -457,7 +461,8 @@
     d.roads = d.roads === '1' ? true : d.roads === '0' ? false : null; d.afforestAmount = num(d.afforestAmount); d.startWithin = num(d.startWithin);
     const withReg = (q, r) => q && r ? Object.assign({}, q, { reg: Object.assign({}, q.reg, r) }) : q;
     const pt = d.partnerId ? party(d.partnerId) || null : null;
-    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm) }) : null;
+    if (!d.style) { if (d.cl && (c.doc || {}).style) d.style = c.doc.style; else delete d.style; }   // البنود المحررة تثبّت نمطها
+    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm), programFine: num(f.g.programFine) }) : null;
     return { c: Object.assign({}, c, { doc: d }), party: withReg(x.party, f.p), partner: pt && pt.id === (c.doc || {}).partnerId ? withReg(pt, f.q) : pt, g, f };
   }
   function paintDoc() {
@@ -468,15 +473,20 @@
     $('#docMiss').innerHTML = miss.length ? '<div class="msg warn">ينقص (يُطبع نقاطاً): ' + esc(miss.join('، ')) + '</div>' : '<div class="msg info">البيانات مكتملة</div>';
     /* تقسيم الصفحات: تُضاف الكتل إلى الصفحة حتى تمتلئ ثم تبدأ صفحة جديدة */
     box.innerHTML = ''; const pages = [];
-    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page'; pg.innerHTML = '<div class="cd-body"></div><div class="cd-foot"></div>'; box.appendChild(pg); pages.push(pg); return pg.firstChild; };
+    const lh = B[0] && B[0].t === 'title2' && window.CtLH;   // نمط الديوان الحالي: ترويسة قسم العقود والعدد والتاريخ في كل صفحة، وشريط التذييل
+    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : '');
+      pg.innerHTML = (lh ? '<img class="lht" alt="" src="' + CtLH.head + '"><div class="cd-meta"><div>العـــدد :</div><div>التاريـخ :&nbsp;&nbsp;&nbsp; /&nbsp;&nbsp;&nbsp; /&nbsp; ٢٠</div></div><img class="lhb" alt="" src="' + CtLH.foot + '">' : '') + '<div class="cd-body"></div><div class="cd-foot"></div>';
+      box.appendChild(pg); pages.push(pg); return pg.querySelector('.cd-body'); };
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
     const url = driveLink(r.c.doc && r.c.doc.driveUrl);
     for (const el of els) {
       body.appendChild(el);
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
-        body.removeChild(el); const prev = body.lastChild, moveHead = prev && /cd-h|cd-sub/.test(prev.className) && body.children.length > 1;
-        const nb = newPage(); if (moveHead) nb.appendChild(prev); nb.appendChild(el); body = nb;
+        body.removeChild(el); const carry = [];   // العنوان وعنوانه الفرعي (البند ثم أ-) ينتقلان مع أول فقرة بعدهما
+        while (body.children.length > carry.length + 1 && body.children[body.children.length - 1 - carry.length] && /cd-h|cd-sub/.test(body.children[body.children.length - 1 - carry.length].className)) carry.unshift(body.children[body.children.length - 1 - carry.length]);
+        const moveHead = carry.length > 0;
+        const nb = newPage(); carry.forEach(x => nb.appendChild(x)); nb.appendChild(el); body = nb;
         if (!moveHead && /cd-sign/.test(el.className)) el.style.marginBlockStart = '6mm';   // التواقيع في أول الصفحة: لا حاجة لمسافة المتن
       }
     }
@@ -488,17 +498,22 @@
       else if (free >= 6 * mm) { q.classList.add('corner'); body.parentNode.appendChild(q); }
       else newPage().appendChild(q);
     }
-    pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
+    pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
   async function saveDoc(k) {
     const r = docDraft(), c = byId(S.cid), f = r.f;
     const put = (q, v) => { if (!q || !q.id || !v) return false; const P = party(q.id); const before = JSON.stringify(P.reg || {}); P.reg = Object.assign({}, P.reg, v); if (JSON.stringify(P.reg) === before) return false; P.updated = Date.now(); return true; };
-    if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); return; }
+    if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); if (k === 'g.style') render(); return; }
+    if (k === 'doc.style') {   // البنود المحررة مرتبطة بترتيب النمط: تغيير النمط يعيد البنود إلى النموذج
+      const cl = (c.doc || {}).cl;
+      if (cl && !confirm('تغيير نمط العقد يُلغي تحرير البنود في هذا العقد (الحذف والتعديل والإضافة). متابعة؟')) { render(); return; }
+      delete r.c.doc.cl; const v = (f.doc || {}).style; if (v) r.c.doc.style = v; else delete r.c.doc.style;
+    }
     const chP = put(r.party, f.p), chQ = put(r.partner, f.q);
     const d = r.c.doc; if (d.roads == null) delete d.roads; c.doc = d; touch(c);
     await persist({ action: 'نموذج العقد', fileNo: c.fileNo || c.contractNo, detail: k + (chP || chQ ? ' (وبيانات الشركة)' : '') });
-    if (k === 'doc.partnerId') render();
+    if (k === 'doc.partnerId' || k === 'doc.style') render();
   }
   /* رمز QR ورابط Google Drive (مكتبة qrcode.js والربط من النظام الموحد) */
   function driveLink(v) { v = String(v || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim(); if (!v) return ''; const m = v.match(/https?:\/\/[^\s"'<>]+/i); if (m) return m[0]; if (/^(drive|docs)\.google\.com\//i.test(v)) return 'https://' + v.split(/\s/)[0]; return ''; }
@@ -549,7 +564,7 @@
   }
   ACT.docWord = async () => {
     const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }));
+    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }), { lh: window.CtLH ? CtLH.bytes() : null });
     const p = await host.saveBin('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-') + '.docx', bin); if (p) toast('حُفظ: ' + p);
   };
   ACT.docRef = () => ACT.ltForm({ k: 'referral' });
@@ -825,8 +840,8 @@
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
       selF('sbd', 'الوثيقة القياسية', sbdMap(), c.sbd && SB.DOCS[c.sbd] ? c.sbd : SB.FROM_CONDITIONS[c.conditions] || '', SB.docAuto(c) ? '— تلقائياً: ' + SB.DOCS[SB.suggest(c)].short + ' —' : '— حدّد —', { hint: SB.docAuto(c) ? 'الإطار الحاكم هو المقياس، وما لا نص فيه في التعليمات تكمله ' + esc(SB.DOCS[SB.suggest(c)].short) + ' تلقائياً — اعتمدها أو اختر غيرها' : 'المقترح: ' + SB.DOCS[SB.suggest(c)].short + ' — تكمل الإطار الحاكم فيما لا نص فيه' }) + selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
-      '<h2>المناقصة والإحالة والمنصة</h2><div class="form">' +
-      inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
+      '<h2>المناقصة وقرار اللجنة المركزية والإحالة والمنصة</h2><div class="form">' +
+      inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', (c.award || {}).approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +
       inp('archiveNo', 'رقم الأرشفة على المنصة', c.archiveNo) + inp('archiveDate', 'تاريخ الأرشفة', c.archiveDate, 'date') + '</div>' +
       '<h2>المبالغ والمدة</h2><div class="form">' +
@@ -850,6 +865,7 @@
     next.afforest = !!next.afforest; C.syncStart(next);
     const v = C.validateContract(next, RULES);
     if (next.fileNo && DB.records.some(r => r.id !== c.id && String(r.fileNo).trim() === String(next.fileNo).trim())) v.errors.push('رقم الاضبارة مستعمل في عقد آخر');
+    { const o = c.award || {}, n = next.award || {}; if ((n.letterNo || '') !== (o.letterNo || '') || (n.date || '') !== (o.date || '')) v.errors.push(...awardOrderErrors(next)); }
     if (v.errors.length) { $('#cmsg').innerHTML = msgs(v.errors, v.warnings); return; }
     Object.assign(c, next); touch(c);
     await persist({ action: 'حفظ بيانات العقد', fileNo: c.fileNo });
@@ -864,10 +880,11 @@
   /* --- معالج نقل الحالة --- */
   ACT.trans = d => {
     const c = byId(S.cid), to = d.to, st = C.STATUSES[to], fields = C.transitionFields(c.status, to);
-    const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, 'x'])), RULES);   // شروط العقد نفسه دون الحقول
+    const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, f.type === 'number' ? '1' : 'x'])), RULES);
+    const W = (c.bids || []).filter(b => C.num(b.rank) === 1)[0] || {}, DEF = c.status === 'review' && to === 'pending' ? { winner: (c.tender || {}).winner || W.company || '', amount: W.amount || c.amount || '', duration: c.duration || '' } : {};   // شروط العقد نفسه دون الحقول
     openDlg('<h3>نقل الحالة: ' + esc(C.STATUSES[c.status].label) + ' ← ' + esc(st.label) + '</h3><div class="reasons">الأثر: ' + esc(st.effect) + '</div>' +
       (pre.block.length ? msgs(pre.block, [], ['أكمل البيانات المطلوبة في ملف العقد ثم أعد المحاولة']) : '') +
-      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, f.type === 'date' ? TODAY : '', f.type)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
+      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, f.type === 'date' ? TODAY : DEF[f.key] || '', f.type)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
       '<div id="tmsg"></div><div class="row"><button class="btn gold" data-act="doTrans" data-to="' + to + '"' + (pre.block.length ? ' disabled' : '') + '>تنفيذ الانتقال</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.doTrans = async d => {
@@ -900,9 +917,9 @@
       inp('tender.estimate', 'الكلفة التخمينية (د.ع)', T.estimate, 'number') +
       inp('tender.bondAmount', 'مبلغ التأمينات الأولية المطلوب (د.ع)', T.bondAmount, 'number', { hint: est ? 'بين ' + r.min + '٪ و' + r.max + '٪: ' + money(est * r.min / 100) + ' – ' + money(est * r.max / 100) : 'بين ' + r.min + '٪ و' + r.max + '٪ من الكلفة التخمينية' }) +
       calc('نسبة التأمينات من الكلفة', I.bondPct != null ? '<b style="color:' + (I.bondPct < r.min || I.bondPct > r.max ? 'var(--red)' : 'inherit') + '">' + I.bondPct.toFixed(2) + '٪</b>' : '—') + '</div>' +
-      '<h2>الفتح والتحليل والمصادقة</h2><div class="form">' +
+      '<h2>الفتح والتحليل وقرار اللجنة المركزية</h2><div class="form">' +
       inp('tender.openDate', 'تاريخ فتح العطاءات', T.openDate, 'date') + inp('tender.analysisNo', 'رقم محضر لجنة التحليل', T.analysisNo) + inp('tender.analysisDate', 'تاريخه', T.analysisDate, 'date') + inp('tender.winner', 'المرشح الأول (التوصية)', T.winner) +
-      inp('award.approvalNo', 'رقم المصادقة على الإحالة', aw.approvalNo) + inp('award.approvalDate', 'تاريخ المصادقة', aw.approvalDate, 'date', { hint: 'منه ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل لكتاب الإحالة' }) +
+      inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', aw.approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.approvalNo', 'رقم القرار أو الكتاب المبلِّغ به', aw.approvalNo) + inp('award.approvedTo', 'الشركة المصادق عليها', aw.approvedTo) + inp('award.approvedAmount', 'مبلغ الإحالة المصادق (د.ع)', aw.approvedAmount, 'number') + inp('award.approvedDuration', 'المدة المصادقة (يوم)', aw.approvedDuration, 'number') + calc('مهلة كتاب الإحالة', aw.approvalDate ? 'خلال ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل من القرار' : 'بعد قرار اللجنة') +
       inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>' +
       '<div id="tmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveT">حفظ</button></div>') + '</div>' +
       '<div class="card"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
@@ -914,6 +931,15 @@
        '<tr><td colspan="10" class="empty">لا عطاءات مسجلة. تُسجَّل بعد الفتح، وتُفحص تأميناتها (' + r.min + '–' + r.max + '٪ ونفاذها حتى نهاية نفاذية العطاء).</td></tr>') + '</tbody></table></div>' +
       '<div class="reasons" style="margin-block-start:6px">' + esc(C.refOf(RULES, 'bidBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'bidReturn', c.framework)) + '</div></div>';
   }
+  /* قرار اللجنة المركزية للمصادقة على الإحالة إلزامي قبل كتاب الإحالة، ولا يسبق محضر التحليل */
+  function awardOrderErrors(c) {
+    const a = c.award || {}, t = c.tender || {}, e = [];
+    if (c.legacy) return e;
+    if ((a.letterNo || a.date) && !a.approvalDate) e.push('لا إحالة قبل قرار اللجنة المركزية للمصادقة على الإحالة: سجّل تاريخ القرار أولاً');
+    if (a.approvalDate && t.analysisDate && a.approvalDate < t.analysisDate) e.push('قرار اللجنة المركزية أقدم من محضر لجنة التحليل');
+    if (a.approvalDate && a.date && a.date < a.approvalDate) e.push('تاريخ كتاب الإحالة أقدم من قرار اللجنة المركزية');
+    return e;
+  }
   ACT.saveT = async () => {
     const c = byId(S.cid), f = readForm($('#tdform'));
     const next = Object.assign(deep(c), { tender: Object.assign({}, c.tender, f.tender), award: Object.assign({}, c.award, f.award), listing: Object.assign({}, c.listing, f.listing), funding: f.funding != null ? f.funding : c.funding, title: f.title != null ? f.title : c.title });
@@ -923,6 +949,7 @@
     if (next.listing.docDate && T.announceDate && T.announceDate < next.listing.docDate) e.push('تاريخ الإعلان أقدم من كتاب الإدراج');
     if (next.listing.source === 'other' && !(next.listing.sourceOther || '').trim()) e.push('اكتب اسم جهة الإدراج');
     if (T.openDate && T.closeDate && T.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق');
+    e.push(...awardOrderErrors(next));
     if (e.length) { $('#tmsg').innerHTML = msgs(e); return; }
     const I = C.tenderInfo(next), r = RULES.bidBond || C.RULES_DEFAULT.bidBond, w = [];
     if (I.bondPct != null && (I.bondPct < r.min || I.bondPct > r.max)) w.push('التأمينات الأولية ' + I.bondPct.toFixed(2) + '٪ من الكلفة التخمينية، خارج ' + r.min + '–' + r.max + '٪ (' + C.refOf(RULES, 'bidBond', next.framework) + ')');
@@ -1081,7 +1108,8 @@
   function tabLife(c) {
     const ev = [];
     const add = (date, label, color, row) => { if (date) ev.push({ date, label, color: color || '#13294b', row: row || 0 }); };
-    add((c.award || {}).date, 'الإحالة'); add(c.signDate, 'التوقيع'); add(C.startOf(c), 'المباشرة', '#1f6f43'); add(c.ratifyDate, 'التصديق'); add(c.siteDate, 'تسليم الموقع', '#13294b', 1); add(c.engineerDate, 'مباشرة المقيم', '#13294b', 1);
+    add((c.listing || {}).docDate, 'الإدراج', '#56708f', 1); add((c.tender || {}).announceDate, 'الإعلان', '#56708f'); add((c.tender || {}).analysisDate, 'محضر التحليل', '#56708f', 1);
+    add((c.award || {}).approvalDate, 'قرار اللجنة المركزية', '#5b4f8a', 1); add((c.award || {}).date, 'الإحالة'); add(c.signDate, 'التوقيع'); add(C.startOf(c), 'المباشرة', '#1f6f43'); add(c.ratifyDate, 'التصديق'); add(c.siteDate, 'تسليم الموقع', '#13294b', 1); add(c.engineerDate, 'مباشرة المقيم', '#13294b', 1);
     (c.amendments || []).filter(a => a.status === 'signed').forEach(a => add(a.date, 'ملحق ' + (a.no || ''), '#b8913a', 1));
     (c.history || []).forEach(h => { if (['lagging', 'withdrawn', 'terminated', 'cancelled'].includes(h.to)) add(h.data && h.data.docDate || h.at.slice(0, 10), C.STATUSES[h.to].label, C.STATUSES[h.to].color, 1); });
     add(c.prelimDate, 'الاستلام الأولي', '#1d5f8a'); add(c.finalDate, 'القبول النهائي', '#0f4c6e');

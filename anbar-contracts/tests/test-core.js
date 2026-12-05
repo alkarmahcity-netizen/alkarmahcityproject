@@ -6,7 +6,7 @@ let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓ ' + name); };
 const R = JSON.parse(JSON.stringify(C.RULES_DEFAULT));
 
 function sample(over) {
-  return Object.assign(C.newContract(), { fileNo: '125', title: 'تأهيل طريق', framework: '2025', amount: 1000000, duration: 100, penaltyPct: 10, award: { date: '2026-01-04', notifyDate: '2026-01-05' } }, over || {});
+  return Object.assign(C.newContract(), { fileNo: '125', title: 'تأهيل طريق', framework: '2025', amount: 1000000, duration: 100, penaltyPct: 10, award: { approvalDate: '2026-01-02', date: '2026-01-04', notifyDate: '2026-01-05' } }, over || {});
 }
 function activate(c, start) {
   c.contractNo = '7/2026'; c.signDate = '2026-01-20';
@@ -188,8 +188,17 @@ t('المناقصة: المراحل والتأمينات الأولية ونفا
   C.applyTransition(c, 'evaluation', { openDate: '2026-03-22' });
   C.applyTransition(c, 'review', { docNo: '5', docDate: '2026-04-01', winner: 'الف (مثال)' });
   assert.strictEqual(c.tender.winner, 'الف (مثال)');
-  assert.ok(C.checkTransition(c, 'pending', { docNo: '9', docDate: '2026-04-10' }, R).ok);
-  C.applyTransition(c, 'pending', { docNo: '9', docDate: '2026-04-10' });
+  // قرار اللجنة المركزية للمصادقة على الإحالة: إلزامي بتاريخه والشركة والمبلغ والمدة، ولا يسبق محضر التحليل
+  assert.ok(!C.checkTransition(c, 'pending', { docNo: '9', docDate: '2026-04-10' }, R).ok);
+  assert.ok(C.checkTransition(c, 'pending', { docDate: '2026-03-30', winner: 'الف (مثال)', amount: 950000000, duration: 200 }, R).block.some(x => /أقدم من محضر لجنة التحليل/.test(x)));
+  assert.ok(C.checkTransition(c, 'pending', { docDate: '2026-04-10', winner: 'جيم (مثال)', amount: 950000000, duration: 200 }, R).warn.some(x => /تختلف عن توصية/.test(x)));
+  const CD = { docNo: '9', docDate: '2026-04-10', winner: 'الف (مثال)', amount: 950000000, duration: 200 };
+  assert.ok(C.checkTransition(c, 'pending', CD, R).ok);
+  C.applyTransition(c, 'pending', CD);
+  assert.deepStrictEqual([c.award.approvalDate, c.award.approvedTo, c.award.approvedAmount, c.amount, c.duration, c.supplierName], ['2026-04-10', 'الف (مثال)', 950000000, '950000000', '200', 'الف (مثال)']);
+  let J = C.journey(c, '2026-04-12'); assert.strictEqual(J.steps[3].state, 'done'); assert.strictEqual(J.steps[3].label, 'قرار اللجنة المركزية'); assert.strictEqual(J.steps[4].state, 'on');
+  { const x = JSON.parse(JSON.stringify(c)); x.award.approvalDate = ''; x.contractNo = '1'; x.signDate = '2026-04-20';
+    assert.ok(C.checkTransition(x, 'active', { docDate: '2026-04-21' }, R).block.some(b => /دون قرار اللجنة المركزية/.test(b))); }
   d = C.contractDeadlines(c, R, '2026-04-12');
   const al = d.find(x => x.kind === 'awardLetter'); assert.strictEqual(al.due, '2026-04-20');   // 7 أيام عمل
   assert.ok(d.find(x => x.kind === 'bidReturn' && x.subjectId === 'b2'));   // خارج الثلاثة الأوائل: تُعاد بعد المصادقة

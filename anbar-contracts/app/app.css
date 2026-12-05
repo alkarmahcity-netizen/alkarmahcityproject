@@ -268,3 +268,16 @@ tr.badrow td{background:#fdecea}
 .cled input[type=checkbox] { inline-size: auto; flex: none; margin: 0; padding: 0; }
 .clh label { flex: 1; min-inline-size: 0; }
 .clk li label span { flex: 1; min-inline-size: 0; }
+/* نمط عقود الديوان الحالي (عقد ٧٦ لسنة ٢٠٢٦): ترويسة قسم العقود والعدد والتاريخ في كل صفحة وشريط التذييل */
+.cd-page.lh::before { display: none; }
+.cd-page.lh .lht { position: absolute; inset-block-start: 4mm; inset-inline: 6mm; inline-size: 198mm; block-size: auto; }
+.cd-page.lh .lhb { position: absolute; inset-block-end: 6mm; inset-inline: 6mm; inline-size: 198mm; block-size: 6.3mm; }
+.cd-page.lh .cd-meta { position: absolute; inset-block-start: 52mm; inset-inline-start: 14mm; font-weight: 700; font-size: 11pt; line-height: 1.5; }
+.cd-page.lh .cd-body { inset-block: 64mm 17mm; inset-inline: 15mm; }
+.cd-page.lh .cd-foot { inset-block-end: 6mm; block-size: 6.3mm; line-height: 6.3mm; color: #fff; font-size: 9.5pt; z-index: 1; }
+.cd-title2 { text-align: center; font-family: 'PT Bold Heading', 'Simplified Arabic', sans-serif; font-weight: 700; font-size: 13.5pt; margin-block-end: 6px; }
+.cd-title2 .t { font-size: 15pt; }
+.cd-h.u { font-family: inherit; font-size: 13.5pt; font-weight: 700; text-decoration: underline; margin: 8px 0 2px; }
+.cd-p.u { text-decoration: underline; }
+.cd-formula .lead { font-weight: 700; }
+.cd-signc { display: flex; justify-content: space-around; margin-block-start: 10mm; break-inside: avoid; font-weight: 700; text-align: center; font-size: 12pt; }

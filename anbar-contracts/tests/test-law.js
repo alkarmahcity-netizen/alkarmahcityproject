@@ -78,7 +78,7 @@ t('الأحكام النافذة على العقد: محسوبة بأرقامه 
 t('النموذج والكتب حسب الإطار: أرقام الضوابط، مهلة التوقف، السند في الحث والإنذار', () => {
   const D = require('../app/contractdoc'), txt = B => B.map(b => b.s || '').join('\n');
   const p = { name: 'شركة (مثال)' }, c25 = base({ type: 'works' }), c14 = base({ framework: '2014', signDate: '2025-06-01' });
-  const T25 = txt(D.blocks(c25, { party: p })), T14 = txt(D.blocks(c14, { party: p }));
+  const CL = { party: p, doc: { style: 'classic' } }, T25 = txt(D.blocks(c25, CL)), T14 = txt(D.blocks(c14, CL));
   assert.ok(T25.includes('الضابطة رقم (١٦)') && T25.includes('الضابطة رقم ١٧') && T25.includes('تعليمات تنفيذ العقود العامة رقم ١ لسنة ٢٠٢٥') && T25.includes('٣٠ يوماً من تاريخ نشوء السبب'), 'عقد 2025');
   assert.ok(T14.includes('الضوابط رقم (١٩)') && T14.includes('الضوابط رقم ٢٣') && T14.includes('العقود الحكومية رقم ٢ لسنة ٢٠١٤') && T14.includes('٧ أيام من تاريخ نشوء السبب'), 'عقد 2014');
   assert.ok(T25.includes('القانون المدني العراقي رقم (٤٠) لسنة ١٩٥١'));

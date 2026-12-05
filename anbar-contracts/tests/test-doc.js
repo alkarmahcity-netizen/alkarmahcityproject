@@ -1,7 +1,10 @@
 'use strict';
 // نموذج عقد تنفيذ عمل: التفقيط، والبنود من بيانات العقد، والنقص، وملف Word سليم
 const assert = require('assert');
-const D = require('../app/contractdoc.js');
+const D0 = require('../app/contractdoc.js');
+// النمط التقليدي (عقد تنفيذ عمل بأحد عشر بنداً) يبقى متاحاً: تختبره الحالات القديمة صراحة
+const CL = o => Object.assign({}, o, { doc: Object.assign({ style: 'classic' }, (o || {}).doc) });
+const D = Object.assign({}, D0, { blocks: (c, o) => D0.blocks(c, CL(o)), clauseOutline: (c, o) => D0.clauseOutline(c, CL(o)) });
 
 // التفقيط
 const W = { 1000: 'ألف', 2000: 'ألفان', 10000: 'عشرة آلاف', 250000: 'مائتان وخمسون ألف', 365: 'ثلاثمائة وخمسة وستون', 11: 'أحد عشر', 3000000: 'ثلاثة ملايين',
@@ -132,4 +135,41 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(Y.includes('وفقا لشروط الدفع المبينة في البند الثاني اعلاه'));   // حذف البند الأول: يصير بند الدفع الثاني وتتبعه الإحالة
   assert.ok(D.docx(X).length > 1000 && X.every(b => D.blockHtml(b) !== ''));
   assert.ok(D.CLAUSE_LIB.length >= 4 && D.CLAUSE_LIB.every(l => l.title && l.items.length)); }
+
+// نمط عقود الديوان الحالي (عقد رقم ٧٦ لسنة ٢٠٢٦): الافتراضي
+{ const H = B => B.filter(b => b.t === 'h').map(b => b.n + b.s);
+  const p2 = Object.assign({}, p, { reg: Object.assign({}, p.reg, { email: 'info@example.com', phone: '07700000000' }) });
+  const B7 = D0.blocks(c2, { party: p2, partner: pt, doc: { contractsManager: { name: 'مدير (مثال)', title: 'مدير قسم العقود' } } }), T7 = txt(B7), h = H(B7);
+  assert.strictEqual(B7[0].t, 'title2'); assert.ok(B7[0].lines[0] === 'عقد (بناء مدرسة)' && B7[0].lines[1] === 'المرقم ( ٤١ / ٢٠٢٦ )');
+  assert.strictEqual(h.length, 14); assert.strictEqual(h[0], 'البند الأول:- أطراف العقد.'); assert.strictEqual(h[13], 'البند الرابع عشر:- نفاذية العقد.');
+  assert.ok(B7.filter(b => b.t === 'h').every(b => b.u), 'عناوين البنود مسطرة');
+  assert.ok(T7.includes('تعليمات تنفيذ العقود العامة رقم ١ لسنة ٢٠٢٥') && !T7.includes('العقود الحكومية رقم ١ لسنة ٢٠٢٥'));
+  assert.ok(T7.includes('info@example.com') && T7.includes('معلومات الاتصال الخاصة'));
+  const sc = B7.find(b => b.t === 'signc'); assert.ok(sc && sc.items[0][0] === 'مدير (مثال)' && sc.items[0][1] === 'مدير قسم العقود');
+  assert.ok(B7.every(b => D0.blockHtml(b) !== ''));
+  const B14 = txt(D0.blocks(Object.assign({}, c, { framework: '2014' }), { party: p })); assert.ok(B14.includes('تعليمات تنفيذ العقود الحكومية رقم ٢ لسنة ٢٠١٤'));
+  // التبديل للنمط التقليدي من العقد أو من القيم العامة
+  assert.strictEqual(D0.blocks(Object.assign({}, c, { doc: { style: 'classic' } }), { party: p })[0].t, 'title');
+  assert.strictEqual(D0.blocks(c, { party: p, doc: { style: 'classic' } })[0].t, 'title');
+  // حذف بند وإعادة الترقيم والإحالة إلى بند الدفع (الرابع)
+  const X = D0.blocks(Object.assign({}, c2, { doc: { style: 'ct', cl: { off: ['g9'] } } }), { party: p2, partner: pt }), hx = H(X);
+  // بنود حُرّرت في الإصدار ٠.١٤ بلا نمط محفوظ: تبقى على النمط التقليدي كي لا تختلط مفاتيحها
+  assert.strictEqual(D0.blocks(Object.assign({}, c2, { doc: { cl: { off: ['g9'] } } }), { party: p2 })[0].t, 'title');
+  assert.strictEqual(D0.docStyle({ doc: { cl: {} } }, {}), 'classic'); assert.strictEqual(D0.docStyle({}, {}), 'ct');
+  assert.strictEqual(hx.length, 13); assert.ok(hx[8].startsWith('البند التاسع') && hx[8].includes('تسوية المنازعات'));
+  assert.ok(D0.clauseOutline(c2, { party: p2 }).length === 14);
+  // Word بترويسة قسم العقود وشريط التذييل في كل صفحة
+  const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const z7 = Buffer.from(D0.docx(B7, { lh: { head: img, foot: img } })).toString('latin1');
+  for (const f of ['word/header1.xml', 'word/media/head.jpg', 'word/media/foot.jpg', 'word/_rels/header1.xml.rels', 'word/_rels/footer1.xml.rels']) assert.ok(z7.includes(f), f);
+  assert.ok(D0.docx(B7).length > 1000, 'دون ترويسة أيضاً'); }
+// قرار اللجنة المركزية في كتاب الإحالة: أمر التشكيل وملحقاته من القيم العامة
+assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 في 2026/4/2'), [{ no: '6990', date: '2026-03-15' }, { no: '8675', date: '2026-04-02' }]);
+{ const L2 = D0.referralLetter(Object.assign({}, c2, { award: { approvalDate: '2026-04-10', approvedAmount: 950000000, approvedDuration: 200 } }), { party: p, partner: pt, doc: { centralOrders: '6990 في 2026/3/15\n8675 في 2026/4/2' } }, {});
+  assert.ok(L2.body.startsWith('بناءً على ما جاء بقرار اللجنة المركزية للمصادقة على الإحالة'), L2.body);
+  assert.ok(L2.body.includes('بالأمر الإداري المرقم ٦٩٩٠ في ٢٠٢٦/٣/١٥ وملحقه بالعدد') && L2.body.includes('٨٦٧٥ في ٢٠٢٦/٤/٢') && L2.body.includes('٢٠٢٦/٤/١٠'));
+  assert.ok(L2.body.includes('تسعمائة وخمسون مليون') && L2.body.includes('٢٠٠ يوم')); }
+{ const M = D0.formLetter('centralMin', c2, { party: p, doc: { centralMembers: 'أ (مثال) / مدير / رئيساً\nب (مثال) / مهندس / عضواً' } }, {});
+  assert.ok(M.body.includes('اجتمعت اللجنة المركزية للمصادقة على الإحالة') && M.body.includes('المصادقة على توصية لجنة تحليل وتقييم العطاءات'));
+  assert.ok(D0.STAGE_FORMS.some(s => s[0] === 'اللجنة المركزية للمصادقة على الإحالة' && s[1].includes('centralMin'))); }
 console.log('✓ نموذج العقد: حذف البنود وإضافتها، التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

@@ -396,3 +396,4 @@ details.presign > summary h2 { margin: 0; }
 .phase .reasons { color: #cfd8e6; }
 .phase.two { background: #1f4d3a; }
 .phase-wait { color: var(--muted); border-style: dashed; }
+.amsel { margin-block: 8px 2px; gap: 8px; align-items: center; } .amsel select { flex: 1; min-inline-size: 0; }

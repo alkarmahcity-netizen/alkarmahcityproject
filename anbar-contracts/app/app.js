@@ -110,7 +110,7 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
@@ -119,6 +119,8 @@
     if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
     if (e.target.id === 'sbdFw') { S.sbdFw = e.target.value; render(); }
     if (e.target.dataset.cl && e.target.closest('#clEd')) { clToggle(e.target.dataset.cl, e.target.checked); return; }
+    if (e.target.id === 'regFall') { document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { if (!tr.hidden) tr.querySelector('[data-newreg]').checked = e.target.checked; }); return; }
+    if (e.target.id === 'docAmSel') { S.docAmend = e.target.value; return paintDoc(); }
     if (e.target.id === 'distSel') { const i = e.target.parentElement.querySelector('[data-k="listing.district"]'), o = e.target.value === '__o'; i.hidden = !o; i.value = o ? '' : e.target.value; if (o) i.focus(); const cb = document.querySelector('[data-k="listing.has.district"]'); if (cb && !o) cb.checked = !!e.target.value; }
     if (e.target.id === 'lsSrc') { const o = $('#lsOther'); if (o) o.hidden = e.target.value !== 'other'; }
     if (e.target.id === 'syMode') syShow();
@@ -474,6 +476,7 @@
     const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
     return '<div class="docwrap"><div class="docin card" id="dform">' +
       '<div class="row"><button class="btn gold sm" data-act="docPrint">طباعة</button><button class="btn sm" data-act="docPdf">PDF</button><button class="btn sm" data-act="docWord">Word</button><button class="btn sm" data-act="docGd" title="يحجز رابطاً في Google Drive لبريد القسم ويضعه في رمز QR آخر العقد، وينشئ PDF العقد ويرفعه على الرابط نفسه">☁ إصدار ورفع إلى Drive</button><button class="btn ghost sm" data-act="gdSet" title="ربط بريد القسم (Google Drive)">⚙</button><span class="sp"></span><button class="btn ghost sm" data-act="docRef" title="كتاب إحالة في نافذة المخاطبات بترويسة قسم العقود">كتاب الإحالة</button></div>' +
+      ((c.amendments || []).length ? '<div class="row amsel"><b>المستند:</b><select id="docAmSel"><option value="">العقد</option>' + (c.amendments || []).slice().sort((x, y) => (x.date || '9') < (y.date || '9') ? -1 : 1).map(m => '<option value="' + m.id + '"' + (m.id === docAm(c) ? ' selected' : '') + '>ملحق رقم ' + esc(m.no || '—') + ' — ' + esc(C.AMEND_REASONS[m.reason] || '') + (m.status === 'signed' ? '' : ' (مسودة)') + '</option>').join('') + '</select><span class="reasons">خطاب الملحق بترويسة العقد ونمطه، يُطبع ويوقّعه الطرفان</span></div>' : '') +
       '<div class="reasons" style="margin-block:6px">نص النموذج من عقود صادرة من القسم (النمط من «بنود هذا العقد»). رقم العقد والمبلغ والمدة والتخصيص وكتاب الإحالة وأساس المباشرة من «البيانات». ما لم يُعرف يُطبع نقاطاً ليُكتب باليد.</div>' +
       '<div id="docMiss"></div>' + (warn.length ? msgs(null, warn) : '') +
       '<h3>الطرف الثاني' + (p ? ': ' + esc(p.name) : '') + '</h3>' + (p && p.id ? '<div class="form">' + coFields('p', p) + '</div><div class="hint">تُحفظ في سجل الشركة بالأطراف وتُستعمل لعقودها التالية</div>'
@@ -604,10 +607,18 @@
     const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm), programFine: num(f.g.programFine), signInternal: f.g.signInternal === '1' }) : null;
     return { c: Object.assign({}, c, { doc: d }), party: withReg(x.party, f.p), partner: pt && pt.id === (c.doc || {}).partnerId ? withReg(pt, f.q) : pt, g, f };
   }
+  /* المستند المعروض في تبويب العقد: العقد نفسه أو أحد ملاحقه (خطاب الملحق للتوقيع) */
+  function docAm(c) { return c && S.docAmend && (c.amendments || []).some(a => a.id === S.docAmend) ? S.docAmend : ''; }
+  function docBlocks(r, G) {
+    const id = docAm(byId(S.cid)), a = id && (r.c.amendments || []).find(x => x.id === id), ctx = { party: r.party, partner: r.partner, doc: G };
+    return a ? CD.amendBlocks(r.c, a, ctx) : CD.blocks(r.c, ctx);
+  }
+  function docName(c) { const id = docAm(c), a = id && c.amendments.find(x => x.id === id), n = (c.contractNo || c.title || '').replace(/\//g, '-');
+    return a ? 'ملحق ' + String(a.no || '').replace(/\//g, '-') + ' عقد ' + n : 'عقد ' + n; }
   function paintDoc() {
     const box = $('#docPrev'); if (!box) return;
     const r = docDraft(), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const B = CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G });
+    const B = docBlocks(r, G);
     const miss = CD.missing(r.c, r.party, r.partner);
     $('#docMiss').innerHTML = miss.length ? '<div class="msg warn">ينقص (يُطبع نقاطاً): ' + esc(miss.join('، ')) + '</div>' : '<div class="msg info">البيانات مكتملة</div>';
     /* تقسيم الصفحات: تُضاف الكتل إلى الصفحة حتى تمتلئ ثم تبدأ صفحة جديدة */
@@ -680,6 +691,7 @@
   function qrSvg(text) { try { if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make(); return q.createSvgTag({ cellSize: 3, margin: 4, scalable: true }); } catch (_) { return ''; } }
   const gdId = u => (/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(String(u || '')) || [])[1] || '';
   ACT.docGd = async (_d, btn) => {
+    if (docAm(byId(S.cid))) { S.docAmend = ''; const sel = $('#docAmSel'); if (sel) sel.value = ''; paintDoc(); }   // الرفع إلى Drive للعقد نفسه لا للملحق
     if (!host.gdStatus) { toast('الرفع إلى Google Drive متاح في برنامج Windows'); return; }
     const st = await host.gdStatus(); if (!st || !st.connected) { ACT.gdSet(); return; }
     const c = byId(S.cid), name = ('عقد ' + (c.contractNo || '').replace(/\//g, '-') + ' — ' + (c.title || '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.pdf';
@@ -717,15 +729,15 @@
     if (d.k === 'exp') { const r = await host.gdExport(); if (!r || r.error) return msg((r && r.error) || 'تعذّر'); $('#gdOut').innerHTML = '<div class="reasons">انسخه وألصقه في الحاسبة الأخرى (لا تنشره):</div><input readonly dir="ltr" style="inline-size:100%" value="' + esc(r.code) + '">'; }
   };
   ACT.docPrint = async () => { await docPrintMode(() => host.print()); };
-  ACT.docPdf = async () => { const c = byId(S.cid); const p = await docPrintMode(() => host.pdf('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-'), { portrait: true })); if (p) toast('حُفظ: ' + p); };
+  ACT.docPdf = async () => { const c = byId(S.cid); const p = await docPrintMode(() => host.pdf(docName(c), { portrait: true })); if (p) toast('حُفظ: ' + p); };
   async function docPrintMode(fn) {
     const st = document.createElement('style'); st.textContent = '@page { size: A4 portrait; margin: 0; }'; document.head.appendChild(st); document.body.classList.add('printdoc');
     try { return await fn(); } finally { document.body.classList.remove('printdoc'); st.remove(); }
   }
   ACT.docWord = async () => {
     const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }), { lh: window.CtLH ? CtLH.bytes() : null, fmt: (r.c.doc || {}).fmt });
-    const p = await host.saveBin('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-') + '.docx', bin); if (p) toast('حُفظ: ' + p);
+    const bin = CD.docx(docBlocks(r, G), { lh: window.CtLH ? CtLH.bytes() : null, fmt: (r.c.doc || {}).fmt });
+    const p = await host.saveBin(docName(c) + '.docx', bin); if (p) toast('حُفظ: ' + p);
   };
   ACT.docRef = () => ACT.ltForm({ k: 'referral' });
   /* نماذج قسم العقود (كتاب الإحالة، أمر الفسخ الرضائي، أمر إلغاء سحب العمل): نافذة بأرقام الكتب وتواريخها، تُحفظ في c.doc.forms،
@@ -749,7 +761,7 @@
   function legacyBanner(c) {
     const src = c.source || {}, notes = c.importNotes || [], fixes = c.importFixes || [];
     if (!c.legacy && !notes.length && !fixes.length) return '';
-    return '<div class="card legacy">' + (c.legacy ? '<div class="row"><b>سجل مستورد من سجل العقود لسنة ' + esc(src.year) + '</b><span class="reasons">الملف ' + esc(src.file) + ' · الورقة ' + esc(src.sheet) + ' · الصف ' + esc(src.row) + '</span><span class="sp"></span><button class="btn gold sm" data-act="review">مراجعة وتحديد الحالة الفعلية</button></div><div class="reasons">لا تُحسب مهله ولا يظهر في مركز المهل حتى تحدد حالته الفعلية (نافذ، مستلم أولياً، مغلق...). أكمل رقم الاضبارة ليرتبط بالنظام الموحد.</div>' : '<b>ملاحظات الاستيراد</b> <span class="reasons">(سجل ' + esc(src.year) + '، الصف ' + esc(src.row) + ')</span>') +
+    return '<div class="card legacy">' + (c.legacy ? '<div class="row">' + (src.kind === 'registry' ? '<b>ملف أُنشئ من مشروع النظام الموحد (الاضبارة ' + esc(src.fileNo) + ')</b><span class="reasons">مشروع قديم' + (src.status ? ' · حالته في الموحد: ' + esc(src.status) : '') + '. أكمل بياناته من الاضبارة، ثم «مراجعة» لتحديد حالته، ثم الملاحق والإغلاق</span>' : '<b>سجل مستورد من سجل العقود لسنة ' + esc(src.year) + '</b><span class="reasons">الملف ' + esc(src.file) + ' · الورقة ' + esc(src.sheet) + ' · الصف ' + esc(src.row) + '</span>') + '<span class="sp"></span><button class="btn gold sm" data-act="review">مراجعة وتحديد الحالة الفعلية</button></div><div class="reasons">لا تُحسب مهله ولا يظهر في مركز المهل حتى تحدد حالته الفعلية (نافذ، مستلم أولياً، مغلق...). أكمل رقم الاضبارة ليرتبط بالنظام الموحد.</div>' : '<b>ملاحظات الاستيراد</b> <span class="reasons">(سجل ' + esc(src.year) + '، الصف ' + esc(src.row) + ')</span>') +
       notes.map(n => '<div class="msg warn">' + esc(n) + '</div>').join('') + (fixes.length ? '<details><summary class="reasons">تصحيحات آلية (' + fixes.length + ')</summary>' + fixes.map(n => '<div class="reasons">' + esc(n) + '</div>').join('') + '</details>' : '') + '</div>';
   }
   ACT.review = () => {
@@ -803,7 +815,10 @@
       if (c.linkOff) return { c, m, act: 'off' };
       if (m.status === 'linked') { const nf = String(m.project.fileNo); return { c, m, act: !cur ? 'new' : cur === nf ? 'same' : 'change' }; }
       return { c, m, act: m.status === 'ambiguous' ? 'amb' : cur ? 'keep' : 'none' }; });
-    S.reg = { R, rows };
+    const used = new Set(); DB.records.forEach(c => { if (c.link && c.link.fileNo != null) used.add(String(c.link.fileNo)); if (c.fileNo) used.add(String(c.fileNo)); });
+    rows.forEach(r => { if (r.m && r.m.project) used.add(String(r.m.project.fileNo)); if (r.act === 'amb') r.m.cands.forEach(x => used.add(String(x.p.fileNo))); });
+    const fresh = R.projects.filter(p => p.fileNo != null && p.fileNo !== '' && !used.has(String(p.fileNo)));   // مشاريع الموحد التي ليس لها ملف عقد (المشاريع القديمة)
+    S.reg = { R, rows, fresh };
     const n = k => rows.filter(r => r.act === k).length, pj = p => esc(p.fileNo) + ' — ' + esc(String(p.name || '').slice(0, 70)) + ' <span class="reasons">(' + esc(p.contractor || '') + (p.contractNo ? '، عقد ' + esc(p.contractNo) : '') + ')</span>';
     const show = rows.filter(r => ['new', 'change', 'amb'].includes(r.act));
     openDlg('<h3>ربط العقود بمشاريع النظام الموحد — معاينة قبل الحفظ</h3><div class="reasons">' + esc(R.file) + ' · ' + R.projects.length + ' مشروعاً. يُربط العقد برقم العقد واسم الشركة الصريح، أو بأحدهما مع اسم المشروع بنسبة ٩٠٪ فأكثر. العقد بلا رقم اضبارة يأخذ رقمها من النظام الموحد.</div>' +
@@ -812,12 +827,25 @@
         show.map(r => '<tr><td>' + esc(r.c.contractNo || '') + '</td><td>' + esc(String(r.c.title || '').slice(0, 70)) + '</td><td>' + esc(supplierName(r.c)) + '</td><td>' +
           (r.act === 'amb' ? '<select data-amb="' + r.c.id + '"><option value="">— لا ربط —</option>' + r.m.cands.map(x => '<option value="' + esc(x.p.fileNo) + '">' + esc(x.p.fileNo + ' — ' + String(x.p.name || '').slice(0, 60) + ' (' + (x.p.contractor || '') + ')') + '</option>').join('') + '</select>' : pj(r.m.project)) +
           '</td><td class="reasons">' + esc(r.act === 'amb' ? r.m.cands.map(x => x.how).join(' | ') : r.m.how) + (r.act === 'change' ? ' · كان ' + esc(r.c.link.fileNo) : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">لا ربط جديد</div>') +
+      (fresh.length ? '<details class="sec" id="regFresh" style="margin-block-start:10px"><summary><b>مشاريع في النظام الموحد ليس لها ملف عقد (' + fresh.length + ')</b> <span class="reasons">— للمشاريع القديمة التي تحتاج ملاحق أو إغلاقاً: حدّدها ليُنشأ لكل منها ملف عقد «مستورد» مربوط بها، يُراجَع ثم تُضاف ملاحقه ويُغلق</span></summary>' +
+        '<div class="row"><input id="regFq" placeholder="بحث بالاسم أو الشركة أو الاضبارة" style="flex:1"><label class="chk"><input type="checkbox" id="regFall"> تحديد الظاهر</label></div>' +
+        '<div class="tw" style="max-block-size:300px"><table class="t"><thead><tr><th class="n"></th><th>الاضبارة</th><th>المشروع</th><th>الشركة</th><th>العقد</th><th>القضاء</th><th>الحالة في الموحد</th></tr></thead><tbody>' +
+        fresh.map(p => '<tr data-fq="' + esc([p.fileNo, p.name, p.contractor, p.contractNo].join(' ')) + '"><td class="n"><input type="checkbox" data-newreg="' + esc(p.fileNo) + '"></td><td>' + esc(p.fileNo) + '</td><td>' + esc(String(p.name || '').slice(0, 80)) + '</td><td>' + esc(p.contractor || '') + '</td><td>' + esc(p.contractNo ? p.contractNo + (p.year ? ' / ' + p.year : '') : '') + '</td><td>' + esc(p.district || '') + '</td><td>' + esc(p.status || '') + '</td></tr>').join('') +
+        '</tbody></table></div></details>' : '') +
       '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="regLinkDo">ربط وحفظ</button><button class="btn ghost" data-act="regLink" data-pick="1">ملف آخر…</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.regLinkDo = async () => {
     const G = S.reg; if (!G) return; const choose = {};
     document.querySelectorAll('[data-amb]').forEach(el => { if (el.value) choose[el.dataset.amb] = el.value; });
-    let linked = 0, filled = 0, refreshed = 0;
+    let linked = 0, filled = 0, refreshed = 0, made = 0;
+    const pick = new Set([...document.querySelectorAll('[data-newreg]:checked')].map(el => el.dataset.newreg));
+    for (const p of (G.fresh || []).filter(x => pick.has(String(x.fileNo)))) {
+      const c = Link.toContract(p, { uid: C.uid(), today: TODAY });
+      const co = c.supplierName && DB.parties.find(x => x.role === 'supplier' && (x.name === c.supplierName || Link.sameCompany(x.name, c.supplierName)));
+      if (co) { c.supplierId = co.id; c.supplierName = ''; }
+      c.framework = C.suggestFramework(Object.assign({}, c, { signDate: c.startDate }), RULES) || '';
+      DB.records.push(c); made++;
+    }
     for (const r of G.rows) {
       let p = null, how = '', sim = 0;
       if (['new', 'change', 'same'].includes(r.act)) { p = r.m.project; how = r.m.how; sim = r.m.sim; }
@@ -831,8 +859,8 @@
       if (!r.c.fileNo && nl.fileNo) { r.c.fileNo = nl.fileNo; filled++; }
       touch(r.c);
     }
-    await persist({ action: 'ربط بمشاريع النظام الموحد', detail: 'ربط ' + linked + '، تحديث ' + refreshed + '، أرقام اضبارة ' + filled });
-    S.reg = null; closeDlg(); render(); toast('رُبط ' + linked + ' عقداً، وحُدِّث ' + refreshed + (filled ? '، وأُكمل رقم الاضبارة لـ' + filled : ''));
+    await persist({ action: 'ربط بمشاريع النظام الموحد', detail: 'ربط ' + linked + '، تحديث ' + refreshed + '، أرقام اضبارة ' + filled + (made ? '، ملفات عقود جديدة من الموحد ' + made : '') });
+    S.reg = null; closeDlg(); render(); toast('رُبط ' + linked + ' عقداً، وحُدِّث ' + refreshed + (filled ? '، وأُكمل رقم الاضبارة لـ' + filled : '') + (made ? '، وأُنشئ ' + made + ' ملف عقد من الموحد (في «المستوردة»: راجعها لتبدأ متابعتها)' : ''));
   };
   /* --- الوثيقة القياسية: قلب العقد (sbd.js للقواعد والمهل، standards.js للنص الكامل) ---
      اختيار الوثيقة واقتراحها، وأولوية وثائق العقد، وبيانات العقد (ورقة البيانات والشروط الخاصة) حقولاً للملف، ومهل الشروط العامة من أحداث العقد،
@@ -1293,9 +1321,10 @@
     return '<div class="row"><span class="reasons">الملحق «مسودة» حتى توقيعه، والموقّع مقفل، والتصحيح بملحق جديد. المبلغ والمدة الحاليان يُحسبان من الموقّع فقط.</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="aForm">＋ ملحق</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>رقم الملحق</th><th>التاريخ</th><th>السبب</th><th>تغيير المبلغ</th><th class="n">تغيير المدة</th><th>المصدر</th><th>الأرشفة</th><th>الحالة</th><th></th></tr></thead><tbody>' +
       (as.map((a, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(a.no || '—') + '</td><td>' + D(a.date) + '</td><td>' + esc(C.AMEND_REASONS[a.reason] || '') + (a.reasonText ? '<div class="reasons">' + esc(a.reasonText) + '</div>' : '') + '</td><td class="m">' + (C.num(a.amountDelta) ? (C.num(a.amountDelta) > 0 ? '+' : '') + money(a.amountDelta) : '—') + '</td><td class="n">' + (C.num(a.durationDelta) ? (C.num(a.durationDelta) > 0 ? '+' : '') + C.num(a.durationDelta) + ' يوم' : '—') + '</td><td>' + esc({ co: 'أمر تغيير (الموحد)', du: 'قرار مدد (الموحد)', manual: 'إدخال مباشر' }[a.source] || '') + (a.sourceRef ? ' ' + esc(a.sourceRef) : '') + '</td><td>' + (a.archiveNo ? esc(a.archiveNo) + ' ' + D(a.archiveDate) : '—') + '</td><td>' + esc(C.AMEND_STATUSES[a.status]) + '</td>' +
-        '<td class="n">' + (locked ? '' : a.status === 'signed' ? '<button class="btn sm ghost" data-act="aArch" data-id="' + a.id + '">الأرشفة</button>' : '<button class="btn sm ghost" data-act="aForm" data-id="' + a.id + '">تعديل</button> <button class="btn sm" data-act="aSign" data-id="' + a.id + '">توقيع</button>') + '</td></tr>').join('') ||
+        '<td class="n"><button class="btn sm gold" data-act="aDoc" data-id="' + a.id + '" title="خطاب الملحق بصيغة ورقية للطباعة والتوقيع من الطرفين">خطاب الملحق</button> ' + (locked ? '' : a.status === 'signed' ? '<button class="btn sm ghost" data-act="aArch" data-id="' + a.id + '">الأرشفة</button>' : '<button class="btn sm ghost" data-act="aForm" data-id="' + a.id + '">تعديل</button> <button class="btn sm" data-act="aSign" data-id="' + a.id + '">توقيع</button>') + '</td></tr>').join('') ||
        '<tr><td colspan="10" class="empty">لا ملاحق</td></tr>') + '</tbody></table></div>';
   }
+  ACT.aDoc = d => { S.docAmend = d.id; S.tab = 'doc'; render(); };
   ACT.aForm = d => {
     const c = byId(S.cid), a = d.id ? c.amendments.find(x => x.id === d.id) : { status: 'draft', source: 'manual', reason: 'change_order' };
     const nextNo = (c.amendments || []).filter(x => x.status === 'signed').length + 1;

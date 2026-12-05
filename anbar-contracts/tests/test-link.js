@@ -49,4 +49,9 @@ ok(st('g').status === 'none', 'g: اسم مشابه دون ٩٠٪ وحده لا 
   ok(L.nearName('شركة البارق للمقاولات', N).name === N[0] && L.nearName(N[1], N) === null, 'هل تقصد: الاسم المشابه غير المطابق فقط'); }
 const s = L.snapshot(Object.assign({ junk: 1 }, P[0]));
 ok(s.fileNo === '101' && !('junk' in s), 'snapshot');
+{ const c = L.toContract({ fileNo: 314, name: 'تأهيل مدرسة (مثال)', contractor: 'شركة الصقر (مثال)', contractNo: '17', year: 2023, district: 'هيت', orig: 500000000, total: 540000000, dur: 180, totalDays: 240, start: '2023-05-02T00:00:00', status: 'متلكئ' }, { uid: 'x', today: '2026-12-05' });
+  ok(c.legacy === true && c.status === 'pending' && c.fileNo === '314' && c.contractNo === '17/2023' && c.amount === 500000000 && c.duration === 180 && c.startDate === '2023-05-02', 'مشروع قديم من الموحد ← ملف عقد مستورد');
+  ok(c.listing.district === 'هيت' && c.link.fileNo === '314' && c.source.kind === 'registry', 'القضاء والربط والمصدر');
+  ok(c.importNotes.length === 2 && /40,000,000/.test(c.importNotes[0]) && /60/.test(c.importNotes[1]), 'فرق الكلفة والمدة يُنبَّه عليه ليُسجَّل ملاحق');
+  ok(L.toContract({ fileNo: 9, name: 'س' }).importNotes.length === 2, 'بلا رقم عقد ولا مبلغ'); }
 console.log('link: ' + n + ' passed');

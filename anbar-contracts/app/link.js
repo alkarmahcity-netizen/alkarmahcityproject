@@ -125,5 +125,25 @@
   }
   /* اسم مكتوب يشبه شركة مسجلة ولا يطابقها حرفياً: «هل تقصد …؟» */
   function nearName(q, names) { const t = String(q || '').trim(); if (!t || (names || []).some(n => String(n).trim() === t)) return null; const s = suggest(t, names, 1, 0.8)[0]; return s || null; }
-  return { suggest, coScore, nearName, companyCore, coKey, sameCompany, contractKey, sameContract, similarity, match, snapshot, NAME_MIN };
+  /* ملف عقد من مشروع في النظام الموحد ليس له ملف في العقود (المشاريع القديمة): يُنشأ «سجلاً مستورداً» يُراجَع فتُحدَّد حالته الفعلية،
+     ثم تُضاف ملاحقه ويُغلق كأي عقد. فرق الكلفة الكلية عن الأصلية والمدة الكلية عن الأصلية يُنبَّه عليه ليُسجَّل ملاحق. */
+  function toContract(p, opt) {
+    const o = opt || {}, n = x => { const v = Number(String(x == null ? '' : x).replace(/[,\s]/g, '')); return isFinite(v) && v > 0 ? v : 0; };
+    const iso = x => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(x || '')); return m ? m[0] : ''; };
+    const orig = n(p.orig), total = n(p.total), dur = n(p.dur), tdays = n(p.totalDays), notes = [];
+    const amount = orig || total, yr = String(p.year || '').trim(), no = String(p.contractNo || '').trim();
+    if (orig && total && total !== orig) notes.push('الكلفة الكلية في النظام الموحد ' + total.toLocaleString('en-US') + ' والأصلية ' + orig.toLocaleString('en-US') + ' (الفرق ' + (total - orig).toLocaleString('en-US') + '): سجّل أوامر التغيير ملاحق في «الملاحق»');
+    if (dur && tdays && tdays !== dur) notes.push('المدة الكلية في النظام الموحد ' + tdays + ' يوماً والأصلية ' + dur + ' (الفرق ' + (tdays - dur) + '): سجّل التمديدات ملاحق في «الملاحق»');
+    if (!no) notes.push('لا رقم عقد في النظام الموحد: أكمله من الاضبارة');
+    if (!amount) notes.push('لا مبلغ للعقد في النظام الموحد');
+    return { id: 'reg-' + String(p.fileNo).replace(/[^\w؀-ۿ-]/g, '-') + '-' + (o.uid || Date.now().toString(36)), legacy: true, status: 'pending', updated: o.now || Date.now(),
+      fileNo: p.fileNo != null ? String(p.fileNo) : '', title: String(p.name || '(بلا اسم مشروع)').trim(), contractNo: no ? (yr && !no.includes('/') ? no + '/' + yr : no) : '',
+      supplierName: String(p.contractor || '').trim(), buyer: 'ديوان محافظة الأنبار', type: 'works', method: '', startBasis: '', conditions: '', framework: '',
+      amount: amount || '', duration: dur || '', startDate: iso(p.start), signDate: '', award: {}, funding: String(p.fund || '').trim(), beneficiary: '',
+      listing: p.district ? { district: String(p.district).trim(), has: { district: true } } : undefined,
+      source: { kind: 'registry', fileNo: p.fileNo != null ? String(p.fileNo) : '', year: yr, status: p.status || '' }, importNotes: notes, importFixes: [],
+      link: Object.assign(snapshot(p), { how: 'أُنشئ من النظام الموحد', at: o.today || '' }),
+      penaltyPct: '', overheadPct: '', maintenanceMonths: '', special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' };
+  }
+  return { toContract, suggest, coScore, nearName, companyCore, coKey, sameCompany, contractKey, sameContract, similarity, match, snapshot, NAME_MIN };
 });

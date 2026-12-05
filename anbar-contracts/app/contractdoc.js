@@ -290,6 +290,44 @@
     B.push({ t: 'sign26', closing: 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ' + sd + ' )', title: 'توقيع طرفي العقد', cols: [['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []).concat([['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + sd]]) });   // الطرف الثاني يميناً والأول يساراً
     return o.raw ? B : applyClauses(B, d.cl);
   }
+  /* ---------- ملحق العقد: مستند يُطبع ويوقّعه الطرفان، بترويسة العقد ونمطه نفسيهما.
+     السند من سبب الملحق والإطار الحاكم (Law.basis)، والمبلغ والمدة الجديدان = الأصليان + الملاحق الموقّعة السابقة + هذا الملحق.
+     ضمان الزيادة: نسبة حسن التنفيذ من مبلغ الزيادة خلال المهلة المقررة لضمان الملحق ---------- */
+  function amendBlocks(c, a, ctx) {
+    const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), d = Object.assign({}, c.doc || {}), p = o.party || null, pt = o.partner || null, P1 = D.firstParty;
+    const { no, year } = noYear(c), fw = c.framework === '2014' ? '2014' : '2025', L = C.Law;
+    const prior = (c.amendments || []).filter(x => x.id !== a.id && x.status === 'signed' && (x.date || '') <= (a.date || '9999'));
+    const baseAmt = C.num(c.amount) + prior.reduce((s, x) => s + C.num(x.amountDelta), 0), baseDur = C.num(c.duration) + prior.reduce((s, x) => s + C.num(x.durationDelta), 0);
+    const dA = C.num(a.amountDelta), dD = C.num(a.durationDelta), newAmt = baseAmt + dA, newDur = baseDur + dD;
+    const n = x => AR(x), money = x => '(' + AR(Math.round(Math.abs(x)).toLocaleString('en-US')) + ') ' + dinars(Math.round(Math.abs(x)));
+    const ad = a.date ? dAr(a.date) : '     /     / ' + AR(year), sd = c.signDate ? dAr(c.signDate) : '     /     / ' + AR(year);
+    const R = a.reason || 'other', INST = fw === '2025' ? 'تعليمات تنفيذ العقود العامة رقم (١) لسنة ٢٠٢٥' : 'تعليمات تنفيذ العقود الحكومية رقم (٢) لسنة ٢٠١٤';
+    const basis = { change_order: L.basis('change', fw), quantity: L.basis('change', fw), extension: L.basis('extension', fw), guarantee_cut: L.basis('guarantee', fw),
+      deviation: fw === '2025' ? AR('الضابطة رقم (15) الملحقة بتعليمات تنفيذ العقود العامة رقم (1) لسنة 2025') : L.basis('general', fw),
+      partner: fw === '2025' ? AR('الضابطة رقم (14) الملحقة بتعليمات تنفيذ العقود العامة رقم (1) لسنة 2025') : L.basis('general', fw) }[R] || L.basis('general', fw);
+    const RL = C.AMEND_REASONS[R] || 'تعديل';
+    const B = [], li = (k, s) => B.push({ t: 'li', n: AR(k), s, lvl: 0 }), P = (s, b) => B.push({ t: 'p', s, b: !!b });
+    const head = 'ملحق رقم (' + AR(v(a.no, '....')) + ') لعقد مشروع (' + AR(v(c.title)) + ')', sub = 'الملحق بالعقد المرقم ( ' + AR(v(no, '.....')) + ' - ' + AR(year) + ' ) المؤرخ في ( ' + sd + ' )';
+    B.push(docStyle(c, o) === 'm26md' ? { t: 'title3', s: head, sub, no: '( ' + AR(v(a.no, '.....')) + ' / ' + AR(v(no, '.....')) + ' - ' + AR(year) + ' )', date: ad }
+      : { t: 'title26', lines: [head, sub, 'حُرر هذا الملحق بتاريخ ( ' + ad + ' )'] });
+    B.push({ t: 'party', k: 'الطرف الأول:', s: P1.org + ' / ديوان المحافظة ويمثلها ' + P1.hon + ' (' + P1.name + ') ' + P1.title + ' إضافةً لوظيفته.' });
+    B.push({ t: 'party', k: 'الطرف الثاني:', s: 'شركة (' + v(companyName(p), '...........................') + ') ويمثلها المدير المفوض (' + v(manager(p), '....................') + ')' + (d.agent && d.agent.name ? ' بوكالة (' + d.agent.name + ')' : '') + '.' });
+    if (pt) B.push({ t: 'party', k: 'الشريك:', s: 'شركة (' + v(companyName(pt), '...........................') + ') ويمثلها المدير المفوض (' + v(manager(pt), '....................') + ').' });
+    P('استناداً إلى أحكام ' + basis + '، وبناءً على ' + (a.sourceRef ? (a.source === 'du' ? 'قرار المدد' : a.source === 'co' ? 'أمر التغيير' : 'الكتاب') + ' المرقم (' + AR(a.sourceRef) + ')' : 'ما تقرر أصولياً') + (a.reasonText ? ' بشأن ' + a.reasonText : '') + '، اتفق الطرفان على ما يأتي:');
+    let k = 1;
+    li(k++, 'موضوع الملحق: ' + RL + (a.reasonText ? ' — ' + a.reasonText : '') + '.');
+    if (dA) li(k++, (dA > 0 ? 'يُزاد' : 'يُخفَّض') + ' مبلغ العقد بمبلغ قدره ' + money(dA) + ' ليصبح المبلغ الكلي للعقد ' + money(newAmt) + '.');
+    if (dD) li(k++, (dD > 0 ? 'تُضاف إلى' : 'تُخفَّض من') + ' مدة تنفيذ العقد (' + n(Math.abs(dD)) + ') يوماً لتصبح المدة الكلية للعقد (' + n(newDur) + ') يوماً.');
+    if (dA > 0) { const pct = C.num((c.special || {}).perfPct) || D.perfPct || 5, g = Math.round(dA * pct / 100), r = C.RULES_DEFAULT.amendGuarantee || {};
+      li(k++, 'يلتزم الطرف الثاني بتقديم خطاب ضمان حسن تنفيذ عن مبلغ الزيادة بنسبة (' + n(pct) + '%) بمبلغ ' + money(g) + ' خلال (' + n(r.days || 30) + ') يوم ' + (r.work ? 'عمل ' : '') + 'من تاريخ توقيع هذا الملحق' + (r.ref ? '، استناداً إلى ' + AR(String(r.ref).split(' — ')[0]) : '') + '.'); }
+    if (dD > 0) li(k++, 'يلتزم الطرف الثاني بتمديد خطابات الضمان المقدمة عن العقد بما يغطي المدة الجديدة.');
+    li(k++, 'تبقى أحكام العقد الأصلي وملاحقه السابقة نافذة في كل ما لم يرد عليه نص في هذا الملحق، ويُعدّ هذا الملحق جزءاً لا يتجزأ من العقد.');
+    li(k++, 'حُرر هذا الملحق من نسخ أصلية موقعة من الطرفين، وتكون النسخة المحفوظة لدى الطرف الأول هي المرجع عند الاختلاف، ويخضع لأحكام ' + INST + ' والضوابط الملحقة بها.');
+    for (let i = 1; i < B.length; i++) if (B[i].t === 'li') B[i].keep = true;
+    const card = (x, ag) => ['شركة (' + v(companyName(x), '...........................') + ')', 'المدير المفوض: ' + v(manager(x), '....................')].concat(ag && ag.name ? ['الوكيل: ' + ag.name] : []).concat(['التوقيع: ....................', 'التاريخ: ' + ad]);
+    B.push({ t: 'sign26', closing: 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ' + ad + ' )', title: 'توقيع طرفي العقد', cols: [['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []).concat([['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + ad]]) });
+    return B;
+  }
   /* ---------- نموذج ٢٠٢٦ لعقود الخدمات الاستشارية والإشراف والخدمات غير الاستشارية: بالشكل والترتيب نفسيهما (١٣ بنداً)،
      وبأحكام تعليمات (١) لسنة ٢٠٢٥ والضابطة (١١) لعقود الخدمات الاستشارية والضابطة (١٢) للتأمينات والضابطة (٦) للتوقف والتمديد.
      نوع الخدمة من صيغة العقد واسمه: تصميم أو دراسة، تدقيق، إشراف، استشارة عامة، أو خدمات غير استشارية ---------- */
@@ -1276,5 +1314,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { amendBlocks, CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

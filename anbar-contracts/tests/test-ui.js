@@ -102,6 +102,15 @@ const shots = process.argv[2] || '';
   await click('[data-act=aSign]');
   await click('[data-act=aSignDo]');
   assert.ok(await page.isVisible('#main td >> text=موقّع (مقفل)'));
+  // خطاب الملحق: من صف الملحق إلى تبويب العقد، ورقة بتوقيع الطرفين، والعودة إلى العقد من القائمة
+  await click('[data-act=aDoc]'); await page.waitForTimeout(150);
+  assert.strictEqual(await page.inputValue('#docAmSel') !== '', true);
+  { const t = await page.textContent('#docPrev'); assert.ok(/ملحق رقم \(١\) لعقد مشروع/.test(t), 'عنوان الملحق'); assert.ok(t.includes('الطرف الثاني') && t.includes('الطرف الأول') && t.includes('اتفق الطرفان'));
+    assert.ok(await page.isVisible('#docPrev .cd-sign26')); }
+  await shot('3b-amend-letter');
+  await page.selectOption('#docAmSel', ''); await page.waitForTimeout(100);
+  assert.ok(!/ملحق رقم \(/.test(await page.textContent('#docPrev')), 'العقد نفسه');
+  await click('[data-act=tab][data-tab=amend]');
   await click('[data-act=tab][data-tab=info]');
   assert.ok(await page.isVisible('.calc >> text=1,100,000 د.ع'));
   // المهل: ضمان الملحق والأرشفة

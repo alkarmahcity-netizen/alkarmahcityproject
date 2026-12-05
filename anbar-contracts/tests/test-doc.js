@@ -258,4 +258,17 @@ assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 ف
 { const M = D0.formLetter('centralMin', c2, { party: p, doc: { centralMembers: 'أ (مثال) / مدير / رئيساً\nب (مثال) / مهندس / عضواً' } }, {});
   assert.ok(M.body.includes('اجتمعت اللجنة المركزية للمصادقة على الإحالة') && M.body.includes('المصادقة على توصية لجنة تحليل وتقييم العطاءات'));
   assert.ok(D0.STAGE_FORMS.some(s => s[0] === 'اللجنة المركزية للمصادقة على الإحالة' && s[1].includes('centralMin'))); }
+// خطاب ملحق العقد: السند من سبب الملحق، والمبلغ والمدة الجديدان من الأصليين والملاحق الموقعة السابقة، وضمان الزيادة، وتوقيع الطرفين
+{ const cA = Object.assign({}, c2, { framework: '2025', amount: 1000000000, duration: 300, amendments: [
+    { id: 'p1', no: '1', date: '2026-10-01', reason: 'extension', durationDelta: 20, status: 'signed' },
+    { id: 'a2', no: '2', date: '2026-12-25', reason: 'change_order', reasonText: 'زيادة كميات (مثال)', amountDelta: 60000000, durationDelta: 3, source: 'co', sourceRef: '776678', status: 'draft' }] });
+  const A = D0.amendBlocks(cA, cA.amendments[1], { party: p }), txt = A.map(b => b.s || (b.lines || []).join(' ') || '').join('\n');
+  assert.ok(A[0].t === 'title26' || A[0].t === 'title3'); assert.ok((A[0].s || A[0].lines[0]).startsWith('ملحق رقم (٢) لعقد مشروع'));
+  assert.ok(txt.includes('المادة (٢٥)'), 'سند أمر التغيير'); assert.ok(txt.includes('٧٧٦٦٧٨'));
+  assert.ok(txt.includes('(١,٠٦٠,٠٠٠,٠٠٠)'), 'المبلغ الجديد'); assert.ok(txt.includes('لتصبح المدة الكلية للعقد (٣٢٣)'), 'المدة بعد الملحق السابق');
+  assert.ok(txt.includes('(٣,٠٠٠,٠٠٠)') && txt.includes('(٣٠) يوم عمل'), 'ضمان الزيادة'); assert.ok(txt.includes('بتمديد خطابات الضمان'));
+  const sg = A[A.length - 1]; assert.strictEqual(sg.t, 'sign26'); assert.deepStrictEqual(sg.cols.map(x => x[0]), ['الطرف الثاني', 'الطرف الأول']);
+  assert.ok(D0.blockHtml(sg).includes('cd-sign26')); assert.ok(D0.docx(A).length > 1000, 'Word');
+  const E = D0.amendBlocks(cA, cA.amendments[0], { party: p }).map(b => b.s || '').join('\n');
+  assert.ok(E.includes('المادة (٢٢)') && !E.includes('مبلغ العقد بمبلغ') && !E.includes('ضمان حسن تنفيذ عن مبلغ الزيادة'), 'ملحق مدة فقط'); }
 console.log('✓ نموذج العقد: حذف البنود وإضافتها، التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

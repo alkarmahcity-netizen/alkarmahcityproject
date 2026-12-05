@@ -109,6 +109,15 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(ra.link && ra.link.fileNo === '501' && /رقم العقد/.test(ra.link.how) && /الشركة/.test(ra.link.how), 'ربط رقم + شركة: ' + JSON.stringify(ra.link));
   assert.ok(rd.link && rd.link.fileNo === '502' && /اسم المشروع/.test(rd.link.how), 'ربط شركة + اسم: ' + JSON.stringify(rd.link));
   assert.ok(!rb.link, 'الرقم وحده (سنة مختلفة/شركة أخرى) لا يُربط');
+  // المشاريع القديمة: مشروع في الموحد بلا ملف عقد ← ملف عقد «مستورد» مربوط به، يُراجَع ثم ملاحق وإغلاق
+  await win.click('[data-act=regLink]'); await win.waitForSelector('#regFresh');
+  await win.click('#regFresh summary'); await win.fill('#regFq', 'لا علاقة'); await win.check('#regFall');
+  assert.strictEqual(await win.$$eval('#regFresh [data-newreg]:checked', e => e.map(x => x.dataset.newreg).join()), '503', 'تحديد الظاهر فقط');
+  await win.click('[data-act=regLinkDo]'); await win.waitForTimeout(400);
+  { const nr = JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8')).records.filter(r => r.source && r.source.kind === 'registry');
+    assert.strictEqual(nr.length, 1); assert.ok(nr[0].legacy && nr[0].fileNo === '503' && nr[0].contractNo === '31/2024' && nr[0].link.fileNo === '503', JSON.stringify(nr[0])); }
+  await win.click('[data-act=regLink]'); await win.waitForSelector('[data-act=regLinkDo]');
+  assert.ok(!(await win.$('#regFresh [data-newreg="503"]')), 'لا يُعرض ثانية بعد إنشاء ملفه'); await win.click('.dlg [data-act=close]');
   await win.click('tbody tr.click:has-text("12/2026")'); await win.waitForSelector('.linkc >> text=مشروع النظام الموحد');
   assert.ok(await win.isVisible('.linkc >> text=42٪ / 50٪'), 'نسب الإنجاز من الموحد');
   if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'link-card.png') });

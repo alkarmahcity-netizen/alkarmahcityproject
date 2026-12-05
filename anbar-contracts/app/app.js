@@ -182,7 +182,7 @@
     const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary), typN = distinct(c => c.type || 'works');
     const opt = (m, v, blank) => '<option value="">' + blank + '</option>' + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(k.length > 60 ? k.slice(0, 60) + '…' : k) + ' (' + n + ')</option>').join('');
     const stMap = Object.assign({ legacy: 'مستوردة لم تُراجع' + (nLeg ? ' (' + nLeg + ')' : '') }, Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label])));
-    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn ghost" data-act="newT" title="يبدأ خط سير العقد من كتاب الإدراج، ثم الإعلان وبقية الإجراءات حتى الإغلاق">＋ إدراج مشروع</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
+    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn" data-act="xlsxReport" title="مصنف Excel: ملخص، العقود، الشركات ومعلوماتها، العطاءات، الضمانات، المهل — للعقود المعروضة حسب البحث والتصفية">تقرير Excel</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn ghost" data-act="newT" title="يبدأ خط سير العقد من كتاب الإدراج، ثم الإعلان وبقية الإجراءات حتى الإغلاق">＋ إدراج مشروع</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="row filters"><input id="q" placeholder="بحث: اضبارة، مشروع، رقم عقد، شركة، تخصيص، جهة" style="inline-size:280px" value="' + esc(S.q) + '">' +
       '<select id="stf">' + sel(stMap, S.st, 'كل الحالات') + '</select>' +
       '<select id="yrf"><option value="">كل السنوات</option>' + years.map(y => '<option' + (y === S.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select>' +
@@ -199,6 +199,16 @@
   }
   ACT.clearCo = () => { S.co = ''; render(); };
   ACT.clearF = () => { Object.assign(S, { q: '', st: '', year: '', fund: '', ben: '', co: '', typ: '' }); render(); };
+  /* تقرير Excel (reports.js): للعقود المعروضة بعد البحث والتصفية */
+  ACT.xlsxReport = async () => {
+    const L = filtered(), all = L.length === DB.records.length;
+    const bin = Reports.workbook({ records: L, parties: DB.parties, rules: RULES, today: TODAY, filter: all ? '' : 'مصفّى: ' + L.length + ' من ' + DB.records.length });
+    const p = await host.saveBin('تقرير العقود والشركات ' + TODAY + '.xlsx', bin); if (p) toast('حُفظ التقرير: ' + p);
+  };
+  ACT.xlsxCo = async () => {
+    const bin = Reports.workbook({ records: DB.records, parties: DB.parties, rules: RULES, today: TODAY, title: 'الشركات', only: ['companies', 'contracts', 'bids'] });
+    const p = await host.saveBin('تقرير الشركات ' + TODAY + '.xlsx', bin); if (p) toast('حُفظ التقرير: ' + p);
+  };
   ACT.csv = async () => {
     const rows = [['ت', 'السنة', 'رقم العقد', 'رقم الاضبارة', 'المشروع', 'الشركة', 'الإطار', 'المبلغ الأصلي', 'المبلغ الحالي', 'المدة الأصلية', 'المدة الحالية', 'تاريخ الإحالة', 'رقم كتاب الإحالة', 'تاريخ التوقيع', 'صيغة العقد', 'أساس المباشرة', 'تاريخ المباشرة', 'تاريخ الإنجاز', 'التخصيص', 'الجهة المستفيدة', 'أسلوب التعاقد', 'الحالة', 'ملاحظات الاستيراد']];
     filtered().forEach((c, i) => rows.push([i + 1, yearOfC(c), c.contractNo, c.fileNo, c.title, supplierName(c), c.framework, C.num(c.amount), C.currentAmount(c), C.num(c.duration), C.currentDuration(c), (c.award || {}).date, (c.award || {}).letterNo, c.signDate, C.CONTRACT_TYPES[c.type || 'works'] || '', (C.START_BASES[c.startBasis] || {}).label || '', C.startOf(c) || (C.startWaiting(c) ? 'بانتظار ' + C.startWaiting(c) : ''), C.completionDate(c, TODAY), c.funding, c.beneficiary, C.METHODS[c.method] || '', c.legacy ? 'مستورد لم يُراجع' : C.STATUSES[c.status].label, (c.importNotes || []).join(' · ')]));
@@ -1349,7 +1359,7 @@
     const st = partyStats(), q = Importer.RN(S.pq || '');
     const list = DB.parties.filter(p => (!S.prole || p.role === S.prole) && (!q || Importer.RN([p.name].concat(p.aliases || [], p.manager || '').join(' ')).includes(q)))
       .sort((a, b) => ((st[b.id] || {}).n || 0) - ((st[a.id] || {}).n || 0) || a.name.localeCompare(b.name, 'ar'));
-    return '<div class="row"><h1>الأطراف</h1><span class="sp"></span><input id="pq" placeholder="بحث بالاسم أو المدير المفوض" style="inline-size:260px" value="' + esc(S.pq || '') + '"><select id="prf">' + sel(C.PARTY_ROLES, S.prole, 'كل الصفات') + '</select><button class="btn gold" data-act="pForm">＋ طرف</button></div>' +
+    return '<div class="row"><h1>الأطراف</h1><span class="sp"></span><input id="pq" placeholder="بحث بالاسم أو المدير المفوض" style="inline-size:260px" value="' + esc(S.pq || '') + '"><select id="prf">' + sel(C.PARTY_ROLES, S.prole, 'كل الصفات') + '</select><button class="btn" data-act="xlsxCo" title="كل الشركات ومعلوماتها وعقودها وعطاءاتها">تقرير الشركات (Excel)</button><button class="btn gold" data-act="pForm">＋ طرف</button></div>' +
       '<div class="sumline">' + list.length + ' طرفاً · الترتيب حسب عدد العقود · «دمج» يجمع اسمين لشركة واحدة كُتبت بصيغتين</div>' +
       '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الاسم</th><th>الصفة</th><th class="n">العقود</th><th>مجموع المبالغ</th><th>السنوات</th><th>المدير المفوض</th><th>الهاتف</th><th></th></tr></thead><tbody>' +
       (list.slice(0, 600).map((p, i) => { const s = st[p.id] || { n: 0, sum: 0, years: new Set(), lag: 0 };

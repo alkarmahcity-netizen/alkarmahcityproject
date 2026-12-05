@@ -98,7 +98,7 @@ ipcMain.handle('ct:pdf', async (_e, name, o) => {
 });
 ipcMain.handle('ct:saveBin', async (_e, name, bin) => {
   const ext = (/\.(\w+)$/.exec(String(name)) || [, 'bin'])[1];
-  const f = await savePath(name, ext, ext === 'docx' ? 'Word' : ext); if (!f) return null;
+  const f = await savePath(name, ext, ext === 'docx' ? 'Word' : ext === 'xlsx' ? 'Excel' : ext); if (!f) return null;
   fs.writeFileSync(f, Buffer.from(bin)); return f;
 });
 /* اختيار ملفات Excel (سجل العقود السنوي) وقراءتها إلى صفوف؛ التحليل والتصحيح في الصفحة (importer.js) */

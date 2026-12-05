@@ -399,6 +399,12 @@ const shots = process.argv[2] || '';
   await page.reload();
   await click('nav [data-view=contracts]');
   assert.strictEqual(await page.locator('tbody tr.click').count(), 6);
+  // تقرير Excel للعقود المعروضة، وتقرير الشركات من الأطراف
+  await click('[data-act=xlsxReport]');
+  await click('nav [data-view=parties]'); await click('[data-act=xlsxCo]');
+  { const sv = await page.evaluate(() => window.__saved || []);
+    assert.ok(sv.length === 2 && /^تقرير العقود والشركات .*\.xlsx$/.test(sv[0].name) && /^تقرير الشركات/.test(sv[1].name) && sv[0].size > 20000, JSON.stringify(sv)); }
+  await click('nav [data-view=contracts]');
   await click('nav [data-view=settings]');
   assert.strictEqual(await page.inputValue('[data-k="guaranteeExpiry.before"]'), '45');
   await click('[data-act=undemo]');

@@ -10,7 +10,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     { fileNo: 501, name: 'تأهيل طريق الرمادي - هيت', contractor: 'شركة الفرات للمقاولات العامة لصاحبها (مثال)', contractNo: '12', year: 2026, actualPct: 0.42, planPct: 0.5, status: 'جاري', district: 'الرمادي' },
     { fileNo: 502, name: 'صيانة جسر حديثة (مثال)', contractor: 'البادية للإنشاءات', contractNo: '77', year: 2026 },
     { fileNo: 503, name: 'مشروع لا علاقة له', contractor: 'شركة أخرى', contractNo: '31', year: 2024 }] }));
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
+  fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -20,6 +21,15 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   const data = JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8'));
   assert.strictEqual(data.records.length, 5);
   assert.ok(fs.readFileSync(path.join(dir, 'audit.log'), 'utf8').includes('تحميل أمثلة تجريبية'));
+  // مرفقات PDF: الرفع ينسخ الملف إلى مجلد البيانات، ثم الحفظ نسخةً والحذف
+  { const f = await win.evaluate(() => window.ct.attachPick('x'));
+    assert.ok(f && /^[0-9a-f-]{36}$/.test(f.id) && f.name === 'قرار لجنة الفتح.pdf' && f.size > 20, JSON.stringify(f));
+    assert.ok(fs.existsSync(path.join(dir, 'files', f.id + '.pdf')) && await win.evaluate(id => window.ct.attachHas(id), f.id));
+    const out = await win.evaluate(id => window.ct.attachSave(id, 'نسخة القرار.pdf'), f.id);
+    assert.ok(out && fs.readFileSync(out, 'latin1').startsWith('%PDF-'));
+    await win.evaluate(id => window.ct.attachDel(id), f.id);
+    assert.ok(!fs.existsSync(path.join(dir, 'files', f.id + '.pdf')));
+    assert.ok(await win.evaluate(() => window.ct.attachOpen('../../etc/passwd').then(() => false, () => true)), 'معرّف غير صحيح يُرفض'); }
   await win.click('nav [data-view=settings]'); await win.waitForSelector('#audit table');
   await win.click('[data-act=sSave]'); await win.waitForTimeout(200);
   assert.ok(fs.existsSync(path.join(dir, 'Contracts-Settings.json')));

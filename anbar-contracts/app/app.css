@@ -361,3 +361,31 @@ details.sec > summary h2 { margin-block: 10px; }
 .sugg { position: absolute; inset-inline-start: 0; min-inline-size: max(100%, 340px); inset-block-start: 100%; z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); max-block-size: 260px; overflow: auto; color: var(--ink); font-weight: 400; }
 .sugg .si { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; }
 .sugg .si.on, .sugg .si:hover { background: var(--gold2); }
+
+/* ما يتوفر في المشروع عند الإدراج (0.23.0) */
+.hasbox { margin-block: 12px 4px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #fbfcfd; }
+.hasbox .hbh { display: flex; gap: 10px; align-items: center; margin-block-end: 6px; color: var(--navy); }
+.hrow { display: grid; grid-template-columns: 220px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; border-block-start: 1px dashed var(--line); }
+.hrow input:not([type=checkbox]) { inline-size: 100%; }
+.hrow.on .chk { color: var(--green); font-weight: 700; }
+.chk { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.chk input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+.chk .box { inline-size: 22px; block-size: 22px; border: 2px solid var(--muted); border-radius: 5px; display: inline-grid; place-items: center; background: #fff; font-size: 16px; line-height: 1; }
+.chk input:checked + .box { background: var(--green); border-color: var(--green); color: #fff; }
+.chk input:checked + .box::after { content: '✓'; font-weight: 700; }
+.chk input:focus-visible + .box { outline: 3px solid var(--gold2); }
+/* قرارات اللجان (PDF) */
+.frow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-block: 6px; background: #fff; }
+.frow.on { border-color: #9cc9ad; background: var(--greenbg); }
+.frow .fic { font-size: 20px; color: var(--muted); } .frow.on .fic { color: var(--green); }
+.frow .fmeta { font-size: 12px; color: var(--muted); } .frow .fmeta.none { color: var(--amber); }
+#filesCard.flash { animation: flash 1.4s ease 2; }
+/* خلاصة ما قبل التوقيع في «البيانات» */
+details.presign > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; list-style: none; }
+details.presign > summary::-webkit-details-marker { display: none; }
+details.presign > summary h2 { margin: 0; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; margin-block: 10px; }
+.pf { display: flex; flex-direction: column; gap: 2px; border-inline-start: 3px solid var(--gold2); padding-inline-start: 8px; }
+.pf span { font-size: 11.5px; color: var(--muted); } .pf b { font-size: 13.5px; color: var(--ink); font-weight: 600; }
+.pchk { display: flex; gap: 14px; flex-wrap: wrap; margin-block: 6px; font-size: 13.5px; color: var(--muted); } .pchk .on { color: var(--green); font-weight: 700; }
+@media (max-width: 700px) { .hrow { grid-template-columns: 1fr; } }

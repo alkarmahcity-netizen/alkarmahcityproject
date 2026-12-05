@@ -108,6 +108,27 @@ ipcMain.handle('ct:pickXlsx', async (_e, title) => {
   if (r.canceled || !r.filePaths.length) return [];
   return r.filePaths.map(f => { try { return { fileName: path.basename(f), sheets: readXlsx(fs.readFileSync(f)).sheets }; } catch (e) { return { fileName: path.basename(f), error: e.message }; } });
 });
+/* ---------------- مرفقات العقد (PDF): قرارات لجان الفتح والتحليل والمركزية ----------------
+   تُنسخ إلى مجلد البيانات files/<المعرّف>.pdf، والسجل يحفظ اسمها وحجمها وتاريخ رفعها فقط */
+const filesDir = () => { const d = path.join(store.dir, 'files'); fs.mkdirSync(d, { recursive: true }); return d; };
+const fileOf = id => { if (!/^[a-z0-9-]{8,64}$/i.test(String(id || ''))) throw new Error('معرّف مرفق غير صحيح'); return path.join(filesDir(), id + '.pdf'); };
+const MAX_PDF = 40 * 1024 * 1024;
+ipcMain.handle('ct:attachPick', async (_e, title) => {
+  const r = process.env.CT_TEST_OPEN_PDF ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_PDF] } : await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'اختر ملف PDF', properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const src = r.filePaths[0], st = fs.statSync(src);
+  if (st.size > MAX_PDF) return { error: 'حجم الملف أكبر من 40 ميغابايت' };
+  const fd = fs.openSync(src, 'r'), head = Buffer.alloc(5); fs.readSync(fd, head, 0, 5, 0); fs.closeSync(fd);
+  if (head.toString('latin1') !== '%PDF-') return { error: 'الملف ليس PDF' };
+  const id = require('crypto').randomUUID();
+  fs.copyFileSync(src, fileOf(id));
+  store.audit({ user: user(), device: device(), action: 'رفع مرفق PDF', detail: path.basename(src) });
+  return { id, name: path.basename(src), size: st.size, date: new Date().toISOString().slice(0, 10) };
+});
+ipcMain.handle('ct:attachOpen', async (_e, id) => { const f = fileOf(id); if (!fs.existsSync(f)) return 'غير موجود على هذه الحاسبة'; const e = await shell.openPath(f); return e || ''; });
+ipcMain.handle('ct:attachSave', async (_e, id, name) => { const f = fileOf(id); if (!fs.existsSync(f)) return { missing: true }; const out = await savePath(name, 'pdf', 'PDF'); if (!out) return null; fs.copyFileSync(f, out); return out; });
+ipcMain.handle('ct:attachHas', (_e, id) => { try { return fs.existsSync(fileOf(id)); } catch (_) { return false; } });
+ipcMain.handle('ct:attachDel', (_e, id) => { try { const f = fileOf(id); if (fs.existsSync(f)) fs.unlinkSync(f); return true; } catch (_) { return false; } });
 /* ---------------- المخاطبات والمطالعات (app/letters.html: برنامج مخاطبات النظام الموحد بترويسة قسم العقود) ---------------- */
 const prefsFile = () => path.join(store.dir, 'prefs.json');
 const prefs = () => { try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) { return {}; } };

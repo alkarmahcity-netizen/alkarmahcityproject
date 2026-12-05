@@ -90,6 +90,9 @@
   const STATUS_TONE = { lagging: 'red', withdrawn: 'red', terminated: 'red', stopped: 'amber', cancelled: 'amber', active: 'green', prelim: 'green', final: 'green', closed: 'green' };
   const num = v => { const n = C.num(v); return n ? n : ''; };
   const pct = v => v === '' || v == null || isNaN(+v) ? '' : +(+v <= 1 && +v > 0 && String(v).indexOf('.') > -1 ? +v * 100 : +v);
+  const HAS = [['boq', 'جدول الكميات'], ['drawings', 'المخططات والتصاميم'], ['district', 'القضاء'], ['subdistrict', 'الناحية'], ['coords', 'الإحداثيات']];
+  const hasList = c => { const L = c.listing || {}, h = L.has || {}; return HAS.filter(([k]) => h[k] || (['district', 'subdistrict', 'coords'].includes(k) && String(L[k] || '').trim())).map(([, l]) => '☑ ' + l).join('، '); };
+  const FILES = [['openMin', 'الفتح'], ['analysis', 'التحليل'], ['central', 'المركزية']];
   /* ctx: { records (المعروضة أو الكل)، parties، rules، today، title } */
   function build(ctx) {
     const R = ctx.rules || C.RULES_DEFAULT, T = ctx.today, recs = ctx.records || [], parties = ctx.parties || [];
@@ -107,13 +110,14 @@
       cols: [['ت', 5, 'm'], ['السنة', 7], ['رقم العقد', 11], ['رقم الاضبارة', 10], ['اسم المشروع', 44], ['الشركة', 28], ['الحالة', 14], ['نوع العقد', 16], ['أسلوب التعاقد', 13], ['الإطار الحاكم', 11],
         ['التخصيص', 20], ['الجهة المستفيدة', 20], ['المبلغ الأصلي (د.ع)', 17, 'm'], ['المبلغ الحالي (د.ع)', 17, 'm'], ['المدة الأصلية (يوم)', 10, 'm'], ['المدة الحالية (يوم)', 10, 'm'],
         ['رقم المناقصة', 12], ['تاريخ قرار اللجنة المركزية', 13, 'd'], ['تاريخ الإحالة', 12, 'd'], ['تاريخ التوقيع', 12, 'd'], ['تاريخ المباشرة', 12, 'd'], ['تاريخ الإنجاز المقرر', 12, 'd'], ['المتبقي (يوم)', 9, 'm'],
-        ['الإنجاز الفعلي ٪', 9, 'p'], ['الإنجاز المخطط ٪', 9, 'p'], ['ضمان حسن التنفيذ (د.ع)', 16, 'm'], ['نافذ لغاية', 12, 'd'], ['الملاحق', 7, 'm'], ['مهل فائتة', 7, 'm'], ['الملاحظات (المؤشر)', 50]],
+        ['الإنجاز الفعلي ٪', 9, 'p'], ['الإنجاز المخطط ٪', 9, 'p'], ['ضمان حسن التنفيذ (د.ع)', 16, 'm'], ['نافذ لغاية', 12, 'd'], ['الملاحق', 7, 'm'], ['مهل فائتة', 7, 'm'], ['الملاحظات (المؤشر)', 50], ['القضاء', 12], ['الناحية', 12], ['الإحداثيات', 18], ['ما يتوفر في المشروع', 30], ['قرارات اللجان المرفقة (PDF)', 26]],
       total: [12, 13, 25],
       rows: recs.map((c, i) => { const end = C.completionDate(c, T), L = c.link || {}, g = perf(c), left = end && T ? C.diffDays(T, end) : '';
         return [i + 1, yearOf(c), c.contractNo || '', c.fileNo || (L.fileNo != null ? String(L.fileNo) : ''), c.title || '', coOf(c), statusOf(c), C.CONTRACT_TYPES[c.type || 'works'] || '', C.METHODS[c.method] || '', c.framework ? (c.framework === '2025' ? 'تعليمات 1/2025' : 'تعليمات 2/2014') : '',
           c.funding || '', c.beneficiary || '', num(c.amount), C.currentAmount(c) || '', num(c.duration), C.currentDuration(c) || '',
           (c.tender || {}).no || (c.award || {}).tenderNo || '', (c.award || {}).approvalDate || '', (c.award || {}).date || '', c.signDate || '', C.startOf(c) || '', end || '', left === '' ? '' : left,
-          pct(L.actualPct), pct(L.planPct), g ? num(g.amount) : '', g ? g.expiryDate || '' : '', (c.amendments || []).length || '', DL[i].filter(d => d.state === 'missed').length || '', H[i].reasons.join(' · ')]; })
+          pct(L.actualPct), pct(L.planPct), g ? num(g.amount) : '', g ? g.expiryDate || '' : '', (c.amendments || []).length || '', DL[i].filter(d => d.state === 'missed').length || '', H[i].reasons.join(' · '),
+          (c.listing || {}).district || '', (c.listing || {}).subdistrict || '', (c.listing || {}).coords || '', hasList(c), FILES.filter(([k]) => (c.files || {})[k]).map(([, l]) => l).join('، ')]; })
     };
 
     /* الشركات: المسجلة في الأطراف، ثم الأسماء المكتوبة في العقود والعطاءات دون سجل */

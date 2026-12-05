@@ -26,6 +26,8 @@
     openFolder: async () => {}, exportFile: async (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); return name; },
     pdf: async () => { window.print(); return null; }, saveBin: async (name, bin) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = name; a.click(); (window.__saved = window.__saved || []).push({ name, size: bin.length }); return name; }, print: async () => window.print(),
     pickXlsx: async () => window.__xlsxFiles || [],   // للتجربة في المتصفح
+    attachPick: async () => window.__pdfPick || null, attachOpen: async id => { (window.__opened = window.__opened || []).push(id); return ''; }, attachSave: async (id, name) => name,
+    attachHas: async () => true, attachDel: async () => true,
     letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
   const boot = host.load();
@@ -276,26 +278,29 @@
     rank1: { label: 'تحديد المرشح الأول (التسلسل 1 في جدول العطاءات أو حقل التوصية)', tab: 'tender', ok: c => !!((c.tender || {}).winner || (c.bids || []).some(b => C.num(b.rank) === 1 && !b.excluded)) },
     perf: { label: 'خطاب ضمان حسن التنفيذ', tab: 'guar', ok: hasPerf },
     supplier: { label: 'الشركة المتعاقدة', tab: 'info', k: 'supplierName', ok: c => !!supplierName(c) },
-    source: { label: 'جهة الإدراج', tab: 'tender', k: 'listing.source', ok: c => !!C.listingSource(c) }
+    source: { label: 'جهة الإدراج', tab: 'tender', k: 'listing.source', ok: c => !!C.listingSource(c) },
+    fOpen: { label: 'قرار لجنة الفتح (PDF)', tab: 'tender', ok: c => !!(c.files || {}).openMin },
+    fAnalysis: { label: 'قرار لجنة التحليل (PDF)', tab: 'tender', ok: c => !!(c.files || {}).analysis },
+    fCentral: { label: 'قرار اللجنة المركزية (PDF)', tab: 'tender', ok: c => !!(c.files || {}).central }
   };
   /* [مفتاح الحقل أو الخاص، الاسم، التبويب، مطلوب؟] */
   const GUIDE = {
     listed: { to: 'tender', next: 'الإعلان عن المناقصة', tip: 'أكمل بيانات كتاب الإدراج، واكتب الكلفة التخمينية وموعد الغلق ليظهر إعلان المناقصة كاملاً، ثم اطبع الإعلان.',
       f: [['title', 'اسم المشروع', 'tender', 1], ['source', '', '', 1], ['listing.docNo', 'رقم كتاب الإدراج', 'tender', 1], ['listing.docDate', 'تاريخ كتاب الإدراج', 'tender', 1],
-          ['funding', 'التخصيص', 'tender'], ['tender.no', 'رقم المناقصة', 'tender'], ['tender.estimate', 'الكلفة التخمينية', 'tender'], ['tender.closeDate', 'تاريخ الغلق', 'tender'], ['tender.validityDays', 'نفاذية العطاء', 'tender'], ['tender.bondAmount', 'التأمينات الأولية المطلوبة', 'tender']],
+          ['funding', 'التخصيص', 'tender'], ['listing.district', 'القضاء', 'tender'], ['tender.no', 'رقم المناقصة', 'tender'], ['tender.estimate', 'الكلفة التخمينية', 'tender'], ['tender.closeDate', 'تاريخ الغلق', 'tender'], ['tender.validityDays', 'نفاذية العطاء', 'tender'], ['tender.bondAmount', 'التأمينات الأولية المطلوبة', 'tender']],
       forms: ['tender', 'committees'] },
     tender: { to: 'evaluation', next: 'فتح العطاءات وتحليلها', tip: 'بعد موعد الغلق تُفتح العطاءات: سجّل تاريخ الفتح، واطبع محضر الفتح، ثم انقل المرحلة.',
       f: [['tender.announceDate', 'تاريخ الإعلان', 'tender'], ['tender.closeDate', 'تاريخ الغلق', 'tender'], ['tender.validityDays', 'نفاذية العطاء', 'tender'], ['tender.estimate', 'الكلفة التخمينية', 'tender'], ['tender.bondAmount', 'التأمينات الأولية المطلوبة', 'tender'], ['tender.openDate', 'تاريخ فتح العطاءات', 'tender']],
       forms: ['tender', 'committees', 'openMin'] },
     evaluation: { to: 'review', next: 'رفع التوصية إلى اللجنة المركزية', tip: 'سجّل العطاءات وتأميناتها (يفحصها البرنامج)، وحدّد المرشح الأول بالتسلسل 1، ثم اطبع محضر التحليل.',
-      f: [['bids'], ['rank1'], ['tender.analysisNo', 'رقم محضر التحليل', 'tender'], ['tender.analysisDate', 'تاريخ محضر التحليل', 'tender']],
+      f: [['bids'], ['rank1'], ['fOpen'], ['tender.analysisNo', 'رقم محضر التحليل', 'tender'], ['tender.analysisDate', 'تاريخ محضر التحليل', 'tender']],
       forms: ['openMin', 'analysis'] },
     review: { to: 'pending', next: 'قرار اللجنة المركزية والإحالة', tip: 'اطبع كتاب العرض على اللجنة المركزية، وبعد صدور قرارها انقل المرحلة وسجّل رقمه وتاريخه.',
-      f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender'], ['award.approvedTo', 'الشركة المصادق عليها', 'tender'], ['award.approvedAmount', 'مبلغ الإحالة المصادق', 'tender'], ['award.approvedDuration', 'المدة المصادقة', 'tender']],
+      f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender'], ['award.approvedTo', 'الشركة المصادق عليها', 'tender'], ['award.approvedAmount', 'مبلغ الإحالة المصادق', 'tender'], ['award.approvedDuration', 'المدة المصادقة', 'tender'], ['fAnalysis']],
       forms: ['central', 'centralMin'] },
     pending: { to: 'active', next: 'توقيع العقد ونفاذه', tip: 'اطبع كتاب الإحالة، ثم أكمل رقم العقد وتاريخ توقيعه وسجّل ضمان حسن التنفيذ، واطبع نموذج العقد من تبويب «نموذج العقد».',
       f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender', 1], ['supplier', '', '', 1], ['contractNo', 'رقم العقد', 'info', 1], ['signDate', 'تاريخ توقيع العقد', 'info', 1], ['perf', '', '', 1], ['framework', 'الإطار الحاكم', 'info', 1],
-          ['award.date', 'تاريخ الإحالة', 'info'], ['award.notifyDate', 'تاريخ التبلغ بالإحالة', 'info'], ['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']],
+          ['award.date', 'تاريخ الإحالة', 'info'], ['fCentral'], ['award.notifyDate', 'تاريخ التبلغ بالإحالة', 'info'], ['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']],
       forms: ['referral', 'bidReturn', 'signWarn'], doc: 1 },
     active: { to: 'prelim', next: 'الاستلام الأولي', tip: 'تابع المهل في تبويب «المهل». عند التأخر اطبع كتاب الحث ثم الإنذار.', f: [['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']], forms: ['urge', 'warn'] },
     lagging: { to: 'active', next: 'معالجة التلكؤ', tip: 'وجّه الحث ثم الإنذار عبر الكاتب العدل قبل أي إجراء آخر.', f: [], forms: ['urge', 'warn', 'terminate'] },
@@ -333,6 +338,7 @@
   }
   ACT.goField = d => {
     if (d.sp === 'bids' || d.sp === 'rank1') { S.tab = 'tender'; render(); const t = $('#bidsCard'); if (t) t.scrollIntoView({ block: 'center' }); if (d.sp === 'bids' && !C.isLocked(byId(S.cid))) ACT.bidForm({}); return; }
+    if (/^f[A-Z]/.test(d.sp || '')) { S.tab = 'tender'; render(); const t = $('#filesCard'); if (t) { t.scrollIntoView({ block: 'center' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } return; }
     if (d.sp === 'perf') { S.tab = 'guar'; render(); if (!C.isLocked(byId(S.cid))) ACT.gForm({}); return; }
     S.tab = d.tab; render();
     const el = document.querySelector('#main [data-k="' + d.f + '"]'); if (!el) return;
@@ -983,7 +989,7 @@
   };
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
-    return linkCard(c) + '<div class="card" id="cform">' +
+    return preSignCard(c) + linkCard(c) + '<div class="card" id="cform">' +
       '<h2 style="margin-block-start:0">التعريف</h2><div class="form">' +
       inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
       inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
@@ -1060,6 +1066,69 @@
 
   /* --- المناقصة: الإعلان والغلق والنفاذية والتأمينات الأولية والعطاءات (من الإعلان حتى التوقيع) --- */
   const BID_RESULT = b => b.excluded ? 'غير مستجيب' : C.num(b.rank) === 1 ? 'المرشح الأول' : C.num(b.rank) === 2 ? 'المرشح الثاني' : C.num(b.rank) === 3 ? 'المرشح الثالث' : b.rank ? 'التسلسل ' + b.rank : '—';
+  /* --- ما يتوفر في المشروع عند الإدراج: علامة ☑ لكل خيار، والقضاء والناحية والإحداثيات تُكتب بجانبه --- */
+  const HAS = [['boq', 'جدول الكميات'], ['drawings', 'المخططات والتصاميم'], ['district', 'القضاء', 'district'], ['subdistrict', 'الناحية', 'subdistrict'], ['coords', 'الإحداثيات', 'coords']];
+  const DISTRICTS = ['الرمادي', 'الفلوجة', 'هيت', 'حديثة', 'عنه', 'راوه', 'القائم', 'الرطبة', 'الكرمة'];
+  const hasOf = (c, k) => { const L = c.listing || {}, h = L.has || {}; return !!(h[k] || (['district', 'subdistrict', 'coords'].includes(k) && String(L[k] || '').trim())); };
+  const coordsOf = v => { const m = String(v || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/٫/g, '.').match(/(-?\d{1,2}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)/); return m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? [+m[1], +m[2]] : null; };
+  function hasBox(c) {
+    const L = c.listing || {}, n = HAS.filter(([k]) => hasOf(c, k)).length;
+    return '<div class="hasbox"><div class="hbh"><b>ما يتوفر في المشروع</b><span class="secst' + (n === HAS.length ? ' full' : '') + '">' + n + ' من ' + HAS.length + '</span></div>' +
+      HAS.map(([k, l, f]) => '<div class="hrow' + (hasOf(c, k) ? ' on' : '') + '"><label class="chk"><input type="checkbox" data-k="listing.has.' + k + '"' + (hasOf(c, k) ? ' checked' : '') + '><span class="box"></span>' + esc(l) + '</label>' +
+        (f === 'district' ? '<input data-k="listing.district" list="dlDistricts" value="' + esc(L.district) + '" placeholder="اختر أو اكتب القضاء">' :
+         f === 'subdistrict' ? '<input data-k="listing.subdistrict" value="' + esc(L.subdistrict) + '" placeholder="اسم الناحية">' :
+         f === 'coords' ? '<input data-k="listing.coords" value="' + esc(L.coords) + '" placeholder="خط العرض، خط الطول — مثل 33.4258, 43.2994" dir="ltr">' + (coordsOf(L.coords) ? '<button class="btn sm ghost" data-act="mapOpen">الخريطة</button>' : '') : '<span></span>') + '</div>').join('') +
+      '<datalist id="dlDistricts">' + DISTRICTS.map(d => '<option value="' + d + '">').join('') + '</datalist></div>';
+  }
+  ACT.mapOpen = () => { const p = coordsOf(((byId(S.cid) || {}).listing || {}).coords); if (p) window.open('https://www.google.com/maps?q=' + p[0] + ',' + p[1], '_blank'); };
+  /* --- قرارات اللجان بصيغة PDF: تُرفع وتُفتح وتُحفظ نسخة منها، وتبقى ظاهرة في التنفيذ حتى الإغلاق --- */
+  const FILE_KINDS = [['openMin', 'قرار لجنة فتح العطاءات'], ['analysis', 'قرار لجنة تحليل العطاءات'], ['central', 'قرار اللجنة المركزية للمصادقة على الإحالة']];
+  const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' م.ب' : Math.max(1, Math.round(n / 1024)) + ' ك.ب';
+  function filesRows(c, locked) {
+    const F = c.files || {};
+    return FILE_KINDS.map(([k, l]) => { const f = F[k];
+      return '<div class="frow' + (f ? ' on' : '') + '" data-fk="' + k + '"><span class="fic">' + (f ? '☑' : '☐') + '</span><b>' + esc(l) + '</b>' +
+        (f ? '<span class="fmeta"><bdi>' + esc(f.name) + '</bdi> · ' + kb(f.size || 0) + ' · رُفع ' + D(f.date) + '</span><span class="sp"></span><button class="btn sm" data-act="fileOpen" data-f="' + k + '">فتح</button><button class="btn sm ghost" data-act="fileSave" data-f="' + k + '">حفظ نسخة</button>' + (locked ? '' : '<button class="btn sm ghost" data-act="fileUp" data-f="' + k + '">استبدال</button><button class="btn sm danger" data-act="fileDel" data-f="' + k + '">حذف</button>')
+          : '<span class="fmeta none">لم يُرفع</span><span class="sp"></span>' + (locked ? '' : '<button class="btn sm gold" data-act="fileUp" data-f="' + k + '">رفع PDF</button>')) + '</div>'; }).join('');
+  }
+  const filesCard = (c, locked) => '<div class="card" id="filesCard"><h2 style="margin-block-start:0">قرارات اللجان (PDF)</h2><div class="reasons" style="margin-block-end:6px">تُحفظ نسخة من الملف في مجلد بيانات البرنامج، وتبقى في ملف العقد حتى الإغلاق.</div>' + filesRows(c, locked) + '</div>';
+  ACT.fileUp = async d => {
+    const c = byId(S.cid), lab = FILE_KINDS.find(x => x[0] === d.f)[1], f = await host.attachPick('اختر ' + lab + ' (PDF)'); if (!f) return;
+    if (f.error) { toast(f.error); return; }
+    const old = (c.files || {})[d.f]; c.files = Object.assign({}, c.files, { [d.f]: f }); touch(c);
+    await persist({ action: 'رفع ' + lab, fileNo: c.fileNo, detail: f.name });
+    if (old && old.id !== f.id && host.attachDel) host.attachDel(old.id);
+    render(); toast('رُفع: ' + lab);
+  };
+  ACT.fileOpen = async d => { const f = ((byId(S.cid) || {}).files || {})[d.f]; if (!f) return; const e = await host.attachOpen(f.id); if (e) toast('تعذّر فتح الملف: ' + e); };
+  ACT.fileSave = async d => { const f = ((byId(S.cid) || {}).files || {})[d.f]; if (!f) return; const p = await host.attachSave(f.id, f.name); if (p && p.missing) toast('الملف غير موجود على هذه الحاسبة (رُفع من حاسبة أخرى)'); else if (p) toast('حُفظ: ' + p); };
+  ACT.fileDel = async d => {
+    const c = byId(S.cid), f = (c.files || {})[d.f], lab = FILE_KINDS.find(x => x[0] === d.f)[1]; if (!f || !confirm('حذف ' + lab + ' (' + f.name + ')؟')) return;
+    c.files = Object.assign({}, c.files); delete c.files[d.f]; touch(c);
+    await persist({ action: 'حذف ' + lab, fileNo: c.fileNo, detail: f.name }); if (host.attachDel) host.attachDel(f.id); render();
+  };
+  /* --- بعد التوقيع: خلاصة ما قبل التوقيع (الإدراج والمناقصة واللجان ومرفقاتها) تظهر في «البيانات» من التنفيذ حتى الإغلاق --- */
+  const SIGNED = ['active', 'stopped', 'lagging', 'withdrawn', 'completion', 'terminated', 'prelim', 'final', 'closed'];
+  function preSignCard(c) {
+    if (!SIGNED.includes(c.status) || c.legacy) return '';
+    const L = c.listing || {}, T = c.tender || {}, A = c.award || {}, I = C.tenderInfo(c), B = c.bids || [];
+    const f = (l, v) => v ? '<div class="pf"><span>' + esc(l) + '</span><b>' + v + '</b></div>' : '';
+    const dn = (no, dt) => [no ? esc(no) : '', dt ? D(dt) : ''].filter(Boolean).join(' في ');
+    const p = coordsOf(L.coords);
+    return '<details class="card presign" open><summary><h2>ما قبل التوقيع: الإدراج والمناقصة واللجان</h2><span class="reasons">للاطلاع · التعديل من تبويب «الإدراج والمناقصة»</span><span class="sp"></span><button class="btn sm ghost" data-act="tab" data-tab="tender">تعديل</button></summary>' +
+      '<div class="pgrid">' +
+      f('جهة الإدراج', esc(C.listingSource(c))) + f('كتاب الإدراج', dn(L.docNo, L.docDate)) + f('التخصيص', esc(c.funding || '')) + f('المبلغ المخصص', L.allocation ? money(L.allocation) : '') +
+      f('القضاء', esc(L.district || '')) + f('الناحية', esc(L.subdistrict || '')) + f('الإحداثيات', L.coords ? '<span dir="ltr">' + esc(L.coords) + '</span>' + (p ? ' <button class="btn sm ghost" data-act="mapOpen">الخريطة</button>' : '') : '') +
+      f('رقم المناقصة', esc(T.no || A.tenderNo || '')) + f('الإعلان ← الغلق', [T.announceDate ? D(T.announceDate) : '', T.closeDate ? D(T.closeDate) : ''].filter(Boolean).join(' ← ')) + f('نفاذية العطاءات', I.validityEnd ? 'حتى ' + D(I.validityEnd) : '') +
+      f('الكلفة التخمينية', T.estimate ? money(T.estimate) : '') + f('فتح العطاءات', T.openDate ? D(T.openDate) + (B.length ? ' · ' + B.length + ' عطاءات' : '') : B.length ? B.length + ' عطاءات' : '') +
+      f('محضر التحليل', dn(T.analysisNo, T.analysisDate)) + f('المرشح الأول', esc(T.winner || '')) +
+      f('قرار اللجنة المركزية', dn(A.approvalNo, A.approvalDate)) + f('المصادق عليه', [A.approvedTo ? esc(A.approvedTo) : '', A.approvedAmount ? money(A.approvedAmount) : '', A.approvedDuration ? A.approvedDuration + ' يوماً' : ''].filter(Boolean).join(' · ')) +
+      f('كتاب الإحالة', dn(A.letterNo, A.date)) + '</div>' +
+      '<div class="pchk">' + HAS.map(([k, l]) => '<span class="' + (hasOf(c, k) ? 'on' : '') + '">' + (hasOf(c, k) ? '☑ ' : '☐ ') + esc(l) + '</span>').join('') + '</div>' +
+      filesRows(c, C.isLocked(c)) + '</details>';
+  }
+  /* القسم الذي فتحه الموظف أو طواه يبقى كذلك بعد الحفظ */
+  document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('details.sec > summary'), d = sm && sm.parentElement; if (d && d.dataset.sec && S.cid) (S.secOpen = S.secOpen || {})[S.cid + ':' + d.dataset.sec] = !d.open; });
   function tabTender(c, locked) {
     const T = c.tender || {}, I = C.tenderInfo(c), aw = c.award || {}, r = RULES.bidBond || C.RULES_DEFAULT.bidBond, B = (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
     const est = I.est;
@@ -1067,8 +1136,8 @@
     /* الأقسام تُطوى حسب المرحلة: يظهر مفتوحاً ما يُعمل عليه الآن فقط، والقسم المطوي يبيّن هل اكتمل */
     const pre = C.isPreAward(c), stOpen = { list: ['listed'], ann: ['listed', 'tender'], an: ['tender', 'evaluation', 'review'] };
     const filled = ks => ks.filter(k => { const v = getK(c, k); return v != null && String(v).trim() !== ''; }).length;
-    const sec = (id, title, ks, body, first) => { const n = filled(ks), op = !pre || stOpen[id].includes(c.status);
-      return '<details class="sec"' + (op ? ' open' : '') + '><summary><h2' + (first ? ' style="margin-block-start:0"' : '') + '>' + title + '</h2><span class="secst' + (n === ks.length ? ' full' : '') + '">' + (n === ks.length ? '✓ مكتمل' : n + ' من ' + ks.length) + '</span></summary>' + body + '</details>'; };
+    const sec = (id, title, ks, body, first) => { const n = filled(ks), mem = (S.secOpen || {})[c.id + ':' + id], op = mem != null ? mem : !pre || stOpen[id].includes(c.status);
+      return '<details class="sec" data-sec="' + id + '"' + (op ? ' open' : '') + '><summary><h2' + (first ? ' style="margin-block-start:0"' : '') + '>' + title + '</h2><span class="secst' + (n === ks.length ? ' full' : '') + '">' + (n === ks.length ? '✓ مكتمل' : n + ' من ' + ks.length) + '</span></summary>' + body + '</details>'; };
     return '<div class="card" id="tdform">' +
       '<div class="reasons" style="margin-block-end:8px">يبدأ خط سير العقد بكتاب إدراج المشروع، ثم الإعلان. بطاقة «الخطوة التالية» أعلاه تبيّن الناقص والكتاب الذي يُطبع وزر الانتقال. القسم المطوي يُفتح بالنقر على عنوانه.</div>' +
       sec('list', 'الإدراج', ['title', 'listing.source', 'listing.docNo', 'listing.docDate', 'funding', 'listing.allocation'], '<div class="form">' +
@@ -1077,7 +1146,7 @@
       '<label id="lsOther"' + (oth ? '' : ' hidden') + '>اسم الجهة (يُكتب يدوياً)<input data-k="listing.sourceOther" value="' + esc(L.sourceOther) + '" placeholder="مثل: مجلس المحافظة / وزارة المالية"></label>' +
       inp('listing.docNo', 'رقم كتاب الإدراج', L.docNo) + inp('listing.docDate', 'تاريخه', L.docDate, 'date') +
       inp('funding', 'التخصيص (الخطة أو مصدر التمويل)', c.funding, 'text', { hint: 'مثل: تنمية الأقاليم 2026 — يُكتب في إعلان المناقصة' }) + inp('listing.allocation', 'المبلغ المخصص (د.ع)', L.allocation, 'number') +
-      inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>', 1) +
+      inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>' + hasBox(c), 1) +
       sec('ann', 'الإعلان والغلق والنفاذية', ['tender.no', 'tender.announceDate', 'tender.closeDate', 'tender.validityDays', 'tender.estimate', 'tender.bondAmount'], '<div class="form">' +
       inp('tender.no', 'رقم المناقصة', T.no) + inp('tender.announceDate', 'تاريخ الإعلان', T.announceDate, 'date') + inp('tender.closeDate', 'تاريخ الغلق', T.closeDate, 'date') +
       inp('tender.validityDays', 'نفاذية العطاء (يوم من الغلق)', T.validityDays, 'number') + calc('نهاية نفاذية العطاءات', D(I.validityEnd) || '—') +
@@ -1089,6 +1158,7 @@
       inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', aw.approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.approvalNo', 'رقم القرار أو الكتاب المبلِّغ به', aw.approvalNo) + inp('award.approvedTo', 'الشركة المصادق عليها', aw.approvedTo, 'text', { co: 1 }) + inp('award.approvedAmount', 'مبلغ الإحالة المصادق (د.ع)', aw.approvedAmount, 'number') + inp('award.approvedDuration', 'المدة المصادقة (يوم)', aw.approvedDuration, 'number') + calc('مهلة كتاب الإحالة', aw.approvalDate ? 'خلال ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل من القرار' : 'بعد قرار اللجنة') +
       inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>') +
       '<div id="tmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveT">حفظ</button></div>') + '</div>' +
+      filesCard(c, locked) +
       '<div class="card" id="bidsCard"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء</th><th>الانحراف عن التخمينية</th><th>التأمينات الأولية</th><th>نافذة لغاية</th><th>الفحص</th><th>النتيجة</th><th>الإعادة</th><th></th></tr></thead><tbody>' +
       (B.map((b, i) => { const iss = C.bidBondIssues(c, b, RULES), dv = est && C.num(b.amount) ? (C.num(b.amount) - est) / est * 100 : null;
@@ -1111,10 +1181,12 @@
     const c = byId(S.cid), f = readForm($('#tdform'));
     const next = Object.assign(deep(c), { tender: Object.assign({}, c.tender, f.tender), award: Object.assign({}, c.award, f.award), listing: Object.assign({}, c.listing, f.listing), funding: f.funding != null ? f.funding : c.funding, title: f.title != null ? f.title : c.title });
     if (next.listing.source !== 'other') next.listing.sourceOther = '';
+    { const h = next.listing.has = Object.assign({}, next.listing.has); ['district', 'subdistrict', 'coords'].forEach(k => { if (String(next.listing[k] || '').trim()) h[k] = true; }); }
     const e = [], T = next.tender;
     if (T.announceDate && T.closeDate && T.closeDate < T.announceDate) e.push('تاريخ الغلق أقدم من تاريخ الإعلان');
     if (next.listing.docDate && T.announceDate && T.announceDate < next.listing.docDate) e.push('تاريخ الإعلان أقدم من كتاب الإدراج');
     if (next.listing.source === 'other' && !(next.listing.sourceOther || '').trim()) e.push('اكتب اسم جهة الإدراج');
+    if (String(next.listing.coords || '').trim() && !coordsOf(next.listing.coords)) e.push('الإحداثيات غير مقروءة: اكتب خط العرض ثم خط الطول بأرقام عشرية، مثل 33.4258, 43.2994');
     if (T.openDate && T.closeDate && T.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق');
     e.push(...awardOrderErrors(next));
     if (e.length) { $('#tmsg').innerHTML = msgs(e); return; }

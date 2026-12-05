@@ -335,6 +335,33 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('.guide >> text=فتح العطاءات وتحليلها'));
   assert.ok(await page.locator('.guide [data-act=ltForm][data-k=openMin]').count() === 1, 'محضر الفتح للطباعة');
   await shot('9-journey');
+  // ما يتوفر في المشروع (☑) والقضاء والناحية والإحداثيات
+  await page.locator('#tdform details.sec > summary').first().click(); await page.waitForTimeout(60);
+  await click('label.chk:has([data-k="listing.has.boq"])');
+  await click('label.chk:has([data-k="listing.has.drawings"])');
+  await page.fill('[data-k="listing.district"]', 'الكرمة');
+  await page.fill('[data-k="listing.subdistrict"]', 'ناحية (مثال)');
+  await page.fill('[data-k="listing.coords"]', 'شمال الطريق');
+  await click('[data-act=saveT]');
+  assert.ok(await page.isVisible('#tmsg .msg.err >> text=الإحداثيات غير مقروءة'));
+  await page.fill('[data-k="listing.coords"]', '33.40, 43.90');
+  await click('[data-act=saveT]');
+  { const L = await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(r => r.listing && r.listing.district === 'الكرمة').listing);
+    assert.ok(L.has.boq && L.has.drawings && L.has.district && L.has.subdistrict && L.has.coords && L.coords === '33.40, 43.90', JSON.stringify(L)); }
+  assert.ok(await page.isVisible('.hasbox .secst.full >> text=5 من 5'));
+  assert.ok(await page.isVisible('.hasbox [data-act=mapOpen]'));
+  // قرارات اللجان بصيغة PDF: رفع، فتح، حذف
+  assert.ok(await page.isVisible('#filesCard .frow[data-fk=openMin] >> text=لم يُرفع'));
+  await page.evaluate(() => { window.__pdfPick = { id: 'aaaaaaaa-1111-2222-3333-444444444444', name: 'محضر فتح العطاءات.pdf', size: 245760, date: '2026-12-05' }; });
+  await click('#filesCard [data-act=fileUp][data-f=openMin]');
+  assert.ok(await page.isVisible('#filesCard .frow.on[data-fk=openMin] >> text=محضر فتح العطاءات.pdf'));
+  await page.evaluate(() => { window.__pdfPick = { id: 'bbbbbbbb-1111-2222-3333-444444444444', name: 'قرار التحليل.pdf', size: 1000, date: '2026-12-05' }; });
+  await click('#filesCard [data-act=fileUp][data-f=analysis]');
+  await click('#filesCard [data-act=fileOpen][data-f=openMin]');
+  assert.deepStrictEqual(await page.evaluate(() => window.__opened), ['aaaaaaaa-1111-2222-3333-444444444444']);
+  await click('#filesCard [data-act=fileDel][data-f=analysis]');
+  assert.ok(await page.isVisible('#filesCard .frow[data-fk=analysis] >> text=لم يُرفع'));
+  await shot('15-listing-has-files');
   // البحث المتقارب: «فراة» يقترح «شركة الفرات للمقاولات (مثال)»، وEnter يختار
   await click('[data-act=bidForm]');
   await page.locator('#bform [data-k=company]').pressSequentially('فراة', { delay: 20 });
@@ -359,6 +386,11 @@ const shots = process.argv[2] || '';
   await click('nav [data-view=contracts]');
   await page.fill('#q', 'الرمادي');
   await click('tbody tr.click');
+  // بعد التوقيع: خلاصة ما قبل التوقيع وقرارات اللجان تظهر في «البيانات» حتى الإغلاق
+  assert.ok(await page.isVisible('details.presign >> text=ما قبل التوقيع'));
+  assert.strictEqual(await page.locator('details.presign .frow').count(), 3);
+  assert.strictEqual(await page.locator('details.presign [data-act=fileUp]').count(), 3, 'يُرفع القرار من هنا أيضاً للعقد الموقّع');
+  await shot('16-presign');
   await click('[data-act=tab][data-tab=sbd]');
   assert.ok(await page.isVisible('.sbdh .ttl >> text=/الأشغال الصغيرة/'), 'المقترح لقيمة 2.5 مليار: الأشغال الصغيرة');
   assert.ok(await page.isVisible('.prec li >> text=اتفاقية العقد'));

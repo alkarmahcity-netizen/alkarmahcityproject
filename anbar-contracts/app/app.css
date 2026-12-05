@@ -316,6 +316,8 @@ tr.badrow td{background:#fdecea}
 .cd-title26 { text-align: center; font-weight: 700; margin-block-end: 6mm; }
 .cd-title26 > div { margin-block-end: 2mm; }
 .cd-title26 .t { font-size: 12.5pt; }
-.cd-sign26 h3 { text-align: center; font-size: 18pt; margin: 18mm 0 6mm; }
+.cd-sign26 { break-inside: avoid; }
+.cd-sign26 .cl { margin: 3mm 0 0; font-weight: 700; }
+.cd-sign26 h3 { text-align: center; font-size: 15pt; margin: 5mm 0 4mm; }
 .cd-sign26 .cols { display: flex; justify-content: space-around; font-weight: 400; font-size: 11pt; text-align: center; }
-.cd-sign26 .cols > div > div { margin-block-end: 5mm; }
+.cd-sign26 .cols > div > div { margin-block-end: 2.5mm; }

@@ -280,10 +280,11 @@
     P('تم تحرير هذا العقد وتوقيعه من قبل طرفيه في ديوان محافظة الأنبار بتاريخ (' + (c.signDate ? dAr(c.signDate) : '     /     / ' + AR(year)) + ') بعد استيفاء الرسوم القانونية المقررة وجرت المصادقة القانونية عليه أصولياً في التاريخ ذاته من قبل التشكيل القانوني في ديوان محافظة الانبار المخوّل بصلاحية الكاتب العدل وفقاً للتشريعات والتعليمات والضوابط النافذة ويُعد هذا العقد نافذاً بجميع بنوده وأحكامه اعتباراً من التاريخ المشار إليه أعلاه على أن يبدأ احتساب مدة تنفيذ الأعمال من تاريخ المباشرة المثبت أصولياً وفقاً لأحكام البند الثاني من هذا العقد.');
 
     /* صفحة التواقيع: الطرفان فقط */
-    const sd = c.signDate ? dAr(c.signDate) : '   /   / ' + AR(year);
+    const sd = c.signDate ? dAr(c.signDate) : '     /     / ' + AR(year);
     const card = (x, a) => ['شركة (' + v(companyName(x), '...........................') + ')', 'المدير المفوض: ' + v(manager(x), '....................'), 'رقم البطاقة الموحدة: ' + AR(v(reg(x).unifiedId, '....................')), 'جهة الإصدار: ' + v(reg(x).issuer, '....................')]
       .concat(a && a.name ? ['الوكيل: ' + a.name + ' بموجب الوكالة (' + AR(v(a.poaNo)) + ') في ' + v(dAr(a.poaDate))] : []).concat(['التوقيع: ....................', 'التاريخ: ' + sd]);
-    B.push({ t: 'sign26', title: 'توقيع طرفي العقد', cols: [['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + sd], ['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []) });
+    for (let i = B.map(b => b.t).lastIndexOf('h') + 1; i < B.length; i++) B[i].keep = true;   // البند الأخير مع التواقيع في صفحة واحدة
+    B.push({ t: 'sign26', closing: 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ' + sd + ' )', title: 'توقيع طرفي العقد', cols: [['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + sd], ['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []) });
     return o.raw ? B : applyClauses(B, d.cl);
   }
   /* ---------- نمط عقود الديوان الحالي (عقد ٧٦ لسنة ٢٠٢٦): ترويسة قسم العقود في كل صفحة، العدد والتاريخ، ١٤ بنداً،
@@ -660,7 +661,7 @@
       case 'party': return '<p class="cd-party">' + (b.k ? '<b>' + esc(b.k) + '</b> ' : '') + esc(b.s) + '</p>';
       case 'h': return '<h3 class="cd-h' + (b.u ? ' u' : '') + '"><span>' + esc(b.n) + '</span>' + (b.u ? '' : ' ') + esc(b.s) + '</h3>';
       case 'title26': return '<div class="cd-title26">' + b.lines.map((x, i) => '<div' + (i ? '' : ' class="t"') + '>' + esc(x) + '</div>').join('') + '</div>';
-      case 'sign26': return '<div class="cd-sign26"><h3>' + esc(b.title) + '</h3><div class="cols">' + b.cols.map(col => '<div>' + col.map((x, i) => '<div' + (i ? '' : ' class="hd"') + '>' + esc(x) + '</div>').join('') + '</div>').join('') + '</div></div>';
+      case 'sign26': return '<div class="cd-sign26">' + (b.closing ? '<p class="cl">' + esc(b.closing) + '</p>' : '') + '<h3>' + esc(b.title) + '</h3><div class="cols">' + b.cols.map(col => '<div>' + col.map((x, i) => '<div' + (i ? '' : ' class="hd"') + '>' + esc(x) + '</div>').join('') + '</div>').join('') + '</div></div>';
       case 'title3': return '<div class="cd-title3"><div class="t">' + esc(b.s) + '</div><div>' + esc(b.sub) + '</div></div>';
       case 'title2': return '<div class="cd-title2">' + b.lines.map((x, i) => '<div' + (i ? '' : ' class="t"') + '>' + esc(x) + '</div>').join('') + '</div>';
       case 'signc': return '<div class="cd-signc">' + b.items.map(x => '<div>' + x.map(y => '<div>' + esc(y) + '</div>').join('') + '</div>').join('') + '</div>';
@@ -706,13 +707,13 @@
       case 'party': return para((b.k ? run(b.k + ' ', { font: HFONT, sz: 28, u: true }) : '') + run(b.s, { font: HFONT, sz: 26 }), { after: 60 });
       case 'h': return b.u ? para(run(b.n + b.s, { b: true, sz: 26, u: true }), { before: 120, keep: true }) : para(run(b.n + ' ', { font: HFONT, sz: 28 }) + run(b.s, { font: HFONT, sz: 28, u: true }), { before: 140, keep: true });
       case 'title26': return b.lines.map((x, i) => para(run(x, { b: true, sz: i ? 26 : 28 }), { jc: 'center', after: i === 2 ? 240 : 60 })).join('');
-      case 'sign26': return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + para(run(b.title, { b: true, sz: 36 }), { jc: 'center', after: 200 }) + '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + b.cols.map(() => '<w:gridCol w:w="' + Math.floor(9400 / b.cols.length) + '"/>').join('') + '</w:tblGrid><w:tr>' +
-        b.cols.map(col => cell(Math.floor(9400 / b.cols.length), col.map(x => para(run(x, { sz: 24 }), { jc: 'center', after: 160 })).join(''))).join('') + '</w:tr></w:tbl>';
+      case 'sign26': return (b.closing ? para(run(b.closing, { b: true }), { before: 120, after: 120, keep: true }) : '') + para(run(b.title, { b: true, sz: 30 }), { jc: 'center', before: 120, after: 120, keep: true }) + '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9400" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' + b.cols.map(() => '<w:gridCol w:w="' + Math.floor(9400 / b.cols.length) + '"/>').join('') + '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+        b.cols.map(col => cell(Math.floor(9400 / b.cols.length), col.map(x => para(run(x, { sz: 22 }), { jc: 'center', after: 60 })).join(''))).join('') + '</w:tr></w:tbl>';
       case 'title3': return para(run(b.s, { b: true, sz: 32, color: NAVY }), { jc: 'center', after: 60 }) + para(run(b.sub, { sz: 24 }), { jc: 'center', after: 160 });
       case 'title2': return b.lines.map((x, i) => para(run(x, { font: HFONT, sz: i ? 26 : 30 }), { jc: 'center', after: 20 })).join('');
       case 'signc': return '<w:p><w:pPr><w:spacing w:before="300" w:after="0"/></w:pPr></w:p>' + b.items.map(x => x.map((y, i) => para(run(y, { b: true, sz: i ? 22 : 24 }), { jc: 'center', after: 0 })).join('') + para('', { after: 200 })).join('');
       case 'sub': return para(run(b.n + ' ', { font: HFONT, sz: 26 }) + run(b.s, { font: HFONT, sz: 26, u: true }), { ind: 300, keep: true });
-      case 'p': return para(run(b.s, { b: !!b.b, u: !!b.u }));
+      case 'p': return para(run(b.s, { b: !!b.b, u: !!b.u }), { keep: !!b.keep });
       case 'li': return para(run(b.n + (/-$/.test(b.n) ? ' ' : '- '), { b: true }) + run(b.s), { ind: b.lvl ? 900 : 400, hang: 360 });
       case 'formula': return (b.lead ? para(run(b.lead, { b: true, sz: 22 }), { jc: 'right', after: 0, ind: 400 }) : '') + para(run(b.top, { sz: 22 }), { jc: 'center', after: 0 }) + para(run('ــــــــــــــــــــــــــــــــــــــــــــــــ   ' + b.mul, { sz: 22 }), { jc: 'center', after: 0 }) + para(run(b.bottom, { sz: 22 }), { jc: 'center' });
       case 'bullets': return b.items.map(x => para(run('•  ' + x, { b: true }), { ind: 1800, after: 0 })).join('');

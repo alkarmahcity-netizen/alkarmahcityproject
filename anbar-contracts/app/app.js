@@ -487,8 +487,11 @@
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
     for (const el of els) {
-      if (el.classList.contains('cd-sign26') && body.children.length) body = newPage();
       body.appendChild(el);
+      if (el.classList.contains('cd-sign26') && body.scrollHeight > body.clientHeight + 1) {   // نموذج ٢٠٢٦: التواقيع لا تنفصل عن البند الأخير
+        body.removeChild(el); const kids = [...body.children], hi = kids.map(x => x.classList.contains('cd-h')).lastIndexOf(true);
+        const carry = hi > 0 ? kids.slice(hi) : []; const nb = newPage(); carry.forEach(x => nb.appendChild(x)); nb.appendChild(el); body = nb; continue;
+      }
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
         body.removeChild(el); const carry = [];   // العنوان وعنوانه الفرعي (البند ثم أ-) ينتقلان مع أول فقرة بعدهما
         while (body.children.length > carry.length + 1 && body.children[body.children.length - 1 - carry.length] && /cd-h|cd-sub/.test(body.children[body.children.length - 1 - carry.length].className)) carry.unshift(body.children[body.children.length - 1 - carry.length]);

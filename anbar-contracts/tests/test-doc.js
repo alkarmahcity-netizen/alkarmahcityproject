@@ -193,7 +193,10 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(T(E).includes('وفق البند الخامس من العقد'));
   assert.ok(D0.clauseOutline(cw, { party: pr }).length === 13);
   const z = Buffer.from(D0.docx(W)).toString('utf8');
-  for (const f of ['thickThinMediumGap', 'NUMPAGES', 'توقيع طرفي العقد', 'w:type="page"', 'البند الثالث عشر']) assert.ok(z.includes(f), f);
+  assert.ok(!z.includes('w:type="page"'), 'دون فاصل صفحة قبل التواقيع');
+  assert.strictEqual(S.closing, 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ٢٠٢٦/٥/١٩ )');
+  assert.ok(W[W.length - 2].keep && W[W.length - 3].t === 'h', 'البند الأخير مربوط بالتواقيع');
+  for (const f of ['thickThinMediumGap', 'NUMPAGES', 'توقيع طرفي العقد', 'وتم التوقيع في ديوان محافظة الانبار', 'w:cantSplit', 'البند الثالث عشر']) assert.ok(z.includes(f), f);
   assert.ok(W.every(b => D0.blockHtml(b) !== '')); }
 // النموذج الجديد: نص الترويسة الرسمية نفسه (١٤ بنداً) والعنوان «عقد مشروع» والرقم والتاريخ في مربع الترويسة
 { const cm = Object.assign({}, c2, { doc: { style: 'modern' } }), M = D0.blocks(cm, { party: p });

@@ -508,7 +508,7 @@
       else if (free >= 6 * mm) { q.classList.add('corner'); body.parentNode.appendChild(q); }
       else newPage().appendChild(q);
     }
-    if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<span>توقيع الطرف الأول ..........</span><b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b><span>توقيع الطرف الثاني ..........</span>'; }); return; }
+    if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<span>توقيع الطرف الثاني ..........</span><b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b><span>توقيع الطرف الأول ..........</span>'; }); return; }
     pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh || p26 ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
@@ -517,7 +517,7 @@
     const put = (q, v) => { if (!q || !q.id || !v) return false; const P = party(q.id); const before = JSON.stringify(P.reg || {}); P.reg = Object.assign({}, P.reg, v); if (JSON.stringify(P.reg) === before) return false; P.updated = Date.now(); return true; };
     if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); if (k === 'g.style') render(); return; }
     if (k === 'doc.style') {   // البنود المحررة مرتبطة بترتيب النمط: تغيير النمط يعيد البنود إلى النموذج
-      const cl = (c.doc || {}).cl, fam = s => s === 'classic' || s === 'm26' ? s : 'ct', was = CD.docStyle(c, { doc: RULES.contractDoc }), now = CD.docStyle({ doc: { style: (f.doc || {}).style } }, { doc: RULES.contractDoc });
+      const cl = (c.doc || {}).cl, fam = s => s === 'classic' ? s : s === 'm26' || s === 'm26md' ? 'm26' : 'ct', was = CD.docStyle(c, { doc: RULES.contractDoc }), now = CD.docStyle({ doc: { style: (f.doc || {}).style } }, { doc: RULES.contractDoc });
       if (cl && fam(was) === fam(now)) { r.c.doc.style = (f.doc || {}).style || now; }   // الترويسة الرسمية والنموذج الجديد ببنود واحدة: يبقى التحرير
       else if (cl && !confirm('تغيير نمط العقد يُلغي تحرير البنود في هذا العقد (الحذف والتعديل والإضافة). متابعة؟')) { render(); return; }
       else { delete r.c.doc.cl; const v = (f.doc || {}).style; if (v) r.c.doc.style = v; else delete r.c.doc.style; }

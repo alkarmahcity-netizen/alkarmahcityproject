@@ -116,7 +116,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   await win.click('[data-act=tab][data-tab=doc]'); await win.waitForSelector('.cd-page');
   assert.strictEqual(await win.locator('.cd-qr').count(), 0, 'لا QR بلا رابط');
   await win.fill('[data-k="doc.driveUrl"]', 'https://drive.google.com/file/d/TESTID123/view'); await win.dispatchEvent('[data-k="doc.driveUrl"]', 'change'); await win.waitForTimeout(500);
-  assert.ok(await win.isVisible('.cd-qr svg'), 'QR العقد: ' + await win.evaluate(() => { const q = document.querySelector('.cd-qr'); return q ? q.className + ' ' + q.innerHTML.slice(0, 200) + ' ' + JSON.stringify(q.getBoundingClientRect()) : 'none ' + document.querySelectorAll('.cd-page').length; }));
+  assert.ok(await win.isVisible('.cd-page.md .mdh .q svg'), 'QR العقد في الترويسة الجديدة (الافتراضي)'); assert.strictEqual(await win.locator('.cd-qr').count(), 0);
   const nPages = await win.locator('.cd-page').count();
   await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);
   const pdfF = fs.readdirSync(dir).find(f => /^عقد .*\.pdf$/.test(f)); assert.ok(pdfF, 'PDF العقد');

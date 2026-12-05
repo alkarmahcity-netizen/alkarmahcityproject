@@ -115,7 +115,17 @@ const shots = process.argv[2] || '';
   // نموذج العقد: معاينة A4 مقسّمة، ونقص البيانات، والحفظ في سجل الشركة، وWord، وكتاب الإحالة
   await click('[data-act=tab][data-tab=doc]'); await page.waitForTimeout(150);
   assert.ok(await page.locator('.cd-page').count() >= 3, 'صفحات العقد');
-  // نموذج عقود ٢٠٢٦ (الافتراضي): ١٣ بنداً، إطار دون ترويسة، وصفحة أخيرة لتوقيع الطرفين فقط
+  // الافتراضي: نص نموذج عقود ٢٠٢٦ بالترويسة الجديدة (الرقم والتاريخ في مربع الترويسة)، والتواقيع مع البند الأخير، والطرف الأول يساراً
+  { assert.ok(await page.isVisible('.cd-title3 >> text=عقد تنفيذ مشروع (مشروع اختبار)')); assert.ok(await page.isVisible('.cd-page.md .mdh td >> text=( ٩٩ - ٢٠٢٦ )'));
+    assert.strictEqual(await page.locator('.cd-page.md').count(), await page.locator('.cd-page').count());
+    const hs = await page.evaluate(() => [...document.querySelectorAll('#docPrev .cd-h')].map(h => h.textContent.trim())); assert.strictEqual(hs.length, 13);
+    assert.ok(await page.evaluate(() => { const s = document.querySelector('.cd-sign26'), b = s && s.closest('.cd-body'); return !!b && [...b.querySelectorAll('.cd-h')].some(h => h.textContent.includes('نفاذية العقد')); }), 'التواقيع مع البند الأخير (الترويسة الجديدة)');
+    const side = await page.evaluate(() => { const c = [...document.querySelectorAll('.cd-sign26 .cols > div')].map(d => ({ t: d.firstElementChild.textContent.trim(), x: d.getBoundingClientRect().left })); return c; });
+    assert.ok(side[0].t === 'الطرف الثاني' && side[side.length - 1].t === 'الطرف الأول' && side[side.length - 1].x < side[0].x, 'الطرف الأول يساراً والثاني يميناً: ' + JSON.stringify(side));
+    assert.ok(!/وهب|مصطفى نازك|مدير قسم العقود|مدير شعبة التعاقدات/.test(await page.textContent('#docPrev')));
+    await page.evaluate(() => { const s = document.querySelector('.cd-sign26'); s.closest('.cd-page').scrollIntoView({ block: 'start' }); }); await shot('4f-contract-2026-letterhead');
+    await page.selectOption('[data-k="doc.style"]', 'm26'); await page.waitForTimeout(400); }
+  // نموذج عقود ٢٠٢٦ بإطار دون ترويسة: ١٣ بنداً، والتواقيع مع البند الأخير
   { assert.ok(await page.isVisible('.cd-title26 >> text=المرقم ( ٩٩ - ٢٠٢٦ )'));
     const hs = await page.evaluate(() => [...document.querySelectorAll('#docPrev .cd-h')].map(h => h.textContent.trim()));
     assert.strictEqual(hs.length, 13); assert.strictEqual(hs[12], 'البند الثالث عشر: نفاذية العقد.');

@@ -17,7 +17,7 @@
     ratifyDays: 3, programDays: 7, programDaysCt: 15,   // جدول تقدم العمل: ٧ أيام من التوقيع (النمط السابق) و١٥ يوماً من المباشرة (نمط الديوان الحالي)
     taxPct: 3.3, prelimPct: 2.5, finalPct: 2.5, perfPct: 5, maintDays: 360,
     afforestAmount: 10000000,
-    style: 'm26',              // شكل العقد: m26 = نموذج عقود ٢٠٢٦ (١٣ بنداً)، ct = الترويسة الرسمية (١٤ بنداً)، modern = الإطار والترويسة الحديثة، classic = القديم (١١ بنداً)
+    style: 'm26md',            // شكل العقد: m26md = نموذج عقود ٢٠٢٦ بالترويسة الجديدة، m26 = نموذج ٢٠٢٦ بإطار دون ترويسة، ct = الترويسة الرسمية (١٤ بنداً)، modern = الإطار والترويسة الحديثة، classic = القديم (١١ بنداً)
     firstAddress: 'الانبار - الرمادي - مبنى ديوان محافظة الانبار', programFine: 1000000,   // عنوان الطرف الأول، وغرامة التأخر اليومية في تقديم جدول تقدم العمل (نمط الديوان الحالي، فارغ = لا تُذكر)
     centralOrders: '', centralMembers: '',   // اللجنة المركزية للمصادقة على الإحالة: أوامر تشكيلها (سطر لكل أمر: الرقم في التاريخ، الأول أمر التشكيل) وأعضاؤها (الاسم / العنوان الوظيفي / الصفة، الرئيس أولاً)
     engFee: '٠,٠٠٥', stampFee: '٠,٠٠٣', judicialFee: 10000, schoolsFee: 1000, archiveFee: 250000,
@@ -99,17 +99,19 @@
   /* ---------- الكتل: { t: 'title'|'party'|'h'|'sub'|'p'|'li'|'formula'|'bullets'|'sign', ... } ---------- */
   function blocks(c, ctx) {
     const st = docStyle(c, ctx);
-    if (st === 'm26') return c.framework === '2014' ? blocksCt(c, ctx) : blocks26(c, ctx);   // نموذج ٢٠٢٦ بمواد تعليمات ٢٠٢٥؛ عقود ٢٠١٤ بنموذج الترويسة الرسمية
+    if (st === 'm26') return c.framework === '2014' ? blocksCt(c, ctx) : blocks26(c, ctx);
+    if (st === 'm26md') return modernize(c.framework === '2014' ? blocksCt(c, ctx) : blocks26(c, ctx), c);   // نص نموذج ٢٠٢٦ بالترويسة الجديدة   // نموذج ٢٠٢٦ بمواد تعليمات ٢٠٢٥؛ عقود ٢٠١٤ بنموذج الترويسة الرسمية
     if (st === 'modern') return modernize(blocksCt(c, ctx), c);
     if (st === 'ct') return blocksCt(c, ctx);
     return blocksClassic(c, ctx);
   }
   // نمط العقد: من العقد، وإلا من القيم العامة. بنود حُرّرت في الإصدار ٠.١٤ (قبل النمطين) بلا نمط محفوظ: تبقى على التقليدي
-  const docStyle = (c, ctx) => { const d = c.doc || {}; const s = d.style || (d.cl ? 'classic' : deepMerge(DOC_DEFAULT, (ctx || {}).doc || {}).style); return s === 'classic' || s === 'modern' || s === 'ct' ? s : 'm26'; };
+  const docStyle = (c, ctx) => { const d = c.doc || {}; const s = d.style || (d.cl ? 'classic' : deepMerge(DOC_DEFAULT, (ctx || {}).doc || {}).style); return s === 'classic' || s === 'modern' || s === 'ct' || s === 'm26' ? s : 'm26md'; };
   /* النموذج الجديد: نص نموذج الترويسة الرسمية (١٤ بنداً) في صفحة بإطار وترويسة حديثة؛ الرقم والتاريخ في مربع الترويسة */
-  const STYLES = { m26: 'نموذج عقود ٢٠٢٦ (١٣ بنداً بمواد تعليمات ٢٠٢٥، إطار دون ترويسة)', ct: 'نموذج الترويسة الرسمية (قسم العقود، ١٤ بنداً)', modern: 'النموذج الجديد (إطار وترويسة حديثة، ١٤ بنداً)', classic: 'النموذج القديم (عقد تنفيذ عمل، ١١ بنداً)' };
+  const STYLES = { m26md: 'نموذج عقود ٢٠٢٦ بالترويسة الجديدة (١٣ بنداً بمواد تعليمات ٢٠٢٥)', m26: 'نموذج عقود ٢٠٢٦ (١٣ بنداً بمواد تعليمات ٢٠٢٥، إطار دون ترويسة)', ct: 'نموذج الترويسة الرسمية (قسم العقود، ١٤ بنداً)', modern: 'النموذج الجديد (إطار وترويسة حديثة، ١٤ بنداً)', classic: 'النموذج القديم (عقد تنفيذ عمل، ١١ بنداً)' };
   function modernize(B, c) {
     const { no, year } = noYear(c), t = B[0];
+    if (t && t.t === 'title26') B[0] = { t: 'title3', s: t.lines[0], sub: t.lines[2], no: '( ' + AR(v(no, '.....')) + ' - ' + AR(year) + ' )', date: c.signDate ? dAr(c.signDate) : '..... - ..... - ' + AR(year) };
     if (t && t.t === 'title2') B[0] = { t: 'title3', s: 'عقد مشروع (' + AR(v(c.title)) + ')', sub: t.lines[2].replace(/^إبرم/, 'أبرم'),
       no: '( ' + AR(v(no, '.....')) + ' - ' + AR(year) + ' )', date: c.signDate ? dAr(c.signDate) : '..... - ..... - ' + AR(year) };
     return B;
@@ -284,7 +286,7 @@
     const card = (x, a) => ['شركة (' + v(companyName(x), '...........................') + ')', 'المدير المفوض: ' + v(manager(x), '....................'), 'رقم البطاقة الموحدة: ' + AR(v(reg(x).unifiedId, '....................')), 'جهة الإصدار: ' + v(reg(x).issuer, '....................')]
       .concat(a && a.name ? ['الوكيل: ' + a.name + ' بموجب الوكالة (' + AR(v(a.poaNo)) + ') في ' + v(dAr(a.poaDate))] : []).concat(['التوقيع: ....................', 'التاريخ: ' + sd]);
     for (let i = B.map(b => b.t).lastIndexOf('h') + 1; i < B.length; i++) B[i].keep = true;   // البند الأخير مع التواقيع في صفحة واحدة
-    B.push({ t: 'sign26', closing: 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ' + sd + ' )', title: 'توقيع طرفي العقد', cols: [['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + sd], ['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []) });
+    B.push({ t: 'sign26', closing: 'وتم التوقيع في ديوان محافظة الانبار بتاريخ ( ' + sd + ' )', title: 'توقيع طرفي العقد', cols: [['الطرف الثاني'].concat(card(p, d.agent))].concat(pt ? [['الشريك'].concat(card(pt, d.partnerAgent))] : []).concat([['الطرف الأول', P1.hon + ' ' + P1.name, P1.title + ' / إضافةً لوظيفته', 'التوقيع: ....................', 'التاريخ: ' + sd]]) });   // الطرف الثاني يميناً والأول يساراً
     return o.raw ? B : applyClauses(B, d.cl);
   }
   /* ---------- نمط عقود الديوان الحالي (عقد ٧٦ لسنة ٢٠٢٦): ترويسة قسم العقود في كل صفحة، العدد والتاريخ، ١٤ بنداً،
@@ -769,7 +771,7 @@
     const wm = lh.wm ? '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV><wp:extent cx="' + 6000 * EMU + '" cy="' + Math.round(6000 * EMU * 374 / 300) + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="202" name="wm"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="202" name="wm.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdW"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + 6000 * EMU + '" cy="' + Math.round(6000 * EMU * 374 / 300) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>' : '';
     const line = hp(run('◆', { sz: 16, color: GOLD }), { bdr: '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="' + NAVY + '"/></w:pBdr>', before: 60 });
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' + NS + '>' + wm + tbl([3400, 2840, 3400], '<w:tr>' + tc(3400, right) + tc(2840, logo) + tc(3400, meta + hp('')) + '</w:tr>') + line + '</w:hdr>';
-    const fr = run('توقيع الطرف الأول ..........', { sz: 18 }), fl = run('توقيع الطرف الثاني ..........', { sz: 18 });
+    const fr = run('توقيع الطرف الثاني ..........', { sz: 18 }), fl = run('توقيع الطرف الأول ..........', { sz: 18 });
     const foot = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '>' + hp('', { bdr: '<w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="' + GOLD + '"/></w:pBdr>' }) +
       tbl([3300, 3040, 3300], '<w:tr>' + tc(3300, hp(fr, { jc: 'right' })) + tc(3040, hp(N('الصفحة ', { sz: 18 }) + fld('PAGE') + N(' من ', { sz: 18 }) + fld('NUMPAGES'))) + tc(3300, hp(fl, { jc: 'left' })) + '</w:tr>') + '</w:ftr>';
     const bd = side => '<w:' + side + ' w:val="double" w:sz="18" w:space="24" w:color="' + NAVY + '"/>';

@@ -341,7 +341,7 @@
         inp(pre + '.classIssueA', 'تاريخ إصدار الهوية (أ)', r.classIssueA, 'date') + inp(pre + '.classIssueK', 'تاريخ إصدار الهوية (ك)', r.classIssueK, 'date') +
         inp(pre + '.issuer', 'جهة الإصدار', r.issuer || 'وزارة التخطيط') + inp(pre + '.address', 'عنوان الشركة', r.address) + inp(pre + '.managerAddress', 'عنوان المدير المفوض', r.managerAddress) +
         inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank) + inp(pre + '.email', 'البريد الإلكتروني للشركة (معلومات الاتصال في العقد)', r.email); };
-    const STY = { ct: 'نمط عقود الديوان الحالي (ترويسة قسم العقود، ١٤ بنداً)', classic: 'النمط التقليدي (عقد تنفيذ عمل، ١١ بنداً)' };
+    const STY = CD.STYLES, gSt = CD.docStyle({}, { doc: G });
     const warn = [];
     if (c.type && c.type !== 'works') warn.push('النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. راجع البنود قبل الطباعة.');
     if (!c.framework) warn.push('الإطار الحاكم غير محدد: يُطبع النموذج على تعليمات 2/2014. حدّده في «البيانات».');
@@ -355,7 +355,7 @@
       '<div class="form">' + inp('doc.agent.name', 'وكيل المدير المفوض (إن وقّع بالوكالة)', a.name) + inp('doc.agent.poaNo', 'رقم الوكالة', a.poaNo) + inp('doc.agent.poaDate', 'تاريخ الوكالة', a.poaDate, 'date') + '</div>' +
       '<h3>الشريك (عقد مشاركة)</h3><div class="form">' + selF('doc.partnerId', 'الشركة الشريكة', partyMap('supplier'), d.partnerId, '— لا شريك —') +
       (pt ? coFields('q', pt) + inp('doc.partnership.general', 'العدد العمومي', pp.general) + inp('doc.partnership.record', 'السجل', pp.record) + inp('doc.partnership.date', 'تاريخ عقد المشاركة', pp.date, 'date') + inp('doc.partnership.notary', 'دائرة كاتب العدل', pp.notary, 'text', { hint: 'مثال: كاتب العدل في الرمادي' }) : '') + '</div>' +
-      '<h3>بنود هذا العقد</h3><div class="form">' + selF('doc.style', 'نمط العقد', STY, d.style || '', 'العام: ' + STY[G.style === 'classic' ? 'classic' : 'ct']) +
+      '<h3>بنود هذا العقد</h3><div class="form">' + selF('doc.style', 'نموذج العقد وترويسته', STY, d.style || '', 'العام: ' + STY[gSt]) +
       '<label>الفارشات الليزرية (طرق وتبليط)<select data-k="doc.roads"><option value="">تلقائي من اسم المشروع (' + (ROADS_RX.test(c.title || '') ? 'نعم' : 'لا') + ')</option><option value="1"' + (roads === '1' ? ' selected' : '') + '>نعم</option><option value="0"' + (roads === '0' ? ' selected' : '') + '>لا</option></select></label>' +
       inp('doc.afforestAmount', 'استقطاع التشجير (د.ع)', d.afforestAmount, 'number', { hint: c.afforest ? 'فارغ = ' + G.afforestAmount.toLocaleString('en-US') : 'التشجير «لا» في البيانات: البند لا يظهر' }) +
       inp('doc.startWithin', 'المباشرة خلال (يوم)', d.startWithin, 'number', { hint: 'فارغ = ' + G.startWithin + ' أيام من تاريخ ' + (CD.BASIS_EVENT[c.startBasis] || 'تصديق العقد') }) +
@@ -368,7 +368,7 @@
       inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مدير شعبة التعاقدات (يوقّع تحت التواقيع، فارغ = لا يظهر)', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
       inp('g.contractsManager.name', 'مدير قسم العقود', G.contractsManager.name) + inp('g.signGapCm', 'المسافة بين المتن وتواقيع الطرفين (سم)', G.signGapCm, 'number') +
       inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) +
-      selF('g.style', 'نمط العقد لكل العقود', STY, G.style === 'classic' ? 'classic' : 'ct') + inp('g.firstAddress', 'عنوان الطرف الأول', G.firstAddress) + inp('g.programFine', 'غرامة تأخير تقديم المنهاج عن كل يوم (د.ع)', G.programFine, 'number') +
+      selF('g.style', 'نموذج العقد وترويسته لكل العقود', STY, gSt) + inp('g.firstAddress', 'عنوان الطرف الأول', G.firstAddress) + inp('g.programFine', 'غرامة تأخير تقديم المنهاج عن كل يوم (د.ع)', G.programFine, 'number') +
       inp('g.centralOrders', 'أوامر تشكيل اللجنة المركزية للمصادقة على الإحالة (لكتاب الإحالة ومحضرها)', G.centralOrders, 'textarea', { wide: true, hint: 'سطر لكل أمر: الرقم في التاريخ، مثل 1234 في 2026/1/15. الأول أمر التشكيل وما بعده ملحقاته' }) +
       inp('g.centralMembers', 'أعضاء اللجنة المركزية (لمحضر الاجتماع)', G.centralMembers, 'textarea', { wide: true, hint: 'سطر لكل عضو: الاسم / العنوان الوظيفي / الصفة، الرئيس أولاً' }) + '</div></details>' +
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
@@ -473,13 +473,17 @@
     $('#docMiss').innerHTML = miss.length ? '<div class="msg warn">ينقص (يُطبع نقاطاً): ' + esc(miss.join('، ')) + '</div>' : '<div class="msg info">البيانات مكتملة</div>';
     /* تقسيم الصفحات: تُضاف الكتل إلى الصفحة حتى تمتلئ ثم تبدأ صفحة جديدة */
     box.innerHTML = ''; const pages = [];
-    const lh = B[0] && B[0].t === 'title2' && window.CtLH;   // نمط الديوان الحالي: ترويسة قسم العقود والعدد والتاريخ في كل صفحة، وشريط التذييل
-    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : '');
-      pg.innerHTML = (lh ? '<img class="lht" alt="" src="' + CtLH.head + '"><div class="cd-meta"><div>العـــدد :</div><div>التاريـخ :&nbsp;&nbsp;&nbsp; /&nbsp;&nbsp;&nbsp; /&nbsp; ٢٠</div></div><img class="lhb" alt="" src="' + CtLH.foot + '">' : '') + '<div class="cd-body"></div><div class="cd-foot"></div>';
+    const lh = B[0] && B[0].t === 'title2' && window.CtLH;   // نموذج الترويسة الرسمية: ترويسة قسم العقود والعدد والتاريخ في كل صفحة، وشريط التذييل
+    const md = B[0] && B[0].t === 'title3' && window.CtLH;   // النموذج الجديد: إطار، وترويسة بالشعار ومربع العدد والتاريخ ورمز QR، وعلامة مائية، وتذييل بتوقيعي الطرفين
+    const url = driveLink(r.c.doc && r.c.doc.driveUrl), qr = md && url ? qrSvg(url) : '';
+    const mdHead = md ? '<img class="wm" alt="" src="' + CtLH.wm + '"><div class="mdh"><div class="org"><b>جمهورية العراق</b><b>محافظة الأنبار</b><b>ديوان المحافظة</b><span>قسم العقود</span></div>' +
+      '<div class="lg"><img alt="" src="' + CtLH.logo + '"><span>بسم الله الرحمن الرحيم</span></div><div class="mt"><table><tr><th>العدد</th><td>' + esc(B[0].no) + '</td></tr><tr><th>التاريخ</th><td>' + esc(B[0].date) + '</td></tr></table>' +
+      (qr ? '<div class="q">' + qr + '<span>امسح للتحقق</span></div>' : '') + '</div></div><div class="mdl"><i></i></div>' : '';
+    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : md ? ' md' : '');
+      pg.innerHTML = (lh ? '<img class="lht" alt="" src="' + CtLH.head + '"><div class="cd-meta"><div>العـــدد :</div><div>التاريـخ :&nbsp;&nbsp;&nbsp; /&nbsp;&nbsp;&nbsp; /&nbsp; ٢٠</div></div><img class="lhb" alt="" src="' + CtLH.foot + '">' : '') + mdHead + '<div class="cd-body"></div><div class="cd-foot"></div>';
       box.appendChild(pg); pages.push(pg); return pg.querySelector('.cd-body'); };
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
-    const url = driveLink(r.c.doc && r.c.doc.driveUrl);
     for (const el of els) {
       body.appendChild(el);
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
@@ -491,13 +495,14 @@
       }
     }
     /* رمز QR لرابط العقد في Drive: بعد التواقيع إن اتسعت الصفحة الأخيرة، وإلا في زاويتها السفلى، ولا يُضيف صفحة إلا إن امتلأت تماماً */
-    if (url) {
+    if (url && !md) {   // في النموذج الجديد يكون الرمز في الترويسة
       const q = document.createElement('div'); q.className = 'cd-qr'; q.innerHTML = '<span>امسح الرمز لفتح نسخة العقد<br>Google Drive</span>' + qrSvg(url);
       const mm = 96 / 25.4, last = body.lastElementChild, free = body.clientHeight - (last ? last.offsetTop + last.offsetHeight : 0);
       if (free >= 30 * mm) body.appendChild(q);
       else if (free >= 6 * mm) { q.classList.add('corner'); body.parentNode.appendChild(q); }
       else newPage().appendChild(q);
     }
+    if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<span>توقيع الطرف الأول ..........</span><b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b><span>توقيع الطرف الثاني ..........</span>'; }); return; }
     pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
@@ -506,9 +511,10 @@
     const put = (q, v) => { if (!q || !q.id || !v) return false; const P = party(q.id); const before = JSON.stringify(P.reg || {}); P.reg = Object.assign({}, P.reg, v); if (JSON.stringify(P.reg) === before) return false; P.updated = Date.now(); return true; };
     if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); if (k === 'g.style') render(); return; }
     if (k === 'doc.style') {   // البنود المحررة مرتبطة بترتيب النمط: تغيير النمط يعيد البنود إلى النموذج
-      const cl = (c.doc || {}).cl;
-      if (cl && !confirm('تغيير نمط العقد يُلغي تحرير البنود في هذا العقد (الحذف والتعديل والإضافة). متابعة؟')) { render(); return; }
-      delete r.c.doc.cl; const v = (f.doc || {}).style; if (v) r.c.doc.style = v; else delete r.c.doc.style;
+      const cl = (c.doc || {}).cl, fam = s => s === 'classic' ? 'classic' : 'ct', was = CD.docStyle(c, { doc: RULES.contractDoc }), now = CD.docStyle({ doc: { style: (f.doc || {}).style } }, { doc: RULES.contractDoc });
+      if (cl && fam(was) === fam(now)) { r.c.doc.style = (f.doc || {}).style || now; }   // الترويسة الرسمية والنموذج الجديد ببنود واحدة: يبقى التحرير
+      else if (cl && !confirm('تغيير نمط العقد يُلغي تحرير البنود في هذا العقد (الحذف والتعديل والإضافة). متابعة؟')) { render(); return; }
+      else { delete r.c.doc.cl; const v = (f.doc || {}).style; if (v) r.c.doc.style = v; else delete r.c.doc.style; }
     }
     const chP = put(r.party, f.p), chQ = put(r.partner, f.q);
     const d = r.c.doc; if (d.roads == null) delete d.roads; c.doc = d; touch(c);

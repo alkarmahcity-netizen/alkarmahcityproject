@@ -163,6 +163,16 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   const z7 = Buffer.from(D0.docx(B7, { lh: { head: img, foot: img } })).toString('latin1');
   for (const f of ['word/header1.xml', 'word/media/head.jpg', 'word/media/foot.jpg', 'word/_rels/header1.xml.rels', 'word/_rels/footer1.xml.rels']) assert.ok(z7.includes(f), f);
   assert.ok(D0.docx(B7).length > 1000, 'دون ترويسة أيضاً'); }
+// النموذج الجديد: نص الترويسة الرسمية نفسه (١٤ بنداً) والعنوان «عقد مشروع» والرقم والتاريخ في مربع الترويسة
+{ const cm = Object.assign({}, c2, { doc: { style: 'modern' } }), M = D0.blocks(cm, { party: p });
+  assert.deepStrictEqual([M[0].t, M[0].s, M[0].no], ['title3', 'عقد مشروع (بناء مدرسة)', '( ٤١ - ٢٠٢٦ )']); assert.ok(M[0].sub.startsWith('أبرم هذا العقد بتاريخ'));
+  assert.strictEqual(M.filter(b => b.t === 'h').length, 14); assert.ok(D0.blockHtml(M[0]).includes('cd-title3'));
+  assert.strictEqual(D0.blocks(Object.assign({}, c2, { doc: { style: 'modern', cl: { off: ['g9'] } } }), { party: p }).filter(b => b.t === 'h').length, 13, 'تحرير البنود يسري عليه');
+  assert.strictEqual(D0.blocks(c2, { party: p, doc: { style: 'modern' } })[0].t, 'title3', 'من القيم العامة');
+  assert.deepStrictEqual(Object.keys(D0.STYLES).sort(), ['classic', 'ct', 'modern']);
+  const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), zm = Buffer.from(D0.docx(M, { lh: { logo: img, wm: img } })).toString('utf8');
+  for (const f of ['word/media/logo.jpg', 'word/media/wm.jpg', 'behindDoc="1"', 'w:pgBorders', 'توقيع الطرف الثاني', 'NUMPAGES', '( ٤١ - ٢٠٢٦ )']) assert.ok(zm.includes(f) || Buffer.from(zm, 'latin1').includes(f), f);
+  assert.ok(D0.docx(M).length > 1000, 'دون صور'); }
 // قرار اللجنة المركزية في كتاب الإحالة: أمر التشكيل وملحقاته من القيم العامة
 assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 في 2026/4/2'), [{ no: '6990', date: '2026-03-15' }, { no: '8675', date: '2026-04-02' }]);
 { const L2 = D0.referralLetter(Object.assign({}, c2, { award: { approvalDate: '2026-04-10', approvedAmount: 950000000, approvedDuration: 200 } }), { party: p, partner: pt, doc: { centralOrders: '6990 في 2026/3/15\n8675 في 2026/4/2' } }, {});

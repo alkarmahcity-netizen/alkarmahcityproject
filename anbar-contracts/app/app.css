@@ -281,3 +281,28 @@ tr.badrow td{background:#fdecea}
 .cd-p.u { text-decoration: underline; }
 .cd-formula .lead { font-weight: 700; }
 .cd-signc { display: flex; justify-content: space-around; margin-block-start: 10mm; break-inside: avoid; font-weight: 700; text-align: center; font-size: 12pt; }
+/* النموذج الجديد: إطار كحلي وذهبي، ترويسة بالشعار ومربع العدد والتاريخ ورمز QR، علامة مائية، وتذييل بتوقيعي الطرفين */
+.cd-page.md { --nv: #1f3a5f; --gd: #b08d3c; }
+.cd-page.md::before { inset: 7mm; border: 2.2px solid var(--nv); }
+.cd-page.md::after { content: ''; position: absolute; inset: 8.6mm; border: 1px solid var(--gd); pointer-events: none; }
+.cd-page.md .wm { position: absolute; inset-block-start: 50%; inset-inline-start: 50%; inline-size: 120mm; transform: translate(50%, -45%); pointer-events: none; }
+[dir=ltr] .cd-page.md .wm { transform: translate(-50%, -45%); }
+.cd-page.md .mdh { position: absolute; inset-block-start: 13mm; inset-inline: 16mm; display: grid; grid-template-columns: 1fr 34mm 1fr; align-items: center; color: var(--nv); }
+.cd-page.md .org { display: flex; flex-direction: column; font-size: 11.5pt; line-height: 1.45; }
+.cd-page.md .org span { font-size: 9.5pt; font-weight: 700; opacity: .85; }
+.cd-page.md .lg { text-align: center; font-size: 8.5pt; }
+.cd-page.md .lg img { display: block; inline-size: 24mm; margin: 0 auto 1mm; }
+.cd-page.md .mt { display: flex; align-items: center; justify-content: flex-end; gap: 4mm; }
+.cd-page.md .mt table { border-collapse: collapse; font-size: 9.5pt; font-weight: 700; }
+.cd-page.md .mt th { background: var(--nv); color: #fff; padding: 1.2mm 2.5mm; border: 1px solid var(--nv); }
+.cd-page.md .mt td { padding: 1.2mm 3mm; border: 1px solid var(--nv); min-inline-size: 24mm; text-align: center; white-space: nowrap; }
+.cd-page.md .q { text-align: center; font-size: 7pt; color: #555; }
+.cd-page.md .q svg { display: block; inline-size: 17mm; block-size: 17mm; }
+.cd-page.md .mdl { position: absolute; inset-block-start: 50mm; inset-inline: 16mm; border-block-start: 1.6px solid var(--nv); }
+.cd-page.md .mdl i { position: absolute; inset-inline-start: 50%; inset-block-start: -1.9mm; inline-size: 3.2mm; block-size: 3.2mm; background: var(--gd); transform: translateX(50%) rotate(45deg); }
+.cd-page.md .cd-body { inset-block: 56mm 24mm; inset-inline: 16mm; }
+.cd-page.md .cd-foot { inset-block-end: 12mm; inset-inline: 16mm; display: flex; justify-content: space-between; border-block-start: 1px solid var(--gd); padding-block-start: 1.5mm; font-size: 9pt; font-weight: 400; color: #333; }
+.cd-page.md .cd-foot b { color: var(--nv); }
+.cd-page.md .cd-h { color: var(--nv); }
+.cd-title3 { text-align: center; margin-block-end: 8px; font-size: 12pt; }
+.cd-title3 .t { font-size: 16pt; font-weight: 700; color: #1f3a5f; line-height: 1.5; margin-block-end: 4px; }

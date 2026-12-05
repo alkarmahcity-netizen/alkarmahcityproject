@@ -167,6 +167,17 @@ const shots = process.argv[2] || '';
     await page.selectOption('[data-k="doc.style"]', 'classic'); await page.waitForTimeout(400);
     assert.ok(await page.isVisible('.cd-title >> text=عقد تنفيذ عمل رقم ( ٩٩ ) لسنة ٢٠٢٦')); assert.strictEqual((await heads()).length, 11);
     assert.strictEqual(await page.locator('.cd-page.lh').count(), 0);
+    // النموذج الجديد: إطار وترويسة بالشعار ومربع العدد والتاريخ، وتذييل بتوقيعي الطرفين، والبنود نفسها
+    await page.selectOption('[data-k="doc.style"]', 'modern'); await page.waitForTimeout(400);
+    assert.strictEqual((await heads()).length, 14); assert.ok(await page.isVisible('.cd-title3 >> text=عقد مشروع (مشروع اختبار)'));
+    assert.strictEqual(await page.locator('.cd-page.md .mdh').count(), await page.locator('.cd-page').count());
+    assert.ok(await page.isVisible('.cd-page.md .mt >> text=( ٩٩ - ٢٠٢٦ )'));
+    assert.ok(await page.isVisible('.cd-page.md .cd-foot >> text=توقيع الطرف الثاني'));
+    await page.evaluate(() => document.querySelector('#docPrev').scrollIntoView({ block: 'start' })); await shot('4d-contract-modern');
+    // تحرير البنود يبقى عند التنقل بين الترويسة الرسمية والنموذج الجديد
+    await page.click('#clEd [data-key=g9] .clh input'); await page.waitForTimeout(250); assert.strictEqual((await heads()).length, 13);
+    await page.selectOption('[data-k="doc.style"]', 'ct'); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 13, 'بلا تأكيد ولا إلغاء');
+    await click('#clEd [data-act=clReset]'); await page.waitForTimeout(300);
     await page.selectOption('[data-k="doc.style"]', ''); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 14);
   }
   await page.evaluate(() => document.querySelector('[data-act=docRef]').click());

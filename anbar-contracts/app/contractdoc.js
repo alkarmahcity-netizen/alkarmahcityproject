@@ -97,11 +97,21 @@
 
   /* ---------- الكتل: { t: 'title'|'party'|'h'|'sub'|'p'|'li'|'formula'|'bullets'|'sign', ... } ---------- */
   function blocks(c, ctx) {
-    if (docStyle(c, ctx) === 'ct') return blocksCt(c, ctx);
+    const st = docStyle(c, ctx);
+    if (st === 'modern') return modernize(blocksCt(c, ctx), c);
+    if (st === 'ct') return blocksCt(c, ctx);
     return blocksClassic(c, ctx);
   }
   // نمط العقد: من العقد، وإلا من القيم العامة. بنود حُرّرت في الإصدار ٠.١٤ (قبل النمطين) بلا نمط محفوظ: تبقى على التقليدي
-  const docStyle = (c, ctx) => { const d = c.doc || {}; const s = d.style || (d.cl ? 'classic' : deepMerge(DOC_DEFAULT, (ctx || {}).doc || {}).style); return s === 'classic' ? 'classic' : 'ct'; };
+  const docStyle = (c, ctx) => { const d = c.doc || {}; const s = d.style || (d.cl ? 'classic' : deepMerge(DOC_DEFAULT, (ctx || {}).doc || {}).style); return s === 'classic' || s === 'modern' ? s : 'ct'; };
+  /* النموذج الجديد: نص نموذج الترويسة الرسمية (١٤ بنداً) في صفحة بإطار وترويسة حديثة؛ الرقم والتاريخ في مربع الترويسة */
+  const STYLES = { ct: 'نموذج الترويسة الرسمية (قسم العقود، ١٤ بنداً)', modern: 'النموذج الجديد (إطار وترويسة حديثة، ١٤ بنداً)', classic: 'النموذج القديم (عقد تنفيذ عمل، ١١ بنداً)' };
+  function modernize(B, c) {
+    const { no, year } = noYear(c), t = B[0];
+    if (t && t.t === 'title2') B[0] = { t: 'title3', s: 'عقد مشروع (' + AR(v(c.title)) + ')', sub: t.lines[2].replace(/^إبرم/, 'أبرم'),
+      no: '( ' + AR(v(no, '.....')) + ' - ' + AR(year) + ' )', date: c.signDate ? dAr(c.signDate) : '..... - ..... - ' + AR(year) };
+    return B;
+  }
   /* ---------- نمط عقود الديوان الحالي (عقد ٧٦ لسنة ٢٠٢٦): ترويسة قسم العقود في كل صفحة، العدد والتاريخ، ١٤ بنداً،
      وتواقيع الطرفين ثم مدير قسم العقود ومسؤول شعبة التعاقدات ---------- */
   function blocksCt(c, ctx) {
@@ -475,6 +485,7 @@
       case 'title': return '<div class="cd-title"><span>' + esc(b.s) + '</span><span class="cd-side">' + esc(b.side) + '</span></div>';
       case 'party': return '<p class="cd-party">' + (b.k ? '<b>' + esc(b.k) + '</b> ' : '') + esc(b.s) + '</p>';
       case 'h': return '<h3 class="cd-h' + (b.u ? ' u' : '') + '"><span>' + esc(b.n) + '</span>' + (b.u ? '' : ' ') + esc(b.s) + '</h3>';
+      case 'title3': return '<div class="cd-title3"><div class="t">' + esc(b.s) + '</div><div>' + esc(b.sub) + '</div></div>';
       case 'title2': return '<div class="cd-title2">' + b.lines.map((x, i) => '<div' + (i ? '' : ' class="t"') + '>' + esc(x) + '</div>').join('') + '</div>';
       case 'signc': return '<div class="cd-signc">' + b.items.map(x => '<div>' + x.map(y => '<div>' + esc(y) + '</div>').join('') + '</div>').join('') + '</div>';
       case 'sub': return '<h4 class="cd-sub">' + esc(b.n) + ' <u>' + esc(b.s) + '</u></h4>';
@@ -508,8 +519,8 @@
     return out;
   }
   const X = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  const FONT = 'Simplified Arabic', HFONT = 'PT Bold Heading';
-  const run = (t, o) => { o = o || {}; const f = o.font || FONT; return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/><w:bCs/>' : '') + (o.u ? '<w:u w:val="single"/>' : '') + '<w:sz w:val="' + (o.sz || 26) + '"/><w:szCs w:val="' + (o.sz || 26) + '"/><w:rtl/></w:rPr><w:t xml:space="preserve">' + X(t) + '</w:t></w:r>'; };
+  const FONT = 'Simplified Arabic', HFONT = 'PT Bold Heading', NAVY = '1F3A5F', GOLD = 'B08D3C';
+  const run = (t, o) => { o = o || {}; const f = o.font || FONT; return '<w:r><w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/><w:bCs/>' : '') + (o.u ? '<w:u w:val="single"/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 26) + '"/><w:szCs w:val="' + (o.sz || 26) + '"/><w:rtl/></w:rPr><w:t xml:space="preserve">' + X(t) + '</w:t></w:r>'; };
   const para = (runs, o) => { o = o || {}; return '<w:p><w:pPr><w:bidi/>' + (o.keep ? '<w:keepNext/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 40 : o.after) + '" w:line="' + (o.line || 300) + '" w:lineRule="auto"/>' + (o.ind ? '<w:ind w:right="' + o.ind + '" w:hanging="' + (o.hang || 0) + '"/>' : '') + '<w:jc w:val="' + (o.jc || 'both') + '"/></w:pPr>' + runs + '</w:p>'; };
   const cell = (w, inner) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/></w:tcPr>' + inner + '</w:tc>';
   function blockDocx(b) {
@@ -518,6 +529,7 @@
         cell(6600, para(run(b.s, { font: HFONT, sz: 30 }), { jc: 'center' })) + cell(3000, para(run(b.side, { font: HFONT, sz: 28 }), { jc: 'left' })) + '</w:tr></w:tbl>';
       case 'party': return para((b.k ? run(b.k + ' ', { font: HFONT, sz: 28, u: true }) : '') + run(b.s, { font: HFONT, sz: 26 }), { after: 60 });
       case 'h': return b.u ? para(run(b.n + b.s, { b: true, sz: 26, u: true }), { before: 120, keep: true }) : para(run(b.n + ' ', { font: HFONT, sz: 28 }) + run(b.s, { font: HFONT, sz: 28, u: true }), { before: 140, keep: true });
+      case 'title3': return para(run(b.s, { b: true, sz: 32, color: NAVY }), { jc: 'center', after: 60 }) + para(run(b.sub, { sz: 24 }), { jc: 'center', after: 160 });
       case 'title2': return b.lines.map((x, i) => para(run(x, { font: HFONT, sz: i ? 26 : 30 }), { jc: 'center', after: 20 })).join('');
       case 'signc': return '<w:p><w:pPr><w:spacing w:before="300" w:after="0"/></w:pPr></w:p>' + b.items.map(x => x.map((y, i) => para(run(y, { b: true, sz: i ? 22 : 24 }), { jc: 'center', after: 0 })).join('') + para('', { after: 200 })).join('');
       case 'sub': return para(run(b.n + ' ', { font: HFONT, sz: 26 }) + run(b.s, { font: HFONT, sz: 26, u: true }), { ind: 300, keep: true });
@@ -536,6 +548,7 @@
   /* opt.lh = { head, foot }: بايتات صورتي ترويسة قسم العقود وتذييله (نمط الديوان الحالي) */
   function docx(B, opt) {
     if (B[0] && B[0].t === 'title2') return docxCt(B, opt || {});
+    if (B[0] && B[0].t === 'title3') return docxModern(B, opt || {});
     return docxClassic(B);
   }
   function docxCt(B, opt) {
@@ -557,6 +570,40 @@
       ['word/header1.xml', head], ['word/footer1.xml', foot], ['word/_rels/header1.xml.rels', hrel], ['word/_rels/footer1.xml.rels', frel]
     ];
     if (lh.head) files.push(['word/media/head.jpg', lh.head]); if (lh.foot) files.push(['word/media/foot.jpg', lh.foot]);
+    return zip(files);
+  }
+  /* النموذج الجديد في Word: إطار مزدوج بلون كحلي، ترويسة بجدول (الجهة يميناً، الشعار وسطاً، العدد والتاريخ يساراً)،
+     خط كحلي تحت الترويسة، شعار باهت خلف المتن في كل صفحة، وتذييل بتوقيعي الطرفين ورقم الصفحة. opt.lh = { logo, wm } */
+  function docxModern(B, opt) {
+    const lh = opt.lh || {}, t = B[0], EMU = 635, NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+    const fld = c => '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ' + c + ' </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    const hp = (inner, o) => { o = o || {}; return '<w:p><w:pPr><w:bidi/>' + (o.bdr || '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="0"/><w:jc w:val="' + (o.jc || 'center') + '"/></w:pPr>' + inner + '</w:p>'; };
+    const tc = (w, inner, o) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + ((o || {}).shd ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.shd + '"/>' : '') + '<w:vAlign w:val="center"/></w:tcPr>' + inner + '</w:tc>';
+    const tbl = (cols, rows, bdr) => '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="' + cols.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>' + (bdr || '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>') + '</w:tblPr><w:tblGrid>' + cols.map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' + rows + '</w:tbl>';
+    const N = (x, o) => run(x, Object.assign({ b: true, sz: 22, color: NAVY }, o));
+    const box = '<w:tblBorders><w:top w:val="single" w:sz="8" w:color="' + NAVY + '"/><w:left w:val="single" w:sz="8" w:color="' + NAVY + '"/><w:bottom w:val="single" w:sz="8" w:color="' + NAVY + '"/><w:right w:val="single" w:sz="8" w:color="' + NAVY + '"/><w:insideH w:val="single" w:sz="8" w:color="' + NAVY + '"/><w:insideV w:val="single" w:sz="8" w:color="' + NAVY + '"/></w:tblBorders>';
+    const meta = tbl([900, 1900], '<w:tr>' + tc(900, hp(run('العدد', { b: true, sz: 20, color: 'FFFFFF' })), { shd: NAVY }) + tc(1900, hp(N(t.no, { sz: 20 }))) + '</w:tr><w:tr>' + tc(900, hp(run('التاريخ', { b: true, sz: 20, color: 'FFFFFF' })), { shd: NAVY }) + tc(1900, hp(N(t.date, { sz: 20 }))) + '</w:tr>', box);
+    const right = ['جمهورية العراق', 'محافظة الأنبار', 'ديوان المحافظة', 'قسم العقود'].map((x, i) => hp(N(x, { sz: i === 3 ? 20 : 24, b: i < 3 }), { jc: 'right' })).join('');
+    const logo = lh.logo ? hp(pic('rIdL', 201, 1300 * EMU, Math.round(1300 * EMU * 374 / 300))) + hp(run('بسم الله الرحمن الرحيم', { sz: 18, color: NAVY })) : hp(N('بسم الله الرحمن الرحيم'));
+    const wm = lh.wm ? '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV><wp:extent cx="' + 6000 * EMU + '" cy="' + Math.round(6000 * EMU * 374 / 300) + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="202" name="wm"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="202" name="wm.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdW"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + 6000 * EMU + '" cy="' + Math.round(6000 * EMU * 374 / 300) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>' : '';
+    const line = hp(run('◆', { sz: 16, color: GOLD }), { bdr: '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="' + NAVY + '"/></w:pBdr>', before: 60 });
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ' + NS + '>' + wm + tbl([3400, 2840, 3400], '<w:tr>' + tc(3400, right) + tc(2840, logo) + tc(3400, meta + hp('')) + '</w:tr>') + line + '</w:hdr>';
+    const fr = run('توقيع الطرف الأول ..........', { sz: 18 }), fl = run('توقيع الطرف الثاني ..........', { sz: 18 });
+    const foot = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ' + NS + '>' + hp('', { bdr: '<w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="' + GOLD + '"/></w:pBdr>' }) +
+      tbl([3300, 3040, 3300], '<w:tr>' + tc(3300, hp(fr, { jc: 'right' })) + tc(3040, hp(N('الصفحة ', { sz: 18 }) + fld('PAGE') + N(' من ', { sz: 18 }) + fld('NUMPAGES'))) + tc(3300, hp(fl, { jc: 'left' })) + '</w:tr>') + '</w:ftr>';
+    const bd = side => '<w:' + side + ' w:val="double" w:sz="18" w:space="24" w:color="' + NAVY + '"/>';
+    const sect = '<w:sectPr><w:headerReference w:type="default" r:id="rIdHd"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="3500" w:right="1250" w:bottom="1500" w:left="1250" w:header="560" w:footer="520" w:gutter="0"/><w:pgBorders w:offsetFrom="page">' + bd('top') + bd('left') + bd('bottom') + bd('right') + '</w:pgBorders><w:bidi/></w:sectPr>';
+    const rel = items => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + items.join('') + '</Relationships>';
+    const img = (id, f) => '<Relationship Id="' + id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + f + '"/>';
+    const files = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'],
+      ['_rels/.rels', rel(['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'])],
+      ['word/_rels/document.xml.rels', rel(['<Relationship Id="rIdHd" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>', '<Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'])],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(blockDocx).join('') + sect + '</w:body></w:document>'],
+      ['word/header1.xml', head], ['word/footer1.xml', foot],
+      ['word/_rels/header1.xml.rels', rel([lh.logo ? img('rIdL', 'logo.jpg') : '', lh.wm ? img('rIdW', 'wm.jpg') : ''])]
+    ];
+    if (lh.logo) files.push(['word/media/logo.jpg', lh.logo]); if (lh.wm) files.push(['word/media/wm.jpg', lh.wm]);
     return zip(files);
   }
   function docxClassic(B) {
@@ -891,5 +938,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { docStyle, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

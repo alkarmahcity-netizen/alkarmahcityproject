@@ -126,6 +126,15 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   if (process.argv[2]) fs.copyFileSync(path.join(dir, pdfF), path.join(process.argv[2], 'contract-sample.pdf'));
   await win.click('[data-act=docWord]'); await win.waitForTimeout(500);
   assert.ok(fs.readdirSync(dir).some(f => /^عقد .*\.docx$/.test(f)), 'Word العقد');
+  // النموذج الجديد: رمز QR في الترويسة لا آخر العقد، وPDF بعدد صفحات المعاينة
+  fs.readdirSync(dir).filter(f => /^عقد .*\.pdf$/.test(f)).forEach(f => fs.unlinkSync(path.join(dir, f)));
+  await win.selectOption('[data-k="doc.style"]', 'modern'); await win.waitForTimeout(600);
+  assert.ok(await win.isVisible('.cd-page.md .mdh .q svg'), 'QR في الترويسة'); assert.strictEqual(await win.locator('.cd-qr').count(), 0);
+  const nM = await win.locator('.cd-page').count(); await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);
+  const pdfM = fs.readdirSync(dir).find(f => /^عقد .*\.pdf$/.test(f)); assert.ok(pdfM, 'PDF النموذج الجديد');
+  assert.strictEqual((fs.readFileSync(path.join(dir, pdfM)).toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, nM, 'صفحات PDF النموذج الجديد');
+  if (process.argv[2]) fs.copyFileSync(path.join(dir, pdfM), path.join(process.argv[2], 'contract-modern.pdf'));
+  await win.selectOption('[data-k="doc.style"]', ''); await win.waitForTimeout(300);
   // سجل الضمانات: حفظ القالب، تعديل مبلغ ضمان فيه، ثم استيراده
   await win.click('nav [data-view=guarantees]'); await win.click('[data-act=gTpl]'); await win.waitForTimeout(500);
   const tplF = fs.readdirSync(dir).find(f => /^سجل الضمانات .*\.xlsx$/.test(f)); assert.ok(tplF, 'قالب الضمانات');

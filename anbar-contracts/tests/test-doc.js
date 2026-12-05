@@ -218,6 +218,27 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(docf.includes('w:before="1701" w:after="0" w:line="20"'), 'تنزيل التواقيع ٣٠ مم');
   const zu = Buffer.from(D0.docx(N, { fmt: { signShift: -5 } })).toString('utf8'); assert.ok(!zu.includes('w:line="20"') && zu.includes('w:before="0" w:after="120"'), 'التصعيد يقلّص المسافة فوق التواقيع');
   assert.ok(D0.FMT_FONTS.includes('Simplified Arabic')); }
+// نموذج ٢٠٢٦ للاستشارية والإشراف والخدمات: ١٣ بنداً بأحكام الضابطة (١١) و(١٢) و(٦) والمادتين (٢٣) و(٢٨)، والتواقيع مع البند الأخير
+{ const H = B => B.filter(b => b.t === 'h').map(b => b.s.trim()), T = B => B.map(b => [b.s, b.top, b.bottom, (b.lines || []).join(' '), (b.cols || []).flat().join(' ')].filter(Boolean).join(' ')).join('\n');
+  const cs = { contractNo: '5/2026', title: 'عقد استشاري تصميم جسر الكرمة (مثال)', type: 'consult', framework: '2025', amount: '120000000', duration: '90', signDate: '2026-12-01', award: { letterNo: '77', date: '2026-11-20' }, doc: { style: 'm26' } };
+  const pr = { name: 'مكتب الهندسة الاستشاري (مثال)', reg: { manager: 'المدير (مثال)', unifiedId: '9' } };
+  const Dz = D0.blocks(cs, { party: pr }), td = T(Dz), hd = H(Dz);
+  assert.deepStrictEqual(Dz[0].lines[0], 'عقد خدمات استشارية لتصميم مشروع (جسر الكرمة (مثال))');
+  assert.strictEqual(hd.length, 13); assert.deepStrictEqual([hd[2], hd[4], hd[7], hd[8], hd[12]], ['أجور العقد وشروط الدفع.', 'الكادر الاستشاري.', 'المسؤولية المهنية وأخطاء التصميم.', 'ملكية المخرجات والسرية.', 'نفاذية العقد.']);
+  assert.ok(td.includes('الطرف الثاني (الاستشاري):') === false && Dz.some(b => b.k === 'الطرف الثاني (الاستشاري):') && td.includes('مكتب الهندسة الاستشاري (مثال)، يمثلها السيد (المدير (مثال))'));
+  assert.ok(td.includes('الضابطة رقم (١١)') && td.includes('الضابطة رقم (١٢)') && td.includes('الضابطة رقم (٦)') && td.includes('المادة (٢٣)') && td.includes('المادة (٨٧٠) من القانون المدني') && td.includes('(٥%) من مبلغ عقد التنفيذ'));
+  assert.ok(td.includes('أجور المرحلة') && td.includes('مدة المرحلة') && td.includes('(٦٠) ستين يوماً') && td.includes('(٤٠) يوم عمل'));
+  assert.ok(!/جدول الكميات المسعر|Power Curber|الفارشات|فترة الصيانة/.test(td), 'لا نص الأشغال');
+  const S2 = Dz[Dz.length - 1]; assert.ok(S2.t === 'sign26' && S2.cols[0][0] === 'الطرف الثاني (الاستشاري)' && S2.cols[S2.cols.length - 1][0] === 'الطرف الأول');
+  const Sv = D0.blocks(Object.assign({}, cs, { type: 'supervision', title: 'الإشراف على تنفيذ طريق الكرمة (مثال)' }), { party: pr }), ts = T(Sv);
+  assert.strictEqual(Sv[0].lines[0], 'عقد خدمات الإشراف على تنفيذ مشروع (طريق الكرمة (مثال))');
+  assert.ok(ts.includes('نسبةً من مبلغ عقد التنفيذ لا أجوراً شهرية') && ts.includes('يتحمل مقاول التنفيذ أجور الإشراف') && !ts.includes('المسؤولية العشرية'));
+  const Nc = D0.blocks(Object.assign({}, cs, { special: { perfPct: 0 } }), { party: pr }); assert.ok(T(Nc).includes('لا يُطلب من الطرف الثاني ضمان حسن الأداء'));
+  const Sr = D0.blocks(Object.assign({}, cs, { type: 'services', title: 'خدمات تنظيف (مثال)' }), { party: pr }); assert.ok(Sr[0].lines[0].startsWith('عقد تقديم خدمات (') && H(Sr)[4] === 'كادر مقدم الخدمة.');
+  assert.strictEqual(D0.blocks(Object.assign({}, cs, { doc: {} }), { party: pr })[0].t, 'title3', 'الافتراضي بالترويسة الجديدة');
+  assert.strictEqual(D0.blocks(Object.assign({}, cs, { framework: '2014' }), { party: pr })[0].t, 'title2', 'عقود ٢٠١٤ بنموذج الترويسة الرسمية');
+  assert.strictEqual(H(D0.blocks(Object.assign({}, cs, { doc: { style: 'm26', cl: { off: ['g8'] } } }), { party: pr })).length, 12, 'تحرير البنود');
+  assert.ok(D0.docx(Dz).length > 1000 && Dz.every(b => D0.blockHtml(b) !== '')); }
 // النموذج الجديد: نص الترويسة الرسمية نفسه (١٤ بنداً) والعنوان «عقد مشروع» والرقم والتاريخ في مربع الترويسة
 { const cm = Object.assign({}, c2, { doc: { style: 'modern' } }), M = D0.blocks(cm, { party: p });
   assert.deepStrictEqual([M[0].t, M[0].s, M[0].no], ['title3', 'عقد مشروع (بناء مدرسة)', '( ٤١ - ٢٠٢٦ )']); assert.ok(M[0].sub.startsWith('أبرم هذا العقد بتاريخ'));

@@ -135,7 +135,7 @@
     const n = C.diffDays(TODAY, d.due);
     const left = d.due == null || d.due === '' ? '' : n < 0 ? '<span class="left neg">متأخرة ' + (-n) + ' يوماً</span>' : n === 0 ? '<span class="left soon">اليوم</span>' : '<span class="left' + (n <= 7 ? ' soon' : '') + '">متبقٍ ' + n + ' يوماً</span>';
     const why = S.showWhy[d.id];
-    return '<div class="dl"><div class="t">' + esc(d.title) + '</div><div class="c">' + esc(d.c.title) + ' — اضبارة ' + esc(d.c.fileNo) + (supplierName(d.c) ? ' — ' + esc(supplierName(d.c)) : '') + '</div>' +
+    return '<div class="dl"><div class="t">' + esc(d.title) + '</div><div class="c">' + esc(d.c.title) + (d.c.fileNo ? ' — اضبارة ' + esc(d.c.fileNo) : '') + (supplierName(d.c) ? ' — ' + esc(supplierName(d.c)) : '') + '</div>' +
       '<div class="d"><span>الاستحقاق: ' + D(d.due) + '</span>' + left + '</div>' + (d.action ? '<div class="a">' + esc(d.action) + '</div>' : '') +
       (why ? '<div class="why"><b>السند:</b> ' + esc(d.ref || 'مهلة يدوية') + (d.start ? '<br>تبدأ من: ' + D(d.start) : '') + '<br>الإطار الحاكم: ' + esc(d.c.framework || 'غير محدد') + '</div>' : '') +
       '<div class="row" style="margin-block-start:8px"><button class="btn sm" data-act="openC" data-id="' + d.c.id + '" data-tab="' + (d.subject === 'sbd' ? 'sbd' : d.subject === 'guarantee' ? 'guar' : d.subject === 'bid' || ['tenderClose', 'bidValidity', 'awardLetter', 'signWarn'].includes(d.kind) ? 'tender' : d.subject === 'amendment' ? 'amend' : 'dl') + '">فتح العقد</button><button class="btn sm ghost" data-act="why" data-id="' + esc(d.id) + '">لماذا؟</button>' +
@@ -263,7 +263,7 @@
     const nG = (c.guarantees || []).length, nA = (c.amendments || []).length, dls = C.contractDeadlines(c, RULES, TODAY), nMiss = dls.filter(d => d.state === 'missed').length;
     const count = { guar: nG, amend: nA, dl: dls.length, tender: (c.bids || []).length || null };
     const trans = locked ? '' : C.allowedTransitions(c).map(to => '<button class="btn sm' + (['cancelled', 'withdrawn', 'terminated'].includes(to) ? ' ghost' : '') + '" data-act="trans" data-to="' + to + '">← ' + esc(C.STATUSES[to].label) + '</button>').join('');
-    return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div><div class="sub">اضبارة ' + esc(c.fileNo || '—') + (c.contractNo ? ' · عقد ' + esc(c.contractNo) : '') + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
+    return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div><div class="sub">' + ([c.fileNo ? 'اضبارة ' + esc(c.fileNo) : '', c.contractNo ? 'عقد ' + esc(c.contractNo) : ''].filter(Boolean).join(' · ') || (c.status === 'listed' || c.status === 'tender' ? 'مشروع' : 'عقد')) + '' + '' + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
       chipC(c) + '<span title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> <span class="reasons">' + esc(h.reasons.join(' · ') || 'لا ملاحظات') + '</span></span><span class="sp"></span>' +
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
       journeyHtml(c) +
@@ -343,7 +343,8 @@
         inp(pre + '.account', 'رقم حساب الشركة', r.account) + inp(pre + '.bank', 'المصرف / الفرع', r.bank) + inp(pre + '.email', 'البريد الإلكتروني للشركة (معلومات الاتصال في العقد)', r.email); };
     const STY = CD.STYLES, gSt = CD.docStyle({}, { doc: G });
     const warn = [];
-    if (c.type && c.type !== 'works') warn.push('النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. راجع البنود قبل الطباعة.');
+    const st26 = ['m26', 'm26md'].includes(CD.docStyle(c, { doc: G })) && c.framework !== '2014';   // نموذج ٢٠٢٦: للأشغال والتجهيز والاستشارية والإشراف والخدمات نصّها
+    if (c.type && c.type !== 'works' && !st26) warn.push('هذا النموذج لعقود تنفيذ الأعمال (المقاولات)، وصيغة هذا العقد: ' + C.CONTRACT_TYPES[c.type] + '. نموذج عقود ٢٠٢٦ فيه نص خاص بها: اختره من «نموذج العقد وترويسته».');
     if (!c.framework) warn.push('الإطار الحاكم غير محدد: يُطبع النموذج على تعليمات 2/2014. حدّده في «البيانات».');
     const roads = d.roads != null ? (d.roads ? '1' : '0') : '';
     return '<div class="docwrap"><div class="docin card" id="dform">' +

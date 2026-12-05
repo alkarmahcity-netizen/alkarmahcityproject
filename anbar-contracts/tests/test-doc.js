@@ -206,7 +206,17 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), zn = Buffer.from(D0.docx(N, { lh: { logo: img, wm: img } })).toString('utf8');
   for (const f of ['word/media/logo.jpg', 'behindDoc="1"', 'توقيع طرفي العقد', 'وتم التوقيع في ديوان محافظة الانبار', 'البند الثالث عشر', '( ١٢ - ٢٠٢٦ )']) assert.ok(zn.includes(f), f);
   assert.ok(zn.indexOf('توقيع الطرف الثاني') < zn.indexOf('توقيع الطرف الأول'), 'التذييل: الثاني يميناً والأول يساراً');
-  assert.ok(zn.indexOf('>الطرف الثاني<') < zn.indexOf('>الطرف الأول<'), 'جدول التواقيع: الثاني أولاً (يميناً)'); }
+  assert.ok(zn.indexOf('>الطرف الثاني<') < zn.indexOf('>الطرف الأول<'), 'جدول التواقيع: الثاني أولاً (يميناً)');
+  // تنسيق الطباعة في Word: خط العنوان والبنود والتواقيع وحجمها، وتنزيل التواقيع وتصعيدها
+  const zf = Buffer.from(D0.docx(N, { fmt: { titleFont: 'Amiri', titleSize: 20, bodyFont: 'Tahoma', bodySize: 11, signFont: 'Arial', signSize: 13, signShift: 30 } })).toString('utf8');
+  const docf = zf.slice(zf.indexOf('<w:body>'), zf.indexOf('</w:body>'));
+  assert.ok(/w:ascii="Amiri"[^>]*\/><w:b\/><w:bCs\/><w:color w:val="1F3A5F"\/><w:sz w:val="40"\/>/.test(docf), 'العنوان Amiri بحجم ٢٠');
+  assert.ok(docf.includes('w:ascii="Tahoma"') && docf.includes('<w:sz w:val="22"/>'), 'البنود Tahoma بحجم ١١');
+  const sg = docf.slice(docf.indexOf('وتم التوقيع') - 400);
+  assert.ok(sg.includes('w:ascii="Arial"') && sg.includes('<w:sz w:val="26"/>') && !sg.includes('Tahoma'), 'التواقيع Arial بحجم ١٣');
+  assert.ok(docf.includes('w:before="1701" w:after="0" w:line="20"'), 'تنزيل التواقيع ٣٠ مم');
+  const zu = Buffer.from(D0.docx(N, { fmt: { signShift: -5 } })).toString('utf8'); assert.ok(!zu.includes('w:line="20"') && zu.includes('w:before="0" w:after="120"'), 'التصعيد يقلّص المسافة فوق التواقيع');
+  assert.ok(D0.FMT_FONTS.includes('Simplified Arabic')); }
 // النموذج الجديد: نص الترويسة الرسمية نفسه (١٤ بنداً) والعنوان «عقد مشروع» والرقم والتاريخ في مربع الترويسة
 { const cm = Object.assign({}, c2, { doc: { style: 'modern' } }), M = D0.blocks(cm, { party: p });
   assert.deepStrictEqual([M[0].t, M[0].s, M[0].no], ['title3', 'عقد مشروع (بناء مدرسة)', '( ٤١ - ٢٠٢٦ )']); assert.ok(M[0].sub.startsWith('أبرم هذا العقد بتاريخ'));

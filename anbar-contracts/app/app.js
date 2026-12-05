@@ -355,6 +355,7 @@
       '<div class="form">' + inp('doc.agent.name', 'وكيل المدير المفوض (إن وقّع بالوكالة)', a.name) + inp('doc.agent.poaNo', 'رقم الوكالة', a.poaNo) + inp('doc.agent.poaDate', 'تاريخ الوكالة', a.poaDate, 'date') + '</div>' +
       '<h3>الشريك (عقد مشاركة)</h3><div class="form">' + selF('doc.partnerId', 'الشركة الشريكة', partyMap('supplier'), d.partnerId, '— لا شريك —') +
       (pt ? coFields('q', pt) + inp('doc.partnership.general', 'العدد العمومي', pp.general) + inp('doc.partnership.record', 'السجل', pp.record) + inp('doc.partnership.date', 'تاريخ عقد المشاركة', pp.date, 'date') + inp('doc.partnership.notary', 'دائرة كاتب العدل', pp.notary, 'text', { hint: 'مثال: كاتب العدل في الرمادي' }) : '') + '</div>' +
+      fmtFields(d.fmt || {}) +
       '<h3>بنود هذا العقد</h3><div class="form">' + selF('doc.style', 'نموذج العقد وترويسته', STY, d.style || '', 'العام: ' + STY[gSt]) +
       '<label>الفارشات الليزرية (طرق وتبليط)<select data-k="doc.roads"><option value="">تلقائي من اسم المشروع (' + (ROADS_RX.test(c.title || '') ? 'نعم' : 'لا') + ')</option><option value="1"' + (roads === '1' ? ' selected' : '') + '>نعم</option><option value="0"' + (roads === '0' ? ' selected' : '') + '>لا</option></select></label>' +
       inp('doc.afforestAmount', 'استقطاع التشجير (د.ع)', d.afforestAmount, 'number', { hint: c.afforest ? 'فارغ = ' + G.afforestAmount.toLocaleString('en-US') : 'التشجير «لا» في البيانات: البند لا يظهر' }) +
@@ -375,6 +376,17 @@
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
   /* ---- تحرير البنود: c.doc.cl (انظر contractdoc.js applyClauses) ---- */
+  /* تنسيق الطباعة: خطوط العنوان والبنود والتواقيع وأحجامها، وتنزيل التواقيع أو تصعيدها على الورقة */
+  function fmtFields(F) {
+    const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="الافتراضي" value="' + esc(F[k] || '') + '"></label>';
+    const size = (k, l) => inp('doc.fmt.' + k, l, F[k], 'number', { hint: 'فارغ = حجم النموذج' });
+    return '<h3>تنسيق الطباعة</h3><datalist id="ctFonts">' + CD.FMT_FONTS.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist><div class="form">' +
+      font('titleFont', 'خط العنوان') + size('titleSize', 'حجم العنوان (نقطة)') + font('bodyFont', 'خط البنود') + size('bodySize', 'حجم البنود (نقطة)') +
+      font('signFont', 'خط التواقيع') + size('signSize', 'حجم التواقيع (نقطة)') +
+      '<label class="wide">موضع التواقيع على الورقة (مم)<span class="row"><button class="btn ghost sm" data-act="signMove" data-d="-5" title="تصعيد ٥ مم">▲ تصعيد</button><input data-k="doc.fmt.signShift" type="number" class="num" step="1" value="' + esc(F.signShift || '') + '" style="max-width:80px"><button class="btn ghost sm" data-act="signMove" data-d="5" title="تنزيل ٥ مم">▼ تنزيل</button></span><span class="hint">موجب = تنزيل، سالب = تصعيد (حتى إلغاء المسافة فوق التواقيع)</span></label>' +
+      '</div>';
+  }
+  ACT.signMove = d => { const i = $('[data-k="doc.fmt.signShift"]'); if (!i) return; i.value = String(Math.max(-60, Math.min(150, C.num(i.value) + C.num(d.d)))); saveDoc('doc.fmt.signShift'); paintDoc(); };
   const clOf = c => { c.doc = c.doc || {}; if (!c.doc.style) c.doc.style = CD.docStyle(c, { doc: RULES.contractDoc });   /* التحرير مرتبط بترتيب بنود النمط */ const o = c.doc.cl = c.doc.cl || {}; o.off = o.off || []; o.txt = o.txt || {}; o.more = o.more || {}; o.add = o.add || []; return o; };
   const clOutline = c => { const x = docCtx(c); return CD.clauseOutline(c, { party: x.party, partner: x.partner, doc: RULES.contractDoc }); };
   function clEdHtml(c) {
@@ -486,8 +498,18 @@
       box.appendChild(pg); pages.push(pg); return pg.querySelector('.cd-body'); };
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
+    const F = (r.c.doc || {}).fmt || {}, FS = C.num(F.signShift);
+    const fmtEl = el => {   // تنسيق الطباعة: الخط والحجم (السطر الأكبر بالحجم المختار وبقية الأسطر بالنسبة نفسها) وإزاحة التواقيع
+      const k = /cd-title/.test(el.className) ? 'title' : /cd-sign/.test(el.className) ? 'sign' : 'body', font = String(F[k + 'Font'] || '').trim(), size = C.num(F[k + 'Size']);
+      const all = [el, ...el.querySelectorAll('*')];
+      if (font) all.forEach(x => { x.style.fontFamily = '"' + font.replace(/"/g, '') + '", "Simplified Arabic", Arial, sans-serif'; });
+      if (size > 0) { const cs = all.map(x => parseFloat(getComputedStyle(x).fontSize) || 0), m = Math.max(...cs); if (m) all.forEach((x, i) => { x.style.fontSize = (cs[i] * size * 96 / 72 / m) + 'px'; }); }
+      if (k === 'sign' && FS > 0) el.style.paddingBlockStart = FS + 'mm';   // تنزيل: حشوة فوق التواقيع (لا تنطوي مع هوامش ما قبلها)
+      if (k === 'sign' && FS < 0) { const f = el.firstElementChild, gap = Math.max(parseFloat(getComputedStyle(el).marginTop) || 0, f ? parseFloat(getComputedStyle(f).marginTop) || 0 : 0);
+        if (f) f.style.marginBlockStart = '0'; el.style.marginBlockStart = Math.max(0, gap + FS * 96 / 25.4) + 'px'; }   // تصعيد: تقليص المسافة فوق التواقيع حتى الصفر
+    };
     for (const el of els) {
-      body.appendChild(el);
+      body.appendChild(el); fmtEl(el);
       if (el.classList.contains('cd-sign26') && body.scrollHeight > body.clientHeight + 1) {   // نموذج ٢٠٢٦: التواقيع لا تنفصل عن البند الأخير
         body.removeChild(el); const kids = [...body.children], hi = kids.map(x => x.classList.contains('cd-h')).lastIndexOf(true);
         const carry = hi > 0 ? kids.slice(hi) : []; const nb = newPage(); carry.forEach(x => nb.appendChild(x)); nb.appendChild(el); body = nb; continue;
@@ -497,7 +519,7 @@
         while (body.children.length > carry.length + 1 && body.children[body.children.length - 1 - carry.length] && /cd-h|cd-sub/.test(body.children[body.children.length - 1 - carry.length].className)) carry.unshift(body.children[body.children.length - 1 - carry.length]);
         const moveHead = carry.length > 0;
         const nb = newPage(); carry.forEach(x => nb.appendChild(x)); nb.appendChild(el); body = nb;
-        if (!moveHead && /cd-sign/.test(el.className)) el.style.marginBlockStart = '6mm';   // التواقيع في أول الصفحة: لا حاجة لمسافة المتن
+        if (!moveHead && /cd-sign/.test(el.className) && !FS) el.style.marginBlockStart = '6mm';   // التواقيع في أول الصفحة: لا حاجة لمسافة المتن
       }
     }
     /* رمز QR لرابط العقد في Drive: بعد التواقيع إن اتسعت الصفحة الأخيرة، وإلا في زاويتها السفلى، ولا يُضيف صفحة إلا إن امتلأت تماماً */
@@ -576,7 +598,7 @@
   }
   ACT.docWord = async () => {
     const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }), { lh: window.CtLH ? CtLH.bytes() : null });
+    const bin = CD.docx(CD.blocks(r.c, { party: r.party, partner: r.partner, doc: G }), { lh: window.CtLH ? CtLH.bytes() : null, fmt: (r.c.doc || {}).fmt });
     const p = await host.saveBin('عقد ' + (c.contractNo || c.title || '').replace(/\//g, '-') + '.docx', bin); if (p) toast('حُفظ: ' + p);
   };
   ACT.docRef = () => ACT.ltForm({ k: 'referral' });

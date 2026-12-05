@@ -124,6 +124,20 @@ const shots = process.argv[2] || '';
     assert.ok(side[0].t === 'الطرف الثاني' && side[side.length - 1].t === 'الطرف الأول' && side[side.length - 1].x < side[0].x, 'الطرف الأول يساراً والثاني يميناً: ' + JSON.stringify(side));
     assert.ok(!/وهب|مصطفى نازك|مدير قسم العقود|مدير شعبة التعاقدات/.test(await page.textContent('#docPrev')));
     await page.evaluate(() => { const s = document.querySelector('.cd-sign26'); s.closest('.cd-page').scrollIntoView({ block: 'start' }); }); await shot('4f-contract-2026-letterhead');
+    // تنسيق الطباعة: خط العنوان والبنود والتواقيع وحجمها، وتنزيل التواقيع وتصعيدها بالأزرار
+    const top0 = await page.evaluate(() => { const e = document.querySelector('.cd-sign26'), h = e.querySelector('h3'), p = e.previousElementSibling; return h.getBoundingClientRect().top - p.getBoundingClientRect().bottom; });
+    await page.click('[data-act=signMove][data-d="5"]'); await page.click('[data-act=signMove][data-d="5"]'); await page.waitForTimeout(400);
+    assert.strictEqual(await page.inputValue('[data-k="doc.fmt.signShift"]'), '10');
+    const top1 = await page.evaluate(() => { const e = document.querySelector('.cd-sign26'), h = e.querySelector('h3'), p = e.previousElementSibling; return h.getBoundingClientRect().top - p.getBoundingClientRect().bottom; });
+    assert.ok(top1 - top0 > 25, 'تنزيل التواقيع ١٠ مم (المعاينة مصغّرة): ' + top0 + ' → ' + top1);
+    await page.fill('[data-k="doc.fmt.titleFont"]', 'Amiri'); await page.fill('[data-k="doc.fmt.titleSize"]', '20'); await page.fill('[data-k="doc.fmt.bodyFont"]', 'Tahoma'); await page.fill('[data-k="doc.fmt.signSize"]', '14');
+    await page.dispatchEvent('[data-k="doc.fmt.signSize"]', 'change'); await page.waitForTimeout(600);
+    const st = await page.evaluate(() => { const cs = s => getComputedStyle(document.querySelector(s)); return { tf: cs('.cd-title3 .t').fontFamily, ts: cs('.cd-title3 .t').fontSize, bf: cs('#docPrev .cd-h').fontFamily, ss: cs('.cd-sign26 h3').fontSize }; });
+    assert.ok(/Amiri/.test(st.tf) && Math.abs(parseFloat(st.ts) - 20 * 96 / 72) < 0.6 && /Tahoma/.test(st.bf) && Math.abs(parseFloat(st.ss) - 14 * 96 / 72) < 0.6, 'تنسيق الخطوط: ' + JSON.stringify(st));
+    await page.click('[data-act=signMove][data-d="-5"]'); await page.waitForTimeout(300);
+    await page.evaluate(() => { const s = document.querySelector('.cd-sign26'); s.closest('.cd-page').scrollIntoView({ block: 'start' }); }); await shot('4g-contract-format');
+    for (const k of ['titleFont', 'titleSize', 'bodyFont', 'signSize', 'signShift']) await page.fill('[data-k="doc.fmt.' + k + '"]', '');
+    await page.dispatchEvent('[data-k="doc.fmt.signShift"]', 'change'); await page.waitForTimeout(300);
     await page.selectOption('[data-k="doc.style"]', 'm26'); await page.waitForTimeout(400); }
   // نموذج عقود ٢٠٢٦ بإطار دون ترويسة: ١٣ بنداً، والتواقيع مع البند الأخير
   { assert.ok(await page.isVisible('.cd-title26 >> text=المرقم ( ٩٩ - ٢٠٢٦ )'));

@@ -728,7 +728,24 @@
   /* صورة مضمّنة (ترويسة/تذييل) بعرض السطر: cx وcy بوحدة EMU */
   const pic = (rid, id, cx, cy) => '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + id + '" name="lh' + id + '"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + id + '" name="lh' + id + '.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
   /* opt.lh = { head, foot }: بايتات صورتي ترويسة قسم العقود وتذييله (نمط الديوان الحالي) */
+  /* تنسيق الطباعة (c.doc.fmt): خط وحجم العنوان والبنود والتواقيع، وإزاحة التواقيع بالمليمتر (موجب = تنزيل، سالب = تصعيد).
+     الحجم للسطر الأكبر في الكتلة، وبقية أسطرها بالنسبة نفسها؛ والتصعيد يقلّص المسافة فوق التواقيع حتى الصفر */
+  const FMT_FONTS = ['Simplified Arabic', 'Traditional Arabic', 'Arial', 'Times New Roman', 'PT Bold Heading', 'Sakkal Majalla', 'Tahoma', 'Noto Naskh Arabic', 'Amiri', 'Cairo', 'Tajawal'];
+  const fmtKind = t => /^title/.test(t) ? 'title' : /^sign/.test(t) ? 'sign' : 'body';
+  let FMT = null;
+  function fmtDocx(xml, b) {
+    const F = FMT; if (!F) return xml;
+    const k = fmtKind(b.t), font = String(F[k + 'Font'] || '').trim(), size = C.num(F[k + 'Size']), shift = k === 'sign' ? C.num(F.signShift) : 0;
+    if (font) xml = xml.replace(/<w:rFonts w:ascii="[^"]*" w:hAnsi="[^"]*" w:cs="[^"]*"\/>/g, '<w:rFonts w:ascii="' + X(font) + '" w:hAnsi="' + X(font) + '" w:cs="' + X(font) + '"/>');
+    if (size > 0) { const v = [...xml.matchAll(/<w:sz w:val="(\d+)"\/>/g)].map(m => +m[1]);
+      if (v.length) { const r = size * 2 / Math.max(...v); xml = xml.replace(/<w:(sz|szCs) w:val="(\d+)"\/>/g, (m, t, n) => '<w:' + t + ' w:val="' + Math.max(2, Math.round(n * r)) + '"/>'); } }
+    if (shift > 0) xml = '<w:p><w:pPr><w:keepNext/><w:spacing w:before="' + Math.round(shift * 56.7) + '" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' + xml;
+    else if (shift < 0) xml = xml.replace(/w:before="(\d+)"/, (m, n) => 'w:before="' + Math.max(0, +n + Math.round(shift * 56.7)) + '"');
+    return xml;
+  }
+  const bx = b => fmtDocx(blockDocx(b), b);
   function docx(B, opt) {
+    FMT = (opt || {}).fmt || null;
     if (B[0] && B[0].t === 'title2') return docxCt(B, opt || {});
     if (B[0] && B[0].t === 'title3') return docxModern(B, opt || {});
     if (B[0] && B[0].t === 'title26') return docx26(B);
@@ -749,7 +766,7 @@
       ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'],
       ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
       ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdHd" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'],
-      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(blockDocx).join('') + sect + '</w:body></w:document>'],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(bx).join('') + sect + '</w:body></w:document>'],
       ['word/header1.xml', head], ['word/footer1.xml', foot], ['word/_rels/header1.xml.rels', hrel], ['word/_rels/footer1.xml.rels', frel]
     ];
     if (lh.head) files.push(['word/media/head.jpg', lh.head]); if (lh.foot) files.push(['word/media/foot.jpg', lh.foot]);
@@ -782,7 +799,7 @@
       ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'],
       ['_rels/.rels', rel(['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'])],
       ['word/_rels/document.xml.rels', rel(['<Relationship Id="rIdHd" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>', '<Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'])],
-      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(blockDocx).join('') + sect + '</w:body></w:document>'],
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(bx).join('') + sect + '</w:body></w:document>'],
       ['word/header1.xml', head], ['word/footer1.xml', foot],
       ['word/_rels/header1.xml.rels', rel([lh.logo ? img('rIdL', 'logo.jpg') : '', lh.wm ? img('rIdW', 'wm.jpg') : ''])]
     ];
@@ -801,12 +818,12 @@
       ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'],
       ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
       ['word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'],
-      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(b => b.t === 'sign26' ? blockDocx(b) : blockDocx(b).replace(/<w:rPr>(?!<w:rFonts[^>]*\/><w:b\/>)(<w:rFonts[^>]*\/>)/g, '<w:rPr>$1<w:b/><w:bCs/>')).join('') + sect + '</w:body></w:document>'],   // متن عريض كمسودات القسم
+      ['word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + NS + '><w:body>' + B.map(b => b.t === 'sign26' ? bx(b) : bx(b).replace(/<w:rPr>(?!<w:rFonts[^>]*\/><w:b\/>)(<w:rFonts[^>]*\/>)/g, '<w:rPr>$1<w:b/><w:bCs/>')).join('') + sect + '</w:body></w:document>'],   // متن عريض كمسودات القسم
       ['word/footer1.xml', footer]
     ]);
   }
   function docxClassic(B) {
-    const body = B.map(blockDocx).join('');
+    const body = B.map(bx).join('');
     const sect = '<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>' +
       '<w:pgBorders w:offsetFrom="page"><w:top w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:left w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:bottom w:val="double" w:sz="12" w:space="24" w:color="333333"/><w:right w:val="double" w:sz="12" w:space="24" w:color="333333"/></w:pgBorders><w:bidi/></w:sectPr>';
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -1137,5 +1154,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

@@ -166,7 +166,7 @@ details summary { cursor: pointer; }
 .cd-sign .r div { font-size: 12pt; }
 @media (max-width: 900px) { .docwrap { grid-template-columns: 1fr; } .docin, .docprev { position: static; max-block-size: none; } #docPrev { zoom: .45; } }
 @media print {
-  body.printdoc .top, body.printdoc .chead, body.printdoc .tabs, body.printdoc .docin, body.printdoc .locked, body.printdoc .legacy, body.printdoc #toast { display: none !important; }
+  body.printdoc .top, body.printdoc .chead, body.printdoc .tabs, body.printdoc .journey, body.printdoc .docin, body.printdoc .locked, body.printdoc .legacy, body.printdoc #toast { display: none !important; }
   body.printdoc main, body.printdoc .docwrap, body.printdoc .docprev { display: block; padding: 0; margin: 0; background: none; overflow: visible; max-block-size: none; }
   html:has(body.printdoc), body.printdoc { display: block; block-size: auto; overflow: visible; }
   body.printdoc #docPrev { zoom: 1; }
@@ -225,3 +225,22 @@ tr.badrow td{background:#fdecea}
 .sydot{cursor:pointer;margin-inline-start:10px;font-size:14px}.sydot.off{color:#9aa4ae}.sydot.green{color:#2e7d32}.sydot.red{color:#d93025}.sydot.amber{color:#e0a000}
 .guide h4{margin:12px 0 4px}.guide ol{margin:0;padding-inline-start:22px;line-height:1.8}
 #syform [hidden]{display:none}
+/* خط سير العقد: من الإدراج إلى الإغلاق */
+.journey { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; margin-block-end: 10px; }
+.jhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-block-end: 8px; color: var(--navy); }
+.jsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(84px, 1fr)); overflow-x: auto; }
+.js { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding-inline: 4px; min-width: 0; }
+.js::before { content: ""; position: absolute; top: 13px; inset-inline-start: 50%; inline-size: 100%; block-size: 3px; background: var(--line); z-index: 0; }
+.js:last-child::before { display: none; }
+.js.done::before { background: var(--green); }
+.jn { position: relative; z-index: 1; inline-size: 28px; block-size: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: #fff; border: 2px solid var(--line); color: var(--muted); }
+.js.done .jn { background: var(--green); border-color: var(--green); color: #fff; }
+.js.on .jn { background: var(--gold); border-color: var(--gold); color: #fff; box-shadow: 0 0 0 4px var(--gold2); }
+.js.skip .jn { border-style: dashed; color: #9aa3b2; }
+.jl { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.js.todo .jl, .js.skip .jl { color: var(--muted); font-weight: 600; }
+.jd { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.js.on .jd { color: var(--amber); font-weight: 700; }
+.jr { font-size: 11px; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+@media print { .journey { break-inside: avoid; } }
+.form [hidden] { display: none !important; }

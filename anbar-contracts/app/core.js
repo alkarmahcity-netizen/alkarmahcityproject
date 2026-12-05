@@ -32,6 +32,7 @@
   const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', direct_inv: 'دعوة مباشرة', direct: 'تعاقد مباشر' };   // OCDS: open / selective / limited / direct
 
   const STATUSES = {
+    listed:     { label: 'مدرج (بانتظار الإعلان)', color: '#56708f', effect: 'أُدرج المشروع بكتاب جهة الإدراج، ويُعدّ الإعلان' },
     tender:     { label: 'معلن (مناقصة)',    color: '#4a6a8a', effect: 'تبدأ مدة تقديم العطاءات، ثم نفاذيتها من الغلق' },
     evaluation: { label: 'فتح وتحليل',      color: '#3f5f7f', effect: 'لجنتا الفتح والتحليل، والتأمينات الأولية تُتابع حتى انتهاء النفاذية' },
     review:     { label: 'لدى لجنة المصادقة على الإحالة', color: '#5b4f8a', effect: 'المراجعة والمصادقة على قرار الإحالة' },
@@ -52,7 +53,11 @@
   const F = (key, label, type, extra) => Object.assign({ key, label, type: type || 'text' }, extra || {});
   const DOC_NO = F('docNo', 'رقم الكتاب / القرار'), DOC_DATE = F('docDate', 'تاريخه', 'date');
   const CANCEL_TENDER = [F('reason', 'سبب إلغاء المناقصة'), DOC_NO, DOC_DATE];
+  /* جهة الإدراج: كتاب قسم التخطيط العام أو وزارة التخطيط، أو جهة أخرى يُكتب اسمها يدوياً */
+  const LISTING_SOURCES = { planning: 'قسم التخطيط العام', ministry: 'وزارة التخطيط', other: 'جهة أخرى' };
+  const listingSource = c => { const L = c.listing || {}; return L.source === 'other' ? (L.sourceOther || '').trim() : LISTING_SOURCES[L.source] || ''; };
   const TRANSITIONS = {
+    listed:     { tender: [F('docDate', 'تاريخ الإعلان', 'date'), F('docNo', 'رقم المناقصة', 'text', { opt: true })], cancelled: [F('reason', 'سبب إلغاء الإدراج'), DOC_NO, DOC_DATE] },
     tender:     { evaluation: [F('openDate', 'تاريخ فتح العطاءات', 'date'), F('docNo', 'رقم محضر لجنة الفتح', 'text', { opt: true }), F('bidsCount', 'عدد العطاءات المقدمة', 'number', { opt: true })], cancelled: CANCEL_TENDER },
     evaluation: { review: [F('docNo', 'رقم محضر لجنة التحليل'), F('docDate', 'تاريخ المحضر', 'date'), F('winner', 'المرشح الأول (توصية اللجنة)')],
                   tender: [F('reason', 'سبب إعادة الإعلان'), DOC_NO, DOC_DATE], cancelled: CANCEL_TENDER },
@@ -182,7 +187,7 @@
   }
   const perfGuarantees = c => (c.guarantees || []).filter(g => g.type === 'performance');
   const liveGuarantee = g => !['released', 'liquidated'].includes(g.status);
-  const PRE_AWARD = ['tender', 'evaluation', 'review'];
+  const PRE_AWARD = ['listed', 'tender', 'evaluation', 'review'];
   const isPreAward = c => PRE_AWARD.includes(c.status);
   /* المناقصة: نهاية نفاذية العطاءات = تاريخ الغلق + مدة النفاذية، ونسبة التأمينات الأولية من الكلفة التخمينية */
   function tenderInfo(c) {
@@ -231,7 +236,13 @@
     const fw = c.framework, TI = tenderInfo(c);
     if (to === 'evaluation' && from === 'tender' && d.openDate && c.tender && c.tender.closeDate && d.openDate < c.tender.closeDate) block.push('تاريخ الفتح أقدم من موعد غلق المناقصة (' + fmtAr(c.tender.closeDate) + ')');
     if (to === 'pending' && from === 'review' && d.docDate && TI.validityEnd && d.docDate > TI.validityEnd) warn.push('المصادقة بعد انتهاء نفاذية العطاءات (' + fmtAr(TI.validityEnd) + '): يلزم تمديد النفاذية والتأمينات الأولية بموافقة المرشحين');
-    if (to === 'cancelled' && PRE_AWARD.includes(from)) warn.push('عند إلغاء المناقصة تُعاد التأمينات الأولية لجميع مقدمي العطاءات (' + refOf(R, 'bidReturn', fw) + ')');
+    if (to === 'tender' && from === 'listed') {
+      const L = c.listing || {};
+      if (!listingSource(c)) block.push('حدّد جهة الإدراج (قسم التخطيط العام، وزارة التخطيط، أو اكتب اسم الجهة)');
+      if (!L.docNo || !L.docDate) block.push('رقم كتاب الإدراج وتاريخه مطلوبان قبل الإعلان');
+      if (L.docDate && d.docDate && d.docDate < L.docDate) block.push('تاريخ الإعلان أقدم من كتاب الإدراج (' + fmtAr(L.docDate) + ')');
+    }
+    if (to === 'cancelled' && PRE_AWARD.includes(from) && from !== 'listed') warn.push('عند إلغاء المناقصة تُعاد التأمينات الأولية لجميع مقدمي العطاءات (' + refOf(R, 'bidReturn', fw) + ')');
     if (to === 'active' && from === 'pending') {
       if (!c.contractNo) block.push('رقم العقد مطلوب قبل النفاذ');
       if (!c.signDate) block.push('تاريخ توقيع العقد مطلوب قبل النفاذ');
@@ -266,6 +277,7 @@
     syncStart(c);
     if (to === 'prelim') c.prelimDate = h.data.docDate;
     const t = c.tender = c.tender || {};
+    if (to === 'tender' && h.from === 'listed') { t.announceDate = h.data.docDate; if (h.data.docNo) t.no = h.data.docNo; }
     if (to === 'evaluation' && h.from === 'tender') { t.openDate = h.data.openDate; if (h.data.docNo) t.openNo = h.data.docNo; }
     if (to === 'review') { t.analysisNo = h.data.docNo; t.analysisDate = h.data.docDate; t.winner = h.data.winner; }
     if (to === 'pending' && h.from === 'review') { c.award = c.award || {}; c.award.approvalNo = h.data.docNo; c.award.approvalDate = h.data.docDate; }
@@ -595,6 +607,33 @@
   }
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  /* خط سير العقد من الإدراج إلى الإغلاق: لكل مرحلة تاريخها وسندها، وحالتها: done (تمت) / on (الحالية) / skip (لم تُسجَّل وتجاوزها الملف) / todo (قادمة).
+     الحالات الجانبية (متوقف، متلكئ، مسحوب، إكمال، منهى، ملغى) تُعرض علامةً على المرحلة التي وقعت فيها */
+  const JOURNEY = [['listed', 'الإدراج'], ['tender', 'الإعلان'], ['evaluation', 'الفتح والتحليل'], ['review', 'المصادقة على الإحالة'], ['award', 'الإحالة'], ['sign', 'التوقيع'], ['exec', 'التنفيذ'], ['prelim', 'الاستلام الأولي'], ['final', 'القبول النهائي'], ['closed', 'الإغلاق']];
+  const J_AT = { listed: 0, tender: 1, evaluation: 2, review: 3, pending: 5, active: 6, stopped: 6, lagging: 6, withdrawn: 6, completion: 6, terminated: 6, prelim: 7, final: 8, closed: 10 };
+  function journey(c, today) {
+    const L = c.listing || {}, t = c.tender || {}, aw = c.award || {}, H = c.history || [], T = today || todayISO();
+    const hd = to => { const h = H.filter(x => x.to === to).pop(); return h ? (h.data && h.data.docDate) || h.at.slice(0, 10) : ''; };
+    const info = {
+      listed: { date: L.docDate, ref: [listingSource(c), L.docNo ? 'كتاب ' + L.docNo : ''].filter(Boolean).join(' · ') },
+      tender: { date: t.announceDate || hd('tender'), ref: t.no ? 'مناقصة ' + t.no : '' },
+      evaluation: { date: t.openDate, ref: t.closeDate ? 'الغلق ' + fmtAr(t.closeDate) : '' },
+      review: { date: t.analysisDate, ref: t.analysisNo ? 'محضر التحليل ' + t.analysisNo : '' },
+      award: { date: aw.date || aw.approvalDate, ref: aw.letterNo ? 'كتاب الإحالة ' + aw.letterNo : aw.approvalNo ? 'المصادقة ' + aw.approvalNo : '' },
+      sign: { date: c.signDate, ref: c.contractNo ? 'عقد ' + c.contractNo : '' },
+      exec: { date: startOf(c), ref: startOf(c) ? 'المباشرة' : '' },
+      prelim: { date: c.prelimDate, ref: '' }, final: { date: c.finalDate, ref: '' }, closed: { date: (c.closedAt || '').slice(0, 10), ref: '' }
+    };
+    let cur = c.legacy ? -1 : J_AT[c.status] != null ? J_AT[c.status] : 5, side = null;
+    if (c.status === 'cancelled') { const h = H.filter(x => x.to === 'cancelled').pop(), fr = h ? h.from : 'pending'; cur = fr === 'pending' ? 5 : J_AT[fr] != null ? J_AT[fr] : 0; side = 'cancelled'; }
+    if (['stopped', 'lagging', 'withdrawn', 'completion', 'terminated'].includes(c.status)) side = c.status;
+    if (c.legacy) { const k = JOURNEY.map(j => !!info[j[0]].date).lastIndexOf(true); cur = k + 1; }
+    const steps = JOURNEY.map(([k, label], i) => { const x = info[k]; return { k, label, date: x.date || '', ref: x.ref || '', state: i < cur ? (x.date || i === 4 && cur > 5 ? 'done' : 'skip') : i === cur ? 'on' : 'todo' }; });
+    if (c.status === 'closed') steps.forEach(s => { if (s.state === 'todo' || s.state === 'on') s.state = s.date ? 'done' : 'skip'; });
+    const first = steps.find(s => s.date && s.state === 'done'), lastD = steps.filter(s => s.date).map(s => s.date).sort().pop();
+    return { steps, cur, side, sideLabel: side ? STATUSES[side].label : '', sideColor: side ? STATUSES[side].color : '', since: first ? first.date : '', days: first ? diffDays(first.date, c.status === 'closed' && lastD ? lastD : T) : null };
+  }
+  function newListing() { const c = newContract(); c.status = 'listed'; c.listing = { source: 'planning' }; c.tender = {}; c.bids = []; return c; }
   function newTender() { const c = newContract(); c.status = 'tender'; c.tender = {}; c.bids = []; return c; }
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
@@ -607,6 +646,6 @@
     allowedTransitions, transitionFields, checkTransition, applyTransition, isLocked, reviewLegacy,
     validateContract, validateGuarantee, validateMove, applyMove, validateAmendment,
     contractDeadlines, hasMaintenance, bucket, health, linkSummary, uid, newContract, newTender,
-    PRE_AWARD, isPreAward, tenderInfo, perfRequiredExpiry, bidBondIssues, Sbd, sbdEvents, sbdAdd, sbdOf
+    LISTING_SOURCES, listingSource, JOURNEY, journey, newListing, PRE_AWARD, isPreAward, tenderInfo, perfRequiredExpiry, bidBondIssues, Sbd, sbdEvents, sbdAdd, sbdOf
   };
 });

@@ -243,4 +243,29 @@ t('مراجعة المستورد بأساس المباشرة', () => {
   assert.strictEqual(c.startDate, '2024-02-03'); assert.strictEqual(c.startBasis, 'site');
 });
 
+t('خط سير العقد يبدأ بالإدراج: كتاب الجهة مطلوب قبل الإعلان، ثم الإعلان وبقية المراحل حتى الإغلاق', () => {
+  const c = Object.assign(C.newListing(), { title: 'مدرسة (مثال)', framework: '2025' });
+  assert.strictEqual(c.status, 'listed'); assert.deepStrictEqual(C.allowedTransitions(c).sort(), ['cancelled', 'tender']);
+  let k = C.checkTransition(c, 'tender', { docDate: '2026-03-01' }, R);
+  assert.ok(!k.ok && k.block.some(b => /كتاب الإدراج/.test(b)), 'بلا كتاب إدراج لا إعلان');
+  c.listing = { source: 'other', sourceOther: '', docNo: '55', docDate: '2026-02-20' };
+  assert.ok(C.checkTransition(c, 'tender', { docDate: '2026-03-01' }, R).block.some(b => /جهة الإدراج/.test(b)), 'جهة أخرى بلا اسم');
+  c.listing.sourceOther = 'مجلس المحافظة (مثال)'; assert.strictEqual(C.listingSource(c), 'مجلس المحافظة (مثال)');
+  assert.ok(C.checkTransition(c, 'tender', { docDate: '2026-02-10' }, R).block.some(b => /أقدم من كتاب الإدراج/.test(b)));
+  c.listing = { source: 'planning', docNo: '1234', docDate: '2026-02-20' };
+  k = C.checkTransition(c, 'tender', { docDate: '2026-03-01', docNo: '9/2026' }, R); assert.ok(k.ok, k.block.join());
+  let J = C.journey(c, '2026-03-01'); assert.deepStrictEqual(J.steps.slice(0, 2).map(x => x.state), ['on', 'todo']); assert.ok(/قسم التخطيط العام · كتاب 1234/.test(J.steps[0].ref));
+  C.applyTransition(c, 'tender', { docDate: '2026-03-01', docNo: '9/2026' }, 'u');
+  assert.strictEqual(c.tender.announceDate, '2026-03-01'); assert.strictEqual(c.tender.no, '9/2026');
+  J = C.journey(c, '2026-03-11'); assert.deepStrictEqual(J.steps.slice(0, 3).map(x => x.state), ['done', 'on', 'todo']); assert.strictEqual(J.since, '2026-02-20'); assert.strictEqual(J.days, 19);
+  assert.strictEqual(C.contractDeadlines(c, R, '2026-03-11').filter(d => d.kind === 'perfExpiry').length, 0, 'لا مهل تنفيذ قبل الإحالة');
+  // إلغاء الإدراج: العلامة على مرحلة الإدراج، دون تنبيه التأمينات الأولية
+  const d = Object.assign(C.newListing(), { listing: { source: 'ministry', docNo: '7', docDate: '2026-01-05' } });
+  assert.ok(!C.checkTransition(d, 'cancelled', { reason: 'حذف من الخطة', docNo: '8', docDate: '2026-02-01' }, R).warn.some(w => /التأمينات الأولية/.test(w)));
+  C.applyTransition(d, 'cancelled', { reason: 'حذف من الخطة', docNo: '8', docDate: '2026-02-01' }, 'u');
+  J = C.journey(d, '2026-02-02'); assert.strictEqual(J.side, 'cancelled'); assert.strictEqual(J.steps[0].state, 'on');
+  // عقد قائم أُدخل مباشرة: المراحل السابقة بلا تواريخ «غير مسجّلة»، والتوقيع هو الحالية
+  J = C.journey(sample(), '2026-01-10'); assert.strictEqual(J.steps[0].state, 'skip'); assert.strictEqual(J.steps[4].state, 'done'); assert.strictEqual(J.steps[5].state, 'on');
+});
+
 console.log('\nنجحت ' + n + ' اختبارات');

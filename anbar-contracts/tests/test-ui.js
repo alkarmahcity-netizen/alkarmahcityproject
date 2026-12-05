@@ -173,7 +173,7 @@ const shots = process.argv[2] || '';
   await page.fill('#q', 'مركز صحي');
   await click('tbody tr.click');
   await click('[data-act=tab][data-tab=tender]');
-  assert.ok(await page.isVisible('.stg.on >> text=الفتح والتحليل'));
+  assert.ok(await page.isVisible('.journey .js.on >> text=الفتح والتحليل'));
   assert.strictEqual(await page.locator('#main tbody tr').count(), 3);
   assert.ok(await page.isVisible('#main td >> text=/خارج 1–3٪/'));
   await click('[data-act=tab][data-tab=dl]');
@@ -190,6 +190,34 @@ const shots = process.argv[2] || '';
   await click('#dlg [data-act=close]');
   await shot('8-tender');
   await page.fill('#q', '').catch(() => {});
+
+  // الإدراج: الملف يبدأ بكتاب الإدراج (جهة مكتوبة يدوياً)، ثم الإعلان — وخط السير أعلى الملف
+  await click('nav [data-view=contracts]');
+  await click('[data-act=newT]');
+  assert.ok(await page.isVisible('.journey .js.on >> text=الإدراج'));
+  assert.ok(await page.isVisible('#tdform h2 >> text=الإدراج'));
+  await click('[data-act=trans][data-to=tender]');
+  await page.fill('#tform [data-k=docDate]', '2026-12-01');
+  assert.ok(await page.isVisible('#dlg >> text=/كتاب الإدراج وتاريخه مطلوبان/'));
+  await click('#dlg [data-act=close]');
+  assert.ok(await page.isHidden('#lsOther'));
+  await page.selectOption('#lsSrc', 'other');
+  assert.ok(await page.isVisible('#lsOther'));
+  await page.fill('[data-k="listing.sourceOther"]', 'مجلس محافظة الأنبار (مثال)');
+  await page.fill('[data-k="listing.docNo"]', '4410');
+  await page.fill('[data-k="listing.docDate"]', '2026-11-25');
+  await page.fill('#tdform [data-k=funding]', 'تنمية الأقاليم 2026 (مثال)');
+  await click('[data-act=saveT]');
+  assert.ok(await page.isVisible('.journey .js.on >> text=/مجلس محافظة الأنبار \\(مثال\\) · كتاب 4410/'));
+  await click('[data-act=trans][data-to=tender]');
+  await page.fill('#tform [data-k=docDate]', '2026-12-01');
+  await page.fill('#tform [data-k=docNo]', '31/2026');
+  await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('.journey .js.done >> text=الإدراج'));
+  assert.ok(await page.isVisible('.journey .js.on >> text=الإعلان'));
+  assert.strictEqual(await page.inputValue('[data-k="tender.no"]'), '31/2026');
+  await shot('9-journey');
+  await click('[data-act=tab][data-tab=info]'); await click('[data-act=delC]');   // حذف ملف الإدراج التجريبي (يُسمح بحذف الملف قبل التوقيع)
 
   // الوثيقة القياسية: قلب العقد — الاختيار والبيانات والمهل والشروط والنماذج والتعارض
   await click('nav [data-view=contracts]');

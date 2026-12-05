@@ -90,5 +90,40 @@
   /* لقطة المشروع المحفوظة في العقد (تُعرض في ملف العقد دون الحاجة إلى ملف الموحد) */
   const SNAP = ['fileNo', 'name', 'contractor', 'contractNo', 'year', 'district', 'fund', 'orig', 'total', 'start', 'dur', 'totalDays', 'planEnd', 'actualEnd', 'planPct', 'actualPct', 'status'];
   const snapshot = p => { const o = {}; SNAP.forEach(k => { if (p[k] != null && p[k] !== '') o[k] = p[k]; }); if (o.fileNo != null) o.fileNo = String(o.fileNo); return o; };
-  return { companyCore, coKey, sameCompany, contractKey, sameContract, similarity, match, snapshot, NAME_MIN };
+  /* البحث المتقارب عن اسم شركة: يتسامح مع الهمزات والتاء المربوطة والياء والتشكيل و«شركة» و«ال» والمسافات والأخطاء الإملائية القليلة.
+     النتيجة مرتبة: [{ name, score }] والدرجة بين 0 و1 */
+  const bigrams = k => { const o = new Map(); for (let i = 0; i < k.length - 1; i++) { const g = k.slice(i, i + 2); o.set(g, (o.get(g) || 0) + 1); } return o; };
+  function dice(a, b) {
+    if (a.length < 2 || b.length < 2) return a === b ? 1 : 0;
+    const A = bigrams(a), B = bigrams(b); let n = 0;
+    for (const [g, x] of A) n += Math.min(x, B.get(g) || 0);
+    return 2 * n / (a.length - 1 + b.length - 1);
+  }
+  function lev(x, y) {
+    const n = x.length, m = y.length; if (!n || !m) return 0;
+    let prev = Array.from({ length: m + 1 }, (_, j) => j), cur = new Array(m + 1);
+    for (let i = 1; i <= n; i++) { cur[0] = i; for (let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); [prev, cur] = [cur, prev]; }
+    return 1 - prev[m] / Math.max(n, m);
+  }
+  const flat = s => RN(s).replace(/[()«»"'.,،:؛\-–—/\\]+/g, ' ').split(' ').filter(t => t && t !== 'مثال').map(t => t.replace(/^ال(?=..)/, '')).join('');
+  function coScore(q, name) {
+    const qk = coKey(q) || flat(q), k = coKey(name) || flat(name), qf = flat(q), nf = flat(name);
+    if (!qk || !k) return 0;
+    if (qk === k || qf === nf) return 1;
+    let s = 0;
+    if (k.startsWith(qk) || nf.startsWith(qf)) s = 0.95;
+    else if (k.includes(qk) || nf.includes(qf)) s = qk.length >= 3 ? 0.85 : 0.5;
+    s = Math.max(s, dice(qk, k), lev(qk, k) * 0.95);
+    if (qk.length < k.length) s = Math.max(s, lev(qk, k.slice(0, qk.length)) * 0.9);   // بداية الاسم مع خطأ إملائي («البارك» ← «البارق للمقاولات»)
+    return Math.min(1, s);
+  }
+  function suggest(q, names, limit, min) {
+    if (!String(q || '').trim()) return [];
+    const seen = new Set(), out = [];
+    for (const n of names || []) { const t = String(n || '').trim(); if (!t || seen.has(t)) continue; seen.add(t); const score = coScore(q, t); if (score >= (min == null ? 0.5 : min)) out.push({ name: t, score }); }
+    return out.sort((a, b) => b.score - a.score || a.name.length - b.name.length).slice(0, limit || 8);
+  }
+  /* اسم مكتوب يشبه شركة مسجلة ولا يطابقها حرفياً: «هل تقصد …؟» */
+  function nearName(q, names) { const t = String(q || '').trim(); if (!t || (names || []).some(n => String(n).trim() === t)) return null; const s = suggest(t, names, 1, 0.8)[0]; return s || null; }
+  return { suggest, coScore, nearName, companyCore, coKey, sameCompany, contractKey, sameContract, similarity, match, snapshot, NAME_MIN };
 });

@@ -63,7 +63,7 @@
     });
     return o;
   }
-  const inp = (k, label, v, type, extra) => '<label' + (extra && extra.wide ? ' class="wide"' : '') + '>' + esc(label) + (type === 'textarea' ? '<textarea data-k="' + k + '" rows="2">' + esc(v) + '</textarea>' : '<input data-k="' + k + '" type="' + (type || 'text') + '"' + (type === 'number' ? ' class="num" step="any"' : '') + ' value="' + esc(v) + '">') + (extra && extra.hint ? '<span class="hint">' + extra.hint + '</span>' : '') + '</label>';
+  const inp = (k, label, v, type, extra) => '<label' + (extra && extra.wide ? ' class="wide"' : '') + '>' + esc(label) + (type === 'textarea' ? '<textarea data-k="' + k + '" rows="2">' + esc(v) + '</textarea>' : '<input data-k="' + k + '" type="' + (type || 'text') + '"' + (type === 'number' ? ' class="num" step="any"' : '') + (extra && extra.co ? ' data-co="1" autocomplete="off" placeholder="اكتب جزءاً من الاسم…"' : '') + ' value="' + esc(v) + '">' + (extra && extra.co ? '<div class="sugg" hidden></div>' : '')) + (extra && extra.hint ? '<span class="hint">' + extra.hint + '</span>' : '') + '</label>';
   const selF = (k, label, map, v, blank, extra) => '<label>' + esc(label) + '<select data-k="' + k + '">' + sel(map, v, blank) + '</select>' + (extra && extra.hint ? '<span class="hint">' + extra.hint + '</span>' : '') + '</label>';
   const calc = (label, v) => '<label>' + esc(label) + '<div class="calc">' + v + '</div></label>';
   /* أساس المباشرة حسب بنود العقد: الأساس وتواريخ الأحداث، وتاريخ المباشرة يُحسب منها (أو يُكتب يدوياً إن لم يُحدد الأساس) */
@@ -108,7 +108,7 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
@@ -163,7 +163,7 @@
       '<div class="col upcoming"><h3><span>قادمة (٦٠ يوماً)</span><span>' + up.length + '</span></h3>' + (up.map(dlCard).join('') || '<div class="empty">لا شيء</div>') + '</div></div>';
   }
   ACT.why = d => { S.showWhy[d.id] = !S.showWhy[d.id]; render(); };
-  ACT.openC = d => go('contract', d.id, d.tab || 'info');
+  ACT.openC = d => { const c = byId(d.id); go('contract', d.id, d.tab || (c && C.isPreAward && C.isPreAward(c) ? 'tender' : 'info')); };
   ACT.dlMet = async d => { const c = byId(d.c), m = (c.deadlines || []).find(x => x.id === d.id); if (!m) return; m.metDate = TODAY; touch(c); await persist({ action: 'تحقق مهلة يدوية', fileNo: c.fileNo, detail: m.title }); render(); };
 
   /* ---------------- قائمة العقود والتبويب ---------------- */
@@ -257,6 +257,114 @@
       J.steps.map((x, i) => '<li class="js ' + x.state + '"' + (x.state === 'skip' ? ' title="لم يُسجَّل تاريخ هذه المرحلة"' : '') + '><span class="jn">' + (x.state === 'done' ? '✓' : i + 1) + '</span><span class="jl">' + esc(x.label) + '</span>' +
         '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol></div>';
   }
+  /* --- بطاقة «ماذا أفعل الآن؟»: لكل مرحلة البيانات الناقصة (مطلوب يمنع الانتقال / مستحسن)، والكتاب الذي يُطبع، والخطوة التالية.
+     الحقل الناقص يُبرز في مكانه بالتبويب، والنقر عليه ينقل إليه مباشرة */
+  const getK = (o, k) => k.split('.').reduce((x, p) => x == null ? x : x[p], o);
+  const hasPerf = c => (c.guarantees || []).some(g => g.type === 'performance' && !['released', 'liquidated'].includes(g.status));
+  const NEED_SPECIAL = {
+    bids: { label: 'العطاءات المقدمة (سجّل عطاءً واحداً على الأقل)', tab: 'tender', ok: c => (c.bids || []).length > 0 },
+    rank1: { label: 'تحديد المرشح الأول (التسلسل 1 في جدول العطاءات أو حقل التوصية)', tab: 'tender', ok: c => !!((c.tender || {}).winner || (c.bids || []).some(b => C.num(b.rank) === 1 && !b.excluded)) },
+    perf: { label: 'خطاب ضمان حسن التنفيذ', tab: 'guar', ok: hasPerf },
+    supplier: { label: 'الشركة المتعاقدة', tab: 'info', k: 'supplierName', ok: c => !!supplierName(c) },
+    source: { label: 'جهة الإدراج', tab: 'tender', k: 'listing.source', ok: c => !!C.listingSource(c) }
+  };
+  /* [مفتاح الحقل أو الخاص، الاسم، التبويب، مطلوب؟] */
+  const GUIDE = {
+    listed: { to: 'tender', next: 'الإعلان عن المناقصة', tip: 'أكمل بيانات كتاب الإدراج، واكتب الكلفة التخمينية وموعد الغلق ليظهر إعلان المناقصة كاملاً، ثم اطبع الإعلان.',
+      f: [['title', 'اسم المشروع', 'tender', 1], ['source', '', '', 1], ['listing.docNo', 'رقم كتاب الإدراج', 'tender', 1], ['listing.docDate', 'تاريخ كتاب الإدراج', 'tender', 1],
+          ['funding', 'التخصيص', 'tender'], ['tender.no', 'رقم المناقصة', 'tender'], ['tender.estimate', 'الكلفة التخمينية', 'tender'], ['tender.closeDate', 'تاريخ الغلق', 'tender'], ['tender.validityDays', 'نفاذية العطاء', 'tender'], ['tender.bondAmount', 'التأمينات الأولية المطلوبة', 'tender']],
+      forms: ['tender', 'committees'] },
+    tender: { to: 'evaluation', next: 'فتح العطاءات وتحليلها', tip: 'بعد موعد الغلق تُفتح العطاءات: سجّل تاريخ الفتح، واطبع محضر الفتح، ثم انقل المرحلة.',
+      f: [['tender.announceDate', 'تاريخ الإعلان', 'tender'], ['tender.closeDate', 'تاريخ الغلق', 'tender'], ['tender.validityDays', 'نفاذية العطاء', 'tender'], ['tender.estimate', 'الكلفة التخمينية', 'tender'], ['tender.bondAmount', 'التأمينات الأولية المطلوبة', 'tender'], ['tender.openDate', 'تاريخ فتح العطاءات', 'tender']],
+      forms: ['tender', 'committees', 'openMin'] },
+    evaluation: { to: 'review', next: 'رفع التوصية إلى اللجنة المركزية', tip: 'سجّل العطاءات وتأميناتها (يفحصها البرنامج)، وحدّد المرشح الأول بالتسلسل 1، ثم اطبع محضر التحليل.',
+      f: [['bids'], ['rank1'], ['tender.analysisNo', 'رقم محضر التحليل', 'tender'], ['tender.analysisDate', 'تاريخ محضر التحليل', 'tender']],
+      forms: ['openMin', 'analysis'] },
+    review: { to: 'pending', next: 'قرار اللجنة المركزية والإحالة', tip: 'اطبع كتاب العرض على اللجنة المركزية، وبعد صدور قرارها انقل المرحلة وسجّل رقمه وتاريخه.',
+      f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender'], ['award.approvedTo', 'الشركة المصادق عليها', 'tender'], ['award.approvedAmount', 'مبلغ الإحالة المصادق', 'tender'], ['award.approvedDuration', 'المدة المصادقة', 'tender']],
+      forms: ['central', 'centralMin'] },
+    pending: { to: 'active', next: 'توقيع العقد ونفاذه', tip: 'اطبع كتاب الإحالة، ثم أكمل رقم العقد وتاريخ توقيعه وسجّل ضمان حسن التنفيذ، واطبع نموذج العقد من تبويب «نموذج العقد».',
+      f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender', 1], ['supplier', '', '', 1], ['contractNo', 'رقم العقد', 'info', 1], ['signDate', 'تاريخ توقيع العقد', 'info', 1], ['perf', '', '', 1], ['framework', 'الإطار الحاكم', 'info', 1],
+          ['award.date', 'تاريخ الإحالة', 'info'], ['award.notifyDate', 'تاريخ التبلغ بالإحالة', 'info'], ['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']],
+      forms: ['referral', 'bidReturn', 'signWarn'], doc: 1 },
+    active: { to: 'prelim', next: 'الاستلام الأولي', tip: 'تابع المهل في تبويب «المهل». عند التأخر اطبع كتاب الحث ثم الإنذار.', f: [['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']], forms: ['urge', 'warn'] },
+    lagging: { to: 'active', next: 'معالجة التلكؤ', tip: 'وجّه الحث ثم الإنذار عبر الكاتب العدل قبل أي إجراء آخر.', f: [], forms: ['urge', 'warn', 'terminate'] },
+    stopped: { to: 'active', next: 'استئناف العمل', tip: '', f: [], forms: ['urge', 'warn'] },
+    withdrawn: { to: 'completion', next: 'إكمال الأعمال', tip: '', f: [], forms: ['unwithdraw'] },
+    prelim: { to: 'final', next: 'القبول النهائي', tip: 'بعد انتهاء مدة الصيانة تُصدر شهادة القبول النهائي ويُطلق ضمان حسن التنفيذ.', f: [], forms: [] },
+    final: { to: 'closed', next: 'إغلاق الملف', tip: '', f: [], forms: [] }
+  };
+  function needsOf(c) {
+    const G = GUIDE[c.status]; if (!G || c.legacy || C.isLocked(c)) return [];
+    return G.f.map(([k, l, tab, req]) => { const X = NEED_SPECIAL[k];
+      return X ? { k: X.k || k, special: !X.k && k, label: X.label, tab: X.tab, req: !!req, ok: X.ok(c) } : { k, label: l, tab, req: !!req, ok: !(getK(c, k) == null || String(getK(c, k)).trim() === '') }; });
+  }
+  function guideHtml(c) {
+    const G = GUIDE[c.status]; if (!G || c.legacy || C.isLocked(c)) return '';
+    const N = needsOf(c), miss = N.filter(n => !n.ok), reqMiss = miss.filter(n => n.req), can = C.allowedTransitions(c).includes(G.to);
+    const forms = G.forms.filter(k => CD.FORMS[k]);
+    const chip = n => '<button class="gchip ' + (n.req ? 'req' : 'rec') + '" data-act="goField" data-tab="' + n.tab + '" data-f="' + esc(n.k) + '"' + (n.special ? ' data-sp="' + n.special + '"' : '') + '>' + (n.req ? '● ' : '○ ') + esc(n.label) + '</button>';
+    return '<div class="guide noprint"><div class="gh"><span class="gst">' + esc(C.STATUSES[c.status].label) + '</span><span>الخطوة التالية: <b>' + esc(G.next) + '</b></span></div>' +
+      (G.tip ? '<div class="gtip">' + esc(G.tip) + '</div>' : '') + '<div class="gcols">' +
+      '<div class="gc"><div class="gt"><span class="gn">١</span> أكمل البيانات</div>' + (miss.length ? '<div class="gchips">' + miss.map(chip).join('') + '</div>' +
+        '<div class="reasons">' + (reqMiss.length ? '<b style="color:var(--red)">● مطلوب</b> قبل الانتقال · ' : '') + '○ مستحسن · انقر على الحقل للذهاب إليه</div>' : '<div class="gok">✓ البيانات المطلوبة لهذه المرحلة مكتملة' + (N.length ? ' (' + N.length + ')' : '') + '</div>') + '</div>' +
+      '<div class="gc"><div class="gt"><span class="gn">٢</span> اطبع</div><div class="gchips">' + (forms.map(k => '<button class="btn sm" data-act="ltForm" data-k="' + k + '">' + esc(CD.FORMS[k].label) + '</button>').join('') + (G.doc ? '<button class="btn sm" data-act="tab" data-tab="doc">نموذج العقد</button>' : '')) + (forms.length || G.doc ? '' : '<span class="reasons">لا نماذج لهذه المرحلة · كتاب حر من «المخاطبات»</span>') + '</div></div>' +
+      '<div class="gc"><div class="gt"><span class="gn">٣</span> انقل المرحلة</div>' + (can ? '<button class="btn ' + (reqMiss.length ? 'ghost' : 'gold') + '" data-act="trans" data-to="' + G.to + '">← ' + esc(C.STATUSES[G.to].label) + '</button>' + (reqMiss.length ? '<div class="reasons" style="color:var(--red)">أكمل ' + reqMiss.length + ' حقل مطلوب أولاً</div>' : '') : '<span class="reasons">—</span>') + '</div></div></div>';
+  }
+  /* إبراز الحقول الناقصة في التبويب الحالي، وفتح القسم المطوي الذي فيه حقل ناقص */
+  function markNeeds(c) {
+    for (const n of needsOf(c)) {
+      if (n.ok || n.tab !== S.tab) continue;
+      const el = document.querySelector('#main [data-k="' + n.k + '"]'), lb = el && el.closest('label'); if (!lb) continue;
+      lb.classList.add('need', n.req ? 'req' : 'rec');
+      if (!lb.querySelector('.needTag')) lb.insertAdjacentHTML('beforeend', '<span class="needTag">' + (n.req ? 'مطلوب للخطوة التالية' : 'مستحسن لهذه المرحلة') + '</span>');
+      const dt = lb.closest('details'); if (dt) dt.open = true;
+    }
+  }
+  ACT.goField = d => {
+    if (d.sp === 'bids' || d.sp === 'rank1') { S.tab = 'tender'; render(); const t = $('#bidsCard'); if (t) t.scrollIntoView({ block: 'center' }); if (d.sp === 'bids' && !C.isLocked(byId(S.cid))) ACT.bidForm({}); return; }
+    if (d.sp === 'perf') { S.tab = 'guar'; render(); if (!C.isLocked(byId(S.cid))) ACT.gForm({}); return; }
+    S.tab = d.tab; render();
+    const el = document.querySelector('#main [data-k="' + d.f + '"]'); if (!el) return;
+    const dt = el.closest('details'); if (dt) dt.open = true;
+    el.scrollIntoView({ block: 'center' }); el.focus(); const lb = el.closest('label'); if (lb) { lb.classList.remove('flash'); void lb.offsetWidth; lb.classList.add('flash'); }
+  };
+
+  /* --- البحث المتقارب عن الشركات (link.js): اقتراحات أثناء الكتابة من الأطراف المسجلة وعطاءات العقود السابقة --- */
+  function coNames() {
+    const P = DB.parties.filter(p => p.role === 'supplier').map(p => p.name), O = [];
+    for (const r of DB.records) { (r.bids || []).forEach(b => O.push(b.company)); O.push(r.supplierName, (r.tender || {}).winner, (r.award || {}).approvedTo); }
+    return [...new Set(P.concat(O).map(x => String(x || '').trim()).filter(Boolean))];
+  }
+  const coIsParty = n => DB.parties.some(p => p.role === 'supplier' && p.name === n);
+  function coSuggest(el) {
+    const box = el.parentElement.querySelector('.sugg'); if (!box) return;
+    const v = el.value.trim(), L = v ? Link.suggest(v, coNames(), 8, 0.45) : [];
+    if (!L.length || (L.length === 1 && L[0].name === v)) { box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = L.map((x, i) => '<div class="si' + (i === 0 ? ' on' : '') + '" data-v="' + esc(x.name) + '"><span>' + esc(x.name) + '</span><span class="reasons">' + (coIsParty(x.name) ? 'مسجلة في الأطراف' : 'من العطاءات') + ' · ' + Math.round(x.score * 100) + '٪</span></div>').join('');
+    box.hidden = false;
+  }
+  function coPick(el, v) { el.value = v; const box = el.parentElement.querySelector('.sugg'); if (box) { box.hidden = true; box.innerHTML = ''; } el.dispatchEvent(new Event('change', { bubbles: true })); }
+  document.addEventListener('mousedown', e => { const si = e.target.closest && e.target.closest('.sugg .si'); if (!si) return; e.preventDefault(); const el = si.closest('label').querySelector('[data-co]'); if (el) coPick(el, si.dataset.v); });
+  document.addEventListener('keydown', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.co) return; const box = el.parentElement.querySelector('.sugg'); if (!box || box.hidden) return;
+    const I = [...box.querySelectorAll('.si')], k = I.findIndex(x => x.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = (k + (e.key === 'ArrowDown' ? 1 : -1) + I.length) % I.length; I.forEach((x, i) => x.classList.toggle('on', i === n)); }
+    else if (e.key === 'Enter' && k >= 0) { e.preventDefault(); coPick(el, I[k].dataset.v); }
+    else if (e.key === 'Escape') box.hidden = true;
+  });
+  document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && el.dataset.co) setTimeout(() => { const box = el.parentElement && el.parentElement.querySelector('.sugg'); if (box) box.hidden = true; }, 120); });
+  /* «هل تقصد …؟»: اسم مكتوب يشبه شركة مسجلة ولا يطابقها. يُعرض مرة واحدة، والضغط ثانية يحفظ كما كُتب */
+  function coDoubt(root, keys, msgEl) {
+    if (msgEl.dataset.coAsked) return false;
+    const names = coNames(), out = [];
+    for (const k of keys) { const el = root.querySelector('[data-k="' + k + '"]'); if (!el || !el.value.trim()) continue; const m = Link.nearName(el.value, names.filter(n => n !== el.value.trim())); if (m && m.name !== el.value.trim()) out.push([k, el.value.trim(), m.name]); }
+    if (!out.length) return false;
+    msgEl.dataset.coAsked = '1';
+    msgEl.innerHTML = '<div class="msgs">' + out.map(([k, v, n]) => '<div class="msg warn">«' + esc(v) + '» يشبه شركة مسجلة: <b>' + esc(n) + '</b> <button class="btn sm" data-act="coUse" data-f="' + esc(k) + '" data-v="' + esc(n) + '">نعم، استعمل هذا الاسم</button></div>').join('') + '<div class="msg info">إن كانت شركة أخرى فعلاً اضغط «حفظ» مرة أخرى</div></div>';
+    return true;
+  }
+  ACT.coUse = (d, b) => { const root = b.closest('.dlg, #main, dialog') || document; const el = root.querySelector('[data-k="' + d.f + '"]') || document.querySelector('[data-k="' + d.f + '"]'); if (el) { el.value = d.v; el.closest('label').classList.add('flash'); } b.closest('.msg').remove(); };
   function viewContract() {
     const c = byId(S.cid); if (!c) { S.view = 'contracts'; return viewContracts(); }
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
@@ -266,7 +374,7 @@
     return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div><div class="sub">' + ([c.fileNo ? 'اضبارة ' + esc(c.fileNo) : '', c.contractNo ? 'عقد ' + esc(c.contractNo) : ''].filter(Boolean).join(' · ') || (c.status === 'listed' || c.status === 'tender' ? 'مشروع' : 'عقد')) + '' + '' + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
       chipC(c) + '<span title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> <span class="reasons">' + esc(h.reasons.join(' · ') || 'لا ملاحظات') + '</span></span><span class="sp"></span>' +
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
-      journeyHtml(c) +
+      journeyHtml(c) + guideHtml(c) +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
       ({ info: tabInfo, sbd: tabSbd, tender: tabTender, guar: tabGuar, amend: tabAmend, dl: tabDl, law: tabLaw, lt: tabLetters, doc: tabDoc, life: tabLife, hist: tabHist }[S.tab] || tabInfo)(c, locked);
@@ -649,7 +757,7 @@
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
-  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k], #clEd input, #clEd button').forEach(el => { el.disabled = true; }); };
+  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (c) markNeeds(c); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k], #clEd input, #clEd button').forEach(el => { el.disabled = true; }); };
 
   /* ---------------- الربط مع مشاريع النظام الموحد (link.js) ---------------- */
   const pctOf = v => { const n = C.num(v); return v === '' || v == null ? '—' : Math.round(n <= 1.5 ? n * 100 : n) + '٪'; };
@@ -869,7 +977,7 @@
       '<h2 style="margin-block-start:0">التعريف</h2><div class="form">' +
       inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
       inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
-      selF('supplierId', 'الشركة / المقاول', partyMap('supplier'), c.supplierId, '— اختر أو اكتب أدناه —') + inp('supplierName', 'اسم الشركة (إن لم تكن في الأطراف)', c.supplierName) +
+      selF('supplierId', 'الشركة / المقاول', partyMap('supplier'), c.supplierId, '— اختر أو اكتب أدناه —') + inp('supplierName', 'اسم الشركة (إن لم تكن في الأطراف)', c.supplierName, 'text', { co: 1 }) +
       inp('buyer', 'جهة التعاقد', c.buyer) + inp('beneficiary', 'الجهة المستفيدة', c.beneficiary) + inp('funding', 'التخصيص (مصدر التمويل)', c.funding) +
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
@@ -901,7 +1009,9 @@
     const v = C.validateContract(next, RULES);
     if (next.fileNo && DB.records.some(r => r.id !== c.id && String(r.fileNo).trim() === String(next.fileNo).trim())) v.errors.push('رقم الاضبارة مستعمل في عقد آخر');
     { const o = c.award || {}, n = next.award || {}; if ((n.letterNo || '') !== (o.letterNo || '') || (n.date || '') !== (o.date || '')) v.errors.push(...awardOrderErrors(next)); }
-    if (v.errors.length) { $('#cmsg').innerHTML = msgs(v.errors, v.warnings); return; }
+    if (v.errors.length) { $('#cmsg').innerHTML = msgs(v.errors, v.warnings); if (!String(next.title || '').trim()) { const t = $('#cform [data-k=title]'); t.closest('label').classList.add('need', 'req'); t.scrollIntoView({ block: 'center' }); t.focus(); } return; }
+    if (!next.supplierId && next.supplierName) { const p = DB.parties.find(x => x.role === 'supplier' && x.name === next.supplierName.trim()); if (p) { next.supplierId = p.id; next.supplierName = ''; } }   // اسم مطابق لشركة مسجلة: يُربط بسجلها
+    if (!next.supplierId && coDoubt($('#cform'), ['supplierName'], $('#cmsg'))) return;
     Object.assign(c, next); touch(c);
     await persist({ action: 'حفظ بيانات العقد', fileNo: c.fileNo });
     render(); if (v.warnings.length) $('#cmsg').innerHTML = msgs([], v.warnings); toast('حُفظ');
@@ -916,15 +1026,21 @@
   ACT.trans = d => {
     const c = byId(S.cid), to = d.to, st = C.STATUSES[to], fields = C.transitionFields(c.status, to);
     const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, f.type === 'number' ? '1' : 'x'])), RULES);
-    const W = (c.bids || []).filter(b => C.num(b.rank) === 1)[0] || {}, DEF = c.status === 'review' && to === 'pending' ? { winner: (c.tender || {}).winner || W.company || '', amount: W.amount || c.amount || '', duration: c.duration || '' } : {};   // شروط العقد نفسه دون الحقول
+    const W = (c.bids || []).filter(b => C.num(b.rank) === 1 && !b.excluded)[0] || {}, T = c.tender || {}, A = c.award || {};
+    /* ما سُجّل في التبويبات يُملأ تلقائياً في نافذة الانتقال فلا يُكتب مرتين */
+    const DEF = ({ 'listed>tender': { docDate: T.announceDate, docNo: T.no }, 'tender>evaluation': { openDate: T.openDate, bidsCount: (c.bids || []).length || '' },
+      'evaluation>review': { docNo: T.analysisNo, docDate: T.analysisDate, winner: T.winner || W.company },
+      'review>pending': { docDate: A.approvalDate, docNo: A.approvalNo, winner: A.approvedTo || T.winner || W.company || '', amount: A.approvedAmount || W.amount || c.amount || '', duration: A.approvedDuration || c.duration || '' },
+      'pending>active': { docDate: c.signDate } })[c.status + '>' + to] || {};
     openDlg('<h3>نقل الحالة: ' + esc(C.STATUSES[c.status].label) + ' ← ' + esc(st.label) + '</h3><div class="reasons">الأثر: ' + esc(st.effect) + '</div>' +
       (pre.block.length ? msgs(pre.block, [], ['أكمل البيانات المطلوبة في ملف العقد ثم أعد المحاولة']) : '') +
-      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, f.type === 'date' ? TODAY : DEF[f.key] || '', f.type)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
+      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, DEF[f.key] || (f.type === 'date' ? TODAY : ''), f.type, f.key === 'winner' ? { co: 1 } : null)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
       '<div id="tmsg"></div><div class="row"><button class="btn gold" data-act="doTrans" data-to="' + to + '"' + (pre.block.length ? ' disabled' : '') + '>تنفيذ الانتقال</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.doTrans = async d => {
     const c = byId(S.cid), data = readForm($('#tform')), ck = C.checkTransition(c, d.to, data, RULES);
     if (!ck.ok) { $('#tmsg').innerHTML = msgs(ck.block, ck.warn); return; }
+    if (coDoubt($('#tform'), ['winner'], $('#tmsg'))) return;
     if (ck.warn.length && !$('#tmsg').dataset.warned) { $('#tmsg').dataset.warned = '1'; $('#tmsg').innerHTML = msgs([], ck.warn, ['اضغط «تنفيذ الانتقال» مرة أخرى للمتابعة رغم التنبيه']); return; }
     const from = c.status; C.applyTransition(c, d.to, data, boot.user); touch(c);
     await persist({ action: 'نقل الحالة', fileNo: c.fileNo, detail: C.STATUSES[from].label + ' ← ' + C.STATUSES[d.to].label + (data.docNo ? ' (' + data.docNo + ')' : '') });
@@ -938,26 +1054,32 @@
     const T = c.tender || {}, I = C.tenderInfo(c), aw = c.award || {}, r = RULES.bidBond || C.RULES_DEFAULT.bidBond, B = (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
     const est = I.est;
     const L = c.listing || {}, oth = L.source === 'other';
-    return '<div class="card" id="tdform"><h2 style="margin-block-start:0">الإدراج</h2>' +
-      '<div class="reasons" style="margin-block-end:8px">يبدأ خط سير العقد بكتاب إدراج المشروع، ثم الإعلان. تُنقل المرحلة من أزرار «نقل الحالة» أعلاه، ونماذج كل مرحلة في تبويب «المخاطبات».</div><div class="form">' +
+    /* الأقسام تُطوى حسب المرحلة: يظهر مفتوحاً ما يُعمل عليه الآن فقط، والقسم المطوي يبيّن هل اكتمل */
+    const pre = C.isPreAward(c), stOpen = { list: ['listed'], ann: ['listed', 'tender'], an: ['tender', 'evaluation', 'review'] };
+    const filled = ks => ks.filter(k => { const v = getK(c, k); return v != null && String(v).trim() !== ''; }).length;
+    const sec = (id, title, ks, body, first) => { const n = filled(ks), op = !pre || stOpen[id].includes(c.status);
+      return '<details class="sec"' + (op ? ' open' : '') + '><summary><h2' + (first ? ' style="margin-block-start:0"' : '') + '>' + title + '</h2><span class="secst' + (n === ks.length ? ' full' : '') + '">' + (n === ks.length ? '✓ مكتمل' : n + ' من ' + ks.length) + '</span></summary>' + body + '</details>'; };
+    return '<div class="card" id="tdform">' +
+      '<div class="reasons" style="margin-block-end:8px">يبدأ خط سير العقد بكتاب إدراج المشروع، ثم الإعلان. بطاقة «الخطوة التالية» أعلاه تبيّن الناقص والكتاب الذي يُطبع وزر الانتقال. القسم المطوي يُفتح بالنقر على عنوانه.</div>' +
+      sec('list', 'الإدراج', ['title', 'listing.source', 'listing.docNo', 'listing.docDate', 'funding', 'listing.allocation'], '<div class="form">' +
       inp('title', 'اسم المشروع (كما في كتاب الإدراج)', c.title, 'text', { wide: true }) +
       '<label>جهة الإدراج<select data-k="listing.source" id="lsSrc">' + sel(C.LISTING_SOURCES, L.source, '— حدّد —') + '</select></label>' +
       '<label id="lsOther"' + (oth ? '' : ' hidden') + '>اسم الجهة (يُكتب يدوياً)<input data-k="listing.sourceOther" value="' + esc(L.sourceOther) + '" placeholder="مثل: مجلس المحافظة / وزارة المالية"></label>' +
       inp('listing.docNo', 'رقم كتاب الإدراج', L.docNo) + inp('listing.docDate', 'تاريخه', L.docDate, 'date') +
       inp('funding', 'التخصيص (الخطة أو مصدر التمويل)', c.funding, 'text', { hint: 'مثل: تنمية الأقاليم 2026 — يُكتب في إعلان المناقصة' }) + inp('listing.allocation', 'المبلغ المخصص (د.ع)', L.allocation, 'number') +
-      inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>' +
-      '<h2>الإعلان والغلق والنفاذية</h2><div class="form">' +
+      inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>', 1) +
+      sec('ann', 'الإعلان والغلق والنفاذية', ['tender.no', 'tender.announceDate', 'tender.closeDate', 'tender.validityDays', 'tender.estimate', 'tender.bondAmount'], '<div class="form">' +
       inp('tender.no', 'رقم المناقصة', T.no) + inp('tender.announceDate', 'تاريخ الإعلان', T.announceDate, 'date') + inp('tender.closeDate', 'تاريخ الغلق', T.closeDate, 'date') +
       inp('tender.validityDays', 'نفاذية العطاء (يوم من الغلق)', T.validityDays, 'number') + calc('نهاية نفاذية العطاءات', D(I.validityEnd) || '—') +
       inp('tender.estimate', 'الكلفة التخمينية (د.ع)', T.estimate, 'number') +
       inp('tender.bondAmount', 'مبلغ التأمينات الأولية المطلوب (د.ع)', T.bondAmount, 'number', { hint: est ? 'بين ' + r.min + '٪ و' + r.max + '٪: ' + money(est * r.min / 100) + ' – ' + money(est * r.max / 100) : 'بين ' + r.min + '٪ و' + r.max + '٪ من الكلفة التخمينية' }) +
-      calc('نسبة التأمينات من الكلفة', I.bondPct != null ? '<b style="color:' + (I.bondPct < r.min || I.bondPct > r.max ? 'var(--red)' : 'inherit') + '">' + I.bondPct.toFixed(2) + '٪</b>' : '—') + '</div>' +
-      '<h2>الفتح والتحليل وقرار اللجنة المركزية</h2><div class="form">' +
-      inp('tender.openDate', 'تاريخ فتح العطاءات', T.openDate, 'date') + inp('tender.analysisNo', 'رقم محضر لجنة التحليل', T.analysisNo) + inp('tender.analysisDate', 'تاريخه', T.analysisDate, 'date') + inp('tender.winner', 'المرشح الأول (التوصية)', T.winner) +
-      inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', aw.approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.approvalNo', 'رقم القرار أو الكتاب المبلِّغ به', aw.approvalNo) + inp('award.approvedTo', 'الشركة المصادق عليها', aw.approvedTo) + inp('award.approvedAmount', 'مبلغ الإحالة المصادق (د.ع)', aw.approvedAmount, 'number') + inp('award.approvedDuration', 'المدة المصادقة (يوم)', aw.approvedDuration, 'number') + calc('مهلة كتاب الإحالة', aw.approvalDate ? 'خلال ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل من القرار' : 'بعد قرار اللجنة') +
-      inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>' +
+      calc('نسبة التأمينات من الكلفة', I.bondPct != null ? '<b style="color:' + (I.bondPct < r.min || I.bondPct > r.max ? 'var(--red)' : 'inherit') + '">' + I.bondPct.toFixed(2) + '٪</b>' : '—') + '</div>') +
+      sec('an', 'الفتح والتحليل وقرار اللجنة المركزية', ['tender.openDate', 'tender.analysisNo', 'tender.analysisDate', 'tender.winner', 'award.approvalDate', 'award.approvedTo'], '<div class="form">' +
+      inp('tender.openDate', 'تاريخ فتح العطاءات', T.openDate, 'date') + inp('tender.analysisNo', 'رقم محضر لجنة التحليل', T.analysisNo) + inp('tender.analysisDate', 'تاريخه', T.analysisDate, 'date') + inp('tender.winner', 'المرشح الأول (التوصية)', T.winner, 'text', { co: 1 }) +
+      inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', aw.approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.approvalNo', 'رقم القرار أو الكتاب المبلِّغ به', aw.approvalNo) + inp('award.approvedTo', 'الشركة المصادق عليها', aw.approvedTo, 'text', { co: 1 }) + inp('award.approvedAmount', 'مبلغ الإحالة المصادق (د.ع)', aw.approvedAmount, 'number') + inp('award.approvedDuration', 'المدة المصادقة (يوم)', aw.approvedDuration, 'number') + calc('مهلة كتاب الإحالة', aw.approvalDate ? 'خلال ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل من القرار' : 'بعد قرار اللجنة') +
+      inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>') +
       '<div id="tmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveT">حفظ</button></div>') + '</div>' +
-      '<div class="card"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
+      '<div class="card" id="bidsCard"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء</th><th>الانحراف عن التخمينية</th><th>التأمينات الأولية</th><th>نافذة لغاية</th><th>الفحص</th><th>النتيجة</th><th>الإعادة</th><th></th></tr></thead><tbody>' +
       (B.map((b, i) => { const iss = C.bidBondIssues(c, b, RULES), dv = est && C.num(b.amount) ? (C.num(b.amount) - est) / est * 100 : null;
         return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td class="n">' + (dv == null ? '—' : '<span' + (Math.abs(dv) > 20 ? ' style="color:var(--red);font-weight:700"' : '') + '>' + dv.toFixed(1) + '٪</span>') + '</td><td class="m">' + money(b.bondAmount) + '<div class="reasons">' + esc([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')) + '</div></td><td>' + D(b.bondExpiry) + '</td>' +
@@ -986,6 +1108,7 @@
     if (T.openDate && T.closeDate && T.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق');
     e.push(...awardOrderErrors(next));
     if (e.length) { $('#tmsg').innerHTML = msgs(e); return; }
+    if (coDoubt($('#tdform'), ['tender.winner', 'award.approvedTo'], $('#tmsg'))) return;
     const I = C.tenderInfo(next), r = RULES.bidBond || C.RULES_DEFAULT.bidBond, w = [];
     if (I.bondPct != null && (I.bondPct < r.min || I.bondPct > r.max)) w.push('التأمينات الأولية ' + I.bondPct.toFixed(2) + '٪ من الكلفة التخمينية، خارج ' + r.min + '–' + r.max + '٪ (' + C.refOf(RULES, 'bidBond', next.framework) + ')');
     Object.assign(c, next); if (!c.award.tenderNo && T.no) c.award.tenderNo = T.no; touch(c);
@@ -995,7 +1118,7 @@
   ACT.bidForm = d => {
     const c = byId(S.cid), b = d.id ? (c.bids || []).find(x => x.id === d.id) : { bondForm: 'lg', bondAmount: (c.tender || {}).bondAmount || '' }, I = C.tenderInfo(c);
     openDlg('<h3>' + (d.id ? 'تعديل عطاء' : 'عطاء جديد') + '</h3><div class="form" id="bform">' +
-      inp('company', 'مقدم العطاء (الشركة)', b.company) + inp('amount', 'مبلغ العطاء (د.ع)', b.amount, 'number') +
+      inp('company', 'مقدم العطاء (الشركة)', b.company, 'text', { co: 1, hint: 'اكتب جزءاً من الاسم فتظهر الشركات المشابهة' }) + inp('amount', 'مبلغ العطاء (د.ع)', b.amount, 'number') +
       inp('bondAmount', 'التأمينات الأولية (د.ع)', b.bondAmount, 'number', { hint: I.bond ? 'المطلوب ' + money(I.bond) : '' }) + selF('bondForm', 'شكلها', C.GUARANTEE_FORMS, b.bondForm) +
       inp('bondBank', 'المصرف', b.bondBank) + inp('bondExpiry', 'نافذة لغاية', b.bondExpiry, 'date', { hint: I.validityEnd ? 'يجب ألا تنتهي قبل ' + D(I.validityEnd) + ' (نهاية النفاذية)' : 'تغطي نفاذية العطاء' }) +
       inp('rank', 'التسلسل بعد التحليل (1 = الفائز)', b.rank, 'number') + selF('excluded', 'الاستجابة', { '': 'مستجيب', '1': 'غير مستجيب (مستبعد)' }, b.excluded ? '1' : '') +
@@ -1004,7 +1127,8 @@
   };
   ACT.bidSave = async d => {
     const c = byId(S.cid), f = readForm($('#bform'));
-    if (!f.company) { $('#bmsg').innerHTML = msgs(['اسم مقدم العطاء مطلوب']); return; }
+    if (!f.company) { $('#bmsg').innerHTML = msgs(['اسم مقدم العطاء مطلوب']); $('#bform [data-k=company]').closest('label').classList.add('need', 'req'); return; }
+    if (coDoubt($('#bform'), ['company'], $('#bmsg'))) return;
     const b = d.id ? c.bids.find(x => x.id === d.id) : { id: C.uid() };
     const next = Object.assign({}, b, f, { amount: f.amount === '' ? '' : C.num(f.amount), bondAmount: f.bondAmount === '' ? '' : C.num(f.bondAmount), rank: f.rank === '' ? '' : C.num(f.rank), excluded: f.excluded === '1' });
     const iss = C.bidBondIssues(c, next, RULES);

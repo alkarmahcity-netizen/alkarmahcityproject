@@ -301,6 +301,17 @@ const shots = process.argv[2] || '';
   await click('[data-act=newT]');
   assert.ok(await page.isVisible('.journey .js.on >> text=الإدراج'));
   assert.ok(await page.isVisible('#tdform h2 >> text=الإدراج'));
+  // بطاقة «الخطوة التالية»: الناقص مطلوب/مستحسن، والكتاب الذي يُطبع، وزر الانتقال
+  assert.ok(await page.isVisible('.guide >> text=الإعلان عن المناقصة'));
+  assert.ok(await page.isVisible('.guide .gchip.req >> text=رقم كتاب الإدراج'));
+  assert.ok(await page.isVisible('.guide .gchip.rec >> text=الكلفة التخمينية'));
+  assert.ok(await page.locator('.guide [data-act=ltForm][data-k=tender]').count() === 1, 'كتاب الإعلان للطباعة');
+  assert.ok(await page.isVisible('#tdform label.need.req [data-k="listing.docNo"]'), 'الحقل الناقص مُبرز في مكانه');
+  assert.ok(await page.isVisible('#tdform label.need.req >> text=مطلوب للخطوة التالية'));
+  await click('.guide .gchip >> text=رقم كتاب الإدراج');
+  assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.k === 'listing.docNo'), 'النقر ينقل إلى الحقل');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#tdform details.sec[open]').length === 2), 'قسم الفتح والتحليل مطوي في مرحلة الإدراج');
+  await shot('13-guide-listed');
   await click('[data-act=trans][data-to=tender]');
   await page.fill('#tform [data-k=docDate]', '2026-12-01');
   assert.ok(await page.isVisible('#dlg >> text=/كتاب الإدراج وتاريخه مطلوبان/'));
@@ -321,7 +332,27 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('.journey .js.done >> text=الإدراج'));
   assert.ok(await page.isVisible('.journey .js.on >> text=الإعلان'));
   assert.strictEqual(await page.inputValue('[data-k="tender.no"]'), '31/2026');
+  assert.ok(await page.isVisible('.guide >> text=فتح العطاءات وتحليلها'));
+  assert.ok(await page.locator('.guide [data-act=ltForm][data-k=openMin]').count() === 1, 'محضر الفتح للطباعة');
   await shot('9-journey');
+  // البحث المتقارب: «فراة» يقترح «شركة الفرات للمقاولات (مثال)»، وEnter يختار
+  await click('[data-act=bidForm]');
+  await page.locator('#bform [data-k=company]').pressSequentially('فراة', { delay: 20 });
+  assert.ok(await page.isVisible('#bform .sugg .si >> text=شركة الفرات للمقاولات (مثال)'), 'اقتراح متقارب');
+  await shot('14-fuzzy-company');
+  await page.keyboard.press('Enter');
+  assert.strictEqual(await page.inputValue('#bform [data-k=company]'), 'شركة الفرات للمقاولات (مثال)');
+  await page.fill('#bform [data-k=amount]', '1000000');
+  await click('[data-act=bidSave]'); if (await page.isVisible('#bmsg .msg.warn')) await click('[data-act=bidSave]');
+  assert.ok(await page.isVisible('#bidsCard td >> text=شركة الفرات للمقاولات (مثال)'));
+  // «هل تقصد؟»: اسم يشبه شركة مسجلة ولا يطابقها
+  await click('[data-act=bidForm]');
+  await page.fill('#bform [data-k=company]', 'شركه البادية للانشاءات');
+  await click('[data-act=bidSave]');
+  assert.ok(await page.isVisible('#bmsg >> text=يشبه شركة مسجلة'));
+  await click('#bmsg [data-act=coUse]');
+  assert.strictEqual(await page.inputValue('#bform [data-k=company]'), 'شركة البادية للإنشاءات (مثال)');
+  await click('[data-act=close]');
   await click('[data-act=tab][data-tab=info]'); await click('[data-act=delC]');   // حذف ملف الإدراج التجريبي (يُسمح بحذف الملف قبل التوقيع)
 
   // الوثيقة القياسية: قلب العقد — الاختيار والبيانات والمهل والشروط والنماذج والتعارض

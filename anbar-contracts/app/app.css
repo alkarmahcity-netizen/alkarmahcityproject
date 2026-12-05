@@ -321,3 +321,43 @@ tr.badrow td{background:#fdecea}
 .cd-sign26 h3 { text-align: center; font-size: 15pt; margin: 5mm 0 4mm; }
 .cd-sign26 .cols { display: flex; justify-content: space-around; font-weight: 400; font-size: 11pt; text-align: center; }
 .cd-sign26 .cols > div > div { margin-block-end: 2.5mm; }
+
+/* بطاقة «الخطوة التالية» (0.21.0) */
+.guide { background: #fff; border: 2px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin-block: 10px; box-shadow: 0 2px 8px rgba(19,41,75,.08); }
+.guide .gh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 15px; color: var(--navy); }
+.guide .gst { background: var(--navy); color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 13px; }
+.guide .gtip { font-size: 13px; color: var(--ink); margin-block: 6px 4px; }
+.guide .gcols { display: grid; grid-template-columns: 2fr 1.4fr 1fr; gap: 12px; margin-block-start: 8px; }
+.guide .gc { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.guide .gt { font-weight: 700; color: var(--navy); display: flex; gap: 6px; align-items: center; }
+.guide .gn { display: inline-grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--gold); color: #fff; font-size: 13px; }
+.guide .gchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide .gok { color: var(--green); font-weight: 700; }
+.gchip { border: 1px solid; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; background: #fff; }
+.gchip.req { color: var(--red); border-color: var(--red); background: var(--redbg); font-weight: 700; }
+.gchip.rec { color: var(--amber); border-color: #e3b25a; background: var(--amberbg); }
+.gchip:hover { filter: brightness(.95); }
+@media (max-width: 800px) { .guide .gcols { grid-template-columns: 1fr; } }
+/* الحقل الناقص في مكانه */
+.form label.need { border-radius: 8px; padding: 4px 6px; margin: -4px -6px; }
+.form label.need.req { background: var(--redbg); color: var(--red); font-weight: 700; }
+.form label.need.rec { color: var(--amber); }
+.form label.need.req input, .form label.need.req select, .form label.need.req textarea { border: 2px solid var(--red); }
+.form label.need.rec input, .form label.need.rec select, .form label.need.rec textarea { border: 2px solid #e3a21a; }
+.needTag { font-size: 11px; font-weight: 700; }
+.form label.flash { animation: flash 1.4s ease 2; }
+@keyframes flash { 50% { box-shadow: 0 0 0 4px var(--gold2); background: var(--gold2); } }
+/* الأقسام القابلة للطي في «الإدراج والمناقصة» */
+details.sec { border-block-end: 1px solid var(--line); padding-block: 4px; }
+details.sec > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; list-style: none; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: '◂'; color: var(--gold); font-size: 14px; transition: transform .15s; }
+details.sec[open] > summary::before { transform: rotate(-90deg); }
+details.sec > summary h2 { margin-block: 10px; }
+.secst { font-size: 12px; color: var(--amber); background: var(--amberbg); border-radius: 999px; padding: 1px 10px; }
+.secst.full { color: var(--green); background: var(--greenbg); }
+/* اقتراحات الشركات (بحث متقارب) */
+.form label { position: relative; }
+.sugg { position: absolute; inset-inline-start: 0; min-inline-size: max(100%, 340px); inset-block-start: 100%; z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); max-block-size: 260px; overflow: auto; color: var(--ink); font-weight: 400; }
+.sugg .si { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; }
+.sugg .si.on, .sugg .si:hover { background: var(--gold2); }

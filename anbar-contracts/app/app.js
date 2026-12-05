@@ -119,6 +119,7 @@
     if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
     if (e.target.id === 'sbdFw') { S.sbdFw = e.target.value; render(); }
     if (e.target.dataset.cl && e.target.closest('#clEd')) { clToggle(e.target.dataset.cl, e.target.checked); return; }
+    if (e.target.id === 'distSel') { const i = e.target.parentElement.querySelector('[data-k="listing.district"]'), o = e.target.value === '__o'; i.hidden = !o; i.value = o ? '' : e.target.value; if (o) i.focus(); const cb = document.querySelector('[data-k="listing.has.district"]'); if (cb && !o) cb.checked = !!e.target.value; }
     if (e.target.id === 'lsSrc') { const o = $('#lsOther'); if (o) o.hidden = e.target.value !== 'other'; }
     if (e.target.id === 'syMode') syShow();
     if (e.target.id === 'lawTopic') { S.lawTopic = e.target.value; render(); }
@@ -989,8 +990,12 @@
   };
   function tabInfo(c, locked) {
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
-    return preSignCard(c) + linkCard(c) + '<div class="card" id="cform">' +
-      '<h2 style="margin-block-start:0">التعريف</h2><div class="form">' +
+    const signed = SIGNED.includes(c.status) || !!c.legacy;
+    /* أولاً: كل ما يسبق العقد حتى توقيعه، ثم ثانياً: ما يبدأ بعد التوقيع (المباشرة والملاحق والأرشفة والإغلاق) */
+    return '<div id="cform">' +
+      '<div class="phase"><span class="pn">أولاً</span><b>بيانات العقد حتى التوقيع</b><span class="reasons">الإدراج والمناقصة واللجان والإحالة والتوقيع وشروط العقد</span></div>' +
+      preSignCard(c) + '<div class="card">' +
+      '<h2 style="margin-block-start:0">التعريف والتوقيع</h2><div class="form">' +
       inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
       inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
       selF('supplierId', 'الشركة / المقاول', partyMap('supplier'), c.supplierId, '— اختر أو اكتب أدناه —') + inp('supplierName', 'اسم الشركة (إن لم تكن في الأطراف)', c.supplierName, 'text', { co: 1 }) +
@@ -999,24 +1004,30 @@
       '<h2>الإطار الحاكم والشروط</h2><div class="form">' +
       selF('framework', 'الإطار الحاكم', { '2014': 'تعليمات 2/2014', '2025': 'تعليمات 1/2025' }, c.framework, '— حدّد —', { hint: sug ? 'المقترح من تاريخ الإبرام: ' + sug + ' — يؤكده الموظف' : 'يُقترح بعد إدخال تاريخ التوقيع أو الإحالة' }) +
       selF('sbd', 'الوثيقة القياسية', sbdMap(), c.sbd && SB.DOCS[c.sbd] ? c.sbd : SB.FROM_CONDITIONS[c.conditions] || '', SB.docAuto(c) ? '— تلقائياً: ' + SB.DOCS[SB.suggest(c)].short + ' —' : '— حدّد —', { hint: SB.docAuto(c) ? 'الإطار الحاكم هو المقياس، وما لا نص فيه في التعليمات تكمله ' + esc(SB.DOCS[SB.suggest(c)].short) + ' تلقائياً — اعتمدها أو اختر غيرها' : 'المقترح: ' + SB.DOCS[SB.suggest(c)].short + ' — تكمل الإطار الحاكم فيما لا نص فيه' }) + selF('conditions', 'وثيقة الشروط', C.CONDITIONS, c.conditions, '— حدّد —') + selF('type', 'صيغة العقد', C.CONTRACT_TYPES, c.type) + selF('method', 'أسلوب التعاقد', C.METHODS, c.method, '— غير محدد —') + '</div>' +
-      '<h2>المناقصة وقرار اللجنة المركزية والإحالة والمنصة</h2><div class="form">' +
+      '<h2>المناقصة وقرار اللجنة المركزية والإحالة</h2><div class="form">' +
       inp('award.tenderNo', 'رقم المناقصة على المنصة (itp.iq)', (c.award || {}).tenderNo) + inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', (c.award || {}).approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.letterNo', 'رقم كتاب الإحالة', (c.award || {}).letterNo) +
       inp('award.date', 'تاريخ الإحالة', (c.award || {}).date, 'date') + inp('award.notifyDate', 'تاريخ التبلغ بالإحالة', (c.award || {}).notifyDate, 'date', { hint: 'تبدأ منه مهلة التوقيع' }) +
-      inp('archiveNo', 'رقم الأرشفة على المنصة', c.archiveNo) + inp('archiveDate', 'تاريخ الأرشفة', c.archiveDate, 'date') + '</div>' +
-      '<h2>المبالغ والمدة</h2><div class="form">' +
-      inp('amount', 'المبلغ الأصلي (د.ع)', c.amount, 'number') + calc('المبلغ الحالي (من الملاحق الموقّعة)', money(C.currentAmount(c)) || '—') +
-      inp('duration', 'المدة الأصلية (يوم)', c.duration, 'number') + calc('المدد المضافة / المدة الحالية', C.addedDuration(c) + ' / ' + C.currentDuration(c) + ' يوماً') +
-      calc('تاريخ الإنجاز الحالي', (D(C.completionDate(c, TODAY)) || '—') + (C.stoppedDays(c, TODAY) ? ' (منها ' + C.stoppedDays(c, TODAY) + ' يوم توقف)' : '')) +
-      inp('maintenanceMonths', 'مدة الصيانة (شهر)', c.maintenanceMonths, 'number', { hint: 'فارغ = ' + RULES.maintenance.months + ' شهراً' }) + startFields(c) + '</div>' +
+      '</div>' +
+      '<h2>مبلغ العقد ومدته (كما في العقد الموقّع)</h2><div class="form">' +
+      inp('amount', 'المبلغ الأصلي (د.ع)', c.amount, 'number') + inp('duration', 'المدة الأصلية (يوم)', c.duration, 'number') +
+      inp('maintenanceMonths', 'مدة الصيانة (شهر)', c.maintenanceMonths, 'number', { hint: 'فارغ = ' + RULES.maintenance.months + ' شهراً' }) + '</div>' +
       '<h2>شروط التطبيق الخاص (القسم الثاني)</h2><div class="form">' +
       inp('penaltyPct', 'سقف الغرامة التأخيرية ٪', c.penaltyPct, 'number', { hint: 'بين ' + RULES.penalty.min + ' و' + RULES.penalty.max + '٪' }) + inp('special.dailyPenalty', 'مبلغ الغرامة اليومية (د.ع)', sp.dailyPenalty, 'number') +
       inp('overheadPct', 'التحميلات الإدارية ٪', c.overheadPct, 'number', { hint: 'لا تزيد على ' + RULES.overhead.max + '٪' }) + inp('special.perfPct', 'نسبة ضمان التنفيذ ٪', sp.perfPct, 'number', { hint: 'القاعدة ' + RULES.perfBond.pct + '٪' }) +
       inp('special.programDays', 'مدة تقديم منهاج العمل (يوم)', sp.programDays, 'number') + inp('special.minAdvance', 'الحد الأدنى للسلفة (د.ع)', sp.minAdvance, 'number') +
       inp('special.materialAdvancePct', 'نسبة التسليف على المواد ٪', sp.materialAdvancePct, 'number') + inp('special.minInsurance', 'الحد الأدنى للتأمين على المسؤولية عن الغير (د.ع)', sp.minInsurance, 'number') + '</div>' +
-      '<h2>الإغلاق</h2><div class="form">' +
-      inp('actualSpent', 'المصروف الفعلي (د.ع)', c.actualSpent, 'number', { hint: 'إلزامي للإغلاق' }) + inp('settlement', 'نتيجة التصفية', c.settlement, 'text', { hint: 'إلزامية للإغلاق' }) +
-      inp('notes', 'ملاحظات', c.notes, 'textarea', { wide: true }) + '</div>' +
-      '<div id="cmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveC">حفظ</button><span class="sp"></span>' + (['listed', 'tender', 'evaluation', 'review', 'pending', 'cancelled'].includes(c.status) ? '<button class="btn danger sm" data-act="delC">حذف الملف</button>' : '') + '</div>') + '</div>';
+      '</div>' +
+      '<div class="phase two"><span class="pn">ثانياً</span><b>بيانات ما بعد توقيع العقد</b><span class="reasons">التنفيذ حتى الإغلاق</span></div>' +
+      (signed ? linkCard(c) + '<div class="card">' +
+        '<h2 style="margin-block-start:0">الأرشفة على المنصة</h2><div class="form">' + inp('archiveNo', 'رقم الأرشفة على المنصة', c.archiveNo) + inp('archiveDate', 'تاريخ الأرشفة', c.archiveDate, 'date') + '</div>' +
+        '<h2>المباشرة والمدة والمبلغ الحاليان</h2><div class="form">' + startFields(c) +
+        calc('المبلغ الحالي (من الملاحق الموقّعة)', money(C.currentAmount(c)) || '—') + calc('المدد المضافة / المدة الحالية', C.addedDuration(c) + ' / ' + C.currentDuration(c) + ' يوماً') +
+        calc('تاريخ الإنجاز الحالي', (D(C.completionDate(c, TODAY)) || '—') + (C.stoppedDays(c, TODAY) ? ' (منها ' + C.stoppedDays(c, TODAY) + ' يوم توقف)' : '')) + '</div>' +
+        '<h2>الإغلاق</h2><div class="form">' +
+        inp('actualSpent', 'المصروف الفعلي (د.ع)', c.actualSpent, 'number', { hint: 'إلزامي للإغلاق' }) + inp('settlement', 'نتيجة التصفية', c.settlement, 'text', { hint: 'إلزامية للإغلاق' }) + '</div></div>'
+        : '<div class="card phase-wait">تبدأ بعد توقيع العقد ونفاذه: <b>الأرشفة على المنصة، والمباشرة، والمبلغ والمدة الحاليان من الملاحق، والإغلاق والتصفية</b>، ومعها تبويبات الضمانات والملاحق والمهل.</div>') +
+      '<div class="card"><div class="form">' + inp('notes', 'ملاحظات', c.notes, 'textarea', { wide: true }) + '</div>' +
+      '<div id="cmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveC">حفظ</button><span class="sp"></span>' + (['listed', 'tender', 'evaluation', 'review', 'pending', 'cancelled'].includes(c.status) ? '<button class="btn danger sm" data-act="delC">حذف الملف</button>' : '') + '</div>') + '</div></div>';
   }
   ACT.saveC = async () => {
     const c = byId(S.cid), f = readForm($('#cform'));
@@ -1068,17 +1079,19 @@
   const BID_RESULT = b => b.excluded ? 'غير مستجيب' : C.num(b.rank) === 1 ? 'المرشح الأول' : C.num(b.rank) === 2 ? 'المرشح الثاني' : C.num(b.rank) === 3 ? 'المرشح الثالث' : b.rank ? 'التسلسل ' + b.rank : '—';
   /* --- ما يتوفر في المشروع عند الإدراج: علامة ☑ لكل خيار، والقضاء والناحية والإحداثيات تُكتب بجانبه --- */
   const HAS = [['boq', 'جدول الكميات'], ['drawings', 'المخططات والتصاميم'], ['district', 'القضاء', 'district'], ['subdistrict', 'الناحية', 'subdistrict'], ['coords', 'الإحداثيات', 'coords']];
-  const DISTRICTS = ['الرمادي', 'الفلوجة', 'هيت', 'حديثة', 'عنه', 'راوه', 'القائم', 'الرطبة', 'الكرمة'];
+  const DISTRICTS = ['الرمادي', 'الفلوجة', 'هيت', 'حديثة', 'عنه', 'راوه', 'القائم', 'الرطبة', 'الكرمة', 'العامرية', 'الرمانة', 'النخيب'];
   const hasOf = (c, k) => { const L = c.listing || {}, h = L.has || {}; return !!(h[k] || (['district', 'subdistrict', 'coords'].includes(k) && String(L[k] || '').trim())); };
   const coordsOf = v => { const m = String(v || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/٫/g, '.').match(/(-?\d{1,2}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)/); return m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? [+m[1], +m[2]] : null; };
   function hasBox(c) {
     const L = c.listing || {}, n = HAS.filter(([k]) => hasOf(c, k)).length;
     return '<div class="hasbox"><div class="hbh"><b>ما يتوفر في المشروع</b><span class="secst' + (n === HAS.length ? ' full' : '') + '">' + n + ' من ' + HAS.length + '</span></div>' +
       HAS.map(([k, l, f]) => '<div class="hrow' + (hasOf(c, k) ? ' on' : '') + '"><label class="chk"><input type="checkbox" data-k="listing.has.' + k + '"' + (hasOf(c, k) ? ' checked' : '') + '><span class="box"></span>' + esc(l) + '</label>' +
-        (f === 'district' ? '<input data-k="listing.district" list="dlDistricts" value="' + esc(L.district) + '" placeholder="اختر أو اكتب القضاء">' :
+        (f === 'district' ? (() => { const v = String(L.district || '').trim(), oth = !!v && !DISTRICTS.includes(v);
+            return '<div class="dsel"><select id="distSel"><option value="">— اختر القضاء —</option>' + DISTRICTS.map(d => '<option' + (d === v ? ' selected' : '') + '>' + d + '</option>').join('') + '<option value="__o"' + (oth ? ' selected' : '') + '>أخرى (اكتب الاسم)</option></select>' +
+              '<input data-k="listing.district" value="' + esc(v) + '" placeholder="اكتب اسم القضاء"' + (oth ? '' : ' hidden') + '></div>'; })() :
          f === 'subdistrict' ? '<input data-k="listing.subdistrict" value="' + esc(L.subdistrict) + '" placeholder="اسم الناحية">' :
          f === 'coords' ? '<input data-k="listing.coords" value="' + esc(L.coords) + '" placeholder="خط العرض، خط الطول — مثل 33.4258, 43.2994" dir="ltr">' + (coordsOf(L.coords) ? '<button class="btn sm ghost" data-act="mapOpen">الخريطة</button>' : '') : '<span></span>') + '</div>').join('') +
-      '<datalist id="dlDistricts">' + DISTRICTS.map(d => '<option value="' + d + '">').join('') + '</datalist></div>';
+      '</div>';
   }
   ACT.mapOpen = () => { const p = coordsOf(((byId(S.cid) || {}).listing || {}).coords); if (p) window.open('https://www.google.com/maps?q=' + p[0] + ',' + p[1], '_blank'); };
   /* --- قرارات اللجان بصيغة PDF: تُرفع وتُفتح وتُحفظ نسخة منها، وتبقى ظاهرة في التنفيذ حتى الإغلاق --- */
@@ -1110,12 +1123,12 @@
   /* --- بعد التوقيع: خلاصة ما قبل التوقيع (الإدراج والمناقصة واللجان ومرفقاتها) تظهر في «البيانات» من التنفيذ حتى الإغلاق --- */
   const SIGNED = ['active', 'stopped', 'lagging', 'withdrawn', 'completion', 'terminated', 'prelim', 'final', 'closed'];
   function preSignCard(c) {
-    if (!SIGNED.includes(c.status) || c.legacy) return '';
+    if (c.legacy) return '';
     const L = c.listing || {}, T = c.tender || {}, A = c.award || {}, I = C.tenderInfo(c), B = c.bids || [];
     const f = (l, v) => v ? '<div class="pf"><span>' + esc(l) + '</span><b>' + v + '</b></div>' : '';
     const dn = (no, dt) => [no ? esc(no) : '', dt ? D(dt) : ''].filter(Boolean).join(' في ');
     const p = coordsOf(L.coords);
-    return '<details class="card presign" open><summary><h2>ما قبل التوقيع: الإدراج والمناقصة واللجان</h2><span class="reasons">للاطلاع · التعديل من تبويب «الإدراج والمناقصة»</span><span class="sp"></span><button class="btn sm ghost" data-act="tab" data-tab="tender">تعديل</button></summary>' +
+    return '<details class="card presign" open><summary><h2>الإدراج والمناقصة واللجان</h2><span class="reasons">للاطلاع · التعديل من تبويب «الإدراج والمناقصة»</span><span class="sp"></span><button class="btn sm ghost" data-act="tab" data-tab="tender">تعديل</button></summary>' +
       '<div class="pgrid">' +
       f('جهة الإدراج', esc(C.listingSource(c))) + f('كتاب الإدراج', dn(L.docNo, L.docDate)) + f('التخصيص', esc(c.funding || '')) + f('المبلغ المخصص', L.allocation ? money(L.allocation) : '') +
       f('القضاء', esc(L.district || '')) + f('الناحية', esc(L.subdistrict || '')) + f('الإحداثيات', L.coords ? '<span dir="ltr">' + esc(L.coords) + '</span>' + (p ? ' <button class="btn sm ghost" data-act="mapOpen">الخريطة</button>' : '') : '') +

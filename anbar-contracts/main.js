@@ -125,7 +125,7 @@ ipcMain.handle('ct:attachPick', async (_e, title) => {
   store.audit({ user: user(), device: device(), action: 'رفع مرفق PDF', detail: path.basename(src) });
   return { id, name: path.basename(src), size: st.size, date: new Date().toISOString().slice(0, 10) };
 });
-ipcMain.handle('ct:attachOpen', async (_e, id) => { const f = fileOf(id); if (!fs.existsSync(f)) return 'غير موجود على هذه الحاسبة'; const e = await shell.openPath(f); return e || ''; });
+ipcMain.handle('ct:attachOpen', async (_e, id) => { const f = fileOf(id); if (!fs.existsSync(f)) return 'لم يصل بعد إلى هذه الحاسبة: يصل مع المزامنة من الحاسبة التي رُفع منها'; const e = await shell.openPath(f); return e || ''; });
 ipcMain.handle('ct:attachSave', async (_e, id, name) => { const f = fileOf(id); if (!fs.existsSync(f)) return { missing: true }; const out = await savePath(name, 'pdf', 'PDF'); if (!out) return null; fs.copyFileSync(f, out); return out; });
 ipcMain.handle('ct:attachHas', (_e, id) => { try { return fs.existsSync(fileOf(id)); } catch (_) { return false; } });
 ipcMain.handle('ct:attachDel', (_e, id) => { try { const f = fileOf(id); if (fs.existsSync(f)) fs.unlinkSync(f); return true; } catch (_) { return false; } });
@@ -356,7 +356,8 @@ app.whenReady().then(() => {
   try { store.backup(); } catch (e) { logError('backup: ' + e.message); }
   setInterval(() => { try { store.backup(); } catch (e) { logError('backup: ' + e.message); } }, 2 * 3600 * 1000);
   createWindow();
-  sync = CtSync.createSync({ dir: () => store.dir, version: app.getVersion(), sets: SETS, applied: syncApplied, exportText, importRegistry, log: m => logError('sync: ' + m) });
+  sync = CtSync.createSync({ dir: () => store.dir, version: app.getVersion(), sets: SETS,
+    files: { dir: filesDir, wanted: () => store.load().data.records.flatMap(r => Object.values(r.files || {}).map(f => f && f.id).filter(Boolean)) }, applied: syncApplied, exportText, importRegistry, log: m => logError('sync: ' + m) });
   sync.onState(st => { if (win && !win.isDestroyed()) win.webContents.send('ct:syncState', st); });
   sync.init();
 });

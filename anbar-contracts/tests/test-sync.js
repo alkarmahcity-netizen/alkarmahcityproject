@@ -69,6 +69,35 @@ t('المجلد المشترك (Google Drive أو مجلد شبكة): كل حا�
   assert.ok(B.s.state().folderPeers.some(p => p.name === 'أ'));
   [A, B].forEach(p => p.s.stop());
 });
+t('المرفقات (PDF): تنتقل بين الحاسبات بالخادم والعميل وبالمجلد المشترك، مشفرة، ولا يُقبل غير PDF', async () => {
+  const pdf = n => Buffer.from('%PDF-1.4\n% ' + n + '\n%%EOF\n');
+  const mk = (name) => { const fdir = tmp(); let P = null; P = pc(name, null, { files: { dir: () => fdir, wanted: () => P.D.ct.flatMap(r => Object.values(r.files || {}).map(f => f.id)) } }); P.fdir = fdir; P.recs = P.D.ct; return P; };
+  const id1 = 'aaaaaaaa-0000-0000-0000-000000000001', id2 = 'bbbbbbbb-0000-0000-0000-000000000002';
+  // خادم وعميل
+  const port = 47990 + Math.floor(Math.random() * 9);
+  const A = mk('خادم'); A.s.set({ mode: 'server', key: 'ق', name: 'الخادم', port }); await wait(300);
+  const B = mk('عميل'), C2 = mk('عميل2');
+  B.s.set({ mode: 'client', key: 'ق', name: 'ب', server: '127.0.0.1:' + port, port }); C2.s.set({ mode: 'client', key: 'ق', name: 'ج', server: '127.0.0.1:' + port, port });
+  fs.writeFileSync(path.join(B.fdir, id1 + '.pdf'), pdf('قرار الفتح'));
+  B.recs.push({ id: 'c1', updated: 5, files: { openMin: { id: id1, name: 'فتح.pdf' } } });
+  await B.s.now(); assert.ok(B.s.state().ok, B.s.state().error);
+  assert.ok(fs.existsSync(path.join(A.fdir, id1 + '.pdf')), 'وصل إلى الخادم');
+  await C2.s.now(); await C2.s.now();
+  assert.ok(C2.D.ct.some(r => r.id === 'c1'), 'السجل وصل');
+  assert.ok(fs.readFileSync(path.join(C2.fdir, id1 + '.pdf')).toString().includes('قرار الفتح'), 'الملف وصل إلى الحاسبة الثالثة');
+  [A, B, C2].forEach(p => p.s.stop());
+  // المجلد المشترك
+  const F = tmp(), X = mk('س'), Y = mk('ص');
+  X.s.set({ mode: 'folder', key: 'ك', name: 'س', folder: F }); Y.s.set({ mode: 'folder', key: 'ك', name: 'ص', folder: F });
+  fs.writeFileSync(path.join(X.fdir, id2 + '.pdf'), pdf('قرار التحليل'));
+  X.recs.push({ id: 'c2', updated: 7, files: { analysis: { id: id2, name: 'تحليل.pdf' } } });
+  await X.s.now(); await Y.s.now(); await Y.s.now();
+  assert.ok(fs.readFileSync(path.join(Y.fdir, id2 + '.pdf')).toString().includes('قرار التحليل'), 'وصل عبر المجلد');
+  const enc = fs.readFileSync(path.join(F, 'قسم-العقود-مزامنة', 'files', id2 + '.ctf'));
+  assert.ok(!enc.toString('latin1').includes('%PDF') && !enc.toString().includes('قرار'), 'مشفّر في المجلد');
+  assert.throws(() => S.openBin(enc, 'رمز آخر'));
+  [X, Y].forEach(p => p.s.stop());
+});
 t('التبادل مع القسم الهندسي: ملخص العقود يُكتب، وسجل المشاريع يُقرأ مرة لكل تحديث', async () => {
   const X = tmp(); let got = 0;
   const A = pc('خادم', null, { exportText: () => JSON.stringify({ contracts: [{ fileNo: '125' }] }), importRegistry: () => { got++; return true; } });

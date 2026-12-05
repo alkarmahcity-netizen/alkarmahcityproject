@@ -10,6 +10,9 @@
    وحدة المزامنة السجل بمعرّفه ووقت تعديله (updated): الأحدث يغلب، والحذف ينتقل «شاهدَ حذف» بوقته فلا يعود السجل المحذوف.
    كل ما يُرسل أو يُكتب في المجلد مشفّر (AES-256-GCM) بمفتاح مشتق من «رمز القسم»: من لا يعرف الرمز لا يقرأ ولا يكتب.
 
+   المرفقات (ملفات PDF لقرارات اللجان): ctx.files = { dir(), wanted(): معرّفات يذكرها سجل ولا ملف لها هنا }.
+   الملف لا يتغير بعد رفعه (معرّفه ثابت)، فيكفي نقل الناقص: العميل يرسل ما عنده ويطلب ما ينقصه، والخادم يجمع كل الملفات؛
+   وفي المجلد المشترك تُكتب الملفات مشفّرة في «قسم-العقود-مزامنة/files» وتأخذ كل حاسبة ما ينقصها.
    التبادل مع القسم الهندسي (مجلد التبادل): حاسبة الخادم (أو الحاسبة الوحيدة) تكتب فيه «Contracts-Export.json» (ملخص العقود
    للقسم الهندسي) وتقرأ منه «registry.json» (سجل مشاريع النظام الموحد الذي تكتبه حاسبة القسم الهندسي في المجلد نفسه)،
    ثم توزّع السجل على حاسبات القسم بالمزامنة. المجلد: مجلد مشترك على الشبكة بين القسمين، أو مجلد Google Drive مشترك بين بريديهما. */
@@ -65,6 +68,9 @@ const KC = {};
 const keyOf = k => KC[k] || (KC[k] = crypto.scryptSync(String(k), 'anbar-ct-sync-v1', 32));
 function seal(obj, k) { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', keyOf(k), iv), d = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]); return { iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), d: d.toString('base64') }; }
 function open(box, k) { const c = crypto.createDecipheriv('aes-256-gcm', keyOf(k), Buffer.from(box.iv, 'base64')); c.setAuthTag(Buffer.from(box.tag, 'base64')); return JSON.parse(Buffer.concat([c.update(Buffer.from(box.d, 'base64')), c.final()]).toString('utf8')); }
+const sealBin = (buf, k) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', keyOf(k), iv), d = Buffer.concat([c.update(buf), c.final()]); return Buffer.concat([iv, c.getAuthTag(), d]); };
+const openBin = (buf, k) => { const c = crypto.createDecipheriv('aes-256-gcm', keyOf(k), buf.subarray(0, 12)); c.setAuthTag(buf.subarray(12, 28)); return Buffer.concat([c.update(buf.subarray(28)), c.final()]); };
+const FID = /^[a-z0-9-]{8,64}$/i, FBATCH = 45 * 1024 * 1024;
 const hk = k => crypto.createHash('sha256').update('ct-disc|' + k).digest('hex').slice(0, 16);
 
 /* ctx: { dir(), version, sets: { ds: { label, get(): [سجلات], put(arr) } }, applied(قائمة ds), exportText(): نص ملخص العقود,
@@ -97,15 +103,30 @@ function createSync(ctx) {
   const dig = ds => digest(ctx.sets[ds].get(), T(ds));
   const itemsOf = (ds, ids) => { const S = new Set(ids.map(String)); return ctx.sets[ds].get().filter(r => r && S.has(String(r.id))).map(r => ({ id: String(r.id), u: U(r), v: r })); };
 
+  /* ---------------- المرفقات ---------------- */
+  const FD = () => ctx.files && ctx.files.dir ? ctx.files.dir() : null;
+  const fPath = id => path.join(FD(), id + '.pdf');
+  const fHave = () => { const d = FD(); if (!d) return []; try { return fs.readdirSync(d).filter(x => /\.pdf$/.test(x)).map(x => x.slice(0, -4)).filter(id => FID.test(id)); } catch (_) { return []; } };
+  const fWanted = () => { try { return ((ctx.files && ctx.files.wanted && ctx.files.wanted()) || []).filter(id => FID.test(id) && !fs.existsSync(fPath(id))); } catch (_) { return []; } };
+  const fPut = (id, buf) => { if (!FID.test(id) || !Buffer.isBuffer(buf) || buf.subarray(0, 5).toString('latin1') !== '%PDF-') return false; fs.mkdirSync(FD(), { recursive: true }); const p = fPath(id); if (fs.existsSync(p)) return false; fs.writeFileSync(p + '.tmp', buf); fs.renameSync(p + '.tmp', p); st.files = (st.files || 0) + 1; return true; };
+  /* ملفات مطلوبة بحد حجم للدفعة الواحدة (الباقي في الدورة التالية) */
+  function fPack(ids) { const out = []; let size = 0; for (const id of ids) { if (!FID.test(id)) continue; const p = fPath(id); if (!fs.existsSync(p)) continue; const b = fs.readFileSync(p); if (out.length && size + b.length > FBATCH) break; size += b.length; out.push({ id, d: b.toString('base64') }); } return out; }
+
   /* ---------------- الخادم ---------------- */
   function handle(req, res) {
     const send = (code, o) => { const b = Buffer.from(JSON.stringify(o)); res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': b.length }); res.end(b); };
     if (req.method === 'GET' && req.url === '/ct/ping') return send(200, { app: 'anbar-contracts', name: myName(), ver: String(ctx.version || '') });
-    if (req.method !== 'POST' || !/^\/ct\/(sync|push)$/.test(req.url)) return send(404, { error: 'not found' });
+    if (req.method !== 'POST' || !/^\/ct\/(sync|push|files|fput)$/.test(req.url)) return send(404, { error: 'not found' });
     const chunks = []; let size = 0;
     req.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) req.destroy(); else chunks.push(c); });
     req.on('end', () => {
       let body; try { body = open(JSON.parse(Buffer.concat(chunks).toString('utf8')), cfg.key); } catch (_) { return send(401, { error: 'رمز القسم غير مطابق' }); }
+      if (req.url === '/ct/files') {   // العميل: ما عندي وما ينقصني ← الخادم: ما طلبته (بحد الدفعة) وما ينقصني منك
+        if (!FD()) return send(200, seal({ items: [], need: [] }, cfg.key));
+        const mine = new Set(fHave()), give = fPack((body.want || []).filter(id => mine.has(id)));
+        return send(200, seal({ items: give, need: (body.have || []).filter(id => FID.test(id) && !mine.has(id)) }, cfg.key));
+      }
+      if (req.url === '/ct/fput') { try { if (FD() && fPut(String(body.id), Buffer.from(String(body.d || ''), 'base64'))) notify(); } catch (e) { log('fput: ' + e.message); } return send(200, seal({ ok: true }, cfg.key)); }
       const ds = body.ds; if (!ctx.sets[ds]) return send(400, { error: 'مجموعة غير معروفة' });
       const who = String(body.name || req.socket.remoteAddress || ''); peers[who] = { name: who, address: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), ver: String(body.ver || ''), last: Date.now() };
       try {
@@ -181,6 +202,11 @@ function createSync(ctx) {
       if (r.want && r.want.length) await call('/ct/push', { ds, items: itemsOf(ds, r.want), tomb: {} });
     }
     if (changed.length) changedSets(changed);
+    if (FD()) {   // المرفقات بعد السجلات: تُعرف حينها الملفات المطلوبة
+      const r = await call('/ct/files', { have: fHave(), want: fWanted() });
+      for (const it of r.items || []) fPut(String(it.id), Buffer.from(String(it.d || ''), 'base64'));
+      for (const id of r.need || []) { const P = fPack([id]); if (P.length) await call('/ct/fput', P[0]); }
+    }
   }
 
   /* ---------------- المجلد المشترك ---------------- */
@@ -207,6 +233,14 @@ function createSync(ctx) {
     if (sig !== folderSig || Date.now() - old > 3600000) { const tmp = p + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(seal({ name: myName(), at: Date.now(), ver: String(ctx.version || ''), data }, cfg.key))); fs.renameSync(tmp, p); folderSig = sig; }
   }
 
+  function folderFiles() {
+    if (!FD()) return;
+    const fdir = path.join(syncDir(), 'files'); fs.mkdirSync(fdir, { recursive: true });
+    const there = new Set(fs.readdirSync(fdir).filter(x => /\.ctf$/.test(x)).map(x => x.slice(0, -4)));
+    for (const id of fHave()) if (!there.has(id)) { const p = path.join(fdir, id + '.ctf'); fs.writeFileSync(p + '.tmp', sealBin(fs.readFileSync(fPath(id)), cfg.key)); fs.renameSync(p + '.tmp', p); }
+    for (const id of fWanted()) if (there.has(id)) { try { fPut(id, openBin(fs.readFileSync(path.join(fdir, id + '.ctf')), cfg.key)); } catch (e) { log('file ' + id + ': ' + e.message); } }
+  }
+
   /* ---------------- التبادل مع القسم الهندسي ---------------- */
   function exchangeOnce() {
     if (!cfg.xdir || cfg.mode === 'client') return;
@@ -231,7 +265,7 @@ function createSync(ctx) {
     busy = (async () => {
       try {
         if (cfg.mode === 'client') await clientOnce();
-        else if (cfg.mode === 'folder') await folderOnce();
+        else if (cfg.mode === 'folder') { await folderOnce(); folderFiles(); }
         if (cfg.mode === 'client' || cfg.mode === 'folder') { st.ok = true; st.error = ''; st.last = Date.now(); }
       } catch (e) { st.ok = false; st.error = e.message; if (cfg.mode === 'client' && !cfg.server) { st.found = ''; st.foundName = ''; } }
       exchangeOnce();
@@ -265,4 +299,4 @@ function createSync(ctx) {
   };
 }
 
-module.exports = { createSync, digest, merge, diff, guard, seal, open, MODES, PORT };
+module.exports = { createSync, digest, merge, diff, guard, seal, open, sealBin, openBin, MODES, PORT };

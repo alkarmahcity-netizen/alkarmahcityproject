@@ -1079,7 +1079,7 @@
   const BID_RESULT = b => b.excluded ? 'غير مستجيب' : C.num(b.rank) === 1 ? 'المرشح الأول' : C.num(b.rank) === 2 ? 'المرشح الثاني' : C.num(b.rank) === 3 ? 'المرشح الثالث' : b.rank ? 'التسلسل ' + b.rank : '—';
   /* --- ما يتوفر في المشروع عند الإدراج: علامة ☑ لكل خيار، والقضاء والناحية والإحداثيات تُكتب بجانبه --- */
   const HAS = [['boq', 'جدول الكميات'], ['drawings', 'المخططات والتصاميم'], ['district', 'القضاء', 'district'], ['subdistrict', 'الناحية', 'subdistrict'], ['coords', 'الإحداثيات', 'coords']];
-  const DISTRICTS = ['الرمادي', 'الفلوجة', 'هيت', 'حديثة', 'عنه', 'راوه', 'القائم', 'الرطبة', 'الكرمة', 'العامرية', 'الرمانة', 'النخيب'];
+  const DISTRICTS = ['الرمادي', 'الفلوجة', 'هيت', 'عنه', 'راوه', 'الرمانة', 'القائم', 'حديثة', 'الكرمة', 'الحبانية', 'العامرية', 'الرطبة'];   // أقضية المحافظة كما حددها القسم؛ الناحية تُكتب يدوياً
   const hasOf = (c, k) => { const L = c.listing || {}, h = L.has || {}; return !!(h[k] || (['district', 'subdistrict', 'coords'].includes(k) && String(L[k] || '').trim())); };
   const coordsOf = v => { const m = String(v || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/٫/g, '.').match(/(-?\d{1,2}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)/); return m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? [+m[1], +m[2]] : null; };
   function hasBox(c) {

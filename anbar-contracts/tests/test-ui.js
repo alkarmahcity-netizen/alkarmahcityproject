@@ -341,7 +341,7 @@ const shots = process.argv[2] || '';
   await page.locator('#tdform details.sec > summary').first().click(); await page.waitForTimeout(60);
   await click('label.chk:has([data-k="listing.has.boq"])');
   await click('label.chk:has([data-k="listing.has.drawings"])');
-  assert.ok(await page.locator('#distSel option', { hasText: 'النخيب' }).count() === 1 && await page.locator('#distSel option', { hasText: 'الرمانة' }).count() === 1 && await page.locator('#distSel option', { hasText: 'العامرية' }).count() === 1);
+  assert.ok(await page.locator('#distSel option', { hasText: 'الحبانية' }).count() === 1 && await page.locator('#distSel option', { hasText: 'النخيب' }).count() === 0 && await page.locator('#distSel option').count() === 14 && await page.locator('#distSel option', { hasText: 'الرمانة' }).count() === 1 && await page.locator('#distSel option', { hasText: 'العامرية' }).count() === 1);
   await page.selectOption('#distSel', '__o');
   assert.ok(await page.isVisible('[data-k="listing.district"]'), 'أخرى: حقل للكتابة');
   await page.selectOption('#distSel', 'الكرمة');

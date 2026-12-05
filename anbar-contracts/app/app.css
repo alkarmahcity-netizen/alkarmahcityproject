@@ -306,3 +306,16 @@ tr.badrow td{background:#fdecea}
 .cd-page.md .cd-h { color: var(--nv); }
 .cd-title3 { text-align: center; margin-block-end: 8px; font-size: 12pt; }
 .cd-title3 .t { font-size: 16pt; font-weight: 700; color: #1f3a5f; line-height: 1.5; margin-block-end: 4px; }
+/* نموذج عقود ٢٠٢٦: إطار سميك ورفيع دون ترويسة، نص عريض، وصفحة «توقيع طرفي العقد» */
+.cd-page.p26::before { inset: 8mm; border: 4px solid #000; }
+.cd-page.p26::after { content: ''; position: absolute; inset: 9.6mm; border: 1px solid #000; pointer-events: none; }
+.cd-page.p26 .cd-body { inset-block: 22mm 20mm; inset-inline: 18mm; font-family: Arial, 'Simplified Arabic', sans-serif; font-weight: 700; font-size: 12pt; line-height: 1.75; }
+.cd-page.p26 .cd-foot { inset-block-end: 12mm; font-size: 10pt; }
+.cd-page.p26 .cd-h { font-family: inherit; font-size: 12pt; font-weight: 700; }
+.cd-page.p26 .cd-sub { font-family: inherit; font-size: 12pt; }
+.cd-title26 { text-align: center; font-weight: 700; margin-block-end: 6mm; }
+.cd-title26 > div { margin-block-end: 2mm; }
+.cd-title26 .t { font-size: 12.5pt; }
+.cd-sign26 h3 { text-align: center; font-size: 18pt; margin: 18mm 0 6mm; }
+.cd-sign26 .cols { display: flex; justify-content: space-around; font-weight: 400; font-size: 11pt; text-align: center; }
+.cd-sign26 .cols > div > div { margin-block-end: 5mm; }

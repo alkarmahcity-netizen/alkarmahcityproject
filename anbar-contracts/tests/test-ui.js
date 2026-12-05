@@ -115,13 +115,23 @@ const shots = process.argv[2] || '';
   // نموذج العقد: معاينة A4 مقسّمة، ونقص البيانات، والحفظ في سجل الشركة، وWord، وكتاب الإحالة
   await click('[data-act=tab][data-tab=doc]'); await page.waitForTimeout(150);
   assert.ok(await page.locator('.cd-page').count() >= 3, 'صفحات العقد');
-  // نمط عقود الديوان الحالي: ترويسة قسم العقود في كل صفحة، العنوان والرقم وتاريخ الإبرام، ١٤ بنداً
+  // نموذج عقود ٢٠٢٦ (الافتراضي): ١٣ بنداً، إطار دون ترويسة، وصفحة أخيرة لتوقيع الطرفين فقط
+  { assert.ok(await page.isVisible('.cd-title26 >> text=المرقم ( ٩٩ - ٢٠٢٦ )'));
+    const hs = await page.evaluate(() => [...document.querySelectorAll('#docPrev .cd-h')].map(h => h.textContent.trim()));
+    assert.strictEqual(hs.length, 13); assert.strictEqual(hs[12], 'البند الثالث عشر: نفاذية العقد.');
+    assert.strictEqual(await page.locator('.cd-page.p26').count(), await page.locator('.cd-page').count());
+    assert.ok(await page.evaluate(() => { const s = document.querySelector('.cd-sign26'), b = s && s.closest('.cd-body'); return !!b && b.firstElementChild === s; }), 'التوقيع في صفحة مستقلة');
+    assert.ok(!/وهب|مصطفى نازك|مدير قسم العقود|مدير شعبة التعاقدات/.test(await page.textContent('#docPrev')), 'لا أسماء لقسم العقود في العقد');
+    const n26 = await page.locator('.cd-page').count(); assert.ok(await page.isVisible('.cd-foot >> text=الصفحة ' + n26 + ' من ' + n26));
+    await page.evaluate(() => document.querySelector('#docPrev').scrollIntoView({ block: 'start' })); await shot('4e-contract-2026');
+    await page.selectOption('[data-k="doc.style"]', 'ct'); await page.waitForTimeout(400); }
+  // نموذج الترويسة الرسمية: ترويسة قسم العقود في كل صفحة، العنوان والرقم وتاريخ الإبرام، ١٤ بنداً
   assert.ok(await page.isVisible('.cd-title2 >> text=المرقم ( ٩٩ / ٢٠٢٦ )'));
   assert.ok(await page.isVisible('.cd-title2 >> text=عقد (مشروع اختبار)'));
   assert.ok(await page.isVisible('#docPrev >> text=البند الرابع عشر:- نفاذية العقد.'));
   assert.strictEqual(await page.locator('.cd-page.lh .lht').count(), await page.locator('.cd-page').count());
   assert.ok(await page.isVisible('.cd-page .cd-meta >> text=العـــدد :'));
-  assert.ok(await page.isVisible('#docPrev >> text=مدير قسم العقود'));
+  assert.ok(!(await page.isVisible('#docPrev >> text=مدير قسم العقود')), 'لا تواقيع لقسم العقود افتراضاً');
   assert.ok(await page.isVisible('#docMiss >> text=رقم البطاقة الموحدة'));
   const pages = await page.locator('.cd-page').count();
   assert.ok(await page.isVisible('.cd-foot >> text=الصفحة 1 من ' + pages));
@@ -178,7 +188,8 @@ const shots = process.argv[2] || '';
     await page.click('#clEd [data-key=g9] .clh input'); await page.waitForTimeout(250); assert.strictEqual((await heads()).length, 13);
     await page.selectOption('[data-k="doc.style"]', 'ct'); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 13, 'بلا تأكيد ولا إلغاء');
     await click('#clEd [data-act=clReset]'); await page.waitForTimeout(300);
-    await page.selectOption('[data-k="doc.style"]', ''); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 14);
+    await page.selectOption('[data-k="doc.style"]', ''); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 13, 'العام: نموذج ٢٠٢٦');
+    await page.selectOption('[data-k="doc.style"]', 'ct'); await page.waitForTimeout(400); assert.strictEqual((await heads()).length, 14);
   }
   await page.evaluate(() => document.querySelector('[data-act=docRef]').click());
   await page.fill('#lfform [data-k=committeeNo]', '6990'); await click('[data-act=ltFormDo]');

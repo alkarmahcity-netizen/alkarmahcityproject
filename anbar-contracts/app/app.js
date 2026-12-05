@@ -361,11 +361,12 @@
       inp('doc.startWithin', 'المباشرة خلال (يوم)', d.startWithin, 'number', { hint: 'فارغ = ' + G.startWithin + ' أيام من تاريخ ' + (CD.BASIS_EVENT[c.startBasis] || 'تصديق العقد') }) +
       inp('doc.committeeOrder', 'الأمر الإداري للجنة مراجعة قرارات الإحالة (لكتاب الإحالة)', d.committeeOrder) + inp('doc.site', 'موقع المشروع (لكتاب الإحالة)', d.site) +
       inp('doc.driveUrl', 'رابط العقد في Google Drive (رمز QR آخر العقد)', d.driveUrl, 'text', { hint: 'يُملأ تلقائياً بـ«☁ إصدار ورفع إلى Drive»، أو الصق رابطاً' }) +
+      inp('doc.boqPages', 'صفحات جدول الكميات (نموذج ٢٠٢٦)', d.boqPages, 'number') + inp('doc.boqItems', 'عدد فقراته', d.boqItems, 'number', { hint: 'يُكتب في الأحكام العامة: «جدول الكميات المسعر المؤلف من (…) صفحات والمتضمن (…) فقرة»' }) +
       inp('doc.extraObligations', 'التزامات إضافية على الطرف الثاني (سطر لكل التزام)', d.extraObligations, 'textarea', { wide: true }) + '</div>' +
       '<h3>تحرير البنود <span class="reasons">(حذف بند أو فقرة، تعديل نص، إضافة فقرة أو بند)</span></h3><div id="clEd">' + clEdHtml(c) + '</div>' +
       '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
-      inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مدير شعبة التعاقدات (يوقّع تحت التواقيع، فارغ = لا يظهر)', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
+      inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + selF('g.signInternal', 'تواقيع قسم العقود في العقد (مدير القسم ومدير الشعبة)', { '': 'لا تُطبع (افتراضي)', '1': 'تُطبع تحت تواقيع الطرفين' }, G.signInternal ? '1' : '') + inp('g.signOfficer', 'مدير شعبة التعاقدات', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
       inp('g.contractsManager.name', 'مدير قسم العقود', G.contractsManager.name) + inp('g.signGapCm', 'المسافة بين المتن وتواقيع الطرفين (سم)', G.signGapCm, 'number') +
       inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) +
       selF('g.style', 'نموذج العقد وترويسته لكل العقود', STY, gSt) + inp('g.firstAddress', 'عنوان الطرف الأول', G.firstAddress) + inp('g.programFine', 'غرامة تأخير تقديم المنهاج عن كل يوم (د.ع)', G.programFine, 'number') +
@@ -462,7 +463,7 @@
     const withReg = (q, r) => q && r ? Object.assign({}, q, { reg: Object.assign({}, q.reg, r) }) : q;
     const pt = d.partnerId ? party(d.partnerId) || null : null;
     if (!d.style) { if (d.cl && (c.doc || {}).style) d.style = c.doc.style; else delete d.style; }   // البنود المحررة تثبّت نمطها
-    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm), programFine: num(f.g.programFine) }) : null;
+    const g = f.g ? Object.assign({}, f.g, { archiveFee: num(f.g.archiveFee), signGapCm: num(f.g.signGapCm), programFine: num(f.g.programFine), signInternal: f.g.signInternal === '1' }) : null;
     return { c: Object.assign({}, c, { doc: d }), party: withReg(x.party, f.p), partner: pt && pt.id === (c.doc || {}).partnerId ? withReg(pt, f.q) : pt, g, f };
   }
   function paintDoc() {
@@ -479,12 +480,14 @@
     const mdHead = md ? '<img class="wm" alt="" src="' + CtLH.wm + '"><div class="mdh"><div class="org"><b>جمهورية العراق</b><b>محافظة الأنبار</b><b>ديوان المحافظة</b><span>قسم العقود</span></div>' +
       '<div class="lg"><img alt="" src="' + CtLH.logo + '"><span>بسم الله الرحمن الرحيم</span></div><div class="mt"><table><tr><th>العدد</th><td>' + esc(B[0].no) + '</td></tr><tr><th>التاريخ</th><td>' + esc(B[0].date) + '</td></tr></table>' +
       (qr ? '<div class="q">' + qr + '<span>امسح للتحقق</span></div>' : '') + '</div></div><div class="mdl"><i></i></div>' : '';
-    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : md ? ' md' : '');
+    const p26 = B[0] && B[0].t === 'title26';   // نموذج ٢٠٢٦: إطار سميك ورفيع دون ترويسة، وصفحة أخيرة لتوقيع الطرفين
+    const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : md ? ' md' : p26 ? ' p26' : '');
       pg.innerHTML = (lh ? '<img class="lht" alt="" src="' + CtLH.head + '"><div class="cd-meta"><div>العـــدد :</div><div>التاريـخ :&nbsp;&nbsp;&nbsp; /&nbsp;&nbsp;&nbsp; /&nbsp; ٢٠</div></div><img class="lhb" alt="" src="' + CtLH.foot + '">' : '') + mdHead + '<div class="cd-body"></div><div class="cd-foot"></div>';
       box.appendChild(pg); pages.push(pg); return pg.querySelector('.cd-body'); };
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
     for (const el of els) {
+      if (el.classList.contains('cd-sign26') && body.children.length) body = newPage();
       body.appendChild(el);
       if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
         body.removeChild(el); const carry = [];   // العنوان وعنوانه الفرعي (البند ثم أ-) ينتقلان مع أول فقرة بعدهما
@@ -503,7 +506,7 @@
       else newPage().appendChild(q);
     }
     if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<span>توقيع الطرف الأول ..........</span><b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b><span>توقيع الطرف الثاني ..........</span>'; }); return; }
-    pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
+    pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh || p26 ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
   async function saveDoc(k) {
@@ -511,7 +514,7 @@
     const put = (q, v) => { if (!q || !q.id || !v) return false; const P = party(q.id); const before = JSON.stringify(P.reg || {}); P.reg = Object.assign({}, P.reg, v); if (JSON.stringify(P.reg) === before) return false; P.updated = Date.now(); return true; };
     if (/^g\./.test(k)) { RULES.contractDoc = CD.deepMerge(RULES.contractDoc || {}, r.g); const res = await host.saveSettings(RULES); if (!res.ok) toast('لم تُحفظ قيم النموذج: ' + res.error); if (k === 'g.style') render(); return; }
     if (k === 'doc.style') {   // البنود المحررة مرتبطة بترتيب النمط: تغيير النمط يعيد البنود إلى النموذج
-      const cl = (c.doc || {}).cl, fam = s => s === 'classic' ? 'classic' : 'ct', was = CD.docStyle(c, { doc: RULES.contractDoc }), now = CD.docStyle({ doc: { style: (f.doc || {}).style } }, { doc: RULES.contractDoc });
+      const cl = (c.doc || {}).cl, fam = s => s === 'classic' || s === 'm26' ? s : 'ct', was = CD.docStyle(c, { doc: RULES.contractDoc }), now = CD.docStyle({ doc: { style: (f.doc || {}).style } }, { doc: RULES.contractDoc });
       if (cl && fam(was) === fam(now)) { r.c.doc.style = (f.doc || {}).style || now; }   // الترويسة الرسمية والنموذج الجديد ببنود واحدة: يبقى التحرير
       else if (cl && !confirm('تغيير نمط العقد يُلغي تحرير البنود في هذا العقد (الحذف والتعديل والإضافة). متابعة؟')) { render(); return; }
       else { delete r.c.doc.cl; const v = (f.doc || {}).style; if (v) r.c.doc.style = v; else delete r.c.doc.style; }

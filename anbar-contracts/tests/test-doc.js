@@ -41,10 +41,11 @@ assert.ok(T.includes('العدد العمومي /٧٧'));
 assert.deepStrictEqual(D.missing(c2, p, pt), []);
 assert.ok(D.missing({}, null, null).includes('مبلغ العقد'));
 // قيم النموذج العامة
-B = D.blocks(c, { party: p, doc: { firstParty: { name: 'س ص' }, signOfficer: 'ع ل' } }); T = txt(B);
+B = D.blocks(c, { party: p, doc: { firstParty: { name: 'س ص' }, signOfficer: 'ع ل', signInternal: true } }); T = txt(B);
 assert.ok(T.includes('يمثلها المهندس س ص / محافظ الانبار') && T.includes('مدير شعبة التعاقدات'));
 B = D.blocks(c, { party: p }); T = txt(B);
-assert.ok(T.includes('وهب محمد كناص مدير شعبة التعاقدات'), 'مدير شعبة التعاقدات افتراضاً');
+assert.ok(!/وهب|مصطفى/.test(T), 'أسماء قسم العقود لا تُطبع في العقد افتراضاً');
+assert.ok(txt(D.blocks(c, { party: p, doc: { signInternal: true } })).includes('وهب محمد كناص مدير شعبة التعاقدات'), 'وتُطبع إذا اختيرت');
 assert.strictEqual(B.find(b => b.t === 'sign').gap, 10, '١٠ سم بين المتن والتواقيع');
 assert.ok(D.blockHtml(B.find(b => b.t === 'sign')).includes('margin-block-start:10cm'));
 assert.ok(!D.blocks(c, { party: p, doc: { signOfficer: '' } }).some(b => b.t === 'sign' && b.left.lines.includes('مدير شعبة التعاقدات')));
@@ -139,7 +140,7 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
 // نمط عقود الديوان الحالي (عقد رقم ٧٦ لسنة ٢٠٢٦): الافتراضي
 { const H = B => B.filter(b => b.t === 'h').map(b => b.n + b.s);
   const p2 = Object.assign({}, p, { reg: Object.assign({}, p.reg, { email: 'info@example.com', phone: '07700000000' }) });
-  const B7 = D0.blocks(c2, { party: p2, partner: pt, doc: { contractsManager: { name: 'مدير (مثال)', title: 'مدير قسم العقود' } } }), T7 = txt(B7), h = H(B7);
+  const B7 = D0.blocks(c2, { party: p2, partner: pt, doc: { style: 'ct', signInternal: true, contractsManager: { name: 'مدير (مثال)', title: 'مدير قسم العقود' } } }), T7 = txt(B7), h = H(B7);
   assert.strictEqual(B7[0].t, 'title2'); assert.ok(B7[0].lines[0] === 'عقد (بناء مدرسة)' && B7[0].lines[1] === 'المرقم ( ٤١ / ٢٠٢٦ )');
   assert.strictEqual(h.length, 14); assert.strictEqual(h[0], 'البند الأول:- أطراف العقد.'); assert.strictEqual(h[13], 'البند الرابع عشر:- نفاذية العقد.');
   assert.ok(B7.filter(b => b.t === 'h').every(b => b.u), 'عناوين البنود مسطرة');
@@ -147,7 +148,7 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(T7.includes('info@example.com') && T7.includes('معلومات الاتصال الخاصة'));
   const sc = B7.find(b => b.t === 'signc'); assert.ok(sc && sc.items[0][0] === 'مدير (مثال)' && sc.items[0][1] === 'مدير قسم العقود');
   assert.ok(B7.every(b => D0.blockHtml(b) !== ''));
-  const B14 = txt(D0.blocks(Object.assign({}, c, { framework: '2014' }), { party: p })); assert.ok(B14.includes('تعليمات تنفيذ العقود الحكومية رقم ٢ لسنة ٢٠١٤'));
+  const B14 = txt(D0.blocks(Object.assign({}, c, { framework: '2014' }), { party: p, doc: { style: 'ct' } })); assert.ok(B14.includes('تعليمات تنفيذ العقود الحكومية رقم ٢ لسنة ٢٠١٤'));
   // التبديل للنمط التقليدي من العقد أو من القيم العامة
   assert.strictEqual(D0.blocks(Object.assign({}, c, { doc: { style: 'classic' } }), { party: p })[0].t, 'title');
   assert.strictEqual(D0.blocks(c, { party: p, doc: { style: 'classic' } })[0].t, 'title');
@@ -155,21 +156,52 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   const X = D0.blocks(Object.assign({}, c2, { doc: { style: 'ct', cl: { off: ['g9'] } } }), { party: p2, partner: pt }), hx = H(X);
   // بنود حُرّرت في الإصدار ٠.١٤ بلا نمط محفوظ: تبقى على النمط التقليدي كي لا تختلط مفاتيحها
   assert.strictEqual(D0.blocks(Object.assign({}, c2, { doc: { cl: { off: ['g9'] } } }), { party: p2 })[0].t, 'title');
-  assert.strictEqual(D0.docStyle({ doc: { cl: {} } }, {}), 'classic'); assert.strictEqual(D0.docStyle({}, {}), 'ct');
+  assert.strictEqual(D0.docStyle({ doc: { cl: {} } }, {}), 'classic'); assert.strictEqual(D0.docStyle({}, {}), 'm26');
+  assert.ok(!D0.blocks(c2, { party: p2, doc: { style: 'ct' } }).some(b => b.t === 'signc'), 'دون تواقيع قسم العقود افتراضاً');
   assert.strictEqual(hx.length, 13); assert.ok(hx[8].startsWith('البند التاسع') && hx[8].includes('تسوية المنازعات'));
-  assert.ok(D0.clauseOutline(c2, { party: p2 }).length === 14);
+  assert.ok(D0.clauseOutline(c2, { party: p2, doc: { style: 'ct' } }).length === 14);
   // Word بترويسة قسم العقود وشريط التذييل في كل صفحة
   const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
   const z7 = Buffer.from(D0.docx(B7, { lh: { head: img, foot: img } })).toString('latin1');
   for (const f of ['word/header1.xml', 'word/media/head.jpg', 'word/media/foot.jpg', 'word/_rels/header1.xml.rels', 'word/_rels/footer1.xml.rels']) assert.ok(z7.includes(f), f);
   assert.ok(D0.docx(B7).length > 1000, 'دون ترويسة أيضاً'); }
+// نموذج عقود ٢٠٢٦ (الافتراضي، من مسودتي عقد وحدة ماء وعقد طريق): ١٣ بنداً بمواد التعليمات، وصفحة توقيع الطرفين فقط
+{ const H = B => B.filter(b => b.t === 'h').map(b => b.n + b.s), T = B => B.map(b => [b.s, (b.lines || []).join(' '), (b.cols || []).flat().join(' ')].filter(Boolean).join(' ')).join('\n');
+  const pr = { name: 'شركة الفرات (مثال)', reg: { address: 'الرمادي (مثال)', email: 'x@example.com', unifiedId: '77' } };
+  const cw = { contractNo: '12/2026', title: 'تجهيز ونصب وحدة ماء مجمعة (مثال)', type: 'supply', framework: '2025', amount: '250000000', duration: '120', afforest: true, signDate: '2026-05-19', award: { letterNo: '555', date: '2026-04-19' } };
+  const W = D0.blocks(cw, { party: pr }), tw = T(W), hw = H(W);
+  assert.strictEqual(W[0].t, 'title26'); assert.deepStrictEqual(W[0].lines, ['عقد مشروع (تجهيز ونصب وحدة ماء مجمعة (مثال))', 'المرقم ( ١٢ - ٢٠٢٦ )', 'أُبرم هذا العقد بتاريخ ( ٢٠٢٦/٥/١٩ )']);
+  assert.strictEqual(hw.length, 13); assert.strictEqual(hw[0], 'البند الأول: موضوع العقد.'); assert.strictEqual(hw[12], 'البند الثالث عشر: نفاذية العقد.');
+  assert.ok(tw.includes('مبلغ العقد الكلي: (٢٥٠,٠٠٠,٠٠٠) دينار عراقي فقط (مائتان وخمسون مليون) دينار عراقي') && tw.includes('مدة العقد الكلية (١٢٠) (مائة وعشرون) يوماً تقويمياً'));
+  assert.ok(tw.includes('استناداً إلى كتاب الإحالة المرقم (٥٥٥) في (٢٠٢٦/٤/١٩)') && tw.includes('يُستقطع مبلغ (١٠,٠٠٠,٠٠٠ عشرة ملايين) دينار عراقي'));
+  assert.ok(tw.includes('فحوصات الضغط والتسرب') && tw.includes('المبادرات والتعهدات') && tw.includes('الوحدة ومكوناتها'), 'تجهيز ماء');
+  assert.ok(tw.includes('المادة (٣٤/خامساً)') && tw.includes('(١٨-سادساً)') && tw.includes('البريد الإلكتروني الرسمي للطرف الثاني: (x@example.com)'));
+  assert.ok(tw.includes('بمبلغ (١,٠٠٠,٠٠٠) مليون دينار عراقي عن كل يوم تأخير') && tw.includes('خلال (١٥) خمسة عشر يوماً من تاريخ المباشرة'));
+  const S = W[W.length - 1]; assert.strictEqual(S.t, 'sign26'); assert.strictEqual(S.title, 'توقيع طرفي العقد');
+  assert.deepStrictEqual(S.cols[0].slice(0, 3), ['الطرف الأول', 'المهندس عمر مشعان دبوس', 'محافظ الانبار / إضافةً لوظيفته']);
+  assert.ok(S.cols[1].includes('شركة (الفرات (مثال))') && S.cols[1].includes('رقم البطاقة الموحدة: ٧٧'));
+  assert.ok(!/وهب|مصطفى نازك|مدير قسم العقود/.test(JSON.stringify(W)), 'لا أسماء لقسم العقود');
+  // طريق: مسارات الطرق وPower Curber وتنظيم المرور؛ أشغال عامة بلا ألفاظ الطرق؛ عدد صفحات جدول الكميات
+  const R2 = T(D0.blocks(Object.assign({}, cw, { type: 'works', title: 'تأهيل طرق شارع ٢٠ (مثال)', doc: { boqPages: 7, boqItems: 26 } }), { party: pr }));
+  assert.ok(R2.startsWith('عقد تنفيذ مشروع') && R2.includes('أو مسارات الطرق') && R2.includes('Power Curber') && R2.includes('خطة السلامة المرورية') && R2.includes('المؤلف من (٧) صفحات والمتضمن (٢٦) فقرة'));
+  assert.ok(!R2.includes('المبادرات والتعهدات') && !R2.includes('فحوصات الضغط'));
+  const G2 = T(D0.blocks(Object.assign({}, cw, { type: 'works', title: 'بناء مدرسة (مثال)' }), { party: pr }));
+  assert.ok(!/الطرق|التبليط|Power Curber|المياه/.test(G2), 'أشغال عامة: ' + (G2.match(/.{30}(الطرق|التبليط|المياه).{30}/) || [''])[0]);
+  assert.strictEqual(D0.blocks(Object.assign({}, cw, { framework: '2014' }), { party: pr })[0].t, 'title2', 'عقود ٢٠١٤ بنموذج الترويسة الرسمية');
+  // تحرير البنود: حذف القوة القاهرة (الثامن) تعيد ترقيم الإحالة إلى بند الدفع (الثالث يبقى)
+  const E = D0.blocks(Object.assign({}, cw, { doc: { style: 'm26', cl: { off: ['g8'] } } }), { party: pr }); assert.strictEqual(H(E).length, 12);
+  assert.ok(T(E).includes('وفق البند الخامس من العقد'));
+  assert.ok(D0.clauseOutline(cw, { party: pr }).length === 13);
+  const z = Buffer.from(D0.docx(W)).toString('utf8');
+  for (const f of ['thickThinMediumGap', 'NUMPAGES', 'توقيع طرفي العقد', 'w:type="page"', 'البند الثالث عشر']) assert.ok(z.includes(f), f);
+  assert.ok(W.every(b => D0.blockHtml(b) !== '')); }
 // النموذج الجديد: نص الترويسة الرسمية نفسه (١٤ بنداً) والعنوان «عقد مشروع» والرقم والتاريخ في مربع الترويسة
 { const cm = Object.assign({}, c2, { doc: { style: 'modern' } }), M = D0.blocks(cm, { party: p });
   assert.deepStrictEqual([M[0].t, M[0].s, M[0].no], ['title3', 'عقد مشروع (بناء مدرسة)', '( ٤١ - ٢٠٢٦ )']); assert.ok(M[0].sub.startsWith('أبرم هذا العقد بتاريخ'));
   assert.strictEqual(M.filter(b => b.t === 'h').length, 14); assert.ok(D0.blockHtml(M[0]).includes('cd-title3'));
   assert.strictEqual(D0.blocks(Object.assign({}, c2, { doc: { style: 'modern', cl: { off: ['g9'] } } }), { party: p }).filter(b => b.t === 'h').length, 13, 'تحرير البنود يسري عليه');
   assert.strictEqual(D0.blocks(c2, { party: p, doc: { style: 'modern' } })[0].t, 'title3', 'من القيم العامة');
-  assert.deepStrictEqual(Object.keys(D0.STYLES).sort(), ['classic', 'ct', 'modern']);
+  assert.deepStrictEqual(Object.keys(D0.STYLES).sort(), ['classic', 'ct', 'm26', 'modern']);
   const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), zm = Buffer.from(D0.docx(M, { lh: { logo: img, wm: img } })).toString('utf8');
   for (const f of ['word/media/logo.jpg', 'word/media/wm.jpg', 'behindDoc="1"', 'w:pgBorders', 'توقيع الطرف الثاني', 'NUMPAGES', '( ٤١ - ٢٠٢٦ )']) assert.ok(zm.includes(f) || Buffer.from(zm, 'latin1').includes(f), f);
   assert.ok(D0.docx(M).length > 1000, 'دون صور'); }

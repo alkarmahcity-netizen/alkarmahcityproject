@@ -83,6 +83,6 @@ t('صيغة العقد: إشراف واستشارة وخدمات وتجهيز و
   assert.strictEqual(byNo('1').type, 'works');
 });
 t('العقد المستورد بلا اضبارة يُقبل برقم العقد', () => {
-  const v = C.validateContract({ title: 'x', contractNo: '1/2024' }); assert.strictEqual(v.errors.length, 0); assert.ok(v.warnings.some(w => w.includes('الاضبارة')));
+  const v = C.validateContract({ title: 'x', contractNo: '1/2024' }); assert.strictEqual(v.errors.length, 0); assert.ok(!v.warnings.some(w => w.includes('الاضبارة')), 'رقم الاضبارة يُكمَل من النظام الموحد');
 });
 console.log('\nنجحت ' + n + ' اختبارات للاستيراد');

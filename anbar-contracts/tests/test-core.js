@@ -89,7 +89,8 @@ t('الغرامة خارج 10–25٪ والتحميلات فوق 20٪ تُرفض
   assert.ok(C.validateContract(sample({ penaltyPct: 30 }), R).errors.length);
   assert.ok(C.validateContract(sample({ overheadPct: 21 }), R).errors.length);
   assert.strictEqual(C.validateContract(sample(), R).errors.length, 0);
-  assert.ok(C.validateContract(sample({ fileNo: '' }), R).errors.length);
+  assert.strictEqual(C.validateContract(sample({ fileNo: '', contractNo: '' }), R).errors.length, 0, 'رقم الاضبارة لا يُطلب');
+  assert.ok(C.validateContract(sample({ title: '' }), R).errors.length);
 });
 
 t('اقتراح الإطار من تاريخ الإبرام', () => {

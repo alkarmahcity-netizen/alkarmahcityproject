@@ -205,7 +205,8 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.strictEqual(D0.blocks(Object.assign({}, cw, { doc: { cl: { off: ['g8'] }, style: 'm26md' } }), { party: pr }).filter(b => b.t === 'h').length, 12, 'تحرير البنود يسري عليه');
   const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), zn = Buffer.from(D0.docx(N, { lh: { logo: img, wm: img } })).toString('utf8');
   for (const f of ['word/media/logo.jpg', 'behindDoc="1"', 'توقيع طرفي العقد', 'وتم التوقيع في ديوان محافظة الانبار', 'البند الثالث عشر', '( ١٢ - ٢٠٢٦ )']) assert.ok(zn.includes(f), f);
-  assert.ok(zn.indexOf('توقيع الطرف الثاني') < zn.indexOf('توقيع الطرف الأول'), 'التذييل: الثاني يميناً والأول يساراً');
+  assert.ok(!zn.includes('توقيع الطرف الثاني ....') && !zn.includes('توقيع الطرف الأول ....'), 'لا توقيعات في التذييل');
+  const zo = Buffer.from(D0.docx(N, { lh: { logo: img, wm: img, org: img, basm: img } })).toString('utf8'); for (const f of ['word/media/org.jpg', 'word/media/basm.jpg', 'r:embed="rIdO"', 'r:embed="rIdB"']) assert.ok(zo.includes(f), f);
   assert.ok(zn.indexOf('>الطرف الثاني<') < zn.indexOf('>الطرف الأول<'), 'جدول التواقيع: الثاني أولاً (يميناً)');
   // تنسيق الطباعة في Word: خط العنوان والبنود والتواقيع وحجمها، وتنزيل التواقيع وتصعيدها
   const zf = Buffer.from(D0.docx(N, { fmt: { titleFont: 'Amiri', titleSize: 20, bodyFont: 'Tahoma', bodySize: 11, signFont: 'Arial', signSize: 13, signShift: 30 } })).toString('utf8');
@@ -225,7 +226,7 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.strictEqual(D0.blocks(c2, { party: p, doc: { style: 'modern' } })[0].t, 'title3', 'من القيم العامة');
   assert.deepStrictEqual(Object.keys(D0.STYLES).sort(), ['classic', 'ct', 'm26', 'm26md', 'modern']);
   const img = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), zm = Buffer.from(D0.docx(M, { lh: { logo: img, wm: img } })).toString('utf8');
-  for (const f of ['word/media/logo.jpg', 'word/media/wm.jpg', 'behindDoc="1"', 'w:pgBorders', 'توقيع الطرف الثاني', 'NUMPAGES', '( ٤١ - ٢٠٢٦ )']) assert.ok(zm.includes(f) || Buffer.from(zm, 'latin1').includes(f), f);
+  for (const f of ['word/media/logo.jpg', 'word/media/wm.jpg', 'behindDoc="1"', 'w:pgBorders', 'NUMPAGES', '( ٤١ - ٢٠٢٦ )']) assert.ok(zm.includes(f) || Buffer.from(zm, 'latin1').includes(f), f);
   assert.ok(D0.docx(M).length > 1000, 'دون صور'); }
 // قرار اللجنة المركزية في كتاب الإحالة: أمر التشكيل وملحقاته من القيم العامة
 assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 في 2026/4/2'), [{ no: '6990', date: '2026-03-15' }, { no: '8675', date: '2026-04-02' }]);

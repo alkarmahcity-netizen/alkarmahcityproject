@@ -36,8 +36,8 @@ const shots = process.argv[2] || '';
   // عقد جديد: التحقق ثم النفاذ
   await click('[data-act=newC]');
   await click('[data-act=saveC]');
-  assert.ok(await page.isVisible('.msg.err >> text=رقم الاضبارة أو رقم العقد مطلوب'));
-  await page.fill('[data-k=fileNo]', '777');
+  assert.ok(await page.isVisible('.msg.err >> text=اسم المشروع / موضوع العقد مطلوب'));
+  assert.strictEqual(await page.locator('#cform [data-k=fileNo]').count(), 0, 'لا حقل لرقم الاضبارة (يُكمَل من النظام الموحد)');
   await page.selectOption('[data-k=supplierId]', { index: 1 });
   await page.fill('[data-k=title]', 'مشروع اختبار');
   await page.fill('[data-k=penaltyPct]', '30');
@@ -207,7 +207,8 @@ const shots = process.argv[2] || '';
     assert.strictEqual((await heads()).length, 14); assert.ok(await page.isVisible('.cd-title3 >> text=عقد مشروع (مشروع اختبار)'));
     assert.strictEqual(await page.locator('.cd-page.md .mdh').count(), await page.locator('.cd-page').count());
     assert.ok(await page.isVisible('.cd-page.md .mt >> text=( ٩٩ - ٢٠٢٦ )'));
-    assert.ok(await page.isVisible('.cd-page.md .cd-foot >> text=توقيع الطرف الثاني'));
+    assert.ok(await page.isVisible('.cd-page.md .cd-foot >> text=الصفحة 1 من') && !(await page.textContent('.cd-page.md .cd-foot')).includes('توقيع'), 'التذييل: رقم الصفحة فقط');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.cd-page.md .mdh img')].every(i => i.complete && i.naturalWidth > 0)) && await page.locator('.cd-page.md .mdh .org img').count() > 0 && await page.locator('.cd-page.md .mdh img.bs').count() > 0, 'الجهة والبسملة بخط الثلث');
     await page.evaluate(() => document.querySelector('#docPrev').scrollIntoView({ block: 'start' })); await shot('4d-contract-modern');
     // تحرير البنود يبقى عند التنقل بين الترويسة الرسمية والنموذج الجديد
     await page.click('#clEd [data-key=g9] .clh input'); await page.waitForTimeout(250); assert.strictEqual((await heads()).length, 13);

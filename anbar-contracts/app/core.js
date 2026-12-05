@@ -330,8 +330,7 @@
   /* ---------------- التحقق عند الإدخال ---------------- */
   function validateContract(c, rules) {
     const R = rules || RULES_DEFAULT, errors = [], warnings = [];
-    if (!String(c.fileNo || '').trim() && !String(c.contractNo || '').trim()) errors.push('رقم الاضبارة أو رقم العقد مطلوب');
-    else if (!String(c.fileNo || '').trim()) warnings.push('رقم الاضبارة فارغ: لن يرتبط العقد بالنظام الموحد حتى يُدخل');
+    // رقم الاضبارة لا يُدخل يدوياً: يُكمَل من النظام الموحد عند الربط (برقم العقد والشركة أو باسم المشروع)
     if (!String(c.title || '').trim()) errors.push('اسم المشروع / موضوع العقد مطلوب');
     const fw = c.framework;
     if (c.penaltyPct !== '' && c.penaltyPct != null) { const p = num(c.penaltyPct); if (p < R.penalty.min || p > R.penalty.max) errors.push('سقف الغرامة ' + p + '٪ خارج الحدود ' + R.penalty.min + '–' + R.penalty.max + '٪ (' + refOf(R, 'penalty', fw) + ')'); }

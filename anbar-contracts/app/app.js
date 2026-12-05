@@ -248,7 +248,7 @@
   };
 
   /* ---------------- ملف العقد ---------------- */
-  const TABS = [['info', 'البيانات'], ['sbd', 'الوثيقة القياسية'], ['tender', 'الإدراج والمناقصة'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
+  const TABS = [['tender', 'الإدراج والمناقصة'], ['sbd', 'الوثيقة القياسية'], ['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   /* خط سير العقد: من الإدراج إلى الإغلاق، أعلى الملف في كل التبويبات */
   function journeyHtml(c) {
     const J = C.journey(c, TODAY);
@@ -487,10 +487,10 @@
     /* تقسيم الصفحات: تُضاف الكتل إلى الصفحة حتى تمتلئ ثم تبدأ صفحة جديدة */
     box.innerHTML = ''; const pages = [];
     const lh = B[0] && B[0].t === 'title2' && window.CtLH;   // نموذج الترويسة الرسمية: ترويسة قسم العقود والعدد والتاريخ في كل صفحة، وشريط التذييل
-    const md = B[0] && B[0].t === 'title3' && window.CtLH;   // النموذج الجديد: إطار، وترويسة بالشعار ومربع العدد والتاريخ ورمز QR، وعلامة مائية، وتذييل بتوقيعي الطرفين
+    const md = B[0] && B[0].t === 'title3' && window.CtLH;   // النموذج الجديد: إطار، وترويسة بخط الثلث (الجهة والبسملة) والشعار ومربع العدد والتاريخ ورمز QR، وعلامة مائية، ورقم الصفحة في التذييل
     const url = driveLink(r.c.doc && r.c.doc.driveUrl), qr = md && url ? qrSvg(url) : '';
-    const mdHead = md ? '<img class="wm" alt="" src="' + CtLH.wm + '"><div class="mdh"><div class="org"><b>جمهورية العراق</b><b>محافظة الأنبار</b><b>ديوان المحافظة</b><span>قسم العقود</span></div>' +
-      '<div class="lg"><img alt="" src="' + CtLH.logo + '"><span>بسم الله الرحمن الرحيم</span></div><div class="mt"><table><tr><th>العدد</th><td>' + esc(B[0].no) + '</td></tr><tr><th>التاريخ</th><td>' + esc(B[0].date) + '</td></tr></table>' +
+    const mdHead = md ? '<img class="wm" alt="" src="' + CtLH.wm + '"><div class="mdh"><div class="org"><img alt="جمهورية العراق — محافظة الأنبار — قسم العقود" src="' + CtLH.org + '"></div>' +
+      '<div class="lg"><img class="bs" alt="بسم الله الرحمن الرحيم" src="' + CtLH.basm + '"><img alt="" src="' + CtLH.logo + '"></div><div class="mt"><table><tr><th>العدد</th><td>' + esc(B[0].no) + '</td></tr><tr><th>التاريخ</th><td>' + esc(B[0].date) + '</td></tr></table>' +
       (qr ? '<div class="q">' + qr + '<span>امسح للتحقق</span></div>' : '') + '</div></div><div class="mdl"><i></i></div>' : '';
     const p26 = B[0] && B[0].t === 'title26';   // نموذج ٢٠٢٦: إطار سميك ورفيع دون ترويسة، وصفحة أخيرة لتوقيع الطرفين
     const newPage = () => { const pg = document.createElement('div'); pg.className = 'cd-page' + (lh ? ' lh' : md ? ' md' : p26 ? ' p26' : '');
@@ -530,7 +530,7 @@
       else if (free >= 6 * mm) { q.classList.add('corner'); body.parentNode.appendChild(q); }
       else newPage().appendChild(q);
     }
-    if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<span>توقيع الطرف الثاني ..........</span><b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b><span>توقيع الطرف الأول ..........</span>'; }); return; }
+    if (md) { pages.forEach((pg, i) => { pg.querySelector('.cd-foot').innerHTML = '<b>الصفحة ' + (i + 1) + ' من ' + pages.length + '</b>'; }); return; }
     pages.forEach((pg, i) => { pg.querySelector('.cd-foot').textContent = lh || p26 ? 'الصفحة ' + (i + 1) + ' من ' + pages.length : '(صفحة ' + C.num(i + 1).toLocaleString('ar-EG') + ' من ' + pages.length.toLocaleString('ar-EG') + ')'; });
   }
   /* الحفظ عند كل تغيير: الشركة والشريك في الأطراف، والعقد في c.doc، والعامة في الإعدادات */
@@ -866,7 +866,7 @@
     const sug = C.suggestFramework(c, RULES), sp = c.special || {};
     return linkCard(c) + '<div class="card" id="cform">' +
       '<h2 style="margin-block-start:0">التعريف</h2><div class="form">' +
-      inp('fileNo', 'رقم الاضبارة *', c.fileNo, 'text', { hint: 'مفتاح الربط مع النظام الموحد' }) + inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
+      inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
       inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
       selF('supplierId', 'الشركة / المقاول', partyMap('supplier'), c.supplierId, '— اختر أو اكتب أدناه —') + inp('supplierName', 'اسم الشركة (إن لم تكن في الأطراف)', c.supplierName) +
       inp('buyer', 'جهة التعاقد', c.buyer) + inp('beneficiary', 'الجهة المستفيدة', c.beneficiary) + inp('funding', 'التخصيص (مصدر التمويل)', c.funding) +

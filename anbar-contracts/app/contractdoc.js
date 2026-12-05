@@ -237,8 +237,86 @@
       B.push({ t: 'p', s: 'العدد العمومي /' + AR(v(pp.general)) + ' / السجل /' + AR(v(pp.record)) + ' في ' + v(dAr(pp.date)) + ' الصادر من دائرة ' + v(pp.notary) + ' .' });
       B.push({ t: 'sign', left: { head: '', lines: D.signOfficer ? ['', D.signOfficer, D.signOfficerTitle] : [] }, right: { head: '', lines: card(pt, d.partnerAgent) } });
     } else if (D.signOfficer) B.push({ t: 'sign', left: { head: '', lines: [D.signOfficer, D.signOfficerTitle] }, right: { head: '', lines: [] } });
-    return B;
+    return o.raw ? B : applyClauses(B, d.cl);
   }
+
+  /* ---------- بنود العقد: حذف بند أو فقرة، تعديل نص فقرة، إضافة فقرة أو بند جديد، ثم إعادة الترقيم ----------
+     c.doc.cl = { off: ['g5', 'g6:3'], txt: { 'g2:1': 'نص' }, more: { g6: ['فقرة'] }, add: [{ id, after: 'g10'|'start'|'end', title, items: [] }] }
+     المفاتيح ثابتة بترتيب النموذج: g<رقم البند الأصلي>:<رقم الفقرة فيه> */
+  const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر', 'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر',
+    'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون', 'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون'];
+  const ordOf = i => ORD[i] || AR(i + 1);
+  const ORD_RX = new RegExp('البند\\s+(' + ORD.slice().sort((a, b) => b.length - a.length).join('|') + ')', 'g');
+  const isChild = b => (b.t === 'li' && b.lvl) || b.t === 'formula';
+  function clauseParts(B) {
+    const pre = [], cl = [], post = []; let cur = null, it = null;
+    for (const b of B) {
+      if (b.t === 'sign' || post.length) { post.push(b); continue; }
+      if (b.t === 'h') { cur = { key: 'g' + (cl.length + 1), h: b, items: [] }; cl.push(cur); it = null; continue; }
+      if (!cur) { pre.push(b); continue; }
+      if (isChild(b) && it) it.blocks.push(b); else { it = { key: cur.key + ':' + (cur.items.length + 1), blocks: [b] }; cur.items.push(it); }
+    }
+    return { pre, cl, post };
+  }
+  const itemText = b => b.t === 'bullets' ? b.items.join('، ') : b.t === 'sub' ? b.n + ' ' + b.s : b.s || '';
+  const clean = s => String(s || '').trim();
+  function clauseSeq(P, o) {
+    const add = (o.add || []).filter(a => a && a.id), known = new Set(P.cl.map(c => c.key)), seq = [];
+    const mk = a => ({ key: a.id, added: true, title: clean(a.title), items: (a.items || []).map(clean).filter(Boolean).map((s, i) => ({ key: a.id + ':' + (i + 1), blocks: [{ t: 'li', n: '', s }] })) });
+    const after = k => add.filter(a => (a.after || 'end') === k).forEach(a => seq.push(mk(a)));
+    after('start'); P.cl.forEach(c => { seq.push(c); after(c.key); });
+    add.filter(a => a.after !== 'start' && a.after !== 'end' && !known.has(a.after)).forEach(a => seq.push(mk(a))); after('end');
+    return seq;
+  }
+  function applyClauses(B, o) {
+    o = o || {}; const off = new Set(o.off || []), txt = o.txt || {}, more = o.more || {};
+    if (!off.size && !Object.keys(txt).length && !Object.values(more).some(a => a && a.length) && !(o.add || []).length) return B;
+    const P = clauseParts(B), keep = clauseSeq(P, o).filter(c => !off.has(c.key)), map = {}, out = P.pre.slice();
+    keep.forEach((c, i) => { if (!c.added) { const m = /^البند\s+(.+?)\s*[:.\-]/.exec(c.h.n); if (m) map[m[1].trim()] = ordOf(i); } });
+    const ref = s => String(s).replace(ORD_RX, (m, w) => map[w] && map[w] !== w ? 'البند ' + map[w] : m);
+    keep.forEach((c, i) => {
+      const suf = c.added ? ':-' : (/(\s*[:.\-]+[.\-]*)\s*$/.exec(c.h.n) || [, ':-'])[1];
+      out.push({ t: 'h', n: 'البند ' + ordOf(i) + suf, s: c.added ? c.title : c.h.s, key: c.key });
+      const items = c.items.filter(it => !off.has(it.key)).map(it => {
+        const bl = it.blocks.map(b => Object.assign({}, b)), t = txt[it.key];
+        if (t != null && clean(t) !== '' && bl[0].t !== 'bullets' && bl[0].t !== 'formula') bl[0].s = clean(t);
+        return bl;
+      });
+      (more[c.key] || []).map(clean).filter(Boolean).forEach(s => items.push([{ t: 'li', n: '', s }]));
+      let k = 1;
+      items.forEach(bl => bl.forEach(b => {
+        if (b.t === 'sub') k = 1;
+        if (b.t === 'li' && !b.lvl) b.n = AR(k++);
+        if (b.s && (b.t === 'li' || b.t === 'p')) b.s = ref(b.s);
+        out.push(b);
+      }));
+    });
+    return out.concat(P.post);
+  }
+  /* هيكل البنود للمحرر: البنود المولَّدة والمضافة بفقراتها ونصوصها (قبل الحذف) */
+  function clauseOutline(c, ctx) {
+    const o = (c.doc || {}).cl || {}, P = clauseParts(blocks(c, Object.assign({}, ctx, { raw: true }))), off = new Set(o.off || []), txt = o.txt || {};
+    return clauseSeq(P, o).map(cl => ({
+      key: cl.key, added: !!cl.added, n: cl.added ? '' : cl.h.n, title: cl.added ? cl.title : cl.h.s, off: off.has(cl.key),
+      items: cl.items.map(it => ({ key: it.key, text: cl.added ? it.blocks[0].s : itemText(it.blocks[0]), kids: it.blocks.length - 1, off: off.has(it.key),
+        edited: txt[it.key] != null && clean(txt[it.key]) !== '', editable: !cl.added && !['bullets', 'formula'].includes(it.blocks[0].t), now: txt[it.key] })),
+      more: cl.added ? [] : (o.more || {})[cl.key] || []
+    }));
+  }
+  /* بنود جاهزة من نماذج عقود ديوان المحافظة (عقد البناية - إطار ٢٠٢٥): تُضاف ثم تُعدَّل نصوصها */
+  const CLAUSE_LIB = [
+    { id: 'maint', title: 'فترة الصيانة.', items: [
+      'فترة صيانة المشروع (٣٦٥) ثلاثمائة وخمسة وستون يوماً تقويمياً تبدأ من تاريخ الاستلام الأولي للمشروع المثبت أصولياً. ويلتزم الطرف الثاني بإزالة العيوب وإكمال النواقص خلال هذه الفترة وفق إجراءات المادة (٣٣) من تعليمات تنفيذ العقود الحكومية العامة رقم (١) لسنة ٢٠٢٥ وصولاً إلى إصدار شهادة القبول النهائي وفق المادة (٣٤) منها.',
+      'تتخذ جهة التعاقد إجراءات إصدار شهادة التسلم الأولي عند إنجاز الأعمال بصورة أساسية وفق المادة (٣٢) وتصدر شهادة القبول النهائي بعد استكمال أعمال الصيانة والالتزامات التي تستلزمها المادة (٣٤). وتسري آثار الشهادة والاستثناءات المنصوص عليها في المادة (٣٤-خامساً) بما فيها الاحتيال أو الغش أو الإخفاء المتعمد والعيوب التي لا يمكن كشفها بالفحص المعقول والأخطاء الحسابية.'] },
+    { id: 'admin', title: 'التحميلات الإدارية.', items: [
+      'يتحمل الطرف الثاني التحميلات الإدارية إذا قام الطرف الأول بتنفيذ أي التزام ثابت بذمة الطرف الثاني بموجب هذا العقد وعلى حسابه وبنسبة (٢٠%) من كلفة تنفيذ ذلك الالتزام دون الإخلال بمسؤولية الطرف الثاني وذلك بحسب الضابط رقم (١٦) الملحق بتعليمات تنفيذ العقود الحكومية العامة رقم (١) لسنة ٢٠٢٥ وبعد توثيق الإجراءات والكلفة.'] },
+    { id: 'force', title: 'القوة القاهرة.', items: [
+      'تُطبق أحكام القوة القاهرة الواردة في الشروط العامة للعقد المعتمدة في الوثيقة القياسية. ولا تُعد الظروف العامة السائدة في البلد بحد ذاتها قوة قاهرة إلا عند تحقق شروطها وأثرها الفعلي في تنفيذ الالتزام محل البحث.'] },
+    { id: 'taxes', title: 'الضرائب والرسوم.', items: [
+      'يخضع هذا العقد للرسوم والضرائب المفروضة عليه وأية رسوم أخرى تفرض لاحقاً بموجب التشريعات العراقية النافذة على أن تُستوفى ضمن الحدود والآليات المقررة.'] },
+    { id: 'effect', title: 'نفاذية العقد.', items: [
+      'تم تحرير هذا العقد وتوقيعه من قبل طرفيه في ديوان محافظة الأنبار بتاريخ (     /     /     ) بعد استيفاء الرسوم القانونية المقررة وجرت المصادقة القانونية عليه أصولياً في التاريخ ذاته من قبل التشكيل القانوني في ديوان محافظة الانبار المخوّل بصلاحية الكاتب العدل وفقاً للتشريعات والتعليمات والضوابط النافذة ويُعد هذا العقد نافذاً بجميع بنوده وأحكامه اعتباراً من التاريخ المشار إليه أعلاه على أن يبدأ احتساب مدة تنفيذ الأعمال من تاريخ المباشرة المثبت أصولياً وفقاً لأحكام البند الثاني من هذا العقد.'] }
+  ];
 
   /* ---------- HTML (المعاينة والطباعة) ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -602,5 +680,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

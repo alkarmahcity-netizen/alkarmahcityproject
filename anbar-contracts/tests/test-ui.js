@@ -126,6 +126,32 @@ const shots = process.argv[2] || '';
   await page.evaluate(() => document.querySelector('[data-act=docWord]').click()); await page.waitForTimeout(100);
   const sv = await page.evaluate(() => window.__saved);
   assert.ok(sv && /\.docx$/.test(sv[0].name) && sv[0].size > 20000, JSON.stringify(sv));
+  // تحرير البنود: حذف بند وفقرة، تعديل نص، إضافة بند من نماذج الديوان، ثم الاستعادة
+  {
+    const heads = () => page.evaluate(() => [...document.querySelectorAll('#docPrev .cd-h')].map(h => h.textContent.trim()));
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(r => r.contractNo === '99/2026').doc.cl);
+    assert.strictEqual((await heads()).length, 11);
+    await page.click('#clEd [data-key=g8] .clh input'); await page.waitForTimeout(250);   // القوة القاهرة
+    let H = await heads(); assert.strictEqual(H.length, 10); assert.ok(H[7].startsWith('البند الثامن') && H[7].includes('الخلافات'), H[7]);
+    assert.ok(await page.isVisible('#clEd [data-key=g8] >> text=محذوف'));
+    await page.click('#clEd [data-key=g7] .clt'); await page.click('#clEd [data-cl="g7:2"]'); await page.waitForTimeout(250);   // رسم الطابع
+    assert.ok(!(await page.textContent('#docPrev')).includes('رسم الطابع'));
+    await page.click('#clEd [data-key=g1] .clt'); assert.ok(await page.isVisible('#clEd [data-key=g7] [data-cl="g7:3"]'), 'يبقى البند مفتوحاً بعد الحفظ');
+    await page.click('#clEd [data-act=clTxt][data-k="g1:2"]'); await page.fill('#clT', 'حسب جدول الكميات (نص معدّل للاختبار).'); await page.click('#clOk'); await page.waitForTimeout(250);
+    assert.ok(await page.isVisible('#docPrev >> text=حسب جدول الكميات (نص معدّل للاختبار).'));
+    await page.click('#clEd [data-act=clAdd]'); await page.selectOption('#clLib', { label: 'التحميلات الإدارية.' });
+    assert.ok((await page.inputValue('#clIt')).includes('الضابط رقم (١٦)'));
+    await page.click('#clOk'); await page.waitForTimeout(250);
+    H = await heads(); assert.strictEqual(H.length, 11); assert.ok(H[9].includes('التحميلات الإدارية') && H[10].startsWith('البند الحادي عشر') && H[10].includes('سريان'), H.join(' | '));
+    await page.click('#clEd [data-act=clMore][data-k=g11]'); await page.fill('#clT', 'فقرة مضافة للاختبار.'); await page.click('#clOk'); await page.waitForTimeout(250);
+    assert.ok(await page.isVisible('#docPrev >> text=فقرة مضافة للاختبار.'));
+    const cl = await stored(); assert.ok(cl.off.includes('g8') && cl.off.includes('g7:2') && cl.add.length === 1 && cl.more.g11.length === 1 && cl.txt['g1:2'], JSON.stringify(cl));
+    const over2 = await page.evaluate(() => [...document.querySelectorAll('.cd-body')].filter(b => b.scrollHeight > b.clientHeight + 1).length);
+    assert.strictEqual(over2, 0);
+    await page.evaluate(() => document.querySelector('#clEd').scrollIntoView({ block: 'start' })); await shot('4c-clauses');
+    await page.click('[data-act=clReset]'); await page.waitForTimeout(250);
+    assert.strictEqual((await heads()).length, 11); assert.strictEqual(await stored(), undefined);
+  }
   await page.evaluate(() => document.querySelector('[data-act=docRef]').click());
   await page.fill('#lfform [data-k=committeeNo]', '6990'); await click('[data-act=ltFormDo]');
   const ref = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);

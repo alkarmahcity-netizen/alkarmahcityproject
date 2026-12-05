@@ -116,6 +116,7 @@
     if (e.target.id === 'lawSrc') { S.lawSrc = e.target.value; render(); }
     if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
     if (e.target.id === 'sbdFw') { S.sbdFw = e.target.value; render(); }
+    if (e.target.dataset.cl && e.target.closest('#clEd')) { clToggle(e.target.dataset.cl, e.target.checked); return; }
     if (e.target.id === 'lsSrc') { const o = $('#lsOther'); if (o) o.hidden = e.target.value !== 'other'; }
     if (e.target.id === 'syMode') syShow();
     if (e.target.id === 'lawTopic') { S.lawTopic = e.target.value; render(); }
@@ -360,6 +361,7 @@
       inp('doc.committeeOrder', 'الأمر الإداري للجنة مراجعة قرارات الإحالة (لكتاب الإحالة)', d.committeeOrder) + inp('doc.site', 'موقع المشروع (لكتاب الإحالة)', d.site) +
       inp('doc.driveUrl', 'رابط العقد في Google Drive (رمز QR آخر العقد)', d.driveUrl, 'text', { hint: 'يُملأ تلقائياً بـ«☁ إصدار ورفع إلى Drive»، أو الصق رابطاً' }) +
       inp('doc.extraObligations', 'التزامات إضافية على الطرف الثاني (سطر لكل التزام)', d.extraObligations, 'textarea', { wide: true }) + '</div>' +
+      '<h3>تحرير البنود <span class="reasons">(حذف بند أو فقرة، تعديل نص، إضافة فقرة أو بند)</span></h3><div id="clEd">' + clEdHtml(c) + '</div>' +
       '<details><summary><b>قيم النموذج العامة</b> <span class="reasons">(لكل العقود)</span></summary><div class="form" style="margin-block-start:8px">' +
       inp('g.firstParty.name', 'اسم المحافظ (الطرف الأول)', G.firstParty.name) + inp('g.firstParty.hon', 'اللقب', G.firstParty.hon) + inp('g.firstParty.title', 'العنوان الوظيفي', G.firstParty.title) +
       inp('g.firstAccount', 'رقم حساب المحافظة', G.firstAccount) + inp('g.signOfficer', 'مدير شعبة التعاقدات (يوقّع تحت التواقيع، فارغ = لا يظهر)', G.signOfficer) + inp('g.signOfficerTitle', 'عنوانه', G.signOfficerTitle) +
@@ -367,6 +369,86 @@
       inp('g.archiveFee', 'رسم أرشفة العقد (د.ع)', G.archiveFee, 'number') + inp('g.email', 'بريد قسم العقود', G.email) + '</div></details>' +
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
+  /* ---- تحرير البنود: c.doc.cl (انظر contractdoc.js applyClauses) ---- */
+  const clOf = c => { c.doc = c.doc || {}; const o = c.doc.cl = c.doc.cl || {}; o.off = o.off || []; o.txt = o.txt || {}; o.more = o.more || {}; o.add = o.add || []; return o; };
+  const clOutline = c => { const x = docCtx(c); return CD.clauseOutline(c, { party: x.party, partner: x.partner, doc: RULES.contractDoc }); };
+  function clEdHtml(c) {
+    const O = clOutline(c), cl = (c.doc || {}).cl || {}; let n = 0;
+    const cut = (t, m) => { t = String(t || ''); return t.length > m ? t.slice(0, m) + '…' : t; };
+    const changed = (cl.off || []).length + Object.keys(cl.txt || {}).length + Object.values(cl.more || {}).reduce((s, a) => s + a.length, 0) + (cl.add || []).length;
+    return '<div class="reasons">افتح البند لترى فقراته. ألغِ العلامة لحذف البند أو الفقرة من العقد، وتُعاد أرقام البنود والفقرات والإحالات بينها تلقائياً. ✎ يعدّل نص الفقرة (النص المعدّل لا يتحدث بعدها مع بيانات العقد).</div>' +
+      '<div class="cled">' + O.map(k => {
+        const ord = k.off ? '' : CD.ORD[n++] || String(n);
+        const items = k.items.map((it, i) => '<li class="' + (it.off ? 'off' : '') + (it.edited ? ' ed' : '') + '"><label><input type="checkbox" data-cl="' + it.key + '"' + (it.off ? '' : ' checked') + (k.off ? ' disabled' : '') + '>' +
+            '<span>' + esc(cut(it.edited ? it.now : it.text, 170)) + (it.kids ? ' <i class="reasons">(+' + it.kids + ' فروع)</i>' : '') + '</span></label>' +
+            (it.edited ? '<span class="pill">معدّل</span>' : '') + (it.editable ? '<button class="btn ghost xs" data-act="clTxt" data-k="' + it.key + '" title="تعديل نص الفقرة">✎</button>' : '') + '</li>').join('') +
+          k.more.map((t, i) => '<li class="new"><label><span>' + esc(cut(t, 170)) + '</span></label><span class="pill">مضافة</span><button class="btn ghost xs" data-act="clMore" data-k="' + k.key + '" data-i="' + i + '" title="تعديل">✎</button><button class="btn ghost xs" data-act="clMoreDel" data-k="' + k.key + '" data-i="' + i + '" title="حذف الفقرة">✕</button></li>').join('');
+        const nIt = k.items.filter(i => !i.off).length + k.more.length;
+        return '<details class="clk' + (k.off ? ' off' : '') + (k.added ? ' new' : '') + '" data-key="' + k.key + '"' + (S.clOpen && S.clOpen[k.key] && !k.off ? ' open' : '') + '><summary class="clh"><input type="checkbox" data-cl="' + k.key + '"' + (k.off ? '' : ' checked') + ' title="' + (k.off ? 'إرجاع البند' : 'حذف البند من العقد') + '">' +
+          '<span class="clt"><b>' + (k.off ? 'محذوف' : 'البند ' + esc(ord)) + ':</b> ' + esc(k.title) + (k.off ? '' : ' <span class="reasons">(' + nIt + ' فقرات)</span>') + '</span><span class="sp"></span>' +
+          (k.added ? '<button class="btn ghost xs" data-act="clAdd" data-k="' + k.key + '">✎ تعديل</button><button class="btn ghost xs" data-act="clDel" data-k="' + k.key + '" title="حذف البند المضاف">✕</button>'
+            : '<button class="btn ghost xs" data-act="clMore" data-k="' + k.key + '" title="إضافة فقرة في آخر هذا البند">＋ فقرة</button>') + '</summary>' +
+          (k.off ? '' : '<ol>' + items + '</ol>') + '</details>';
+      }).join('') + '</div>' +
+      '<div class="row" style="margin-block-start:6px"><button class="btn sm" data-act="clAdd">＋ إضافة بند</button>' + (changed ? '<span class="sp"></span><button class="btn ghost sm" data-act="clReset">↺ استعادة بنود النموذج</button>' : '') + '</div>';
+  }
+  async function clSave(c, detail) {
+    const o = (c.doc || {}).cl;
+    if (o) { Object.keys(o.more || {}).forEach(k => { if (!o.more[k].length) delete o.more[k]; }); Object.keys(o).forEach(k => { const v = o[k]; if (Array.isArray(v) ? !v.length : !Object.keys(v || {}).length) delete o[k]; }); if (!Object.keys(o).length) delete c.doc.cl; }
+    touch(c); await persist({ action: 'بنود العقد', fileNo: c.fileNo || c.contractNo, detail });
+    const box = $('#clEd'); if (box) { const y = box.closest('.docin') ? box.closest('.docin').scrollTop : 0; box.innerHTML = clEdHtml(c); if (box.closest('.docin')) box.closest('.docin').scrollTop = y; }
+    paintDoc();
+  }
+  document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('clk')) { S.clOpen = S.clOpen || {}; S.clOpen[d.dataset.key] = d.open; } }, true);
+  const clFind = (c, key) => { for (const k of clOutline(c)) { if (k.key === key) return { k }; const it = k.items.find(i => i.key === key); if (it) return { k, it }; } return {}; };
+  function clToggle(key, on) {
+    const c = byId(S.cid); if (!c || C.isLocked(c)) return; const o = clOf(c), f = clFind(c, key);
+    o.off = o.off.filter(k => k !== key); if (!on) o.off.push(key);
+    clSave(c, (on ? 'إرجاع ' : 'حذف ') + (f.it ? 'فقرة من ' : 'بند ') + ((f.k || {}).title || key));
+  }
+  ACT.clTxt = d => {
+    const c = byId(S.cid), f = clFind(c, d.k); if (!f.it) return;
+    openDlg('<h3>تعديل نص الفقرة</h3><div class="reasons">' + esc(f.k.title) + '</div><div class="form"><label class="wide">النص<textarea id="clT" rows="7">' + esc(f.it.edited ? f.it.now : f.it.text) + '</textarea></label></div>' +
+      '<div class="reasons">النص الأصلي: ' + esc(f.it.text) + '</div><div class="row"><button class="btn gold" id="clOk">حفظ</button>' + (f.it.edited ? '<button class="btn ghost" id="clOrig">استعادة النص الأصلي</button>' : '') + '<button class="btn ghost" id="clNo">إلغاء</button></div>', dlg => {
+      dlg.querySelector('#clNo').onclick = closeDlg;
+      dlg.querySelector('#clOk').onclick = () => { const t = dlg.querySelector('#clT').value.trim(), o = clOf(c); if (!t || t === f.it.text) delete o.txt[d.k]; else o.txt[d.k] = t; closeDlg(); clSave(c, 'تعديل نص فقرة في ' + f.k.title); };
+      const b = dlg.querySelector('#clOrig'); if (b) b.onclick = () => { delete clOf(c).txt[d.k]; closeDlg(); clSave(c, 'استعادة نص فقرة في ' + f.k.title); };
+    });
+  };
+  ACT.clMore = d => {
+    const c = byId(S.cid), f = clFind(c, d.k), o = clOf(c), i = d.i == null ? -1 : +d.i, cur = i >= 0 ? (o.more[d.k] || [])[i] || '' : '';
+    openDlg('<h3>' + (i >= 0 ? 'تعديل فقرة مضافة' : 'إضافة فقرة') + ' في: ' + esc((f.k || {}).title || '') + '</h3><div class="reasons">تُضاف في آخر البند وتُرقَّم تلقائياً. أكثر من فقرة: سطر لكل فقرة.</div>' +
+      '<div class="form"><label class="wide">النص<textarea id="clT" rows="6">' + esc(cur) + '</textarea></label></div><div class="row"><button class="btn gold" id="clOk">حفظ</button><button class="btn ghost" id="clNo">إلغاء</button></div>', dlg => {
+      dlg.querySelector('#clNo').onclick = closeDlg;
+      dlg.querySelector('#clOk').onclick = () => {
+        const L = dlg.querySelector('#clT').value.split('\n').map(x => x.trim()).filter(Boolean), a = o.more[d.k] = o.more[d.k] || [];
+        if (i >= 0) a.splice(i, 1, ...L); else a.push(...L); closeDlg(); clSave(c, 'فقرة في ' + ((f.k || {}).title || ''));
+      };
+    });
+  };
+  ACT.clMoreDel = d => { const c = byId(S.cid), o = clOf(c), a = o.more[d.k] || []; if (!confirm('حذف الفقرة المضافة؟')) return; a.splice(+d.i, 1); clSave(c, 'حذف فقرة مضافة'); };
+  ACT.clDel = d => { const c = byId(S.cid), o = clOf(c), a = o.add.find(x => x.id === d.k); if (!a || !confirm('حذف البند المضاف «' + a.title + '»؟')) return; o.add = o.add.filter(x => x !== a); o.off = o.off.filter(k => k !== a.id && k.indexOf(a.id + ':') !== 0); clSave(c, 'حذف بند مضاف: ' + a.title); };
+  ACT.clReset = () => { const c = byId(S.cid); if (!confirm('استعادة بنود النموذج كما هي؟ تُلغى كل الحذوفات والتعديلات والإضافات على بنود هذا العقد.')) return; delete c.doc.cl; clSave(c, 'استعادة بنود النموذج'); };
+  ACT.clAdd = d => {
+    const c = byId(S.cid), o = clOf(c), cur = d.k ? o.add.find(x => x.id === d.k) : null, O = clOutline(c).filter(k => !k.off && k.key !== (cur || {}).id);
+    const last = O.filter(k => !k.added).slice(-1)[0], def = cur ? cur.after : (O.find(k => /سريان|نفاذ/.test(k.title)) ? (O[O.findIndex(k => /سريان|نفاذ/.test(k.title)) - 1] || {}).key || 'start' : last ? last.key : 'end');
+    let n = 0; const pos = '<option value="start">في أول العقد (قبل البند الأول)</option>' + O.map(k => '<option value="' + k.key + '"' + (k.key === def ? ' selected' : '') + '>بعد البند ' + (CD.ORD[n++] || n) + ': ' + esc(k.title) + '</option>').join('') + '<option value="end"' + (def === 'end' ? ' selected' : '') + '>في آخر البنود</option>';
+    openDlg('<h3>' + (cur ? 'تعديل بند مضاف' : 'إضافة بند إلى العقد') + '</h3><div class="reasons">يأخذ البند رقمه من مكانه، وتُعاد أرقام البنود التالية. اكتب كل فقرة في سطر.</div>' +
+      '<div class="form">' + (cur ? '' : '<label class="wide">من نماذج عقود الديوان (اختياري)<select id="clLib"><option value="">— بند جديد يُكتب يدوياً —</option>' + CD.CLAUSE_LIB.map((l, i) => '<option value="' + i + '">' + esc(l.title) + '</option>').join('') + '</select></label>') +
+      '<label class="wide">عنوان البند<input id="clTi" value="' + esc(cur ? cur.title : '') + '" placeholder="مثال: التحميلات الإدارية."></label>' +
+      '<label class="wide">مكانه<select id="clPos">' + pos + '</select></label>' +
+      '<label class="wide">الفقرات (سطر لكل فقرة)<textarea id="clIt" rows="9">' + esc(cur ? cur.items.join('\n') : '') + '</textarea></label></div>' +
+      '<div id="clErr" class="reasons" style="color:var(--red)"></div><div class="row"><button class="btn gold" id="clOk">' + (cur ? 'حفظ' : 'إضافة البند') + '</button><button class="btn ghost" id="clNo">إلغاء</button></div>', dlg => {
+      dlg.querySelector('#clNo').onclick = closeDlg;
+      const lib = dlg.querySelector('#clLib'); if (lib) lib.onchange = () => { const l = CD.CLAUSE_LIB[lib.value]; if (!l) return; dlg.querySelector('#clTi').value = l.title; dlg.querySelector('#clIt').value = l.items.join('\n'); };
+      dlg.querySelector('#clOk').onclick = () => {
+        const title = dlg.querySelector('#clTi').value.trim(), items = dlg.querySelector('#clIt').value.split('\n').map(x => x.trim()).filter(Boolean), after = dlg.querySelector('#clPos').value;
+        if (!title) { dlg.querySelector('#clErr').textContent = 'اكتب عنوان البند'; return; }
+        if (cur) Object.assign(cur, { title, items, after }); else o.add.push({ id: 'u' + Date.now().toString(36), title, items, after });
+        closeDlg(); clSave(c, (cur ? 'تعديل بند مضاف: ' : 'إضافة بند: ') + title);
+      };
+    });
+  };
   /* القيم الحالية من اللوحة دون حفظ: للمعاينة الحية */
   function docDraft() {
     const c = byId(S.cid), f = readForm($('#dform')), x = docCtx(c);
@@ -517,7 +599,7 @@
   ACT.tab = d => { S.tab = d.tab; render(); };
   ACT.back = () => go('contracts', null);
   ACT.printC = () => host.print();
-  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k]').forEach(el => { el.disabled = true; }); };
+  AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k], #clEd input, #clEd button').forEach(el => { el.disabled = true; }); };
 
   /* ---------------- الربط مع مشاريع النظام الموحد (link.js) ---------------- */
   const pctOf = v => { const n = C.num(v); return v === '' || v == null ? '—' : Math.round(n <= 1.5 ? n * 100 : n) + '٪'; };

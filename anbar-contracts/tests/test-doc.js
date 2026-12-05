@@ -106,4 +106,30 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'الاضبارة.');
   assert.ok(wc2.dept === 'ct' && /^شعبة التعاقدات \/ إضبارة .* \/ العقد المرقم \(١٣٠ لسنة ٢٠٢٥\) \.$/.test(wc2.cc[wc2.cc.length - 1]));
   assert.strictEqual(D.formLetter('urge', c, { party: p }, D.FORM_DEFAULTS(c).urge).dept, 'eng');
   assert.strictEqual(D.FORMS.warn.fields[1][2], 'select'); }
-console.log('✓ نموذج العقد: التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');
+
+// حذف البنود والفقرات وإضافتها وإعادة الترقيم
+{ const H = B => B.filter(b => b.t === 'h').map(b => b.n + ' ' + b.s);
+  const base = D.blocks(c, { party: p }); assert.strictEqual(H(base).length, 11);
+  assert.deepStrictEqual(D.blocks(Object.assign({}, c, { doc: { cl: {} } }), { party: p }), base);
+  const O = D.clauseOutline(c, { party: p });
+  assert.strictEqual(O.length, 11); assert.strictEqual(O[2].key, 'g3'); assert.ok(O[2].items[1].text.startsWith('مبلغ العقد الكلي'));
+  assert.ok(O[3].items[0].kids === 1 && O[3].items[2].kids === 2);   // المعادلة وأ- ب- تتبع فقرتها
+  const cl = { off: ['g2', 'g3:2', 'g4:3'], txt: { 'g1:2': 'نص معدّل للفقرة.' }, more: { g7: ['رسم إضافي (مثال).'] },
+    add: [{ id: 'u1', after: 'g10', title: 'التحميلات الإدارية.', items: ['فقرة أولى (مثال).', '', 'فقرة ثانية (مثال).'] }, { id: 'u2', after: 'start', title: 'تعريفات.', items: ['تعريف (مثال).'] }] };
+  const X = D.blocks(Object.assign({}, c, { doc: { cl } }), { party: p }), hs = H(X), T2 = txt(X);
+  assert.strictEqual(hs.length, 12);
+  assert.strictEqual(hs[0], 'البند الأول:- تعريفات.'); assert.strictEqual(hs[1], 'البند الثاني:- موضوع العقد .');
+  assert.ok(hs[2].startsWith('البند الثالث') && hs[2].endsWith('مبلغ العقد وشروط الدفع .'));
+  assert.ok(hs[3].startsWith('البند الرابع') && hs[10].includes('التحميلات الإدارية') && hs[11].startsWith('البند الثاني عشر') && hs[11].endsWith('سريان العقد.'));
+  assert.ok(!T2.includes('مدة العقد الكلية (') && !T2.includes('مبلغ العقد الكلي') && T2.includes('نص معدّل للفقرة.') && !T2.includes('عند تجاوز الطرف الثاني للغرامات') );
+  assert.ok(!T2.includes('في حال كان المشروع في المراحل النهائية'));   // حذف الفقرة يحذف فروعها
+  assert.ok(T2.includes('رسم إضافي (مثال).') && T2.includes('فقرة ثانية (مثال).'));
+  const g3 = X.slice(X.findIndex(b => b.s === 'مبلغ العقد وشروط الدفع .'));
+  assert.deepStrictEqual(g3.filter(b => b.t === 'li' && !b.lvl).slice(0, 2).map(b => b.n), ['١', '٢']);   // إعادة ترقيم الفقرات
+  const u1 = X.slice(X.findIndex(b => b.key === 'u1') + 1, X.findIndex(b => b.key === 'u1') + 3); assert.deepStrictEqual(u1.map(b => b.n), ['١', '٢']);
+  assert.ok(T2.includes('وفقا لشروط الدفع المبينة في البند الثالث اعلاه'));   // الإحالة إلى بند الدفع بعد إعادة الترقيم (بقي الثالث)
+  const Y = txt(D.blocks(Object.assign({}, c, { doc: { cl: { off: ['g1'] } } }), { party: p }));
+  assert.ok(Y.includes('وفقا لشروط الدفع المبينة في البند الثاني اعلاه'));   // حذف البند الأول: يصير بند الدفع الثاني وتتبعه الإحالة
+  assert.ok(D.docx(X).length > 1000 && X.every(b => D.blockHtml(b) !== ''));
+  assert.ok(D.CLAUSE_LIB.length >= 4 && D.CLAUSE_LIB.every(l => l.title && l.items.length)); }
+console.log('✓ نموذج العقد: حذف البنود وإضافتها، التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

@@ -244,3 +244,27 @@ tr.badrow td{background:#fdecea}
 .jr { font-size: 11px; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
 @media print { .journey { break-inside: avoid; } }
 .form [hidden] { display: none !important; }
+/* تحرير بنود العقد */
+.cled { display: grid; gap: 6px; margin-block-start: 6px; }
+.clk { border: 1px solid var(--line, #d5dbe3); border-radius: 8px; padding: 6px 8px; background: #fff; }
+.clk.new { border-color: #b9975b; background: #fffaf0; }
+.clk.off { background: #f3f4f6; opacity: .75; }
+.clk.off .clh b { color: var(--red, #b42318); }
+.clh { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-weight: 600; }
+.clh::-webkit-details-marker { display: none; }
+.clh::before { content: '◂'; color: #8a929e; font-size: 11px; }
+.clk[open] > .clh::before { content: '▾'; }
+.clt { flex: 1; min-inline-size: 0; }
+.clh label { display: flex; gap: 6px; align-items: center; font-weight: 600; cursor: pointer; }
+.clk ol { list-style: none; margin: 4px 0 0; padding-inline-start: 22px; display: grid; gap: 2px; }
+.clk li { display: flex; align-items: flex-start; gap: 4px; font-size: 12.5px; line-height: 1.5; }
+.clk li label { display: flex; gap: 6px; align-items: flex-start; flex: 1; cursor: pointer; font-weight: 400; }
+.clk li input { margin-block-start: 3px; flex: none; }
+.clk li.off span { text-decoration: line-through; color: #8a929e; }
+.clk li.new { padding-inline-start: 19px; }
+.clk .pill { font-size: 11px; background: #e8eef6; color: #1d3557; border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+.clk li.ed .pill { background: #fff1d6; color: #7a5300; }
+.btn.xs { padding: 1px 7px; font-size: 12px; min-block-size: 0; line-height: 1.6; }
+.cled input[type=checkbox] { inline-size: auto; flex: none; margin: 0; padding: 0; }
+.clh label { flex: 1; min-inline-size: 0; }
+.clk li label span { flex: 1; min-inline-size: 0; }

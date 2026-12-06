@@ -397,3 +397,35 @@ details.presign > summary h2 { margin: 0; }
 .phase.two { background: #1f4d3a; }
 .phase-wait { color: var(--muted); border-style: dashed; }
 .amsel { margin-block: 8px 2px; gap: 8px; align-items: center; } .amsel select { flex: 1; min-inline-size: 0; }
+/* شاشة اللجنة: إدخال المحضر ومعاينته الحية */
+.mnwrap { display: grid; grid-template-columns: minmax(0, 56fr) minmax(0, 44fr); gap: 14px; align-items: start; }
+.mnin .t input, .mnin .t select { font: inherit; padding: 3px 5px; border: 1px solid var(--line, #cfd6e0); border-radius: 4px; }
+.mnin .t td { padding: 3px 4px; }
+.mnin .cocell { position: relative; }
+.mnt { max-block-size: 52vh; }
+.mnprev { background: #5f6b7a; border-radius: 10px; padding: 14px; position: sticky; inset-block-start: 8px; max-block-size: calc(100vh - 110px); overflow: auto; }
+.mn-page { background: #fff; color: #000; inline-size: 210mm; min-block-size: 297mm; margin: 0 auto; padding: 14mm 15mm; box-sizing: border-box; font-family: "Simplified Arabic", "Traditional Arabic", Arial, sans-serif; font-size: 14pt; line-height: 1.7; zoom: .5; }
+.mn-head { display: flex; justify-content: space-between; align-items: flex-start; border-block-end: 2px solid #1d3557; padding-block-end: 6px; margin-block-end: 12px; font-weight: 700; }
+.mn-head.img img { block-size: 26mm; } .mn-head.img img + img { block-size: 22mm; }
+.mn-no { font-weight: 400; font-size: 12pt; text-align: start; }
+.mn-to { font-weight: 700; margin-block: 6px; } .mn-subj { font-weight: 700; text-align: center; text-decoration: underline; margin-block: 8px 12px; }
+.mn-body p { margin: 0 0 6px; text-align: justify; }
+.mn-t { inline-size: 100%; border-collapse: collapse; margin-block: 8px; font-size: 11pt; } .mn-t th, .mn-t td { border: 1px solid #000; padding: 3px 5px; text-align: center; } .mn-t th { background: #e9edf3; }
+.mn-close { margin-block-start: 10px; font-weight: 700; }
+.mn-sign { display: flex; flex-wrap: wrap; gap: 10px 4%; justify-content: space-between; margin-block-start: 28px; break-inside: avoid; }
+.mn-sign > div { flex: 0 0 30%; text-align: center; } .mn-sign .ln { margin-block-end: 16px; color: #333; }
+.mn-cc { margin-block-start: 18px; font-size: 11pt; }
+@media (max-width: 1100px) { .mnwrap { grid-template-columns: 1fr; } .mnprev { position: static; } }
+@media print {
+  body.printmin .top, body.printmin #nav, body.printmin .mnin, body.printmin #toast { display: none !important; }
+  html:has(body.printmin), body.printmin, body.printmin main, body.printmin .mnwrap, body.printmin .mnprev { display: block; block-size: auto; overflow: visible; max-block-size: none; background: none; padding: 0; margin: 0; position: static; }
+  body.printmin .mn-page { zoom: 1; margin: 0; box-shadow: none; }
+}
+.mncards { display: grid; gap: 8px; }
+.mncard { border: 1px solid var(--line, #d5dce6); border-radius: 8px; padding: 8px 10px; background: #fafbfd; }
+.mnh { display: flex; gap: 8px; align-items: center; } .mnh > label { flex: 1; position: relative; margin: 0; } .mnh input { inline-size: 100%; font-weight: 700; }
+.mnh .gn { display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: var(--navy, #1d3557); color: #fff; font-size: 13px; }
+.mng { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; margin-block-start: 6px; }
+.mng label { display: flex; flex-direction: column; font-size: 12px; color: #556; gap: 2px; } .mng label.chk { flex-direction: row; align-items: center; gap: 6px; align-self: end; }
+.mncard input, .mncard select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line, #cfd6e0); border-radius: 4px; color: #111; }
+.mnin .t td:nth-child(2) { font-size: 13px; max-inline-size: 11em; }

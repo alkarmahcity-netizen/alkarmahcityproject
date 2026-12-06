@@ -98,8 +98,8 @@
   $('#user').textContent = (boot.user || '') + (boot.device ? ' — ' + boot.device : '');
 
   function render() {
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || (S.view === 'contract' && b.dataset.view === 'contracts')));
-    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings }[S.view] || viewDeadlines;
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts')));
+    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings }[S.view] || viewDeadlines;
     $('#main').innerHTML = v();
     const after = AFTER[S.view]; if (after) after();
   }
@@ -110,7 +110,7 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.mf || e.target.dataset.mb) && e.target.type !== 'checkbox') minInput(e.target); if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
@@ -119,6 +119,7 @@
     if (e.target.id === 'sbdPick' && e.target.value) sbdSetDoc(e.target.value);
     if (e.target.id === 'sbdFw') { S.sbdFw = e.target.value; render(); }
     if (e.target.dataset.cl && e.target.closest('#clEd')) { clToggle(e.target.dataset.cl, e.target.checked); return; }
+    if (e.target.dataset.mf || e.target.dataset.mb) { minInput(e.target); return; }   // شاشة اللجنة (ومنها اختيار الشركة من الاقتراحات)
     if (e.target.id === 'regFall') { document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { if (!tr.hidden) tr.querySelector('[data-newreg]').checked = e.target.checked; }); return; }
     if (e.target.id === 'docAmSel') { S.docAmend = e.target.value; return paintDoc(); }
     if (e.target.id === 'distSel') { const i = e.target.parentElement.querySelector('[data-k="listing.district"]'), o = e.target.value === '__o'; i.hidden = !o; i.value = o ? '' : e.target.value; if (o) i.focus(); const cb = document.querySelector('[data-k="listing.has.district"]'); if (cb && !o) cb.checked = !!e.target.value; }
@@ -743,6 +744,7 @@
   /* نماذج قسم العقود (كتاب الإحالة، أمر الفسخ الرضائي، أمر إلغاء سحب العمل): نافذة بأرقام الكتب وتواريخها، تُحفظ في c.doc.forms،
      ثم يُفتح الكتاب في نافذة المخاطبات بترويسة القسم و«صورة عنه الى» */
   ACT.ltForm = d => {
+    if (MIN_KINDS[d.k]) return ACT.minOpen({ f: d.k });   // محضرا الفتح والتحليل: تملؤهما اللجنة في شاشة اللجنة
     const c = byId(S.cid), F = CD.FORMS[d.k], v = Object.assign({}, CD.FORM_DEFAULTS(c)[d.k], ((c.doc || {}).forms || {})[d.k]), G = docG();
     openDlg('<h3>' + esc(F.label) + ': ' + esc(c.title || '') + '</h3><div class="reasons">يُكتب النص من ملف العقد (الشركة والمشروع والعقد والمبلغ والمدة). ما يُترك فارغاً يُطبع نقاطاً.</div>' +
       '<div class="form" id="lfform" style="margin-block-start:10px">' + F.fields.map(([k, l, t, opts]) => t === 'select' ? selF(k, l, opts, v[k]) : inp(k, l, v[k], t, { wide: t === 'textarea' })).join('') +
@@ -1129,7 +1131,7 @@
     const F = c.files || {};
     return FILE_KINDS.map(([k, l]) => { const f = F[k];
       return '<div class="frow' + (f ? ' on' : '') + '" data-fk="' + k + '"><span class="fic">' + (f ? '☑' : '☐') + '</span><b>' + esc(l) + '</b>' +
-        (f ? '<span class="fmeta"><bdi>' + esc(f.name) + '</bdi> · ' + kb(f.size || 0) + ' · رُفع ' + D(f.date) + '</span><span class="sp"></span><button class="btn sm" data-act="fileOpen" data-f="' + k + '">فتح</button><button class="btn sm ghost" data-act="fileSave" data-f="' + k + '">حفظ نسخة</button>' + (locked ? '' : '<button class="btn sm ghost" data-act="fileUp" data-f="' + k + '">استبدال</button><button class="btn sm danger" data-act="fileDel" data-f="' + k + '">حذف</button>')
+        (MIN_KINDS[k] ? '<button class="btn sm" data-act="minOpen" data-f="' + k + '" title="تملؤه اللجنة على الحاسبة ويُطبع للتوقيع">✎ ملء المحضر</button>' : '') + (f ? '<span class="fmeta"><bdi>' + esc(f.name) + '</bdi> · ' + kb(f.size || 0) + ' · رُفع ' + D(f.date) + '</span><span class="sp"></span><button class="btn sm" data-act="fileOpen" data-f="' + k + '">فتح</button><button class="btn sm ghost" data-act="fileSave" data-f="' + k + '">حفظ نسخة</button>' + (locked ? '' : '<button class="btn sm ghost" data-act="fileUp" data-f="' + k + '">استبدال</button><button class="btn sm danger" data-act="fileDel" data-f="' + k + '">حذف</button>')
           : '<span class="fmeta none">لم يُرفع</span><span class="sp"></span>' + (locked ? '' : '<button class="btn sm gold" data-act="fileUp" data-f="' + k + '">رفع PDF</button>')) + '</div>'; }).join('');
   }
   const filesCard = (c, locked) => '<div class="card" id="filesCard"><h2 style="margin-block-start:0">قرارات اللجان (PDF)</h2><div class="reasons" style="margin-block-end:6px">تُحفظ نسخة من الملف في مجلد بيانات البرنامج، وتبقى في ملف العقد حتى الإغلاق.</div>' + filesRows(c, locked) + '</div>';
@@ -1210,6 +1212,113 @@
        '<tr><td colspan="10" class="empty">لا عطاءات مسجلة. تُسجَّل بعد الفتح، وتُفحص تأميناتها (' + r.min + '–' + r.max + '٪ ونفاذها حتى نهاية نفاذية العطاء).</td></tr>') + '</tbody></table></div>' +
       '<div class="reasons" style="margin-block-start:6px">' + esc(C.refOf(RULES, 'bidBond', c.framework)) + ' · ' + esc(C.refOf(RULES, 'bidReturn', c.framework)) + '</div></div>';
   }
+
+  /* ---------------- شاشة اللجنة: محضرا لجنة الفتح ولجنة التحليل يُملآن على الحاسبة ----------------
+     لوحة إدخال (العطاءات والأعضاء والتواريخ) ومعاينة حية للمحضر بصفحة A4 تُطبع لتوقيع اللجنة، ثم يُرفع المحضر الموقّع PDF.
+     الحفظ يكتب في ملف المناقصة نفسه: العطاءات (c.bids)، وتاريخ الفتح أو التحليل، والفائز، وقيم المحضر (c.doc.forms) */
+  const MIN_KINDS = { openMin: 'محضر لجنة فتح العطاءات', analysis: 'محضر لجنة تحليل العطاءات' };
+  const MIN_F = { openMin: ['tenderNo', 'openDate', 'hour', 'orderNo', 'orderDate', 'members', 'notes'], analysis: ['tenderNo', 'meetDate', 'orderNo', 'orderDate', 'members', 'recommendation', 'notes'] };
+  const BID_KEEP = ['id', 'company', 'amount', 'bondAmount', 'bondForm', 'bondBank', 'bondExpiry', 'rep', 'sealed', 'openNote', 'corrAmount', 'qLegal', 'qFin', 'qTech', 'excluded', 'rank', 'note'];
+  function minDraft(c, k) {
+    if (S.min && S.min.cid === c.id && S.min.k === k) return S.min;
+    const fs = ((c.doc || {}).forms || {}), saved = fs[k] || {}, T = c.tender || {}, f = {};
+    MIN_F[k].forEach(x => { f[x] = saved[x] != null ? saved[x] : ''; });
+    if (!f.tenderNo) f.tenderNo = T.no || ''; if (k === 'openMin' && !f.openDate) f.openDate = T.openDate || ''; if (k === 'analysis' && !f.meetDate) f.meetDate = T.analysisDate || '';
+    const com = fs.committees || {}; if (!f.orderNo) f.orderNo = com.no || ''; if (!f.orderDate) f.orderDate = com.date || '';
+    if (!f.members) f.members = (k === 'openMin' ? com.openMembers : com.anaMembers) || '';
+    const bids = (c.bids || []).map(b => { const o = Object.assign({}, b); if (k === 'analysis') QK.forEach(q => { if (o[q] == null) o[q] = !o.excluded; }); return o; });
+    return (S.min = { cid: c.id, k, f, bids, dirty: false });
+  }
+  const QK = ['qLegal', 'qFin', 'qTech'];
+  function minRec(c, M) { return Object.assign({}, c, { bids: M.bids.map(b => Object.assign({ bondAmount: '' }, b)), tender: Object.assign({}, c.tender, M.k === 'openMin' ? { openDate: M.f.openDate } : { analysisDate: M.f.meetDate }) }); }
+  function minLetter(c, M) { const x = docCtx(c), L = CD.formLetter(M.k, minRec(c, M), { party: x.party, partner: x.partner, doc: RULES.contractDoc || {} }, M.f);
+    if (!String(M.f.members || '').trim()) Object.assign(L, { sign: { name: '', title: 'رئيس اللجنة' }, signers: [{ name: '', title: 'عضواً' }, { name: '', title: 'عضواً' }] });   // تواقيع اللجنة فارغة لتُكتب باليد
+    return L; }
+  function viewCommittee() {
+    const c = byId(S.cid); if (!c || !MIN_KINDS[S.minK]) { S.view = 'contract'; return viewContract(); }
+    const M = minDraft(c, S.minK), A = M.k === 'analysis', T = c.tender || {}, I = C.tenderInfo(c), est = C.num(T.estimate), lock = C.isLocked(c);
+    const fi = (k, l, t, o) => '<label' + (o && o.wide ? ' class="wide"' : '') + '>' + l + (t === 'textarea' ? '<textarea data-mf="' + k + '" rows="' + ((o && o.rows) || 3) + '">' + esc(M.f[k]) + '</textarea>' : '<input data-mf="' + k + '" type="' + (t || 'text') + '" value="' + esc(M.f[k]) + '">') + (o && o.hint ? '<span class="hint">' + esc(o.hint) + '</span>' : '') + '</label>';
+    const ci = (i, k, t, w) => '<input data-mb="' + i + '.' + k + '" type="' + (t || 'text') + '" value="' + esc(M.bids[i][k] == null ? '' : M.bids[i][k]) + '"' + (w ? ' style="inline-size:' + w + '"' : '') + (k === 'company' ? ' data-co="1" autocomplete="off" placeholder="اسم مقدم العطاء (الشركة)"' : '') + '>' + (k === 'company' ? '<div class="sugg" hidden></div>' : '');
+    const cb = (i, k) => '<input type="checkbox" data-mb="' + i + '.' + k + '"' + (M.bids[i][k] !== false ? ' checked' : '') + '>';
+    const head = A ? '<th class="n">ت</th><th>مقدم العطاء</th><th>المبلغ المقروء</th><th>بعد التدقيق الحسابي</th><th>الانحراف</th><th>التأمينات</th><th title="الأهلية القانونية">قانونية</th><th title="الكفاءة المالية">مالية</th><th title="الخبرة الفنية والأعمال المماثلة">فنية</th><th>مستبعد</th><th class="n">التسلسل</th><th>سبب الاستبعاد / ملاحظة</th>'
+      : '<th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء (د.ع)</th><th>التأمينات (د.ع)</th><th>شكلها</th><th>المصرف</th><th>نافذة لغاية</th><th>الحاضر عن الشركة</th><th title="الظرف مختوم ومغلق">مختوم</th><th>ملاحظة</th><th></th>';
+    const rows = M.bids.map((b, i) => { const amt = C.num(b.corrAmount) || C.num(b.amount), dv = est && amt ? (amt - est) / est * 100 : null, iss = C.bidBondIssues(c, Object.assign({ bondAmount: '' }, b), RULES);
+      return '<tr><td class="n">' + (i + 1) + '</td>' + (A
+        ? '<td>' + esc(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td>' + ci(i, 'corrAmount', 'number', '7.5em') + '</td><td class="n">' + (dv == null ? '—' : dv.toFixed(2) + '٪') + '</td><td>' + (iss.length ? '<span style="color:var(--red)" title="' + esc(iss.join('؛ ')) + '">غير مطابقة</span>' : '<span style="color:var(--green)">مطابقة</span>') + '</td>' +
+          QK.map(q => '<td class="n">' + cb(i, q) + '</td>').join('') + '<td class="n"><input type="checkbox" data-mb="' + i + '.excluded"' + (b.excluded ? ' checked' : '') + '></td><td>' + ci(i, 'rank', 'number', '3em') + '</td><td>' + ci(i, 'note', 'text', '8em') + '</td>'
+        : '<td class="cocell">' + ci(i, 'company', 'text', '14em') + '</td><td>' + ci(i, 'amount', 'number', '9.5em') + '</td><td>' + ci(i, 'bondAmount', 'number', '8em') + '</td><td><select data-mb="' + i + '.bondForm">' + sel(C.GUARANTEE_FORMS, b.bondForm || 'lg') + '</select></td><td>' + ci(i, 'bondBank', 'text', '8em') + '</td><td>' + ci(i, 'bondExpiry', 'date') + '</td><td>' + ci(i, 'rep', 'text', '9em') + '</td><td class="n">' + cb(i, 'sealed') + '</td><td>' + ci(i, 'openNote', 'text', '9em') + '</td><td class="n">' + (lock ? '' : '<button class="btn sm ghost" data-act="minDel" data-i="' + i + '" title="حذف الصف">✕</button>') + '</td>') + '</tr>'; }).join('');
+    return '<div class="mnwrap"><div class="card mnin" id="minIn"><div class="row"><button class="btn ghost sm" data-act="minBack">رجوع إلى ملف المناقصة</button><span class="sp"></span><b>' + esc(MIN_KINDS[M.k]) + '</b></div>' +
+      '<div class="reasons" style="margin-block:6px">' + esc(c.title || '') + (T.no ? ' · مناقصة ' + esc(T.no) : '') + (est ? ' · الكلفة التخمينية ' + money(est) : '') + (I.validityEnd ? ' · نفاذية العطاءات حتى ' + D(I.validityEnd) : '') + '</div>' +
+      '<div class="form">' + fi('tenderNo', 'رقم المناقصة') + (A ? fi('meetDate', 'تاريخ اجتماع اللجنة', 'date') : fi('openDate', 'تاريخ الفتح', 'date', { hint: T.closeDate ? 'الغلق ' + D(T.closeDate) : '' }) + fi('hour', 'الساعة', 'text', { hint: 'فارغ = التاسعة صباحاً' })) +
+      fi('orderNo', 'رقم أمر تشكيل اللجنة') + fi('orderDate', 'تاريخه', 'date') + fi('members', 'أعضاء اللجنة: سطر لكل عضو «الاسم / العنوان الوظيفي»، الأول رئيس اللجنة', 'textarea', { wide: true, rows: 4 }) + '</div>' +
+      '<h3 style="margin-block:12px 6px">' + (A ? 'التدقيق والتحليل' : 'العطاءات المفتوحة') + ' (' + M.bids.length + ')</h3>' +
+      (A && !M.bids.length ? '<div class="msg warn">لا عطاءات: تُسجَّل أولاً في محضر لجنة الفتح.</div>' : '') +
+      (A ? '<div class="tw mnt"><table class="t"><thead><tr>' + head + '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" class="empty">—</td></tr>') + '</tbody></table></div>'
+        : '<div class="mncards">' + (M.bids.map((b, i) => { const lb = (l, h) => '<label>' + l + h + '</label>';
+          return '<div class="mncard"><div class="mnh"><span class="gn">' + (i + 1) + '</span>' + lb('', ci(i, 'company', 'text')) + (lock ? '' : '<button class="btn sm ghost" data-act="minDel" data-i="' + i + '" title="حذف العطاء">✕</button>') + '</div><div class="mng">' +
+            lb('مبلغ العطاء (د.ع)', ci(i, 'amount', 'number')) + lb('التأمينات الأولية (د.ع)', ci(i, 'bondAmount', 'number')) + lb('شكلها', '<select data-mb="' + i + '.bondForm">' + sel(C.GUARANTEE_FORMS, b.bondForm || 'lg') + '</select>') +
+            lb('المصرف', ci(i, 'bondBank')) + lb('نافذة لغاية', ci(i, 'bondExpiry', 'date')) + lb('الحاضر عن الشركة', ci(i, 'rep')) + lb('ملاحظة', ci(i, 'openNote')) +
+            '<label class="chk">' + cb(i, 'sealed') + '<span class="box"></span> الظرف مختوم ومغلق</label></div></div>'; }).join('') || '<div class="empty">أضف العطاءات بالترتيب الذي فُتحت به</div>') + '</div>') +
+      '<div class="row" style="margin-block-start:6px">' + (lock ? '' : A ? '<button class="btn sm" data-act="minRank" title="يستبعد من لم يستوفِ التأهيل أو تأميناته غير مطابقة، ويرتب الباقي من الأوطأ">ترتيب تلقائي حسب المبلغ</button>' : '<button class="btn sm gold" data-act="minAdd">＋ عطاء</button>') + '</div>' +
+      '<div class="form" style="margin-block-start:10px">' + (A ? fi('recommendation', 'التوصية (فارغ = الإحالة على المرشح الأول)', 'textarea', { wide: true }) : '') + fi('notes', 'ملاحظات اللجنة', 'textarea', { wide: true }) + '</div>' +
+      '<div id="minMsg"></div><div class="row" style="margin-block-start:10px">' + (lock ? '' : '<button class="btn gold" data-act="minSave">حفظ المحضر</button>') +
+      '<button class="btn" data-act="minPrint">طباعة للتوقيع</button><button class="btn" data-act="minPdf">PDF</button><span class="sp"></span><button class="btn ghost sm" data-act="minIssue" title="يحفظ ثم يفتح المحضر في نافذة المخاطبات برقم وترويسة رسميين">إصدار في المخاطبات</button></div>' +
+      '<div class="reasons" style="margin-block-start:8px">بعد توقيع اللجنة: ارفع المحضر الموقّع PDF من «قرارات اللجان» في تبويب المناقصة.</div></div>' +
+      '<div class="mnprev"><div id="minPrev"></div></div></div>';
+  }
+  function paintMin() {
+    const box = $('#minPrev'), c = byId(S.cid); if (!box || !c || !S.min) return;
+    box.innerHTML = CD.letterHtml(minLetter(c, S.min), { head: window.CtLH ? '<div class="mn-head img"><img alt="" src="' + CtLH.org + '"><img alt="" src="' + CtLH.logo + '"><div class="mn-no">العدد: <br>التاريخ:      /     /</div></div>' : '' });
+  }
+  AFTER.committee = () => paintMin();
+  ACT.minOpen = d => { const c = byId(S.cid); if (!c) return; if (!(S.min && S.min.cid === c.id && S.min.k === d.f)) S.min = null; S.minK = d.f; S.view = 'committee'; render(); $('#main').scrollTop = 0; };
+  ACT.minBack = () => { if (S.min && S.min.dirty && !confirm('لم يُحفظ المحضر. الرجوع دون حفظ؟')) return; S.min = null; S.view = 'contract'; S.tab = 'tender'; render(); };
+  ACT.minAdd = () => { const c = byId(S.cid); S.min.bids.push({ id: C.uid(), bondForm: 'lg', bondAmount: (c.tender || {}).bondAmount || '', sealed: true }); S.min.dirty = true; render(); const r = document.querySelectorAll('[data-mb$=".company"]'); if (r.length) r[r.length - 1].focus(); };
+  ACT.minDel = d => { const b = S.min.bids[+d.i]; if (b && b.company && !confirm('حذف عطاء ' + b.company + '؟')) return; S.min.bids.splice(+d.i, 1); S.min.dirty = true; render(); };
+  ACT.minRank = () => {
+    const c = byId(S.cid), B = S.min.bids;
+    B.forEach(b => { const bad = QK.some(q => b[q] === false) || C.bidBondIssues(c, Object.assign({ bondAmount: '' }, b), RULES).length > 0; b.excluded = bad; if (bad) b.rank = ''; });
+    B.filter(b => !b.excluded).sort((a, b) => (C.num(a.corrAmount) || C.num(a.amount) || 9e18) - (C.num(b.corrAmount) || C.num(b.amount) || 9e18)).forEach((b, i) => { b.rank = i + 1; });
+    S.min.dirty = true; render(); toast('رُتّبت العطاءات المستجيبة من الأوطأ');
+  };
+  function minInput(el) {
+    const M = S.min; if (!M) return;
+    if (el.dataset.mf) M.f[el.dataset.mf] = el.value;
+    else { const [i, k] = el.dataset.mb.split('.'), b = M.bids[+i]; if (!b) return;
+      b[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : C.num(el.value)) : el.value;
+      if (k === 'excluded' && el.checked) { b.rank = ''; const r = document.querySelector('[data-mb="' + i + '.rank"]'); if (r) r.value = ''; } }
+    M.dirty = true; clearTimeout(paintMin.h); paintMin.h = setTimeout(paintMin, 200);
+  }
+  ACT.minSave = async () => {
+    const c = byId(S.cid), M = S.min, e = [], w = [], T = c.tender || {};
+    M.bids.forEach((b, i) => { if (!String(b.company || '').trim()) e.push('العطاء ' + (i + 1) + ': اسم مقدم العطاء مطلوب'); });
+    if (M.k === 'openMin') { if (M.f.openDate && T.closeDate && M.f.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق ' + D(T.closeDate));
+      M.bids.forEach(b => { if (b.company && !C.num(b.amount)) w.push(b.company + ': لم يُكتب مبلغ العطاء'); }); }
+    else { if (M.f.meetDate && T.openDate && M.f.meetDate < T.openDate) e.push('تاريخ اجتماع لجنة التحليل أقدم من تاريخ الفتح ' + D(T.openDate));
+      const r1 = M.bids.filter(b => C.num(b.rank) === 1 && !b.excluded); if (r1.length > 1) e.push('أكثر من عطاء بالتسلسل 1');
+      if (M.bids.length && !r1.length) w.push('لم يُحدَّد المرشح الأول (التسلسل 1)'); }
+    if (!String(M.f.members || '').trim()) w.push('لم تُكتب أسماء أعضاء اللجنة: تُطبع نقاطاً للتوقيع');
+    if (e.length) { $('#minMsg').innerHTML = msgs(e); return false; }
+    const old = {}; (c.bids || []).forEach(b => { old[b.id] = b; });
+    c.bids = M.bids.map(b => { const o = Object.assign({}, old[b.id] || {}); BID_KEEP.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.company = String(o.company || '').trim(); return o; });
+    c.tender = Object.assign({}, c.tender, M.k === 'openMin' ? { openDate: M.f.openDate || T.openDate || '', bidsCount: c.bids.length } : { analysisDate: M.f.meetDate || T.analysisDate || '' });
+    if (M.k === 'analysis') { const W = c.bids.find(b => C.num(b.rank) === 1 && !b.excluded); if (W) { c.tender.winner = W.company; if (!c.supplierId && !c.supplierName) c.supplierName = W.company; if (!c.amount) c.amount = C.num(W.corrAmount) || W.amount || ''; } }
+    c.doc = Object.assign({}, c.doc); c.doc.forms = Object.assign({}, c.doc.forms, { [M.k]: Object.assign({}, (c.doc.forms || {})[M.k], M.f) });
+    touch(c); await persist({ action: 'حفظ ' + MIN_KINDS[M.k], fileNo: c.fileNo, detail: c.bids.length + ' عطاء' });
+    S.min = null; render(); $('#minMsg').innerHTML = w.length ? msgs([], w) : ''; toast('حُفظ ' + MIN_KINDS[M.k]); return true;
+  };
+  async function minPrintMode(fn) {
+    clearTimeout(paintMin.h); paintMin();   // آخر ما كُتب قبل الطباعة
+    const st = document.createElement('style'); st.textContent = '@page { size: A4 portrait; margin: 0; }'; document.head.appendChild(st); document.body.classList.add('printmin');
+    try { return await fn(); } finally { document.body.classList.remove('printmin'); st.remove(); }
+  }
+  ACT.minPrint = () => minPrintMode(() => host.print());
+  ACT.minPdf = async () => { const c = byId(S.cid), p = await minPrintMode(() => host.pdf(MIN_KINDS[S.minK] + ' ' + String((S.min && S.min.f.tenderNo) || c.title || '').replace(/\//g, '-'), { portrait: true })); if (p) toast('حُفظ: ' + p); };
+  ACT.minIssue = async () => {
+    const k = S.minK; if (S.min && S.min.dirty && !C.isLocked(byId(S.cid))) { if (!(await ACT.minSave())) return; }
+    const c = byId(S.cid), M = minDraft(c, k), L = minLetter(c, M);
+    host.letters({ newFor: Object.assign({ ctId: c.id, ctRef: c.contractNo || '', fileNo: c.fileNo || '' }, L) }); toast('فُتح «' + MIN_KINDS[k] + '» في نافذة المخاطبات');
+  };
   /* قرار اللجنة المركزية للمصادقة على الإحالة إلزامي قبل كتاب الإحالة، ولا يسبق محضر التحليل */
   function awardOrderErrors(c) {
     const a = c.award || {}, t = c.tender || {}, e = [];

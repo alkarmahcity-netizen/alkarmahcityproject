@@ -1164,6 +1164,10 @@
   const money = n => C.num(n) ? numAr(C.num(n)) : DOTS;
   const tenderRef = (c, f) => 'المناقصة العامة المرقمة (' + AR(v(f.tenderNo || tn(c).no)) + ')';
   const winnerOf = c => (bidsOf(c).find(b => C.num(b.rank) === 1) || {});
+  /* مبلغ العطاء المعتمد في التحليل: بعد التدقيق الحسابي إن صُحّح، وإلا المقروء في الفتح. ومتطلبات التأهيل غير المستوفاة */
+  const bidAmt = b => C.num(b.corrAmount) || C.num(b.amount);
+  const QUALS = [['qLegal', 'الأهلية القانونية'], ['qFin', 'الكفاءة المالية'], ['qTech', 'الخبرة الفنية والأعمال المماثلة']];
+  const bidLack = b => QUALS.filter(([k]) => b[k] === false).map(([, l]) => 'لم يستوفِ ' + l);
   const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['اللجنة المركزية للمصادقة على الإحالة', ['central', 'centralMin']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn']], ['التنفيذ', ['urge', 'warn', 'terminate', 'unwithdraw']]];
   function stageLetter(kind, c, f, sign, co) {
     const fw = FW_OF(c), T = tn(c), title = '( ' + v(c.title) + ' )', saved = ((c.doc || {}).forms || {}).committees || {};
@@ -1180,22 +1184,22 @@
     }
     if (kind === 'openMin') {
       const L = members(f.members || saved.openMembers), B = bidsOf(c), S = committeeSigners(L);
-      const rows = B.map(b => [v(b.company), money(b.amount), money(b.bondAmount), v([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')), b.bondExpiry ? dAr(b.bondExpiry) : DOTS, v(b.note, ' ')]);
+      const rows = B.map(b => [v(b.company), money(b.amount), money(b.bondAmount), v([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')), b.bondExpiry ? dAr(b.bondExpiry) : DOTS, v(b.rep, ' '), v([b.sealed === false ? 'الظرف غير مختوم أو غير مغلق' : '', b.openNote || ''].filter(Boolean).join('، '), ' ')]);
       const body = 'اجتمعت اللجنة المشكلة بالأمر الإداري المرقم ' + ref(f.orderNo || saved.no, f.orderDate || saved.date) + ' ' + dayDate(f.openDate || T.openDate) + ' في الساعة ' + v(f.hour, 'التاسعة صباحاً') +
         ' وبحضور مقدمي العطاءات أو ممثليهم، وتم فتح صندوق العطاءات الخاصة ب' + tenderRef(c, f) + ' لمشروع ' + title + ' والمغلقة بتاريخ ' + v(dAr(T.closeDate)) + '، وتبيّن ورود (' + AR(B.length || DOTS) + ') عطاءً وكما مبين في الجدول أدناه :-\n[[جدول 1]]\n' +
         'وقد قرئت أسعار العطاءات علناً ووقّعت اللجنة على أصل كل عطاء وجدول كمياته، وتقرر إحالة العطاءات إلى لجنة تحليل العطاءات لإجراء التدقيق والتحليل.' + (f.notes ? '\n' + f.notes : '');
       return { type: 'memo', to: 'لجنة تحليل العطاءات', subject: 'محضر لجنة فتح العطاءات — ' + tenderRef(c, f), body, closing: 'للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير', sign: S.sign || sign, signers: S.signers,
-        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'التأمينات الأولية (د.ع)', 'شكلها والمصرف', 'نافذة لغاية', 'ملاحظات'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, ' ']], serial: true }] };
+        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'التأمينات الأولية (د.ع)', 'شكلها والمصرف', 'نافذة لغاية', 'الحاضر عن الشركة', 'ملاحظات'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, ' ', ' ']], serial: true }] };
     }
     if (kind === 'analysis') {
       const L = members(f.members || saved.anaMembers), B = bidsOf(c), S = committeeSigners(L), est = C.num(T.estimate), W = winnerOf(c);
-      const dev = b => est && C.num(b.amount) ? AR(((C.num(b.amount) - est) / est * 100).toFixed(2)) + '٪' : DOTS;
-      const rows = B.map(b => [v(b.company), money(b.amount), dev(b), C.bidBondIssues && C.bidBondIssues(c, b).length ? 'غير مطابقة: ' + AR(C.bidBondIssues(c, b).join('، ')) : 'مطابقة', b.excluded ? 'غير مستجيب' + (b.note ? ': ' + b.note : '') : 'مستجيب', b.rank ? AR(b.rank) : '—']);
-      const rec = f.recommendation || (W.company ? 'توصي اللجنة بإحالة المناقصة على شركة (' + W.company + ') بمبلغ (' + money(W.amount) + ') ' + (C.num(W.amount) ? words(C.num(W.amount)) + ' دينار عراقي' : '') + ' كونه أوطأ العطاءات المستجيبة للشروط والمعايير المعلنة' + (B.filter(b => !b.excluded).length >= 3 ? '، وتُعتمد الشركتان التاليتان بالتسلسل مرشحتين ثانية وثالثة ضمن مدة نفاذية العطاءات.' : '.') : 'توصي اللجنة بإحالة المناقصة على ' + DOTS);
+      const dev = b => est && C.num(bidAmt(b)) ? AR(((C.num(bidAmt(b)) - est) / est * 100).toFixed(2)) + '٪' : DOTS;
+      const rows = B.map(b => [v(b.company), money(b.amount), C.num(b.corrAmount) && C.num(b.corrAmount) !== C.num(b.amount) ? money(b.corrAmount) : 'لا تغيير', dev(b), C.bidBondIssues && C.bidBondIssues(c, b).length ? 'غير مطابقة: ' + AR(C.bidBondIssues(c, b).join('، ')) : 'مطابقة', b.excluded ? 'غير مستجيب' + (bidLack(b).concat(b.note ? [b.note] : []).length ? ': ' + bidLack(b).concat(b.note ? [b.note] : []).join('، ') : '') : 'مستجيب', b.rank ? AR(b.rank) : '—']);
+      const rec = f.recommendation || (W.company ? 'توصي اللجنة بإحالة المناقصة على شركة (' + W.company + ') بمبلغ (' + money(bidAmt(W)) + ') ' + (C.num(bidAmt(W)) ? words(C.num(bidAmt(W))) + ' دينار عراقي' : '') + ' كونه أوطأ العطاءات المستجيبة للشروط والمعايير المعلنة' + (B.filter(b => !b.excluded).length >= 3 ? '، وتُعتمد الشركتان التاليتان بالتسلسل مرشحتين ثانية وثالثة ضمن مدة نفاذية العطاءات.' : '.') : 'توصي اللجنة بإحالة المناقصة على ' + DOTS);
       const body = 'استناداً إلى الأمر الإداري المرقم ' + ref(f.orderNo || saved.no, f.orderDate || saved.date) + ' اجتمعت اللجنة بتاريخ ' + v(dAr(f.meetDate)) + ' لتدقيق وتحليل العطاءات المقدمة لل' + tenderRef(c, f).slice(2) + ' الخاصة بمشروع ' + title +
         ' والبالغ عددها (' + AR(B.length || DOTS) + ') عطاءً بكلفة تخمينية (' + money(est) + ') دينار، وبعد التدقيق الحسابي ومطابقة التأمينات الأولية ومتطلبات التأهيل القانونية والمالية والفنية وجدت اللجنة ما يأتي :-\n[[جدول 1]]\n' + rec + (f.notes ? '\n' + f.notes : '');
       return { type: 'memo', to: 'السيد محافظ الأنبار المحترم', subject: 'محضر لجنة تحليل العطاءات — ' + tenderRef(c, f), body, closing: 'للتفضل بالاطلاع والمصادقة ... مع التقدير', sign: S.sign || sign, signers: S.signers,
-        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'الانحراف عن الكلفة التخمينية', 'التأمينات الأولية', 'الاستجابة', 'التسلسل'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, DOTS]], serial: true }] };
+        tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'المبلغ بعد التدقيق الحسابي', 'الانحراف عن الكلفة التخمينية', 'التأمينات الأولية', 'الاستجابة', 'التسلسل'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, DOTS, DOTS]], serial: true }] };
     }
     if (kind === 'centralMin') {
       const aw = c.award || {}, W = winnerOf(c), co2 = aw.approvedTo || W.company || T.winner, amt = C.num(aw.approvedAmount) || C.num(W.amount) || C.num(c.amount), dur = C.num(aw.approvedDuration) || C.num(c.duration) || C.num((c.listing || {}).duration);
@@ -1232,6 +1236,19 @@
         cc: ccL(['شعبة المناقصات / اضبارة المناقصة.']) };
     }
     return null;
+  }
+  /* معاينة محضر أو كتاب داخل البرنامج (شاشة اللجنة): ترويسة، الموضوع، المتن بجداوله، وتواقيع اللجنة (الرئيس يميناً) */
+  function letterHtml(L, o) {
+    const op = o || {}, T = L.tables || [];
+    const table = t => '<table class="mn-t"><thead><tr>' + (t.serial ? '<th>ت</th>' : '') + t.cols.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' +
+      t.rows.map((r, i) => '<tr>' + (t.serial ? '<td>' + AR(i + 1) + '</td>' : '') + r.map(x => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+    const body = String(L.body || '').split('\n').map(l => { const m = /^\[\[جدول (\d+)\]\]$/.exec(l.trim()); return m ? (T[+m[1] - 1] ? table(T[+m[1] - 1]) : '') : l.trim() ? '<p>' + esc(l) + '</p>' : ''; }).join('');
+    const sg = [L.sign].concat((L.signers || []).slice().reverse()).filter(Boolean);
+    return '<div class="mn-page">' + (op.head || '<div class="mn-head"><div>محافظة الأنبار<br>ديوان المحافظة<br>قسم العقود</div><div class="mn-no">العدد: ' + esc(op.no || '') + '<br>التاريخ: ' + esc(op.date || '     /     /') + '</div></div>') +
+      (L.to ? '<div class="mn-to">إلى / ' + esc(L.to) + '</div>' : '') + '<div class="mn-subj">م / ' + esc(L.subject || '') + '</div><div class="mn-body">' + body + '</div>' +
+      (L.closing ? '<div class="mn-close">' + esc(L.closing) + '</div>' : '') +
+      '<div class="mn-sign">' + sg.map(x => '<div><div class="ln">التوقيع: ..................</div><b>' + esc(x.name || '....................') + '</b><div>' + esc(x.title || '') + '</div></div>').join('') + '</div>' +
+      ((L.cc || []).length ? '<div class="mn-cc"><u>صورة عنه الى</u>' + L.cc.map(x => '<div>- ' + esc(x) + '</div>').join('') + '</div>' : '') + '</div>';
   }
   /* السند في متن الحث والإنذار: من المرجع القانوني (law.js) حسب إطار العقد — الضوابط 18 للتلكؤ، وضوابط سحب العمل للإنذار النهائي، والمادة 177 مدني (الإعذار) */
   const citeOf = (topic, c, f) => f.cite === 'none' || !C.Law ? '' : C.Law.basis(topic, c.framework || C.suggestFramework(c) || '2025', { civil: topic === 'withdrawal' });
@@ -1314,5 +1331,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { amendBlocks, CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { letterHtml, QUALS, amendBlocks, CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

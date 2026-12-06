@@ -276,4 +276,14 @@ assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 ف
   const all = JSON.stringify(T1); assert.ok(all.includes('مدة التجهيز') && all.includes('٩٠ يوم تقويمي'), 'مدة التجهيز من الإدراج');
   const T2 = JSON.stringify(D0.formLetter('tender', Object.assign({}, c2, { duration: '', type: 'works', listing: { duration: 120 } }), { party: p }, {}));
   assert.ok(T2.includes('مدة التنفيذ') && T2.includes('١٢٠ يوم تقويمي')); }
+// محضرا اللجنتين من شاشة اللجنة: الحاضر والظرف في الفتح، والمبلغ المدقق والتأهيل في التحليل، والمعاينة HTML
+{ const cm = Object.assign({}, c2, { tender: { no: '7', estimate: 900000000 }, bids: [
+    { id: 'x1', company: 'أ (مثال)', amount: 880000000, corrAmount: 870000000, bondAmount: '', rank: 1, qLegal: true, qFin: true, qTech: true, rep: 'م (مثال)' },
+    { id: 'x2', company: 'ب (مثال)', amount: 850000000, bondAmount: '', excluded: true, qFin: false, sealed: false }] });
+  const O = D0.formLetter('openMin', cm, { party: p }, { members: 'ر (مثال) / مهندس\nع (مثال) / محاسب' });
+  assert.deepStrictEqual(O.tables[0].rows.map(r => [r[5], r[6]]), [['م (مثال)', ' '], [' ', 'الظرف غير مختوم أو غير مغلق']]);
+  const A = D0.formLetter('analysis', cm, { party: p }, {}), r = A.tables[0].rows;
+  assert.ok(r[0][2] === '٨٧٠,٠٠٠,٠٠٠' && r[1][2] === 'لا تغيير' && r[1][5] === 'غير مستجيب: لم يستوفِ الكفاءة المالية', JSON.stringify(r));
+  assert.ok(A.body.includes('بمبلغ (٨٧٠,٠٠٠,٠٠٠)'), 'التوصية بالمبلغ المدقق');
+  const H = D0.letterHtml(O); assert.ok(H.includes('mn-page') && H.includes('<table class="mn-t">') && H.includes('ر (مثال)') && H.includes('رئيس اللجنة') && !H.includes('[[جدول')); }
 console.log('✓ نموذج العقد: حذف البنود وإضافتها، التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

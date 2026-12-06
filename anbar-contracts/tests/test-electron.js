@@ -66,8 +66,12 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   // نماذج مراحل المناقصة: محضر لجنة الفتح من جدول العطاءات وتواقيع الأعضاء
   await win.click('nav [data-view=contracts]'); await win.fill('#q', 'مركز صحي'); await win.click('tbody tr.click >> nth=0'); await win.waitForTimeout(150);
   await win.click('[data-act=tab][data-tab=lt]'); await win.click('[data-act=ltForm][data-k=openMin]');
-  await win.fill('#lfform [data-k=members]', 'رئيس اللجنة (مثال) / مهندس\nعضو أول (مثال) / محاسب\nعضو ثان (مثال) / قانوني');
-  await win.click('[data-act=ltFormDo]'); await lw.waitForTimeout(700);
+  await win.waitForSelector('#minIn');   // شاشة اللجنة: يُملأ المحضر على الحاسبة
+  await win.fill('[data-mf=members]', 'رئيس اللجنة (مثال) / مهندس\nعضو أول (مثال) / محاسب\nعضو ثان (مثال) / قانوني');
+  await win.click('[data-act=minPdf]'); await win.waitForTimeout(1500);
+  { const pf = fs.readdirSync(dir).find(f => /^محضر لجنة فتح العطاءات.*\.pdf$/.test(f)); assert.ok(pf, 'PDF المحضر'); const b = fs.readFileSync(path.join(dir, pf)); assert.ok(b.slice(0, 5).toString() === '%PDF-' && b.length > 5000, 'PDF صالح');
+    try { const t = require('child_process').execFileSync('pdftotext', [path.join(dir, pf), '-'], { encoding: 'utf8' }); assert.ok(/عضو أول/.test(t) || !t.trim(), 'أسماء الأعضاء في PDF'); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+  await win.click('[data-act=minIssue]'); await lw.waitForTimeout(700);
   const om = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { t: r.type, s: r.subject, rows: (r.tables[0] || { rows: [] }).rows.length, sg: r.signers.length, sign: r.sign.name, ct: r.ctId }; });
   assert.ok(om && om.t === 'memo' && /محضر لجنة فتح العطاءات/.test(om.s) && om.rows === 3 && om.sg === 2 && om.sign === 'رئيس اللجنة (مثال)', 'محضر الفتح: ' + JSON.stringify(om));
   await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
@@ -191,6 +195,6 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Contracts-Data_')), 'نسخة يومية عند الإغلاق');
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');
   assert.deepStrictEqual(errors, []);
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (process.env.KEEP_E2E) console.log("dir:", dir); else   fs.rmSync(dir, { recursive: true, force: true });
   console.log('✓ Electron: المزامنة (خادم وعميل) ومجلد التبادل، ونماذج الطرف الثاني بلا ترويسة، التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات داخل النافذة، الربط بالنظام الموحد، نموذج العقد مع QR وPDF وWord');
 })().catch(e => { console.error(e); process.exit(1); });

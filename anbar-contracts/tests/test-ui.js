@@ -288,8 +288,8 @@ const shots = process.argv[2] || '';
   await click('[data-act=tab][data-tab=lt]');
   assert.ok(await page.isVisible('.fst.on >> text=اللجنة المركزية للمصادقة على الإحالة'));
   await click('[data-act=ltForm][data-k=analysis]');
-  assert.ok(await page.isVisible('#lfform [data-k=recommendation]'));
-  await click('#dlg [data-act=close]');
+  assert.ok(await page.isVisible('#minIn [data-mf=recommendation]'), 'محضر التحليل يُفتح في شاشة اللجنة');
+  await click('[data-act=minBack]'); await click('[data-act=tab][data-tab=lt]');
   await click('[data-act=ltForm][data-k=centralMin]'); await click('[data-act=ltFormDo]');
   { const m = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
     assert.ok(m.type === 'memo' && m.body.includes('م / محضر اجتماع') && m.body.includes('اجتمعت اللجنة المركزية للمصادقة على الإحالة') && m.body.includes('شركة الفرات للمقاولات (مثال)'), m.body); }
@@ -398,6 +398,34 @@ const shots = process.argv[2] || '';
   await click('#bmsg [data-act=coUse]');
   assert.strictEqual(await page.inputValue('#bform [data-k=company]'), 'شركة البادية للإنشاءات (مثال)');
   await click('[data-act=close]');
+  // شاشة اللجنة: محضر الفتح تملؤه اللجنة على الحاسبة (معاينة حية وطباعة)، ثم محضر التحليل والترتيب
+  await click('.guide [data-act=ltForm][data-k=openMin]'); await page.waitForSelector('#minIn');
+  assert.strictEqual(await page.inputValue('[data-mb="0.company"]'), 'شركة الفرات للمقاولات (مثال)', 'العطاء المسجل يظهر في المحضر');
+  await page.fill('[data-mf=openDate]', '2026-12-20');
+  await page.fill('[data-mf=members]', 'أحمد (مثال) / مهندس أقدم\nسعد (مثال) / محاسب\nعلي (مثال) / قانوني');
+  await click('[data-act=minAdd]');
+  await page.fill('[data-mb="1.company"]', 'شركة النخيل (مثال)'); await page.fill('[data-mb="1.amount"]', '950000'); await page.fill('[data-mb="1.rep"]', 'مخول (مثال)');
+  await page.uncheck('[data-mb="1.sealed"]'); await page.waitForTimeout(300);
+  { const t = await page.textContent('#minPrev'); assert.ok(t.includes('محضر لجنة فتح العطاءات') && t.includes('شركة النخيل (مثال)') && t.includes('٩٥٠,٠٠٠') && t.includes('الظرف غير مختوم') && t.includes('أحمد (مثال)'), 'معاينة حية'); }
+  await shot('17-committee-open');
+  await click('[data-act=minSave]');
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(x => (x.bids || []).length === 2));
+    assert.ok(r && r.tender.openDate === '2026-12-20' && r.bids[1].rep === 'مخول (مثال)' && r.bids[1].sealed === false && r.doc.forms.openMin.members.includes('أحمد'), 'حُفظ في ملف المناقصة'); }
+  await click('[data-act=minBack]');
+  assert.ok(await page.isVisible('#bidsCard td >> text=شركة النخيل (مثال)'));
+  await click('#filesCard [data-act=minOpen][data-f=analysis]'); await page.waitForSelector('#minIn');
+  await page.fill('[data-mf=meetDate]', '2026-12-22');
+  await page.fill('[data-mb="0.corrAmount"]', '990000');
+  await page.uncheck('[data-mb="1.qFin"]');
+  await click('[data-act=minRank]');
+  assert.strictEqual(await page.inputValue('[data-mb="0.rank"]'), '1'); assert.ok(await page.isChecked('[data-mb="1.excluded"]'), 'غير المستوفي يُستبعد');
+  await page.waitForTimeout(300);
+  { const t = await page.textContent('#minPrev'); assert.ok(t.includes('لم يستوفِ الكفاءة المالية') && t.includes('توصي اللجنة بإحالة المناقصة على شركة (شركة الفرات للمقاولات (مثال)) بمبلغ (٩٩٠,٠٠٠)'), 'التوصية بالمبلغ المدقق'); }
+  await shot('18-committee-analysis');
+  await click('[data-act=minSave]');
+  { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-v1')).records.find(x => (x.bids || []).length === 2));
+    assert.ok(r.tender.analysisDate === '2026-12-22' && r.tender.winner === 'شركة الفرات للمقاولات (مثال)' && r.bids[0].corrAmount === 990000 && r.bids[1].excluded === true && r.bids[1].qFin === false, JSON.stringify(r.tender)); }
+  await click('[data-act=minBack]');
   await click('[data-act=tab][data-tab=info]'); await click('[data-act=delC]');   // حذف ملف الإدراج التجريبي (يُسمح بحذف الملف قبل التوقيع)
 
   // الوثيقة القياسية: قلب العقد — الاختيار والبيانات والمهل والشروط والنماذج والتعارض

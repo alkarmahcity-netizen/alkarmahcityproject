@@ -1309,7 +1309,7 @@
   };
   async function minPrintMode(fn) {
     clearTimeout(paintMin.h); paintMin();   // آخر ما كُتب قبل الطباعة
-    const st = document.createElement('style'); st.textContent = '@page { size: A4 portrait; margin: 0; }'; document.head.appendChild(st); document.body.classList.add('printmin');
+    const st = document.createElement('style'); st.textContent = '@page { size: A4 landscape; margin: 0; }'; document.head.appendChild(st); document.body.classList.add('printmin');   // محضرا اللجنتين بالعرض لكثرة الأعمدة
     try { return await fn(); } finally { document.body.classList.remove('printmin'); st.remove(); }
   }
   ACT.minPrint = () => minPrintMode(() => host.print());

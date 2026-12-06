@@ -405,6 +405,7 @@ details.presign > summary h2 { margin: 0; }
 .mnt { max-block-size: 52vh; }
 .mnprev { background: #5f6b7a; border-radius: 10px; padding: 14px; position: sticky; inset-block-start: 8px; max-block-size: calc(100vh - 110px); overflow: auto; }
 .mn-page { background: #fff; color: #000; inline-size: 210mm; min-block-size: 297mm; margin: 0 auto; padding: 14mm 15mm; box-sizing: border-box; font-family: "Simplified Arabic", "Traditional Arabic", Arial, sans-serif; font-size: 14pt; line-height: 1.7; zoom: .5; }
+.mn-page.land { inline-size: 297mm; min-block-size: 210mm; padding: 10mm 14mm; }
 .mn-head { display: flex; justify-content: space-between; align-items: flex-start; border-block-end: 2px solid #1d3557; padding-block-end: 6px; margin-block-end: 12px; font-weight: 700; }
 .mn-head.img img { block-size: 26mm; } .mn-head.img img + img { block-size: 22mm; }
 .mn-no { font-weight: 400; font-size: 12pt; text-align: start; }

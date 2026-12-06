@@ -70,9 +70,13 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   await win.fill('[data-mf=members]', 'رئيس اللجنة (مثال) / مهندس\nعضو أول (مثال) / محاسب\nعضو ثان (مثال) / قانوني');
   await win.click('[data-act=minPdf]'); await win.waitForTimeout(1500);
   { const pf = fs.readdirSync(dir).find(f => /^محضر لجنة فتح العطاءات.*\.pdf$/.test(f)); assert.ok(pf, 'PDF المحضر'); const b = fs.readFileSync(path.join(dir, pf)); assert.ok(b.slice(0, 5).toString() === '%PDF-' && b.length > 5000, 'PDF صالح');
-    try { const t = require('child_process').execFileSync('pdftotext', [path.join(dir, pf), '-'], { encoding: 'utf8' }); assert.ok(/عضو أول/.test(t) || !t.trim(), 'أسماء الأعضاء في PDF'); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
+    try { const t = require('child_process').execFileSync('pdftotext', [path.join(dir, pf), '-'], { encoding: 'utf8' }); assert.ok(/عضو أول/.test(t) || !t.trim(), 'أسماء الأعضاء في PDF'); const pi = require('child_process').execFileSync('pdfinfo', [path.join(dir, pf)], { encoding: 'utf8' }); assert.ok(/Page size:\s+841\.\d+ x 59\d/.test(pi), 'PDF بالعرض: ' + pi); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
   await win.click('[data-act=minIssue]'); await lw.waitForTimeout(700);
-  const om = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { t: r.type, s: r.subject, rows: (r.tables[0] || { rows: [] }).rows.length, sg: r.signers.length, sign: r.sign.name, ct: r.ctId }; });
+  const om = await lw.evaluate(() => { const r = DB.records.find(x => x.id === curId); return r && { land: !!r.landscape && !!document.querySelector('#pages .page.land'), t: r.type, s: r.subject, rows: (r.tables[0] || { rows: [] }).rows.length, sg: r.signers.length, sign: r.sign.name, ct: r.ctId }; });
+  assert.ok(om && om.land, 'محضر الفتح بالعرض في المخاطبات'); if (process.argv[2]) { const v = await lw.screenshot(); fs.writeFileSync(path.join(process.argv[2], 'openmin-land.png'), v); }
+  { const before = new Set(fs.readdirSync(dir)); await lw.evaluate(() => DESK.pdf('محضر بالعرض (اختبار).pdf')); await lw.waitForTimeout(500);
+    const nf = fs.readdirSync(dir).find(f => !before.has(f) && /\.pdf$/.test(f)); assert.ok(nf, 'PDF من المخاطبات');
+    try { const pi = require('child_process').execFileSync('pdfinfo', [path.join(dir, nf)], { encoding: 'utf8' }); assert.ok(/Page size:\s+841\.\d+ x 59\d/.test(pi), 'PDF المخاطبات بالعرض: ' + pi); } catch (e) { if (e.code !== 'ENOENT') throw e; }}
   assert.ok(om && om.t === 'memo' && /محضر لجنة فتح العطاءات/.test(om.s) && om.rows === 3 && om.sg === 2 && om.sign === 'رئيس اللجنة (مثال)', 'محضر الفتح: ' + JSON.stringify(om));
   await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(300); await win.click('nav [data-view=contracts]'); await win.fill('#q', '');
   // نموذج الوثيقة القياسية مملوءاً من العقد يُفتح في المخاطبات (إشعار الإحالة)

@@ -679,7 +679,7 @@
     const steps = JOURNEY.map(([k, label], i) => { const x = info[k]; return { k, label, date: x.date || '', ref: x.ref || '', state: i < cur ? (x.date || i === 4 && cur > 5 ? 'done' : 'skip') : i === cur ? 'on' : 'todo' }; });
     if (c.status === 'closed') steps.forEach(s => { if (s.state === 'todo' || s.state === 'on') s.state = s.date ? 'done' : 'skip'; });
     /* مرحَّل إلى «مستلم أولياً» من ملف التخطيط (منجز ومسدَّد بالكامل): القبول النهائي والإغلاق يحتاجان تدقيقاً */
-    if (c.planPrelim) steps.forEach(s => { if ((s.k === 'final' || s.k === 'closed') && s.state !== 'done') s.audit = 'يحتاج تدقيق'; else if (s.k === 'prelim' && s.state === 'done') s.ref = s.ref || 'ترحيل من ملف التخطيط: منجز ومسدَّد بالكامل'; });
+    if (c.planPrelim) steps.forEach(s => { if ((s.k === 'final' || s.k === 'closed') && s.state !== 'done') s.audit = 'يحتاج تدقيق'; else if (s.k === 'prelim' && s.state === 'done') s.ref = s.ref || 'ترحيل من ' + (c.planPrelim.srcName || 'ملف التخطيط') + ': منجز ومسدَّد بالكامل'; });
     const first = steps.find(s => s.date && s.state === 'done'), lastD = steps.filter(s => s.date).map(s => s.date).sort().pop();
     /* الفروع الجانبية: بين الإحالة والتوقيع (إلغاء المناقصة قبل التوقيع) وبين التنفيذ والاستلام الأولي (سحب العمل وإلغاؤه والإنهاء) */
     const branches = [], hDate = h => (h.data && h.data.docDate) || (h.at || '').slice(0, 10);

@@ -568,6 +568,20 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('.planc >> text=موقف الإنجاز (ملف التخطيط)'));
   assert.ok(await page.isVisible('.planc >> text=60٪') && await page.isVisible('.planc >> text=82٪'));
   await page.locator('.planc').scrollIntoViewIfNeeded(); await shot('9c-plan-card');
+  // استيراد ملف المالية (الموقف الشامل بحقول النظام الموحد): معاينة، ثم بطاقة الموقف المالي
+  await page.evaluate(() => { const S = v => ({ t: 's', v }), N = v => ({ t: 'n', v });
+    window.__xlsxFiles = [{ fileName: 'الموقف الشامل (مثال).xlsx', sheets: [{ name: 'الموقف الشامل', rows: [
+      ['اسم المشروع', 'اسم الشركة', 'رقم العقد', 'مبلغ العقد', 'نسبة الانجاز المالي', 'مجموع المصروف الكلي', 'السلف المرفوعة', 'السلف المصروفة'].map(S),
+      [S('تبليط طريق تجريبي أ'), S('شركة أفق التجربة'), N(1), N(1000000), N(0.5), N(500000), N(650000), N(500000)]] }] }]; });
+  await click('.chead [data-act=back]');
+  await click('[data-act=finImp]');
+  assert.ok(await page.isVisible('#dlg h3 >> text=استيراد ملف المالية'));
+  assert.ok(await page.isVisible('#finT >> text=تبليط طريق تجريبي أ') && await page.isVisible('#finT >> text=650,000') && await page.isVisible('#finT >> text=500,000'), 'معاينة المالية');
+  await shot('9d-fin-import');
+  await click('[data-act=finImpDo]');
+  if (await page.isVisible('[data-act=clearF]')) await click('[data-act=clearF]');
+  await page.click('tbody tr.click >> text=تبليط طريق تجريبي أ'); await page.waitForTimeout(60);
+  assert.ok(await page.isVisible('.finc >> text=الموقف المالي (ملف المالية)') && await page.isVisible('.finc >> text=650,000') && await page.isVisible('.finc >> text=50٪'), 'بطاقة الموقف المالي');
   // بين التنفيذ والاستلام الأولي: سحب العمل للمرة الأولى، إلغاؤه، ثم سحب للمرة الثانية — فرع ظاهر في خط السير
   assert.ok(await page.isVisible('.chead [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الأولى)'));
   await click('.chead [data-act=trans][data-to=withdrawn]');

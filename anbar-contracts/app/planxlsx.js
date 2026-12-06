@@ -100,12 +100,12 @@
     const st = c.status, k = p.kind, T = today || C.todayISO();
     if (!k) return null;
     const live = ['active', 'stopped', 'lagging'].includes(st);
-    const src = 'ملف التخطيط (' + p.sheet + '، الصف ' + p.row + ')';
+    const SN = p.srcName || 'ملف التخطيط', src = SN + ' (' + p.sheet + '، الصف ' + p.row + ')';
     const full = k === 'done' && paidFull(p);
     /* الترحيل التلقائي إلى «مستلم أولياً»: يبقى القبول النهائي والإغلاق للتدقيق */
     if (full && (live || c.legacy)) {
       const d = p.end || T, money = 'المصروف ' + C.num(p.spent).toLocaleString('en') + (p.hasRaised ? ' = المرفوع ' + C.num(p.raised).toLocaleString('en') : '') + ' = مبلغ العقد ' + C.num(p.amount).toLocaleString('en');
-      return { to: 'prelim', auto: true, legacy: !!c.legacy, data: { docNo: 'حسب ' + src, docDate: d, prelimDate: d, note: 'منجز ومسدَّد بالكامل في ملف التخطيط: ' + money + (p.end ? '' : ' — تاريخ الإنجاز غير مذكور، فسُجّل تاريخ الاستيراد') },
+      return { to: 'prelim', auto: true, legacy: !!c.legacy, data: { docNo: 'حسب ' + src, docDate: d, prelimDate: d, note: 'منجز ومسدَّد بالكامل حسب ' + SN + ': ' + money + (p.end ? '' : ' — تاريخ الإنجاز غير مذكور، فسُجّل تاريخ الاستيراد') },
         label: 'مستلم أولياً (منجز ومسدَّد بالكامل' + (p.end ? '، بتاريخ الإنجاز ' + p.end : '، بتاريخ الاستيراد') + ') — النهائي والإغلاق للتدقيق' };
     }
     if (c.legacy) return null;

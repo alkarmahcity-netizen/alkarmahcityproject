@@ -188,7 +188,7 @@
     const years = Object.keys(distinct(yearOfC)).sort().reverse(), funds = distinct(c => c.funding), bens = distinct(c => c.beneficiary), typN = distinct(c => c.type || 'works');
     const opt = (m, v, blank) => '<option value="">' + blank + '</option>' + Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(k.length > 60 ? k.slice(0, 60) + '…' : k) + ' (' + n + ')</option>').join('');
     const stMap = Object.assign({ legacy: 'مستوردة لم تُراجع' + (nLeg ? ' (' + nLeg + ')' : '') }, Object.fromEntries(Object.entries(C.STATUSES).map(([k, v]) => [k, v.label])));
-    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="planImp" title="ملف نسب الإنجاز من قسم التخطيط / الهندسي: يملأ الإنجاز الفني والمخطط والمالي والانحراف وحالة المشروع، ويقترح الاستلام الأولي للمنجز">استيراد ملف التخطيط (نسب الإنجاز)</button><button class="btn" data-act="xlsxReport" title="مصنف Excel: ملخص، العقود، الشركات ومعلوماتها، العطاءات، الضمانات، المهل — للعقود المعروضة حسب البحث والتصفية">تقرير Excel</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn ghost" data-act="newT" title="يبدأ خط سير العقد من كتاب الإدراج، ثم الإعلان وبقية الإجراءات حتى الإغلاق">＋ إدراج مشروع</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
+    return '<div class="row"><h1>العقود</h1><span class="sp"></span><button class="btn ghost" data-act="regLink" title="برقم العقد واسم الشركة الصريح، أو أحدهما مع اسم المشروع بنسبة ٩٠٪">ربط بمشاريع النظام الموحد</button><button class="btn ghost" data-act="importXlsx">استيراد سجل العقود (Excel)</button><button class="btn ghost" data-act="planImp" title="ملف نسب الإنجاز من قسم التخطيط / الهندسي: يملأ الإنجاز الفني والمخطط والمالي والانحراف وحالة المشروع، ويقترح الاستلام الأولي للمنجز">استيراد ملف التخطيط (نسب الإنجاز)</button><button class="btn ghost" data-act="finImp" title="ملف Excel من برنامج الشؤون المالية بالحقول التي يقبلها النظام الموحد: «الموقف الشامل» (المصروف الكلي والإنجاز المالي والكلفة المصادقة ومبلغ العقد) أو «تصحيح السلف» (السلف المرفوعة والمصروفة وغير المصروفة)">استيراد ملف المالية</button><button class="btn" data-act="xlsxReport" title="مصنف Excel: ملخص، العقود، الشركات ومعلوماتها، العطاءات، الضمانات، المهل — للعقود المعروضة حسب البحث والتصفية">تقرير Excel</button><button class="btn ghost" data-act="csv">تصدير CSV</button><button class="btn ghost" data-act="newT" title="يبدأ خط سير العقد من كتاب الإدراج، ثم الإعلان وبقية الإجراءات حتى الإغلاق">＋ إدراج مشروع</button><button class="btn gold" data-act="newC">＋ عقد جديد</button></div>' +
       '<div class="row filters"><input id="q" placeholder="بحث: اضبارة، مشروع، رقم عقد، شركة، تخصيص، جهة" style="inline-size:280px" value="' + esc(S.q) + '">' +
       '<select id="stf">' + sel(stMap, S.st, 'كل الحالات') + '</select>' +
       '<select id="yrf"><option value="">كل السنوات</option>' + years.map(y => '<option' + (y === S.year ? ' selected' : '') + '>' + esc(y) + '</option>').join('') + '</select>' +
@@ -335,7 +335,7 @@
     const forms = G.forms.filter(k => CD.FORMS[k]);
     const chip = n => '<button class="gchip ' + (n.req ? 'req' : 'rec') + '" data-act="goField" data-tab="' + n.tab + '" data-f="' + esc(n.k) + '"' + (n.special ? ' data-sp="' + n.special + '"' : '') + '>' + (n.req ? '● ' : '○ ') + esc(n.label) + '</button>';
     return '<div class="guide noprint"><div class="gh"><span class="gst">' + esc(C.STATUSES[c.status].label) + '</span><span>الخطوة التالية: <b>' + esc(G.next) + '</b></span></div>' +
-      (G.tip ? '<div class="gtip">' + esc(G.tip) + '</div>' : '') + (c.planPrelim && ['prelim', 'final'].includes(c.status) ? '<div class="gtip" style="border-color:var(--amber, #b26a00)">⚑ رُحِّل إلى «مستلم أولياً» من ملف التخطيط (' + esc(c.planPrelim.file || '') + '، ' + D(c.planPrelim.at) + ') لأنه منجز والمصروف الكلي يساوي ' + (c.planPrelim.raised != null ? 'المرفوع الكلي و' : '') + 'مبلغ العقد. <b>القبول النهائي والإغلاق يحتاجان تدقيقاً</b>: تحقق من شهادة الاستلام الأولي ومدة الصيانة وتصفية الحساب قبل نقلهما.</div>' : '') + '<div class="gcols">' +
+      (G.tip ? '<div class="gtip">' + esc(G.tip) + '</div>' : '') + (c.planPrelim && ['prelim', 'final'].includes(c.status) ? '<div class="gtip" style="border-color:var(--amber, #b26a00)">⚑ رُحِّل إلى «مستلم أولياً» من ' + esc(c.planPrelim.srcName || 'ملف التخطيط') + ' (' + esc(c.planPrelim.file || '') + '، ' + D(c.planPrelim.at) + ') لأنه منجز والمصروف الكلي يساوي ' + (c.planPrelim.raised != null ? 'المرفوع الكلي و' : '') + 'مبلغ العقد. <b>القبول النهائي والإغلاق يحتاجان تدقيقاً</b>: تحقق من شهادة الاستلام الأولي ومدة الصيانة وتصفية الحساب قبل نقلهما.</div>' : '') + '<div class="gcols">' +
       '<div class="gc"><div class="gt"><span class="gn">١</span> أكمل البيانات</div>' + (miss.length ? '<div class="gchips">' + miss.map(chip).join('') + '</div>' +
         '<div class="reasons">' + (reqMiss.length ? '<b style="color:var(--red)">● مطلوب</b> قبل الانتقال · ' : '') + '○ مستحسن · انقر على الحقل للذهاب إليه</div>' : '<div class="gok">✓ البيانات المطلوبة لهذه المرحلة مكتملة' + (N.length ? ' (' + N.length + ')' : '') + '</div>') + '</div>' +
       '<div class="gc"><div class="gt"><span class="gn">٢</span> اطبع</div><div class="gchips">' + (forms.map(k => '<button class="btn sm" data-act="ltForm" data-k="' + k + '">' + esc(CD.FORMS[k].label) + '</button>').join('') + (G.doc ? '<button class="btn sm" data-act="tab" data-tab="doc">نموذج العقد</button>' : '')) + (forms.length || G.doc ? '' : '<span class="reasons">لا نماذج لهذه المرحلة · كتاب حر من «المخاطبات»</span>') + '</div></div>' +
@@ -942,6 +942,67 @@
     await persist({ action: 'استيراد ملف التخطيط', detail: G.fileName + ' — تحديث نسب ' + upd + '، تغيير حالة ' + moved });
     S.plan = null; closeDlg(); render(); toast('حُدِّثت نسب الإنجاز لـ' + upd + ' عقداً' + (moved ? '، وتغيّرت حالة ' + moved : ''));
   };
+  /* --- استيراد ملف المالية (finxlsx.js) بالحقول التي يقبلها النظام الموحد، بمعاينة قبل الحفظ ومطابقة link.js.
+     الخلية الفارغة لا تمسح قيمة. المنجز (في ملف التخطيط أو المالية) والمصروف = المرفوع = مبلغ العقد: ترحيل إلى «مستلم أولياً»، والنهائي والإغلاق للتدقيق */
+  const mny = v => v == null || v === '' ? '—' : Math.round(C.num(v)).toLocaleString('en-US');
+  function finProposal(c, it) {
+    const P0 = c.progress || {}, kind = P0.kind || PlanXlsx.kindOf(it.status); if (kind !== 'done') return null;
+    const p = { kind, status: P0.status || it.status, end: P0.end || '', amount: FinXlsx.contractAmount(it) || P0.amount || C.currentAmount(c), spent: it.spent != null ? it.spent : it.paidAdv, raised: it.raised, hasRaised: it.raised != null, sheet: it.sheet, row: it.row, srcName: 'ملف المالية' };
+    const pr = PlanXlsx.proposal(c, p, TODAY); return pr && pr.auto ? pr : null;
+  }
+  ACT.finImp = async () => {
+    const files = await host.pickXlsx('اختر ملف المالية (الموقف الشامل أو تصحيح السلف)', { visibleOnly: true, single: true }); if (!files || !files.length) return;
+    const f = files[0], P = f.error ? { error: f.error } : FinXlsx.parse(f.sheets, f.fileName);
+    if (P.error) { openDlg('<h3>استيراد ملف المالية</h3><div class="msg err">' + esc(f.fileName + ': ' + P.error) + '</div><div class="row"><button class="btn ghost" data-act="close">إغلاق</button></div>'); return; }
+    const M = Link.match(DB.records.filter(c => c.status !== 'cancelled'), P.items, { companyOf: supplierName }), rows = [];
+    for (const [id, m] of M) { const c = byId(id);
+      if (m.status === 'linked') { const snap = FinXlsx.snapshot(m.project); rows.push({ c, m, it: m.project, act: c.finance && FinXlsx.same(c.finance, snap) ? 'same' : 'upd', pr: finProposal(c, m.project) }); }
+      else if (m.status === 'ambiguous') rows.push({ c, m, act: 'amb' }); }
+    S.fin = { P, rows, fileName: f.fileName };
+    const n = k => rows.filter(r => r.act === k).length, props = rows.filter(r => r.pr).length, show = rows.filter(r => r.act !== 'same' || r.pr);
+    const used = new Set(rows.filter(r => r.it).map(r => r.it.fileNo)), un = P.items.filter(it => !used.has(it.fileNo)).length;
+    openDlg('<h3>استيراد ملف المالية — معاينة قبل الحفظ</h3><div class="reasons">' + esc(f.fileName) + ' · ' + P.sheets.map(x => '«' + esc(x.name) + '»').join(' و') + ' · ' + P.items.length + ' مشروعاً بمبالغ. الحقول كما يقبلها النظام الموحد. يُطابق العقد برقم العقد واسم الشركة، أو بأحدهما مع اسم المشروع. الخلية الفارغة لا تمسح قيمة مسجّلة.</div>' +
+      '<div class="kpis"><div class="kpi"><div class="v">' + n('upd') + '</div><div class="l">تُحدَّث أرقامها المالية</div></div><div class="kpi"><div class="v">' + props + '</div><div class="l">ترحيل إلى مستلم أولياً</div></div><div class="kpi"><div class="v">' + n('same') + '</div><div class="l">بلا تغيير</div></div><div class="kpi"><div class="v">' + n('amb') + '</div><div class="l">تحتاج اختياراً</div></div><div class="kpi"><div class="v">' + un + '</div><div class="l">صفوف بلا عقد مطابق</div></div></div>' +
+      (show.length ? '<div class="tw" style="max-block-size:380px"><table class="t" id="finT"><thead><tr><th>رقم العقد</th><th>المشروع</th><th>مبلغ العقد</th><th>المصروف الكلي</th><th>السلف</th><th>الإنجاز المالي</th><th>الترحيل</th></tr></thead><tbody>' +
+        show.map(r => { const c = r.c;
+          if (r.act === 'amb') return '<tr><td>' + esc(c.contractNo || '') + '</td><td>' + esc(String(c.title || '').slice(0, 60)) + '</td><td colspan="5"><select data-famb="' + c.id + '"><option value="">— لا تحديث —</option>' + r.m.cands.map(x => '<option value="' + esc(x.p.fileNo) + '">' + esc(x.p.sheet + ' ص' + x.p.row + ' — ' + String(x.p.name).slice(0, 50) + ' (' + (x.p.contractor || '') + ') ' + mny(x.p.spent)) + '</option>').join('') + '</select></td></tr>';
+          const it = r.it, o = c.finance || {};
+          return '<tr><td>' + esc(c.contractNo || '') + '</td><td>' + esc(String(c.title || '').slice(0, 60)) + '<div class="reasons">' + esc(r.m.how) + ' · ' + esc(it.sheet) + ' ص' + it.row + (it.rows > 1 ? ' (' + it.rows + ' صفوف)' : '') + '</div></td>' +
+            '<td class="n">' + mny(FinXlsx.contractAmount(it)) + '</td><td class="n">' + (o.spent != null && o.spent !== it.spent ? '<s class="reasons">' + mny(o.spent) + '</s> ' : '') + '<b>' + mny(it.spent) + '</b></td><td class="n"><div>مرفوعة <b>' + mny(it.raised) + '</b></div><div>مصروفة <b>' + mny(it.paidAdv) + '</b></div>' + (it.pending ? '<div class="reasons">غير مصروفة ' + mny(it.pending) + '</div>' : '') + '</td><td class="n">' + pc(it.finPct) + '</td><td>' +
+            (r.pr ? '<label class="chk"><input type="checkbox" data-fto="' + c.id + '" checked><span class="box"></span> ← ' + esc(r.pr.label) + '</label>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا تحديث: الأرقام المالية مطابقة لما سُجّل سابقاً</div>') +
+      '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="finImpDo">استيراد وحفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.finImpDo = async () => {
+    const G = S.fin; if (!G) return; let upd = 0, moved = 0; const pick = {}, go = new Set([...document.querySelectorAll('[data-fto]:checked')].map(el => el.dataset.fto));
+    document.querySelectorAll('[data-famb]').forEach(el => { if (el.value) pick[el.dataset.famb] = el.value; });
+    for (const r of G.rows) {
+      let it = r.it, how = r.m.how;
+      if (r.act === 'amb') { const x = pick[r.c.id] && r.m.cands.find(k => String(k.p.fileNo) === pick[r.c.id]); if (!x) continue; it = x.p; how = x.how + ' (اختيار)'; }
+      const c = r.c, snap = Object.assign({}, c.finance || {}, FinXlsx.snapshot(it), { how, file: G.fileName, at: TODAY });
+      if (!c.finance || !FinXlsx.same(c.finance, snap)) {
+        const log = (c.financeLog || []).filter(x => x.at !== TODAY); log.push({ at: TODAY, spent: it.spent, raised: it.raised, paidAdv: it.paidAdv, finPct: it.finPct });
+        c.finance = snap; c.financeLog = log.slice(-60); upd++; touch(c);
+      }
+      const pr = r.act === 'amb' ? finProposal(c, it) : r.pr;
+      if (pr && go.has(c.id) && (pr.legacy ? c.legacy : C.allowedTransitions(c).includes(pr.to))) {
+        if (pr.legacy) C.reviewLegacy(c, pr.to, Object.assign({ src: 'finance' }, pr.data), boot.user); else C.applyTransition(c, pr.to, Object.assign({ src: 'finance' }, pr.data), boot.user);
+        c.planPrelim = { at: TODAY, file: G.fileName, srcName: 'ملف المالية', sheet: it.sheet, row: it.row, spent: it.spent, raised: it.raised, amount: FinXlsx.contractAmount(it) }; touch(c); moved++; }
+    }
+    await persist({ action: 'استيراد ملف المالية', detail: G.fileName + ' — تحديث ' + upd + '، ترحيل إلى مستلم أولياً ' + moved });
+    S.fin = null; closeDlg(); render(); toast('حُدِّثت الأرقام المالية لـ' + upd + ' عقداً' + (moved ? '، ورُحِّل ' + moved + ' إلى مستلم أولياً' : ''));
+  };
+  /* بطاقة الموقف المالي في ملف العقد */
+  function finCard(c) {
+    const F = c.finance; if (!F) return '';
+    const f = (l, v, st) => v === '' || v == null || v === '—' ? '' : '<div><span class="reasons">' + l + '</span><b' + (st ? ' style="' + st + '"' : '') + '>' + esc(v) + '</b></div>';
+    const A = FinXlsx.contractAmount(F), L = (c.financeLog || []).slice(-6);
+    return '<div class="card linkc finc"><div class="row"><b>الموقف المالي (ملف المالية)</b><span class="reasons">' + esc(F.file || '') + (F.at ? ' · استيراد ' + D(F.at) : '') + ' · ' + esc(F.sheet || '') + ' ص' + esc(F.row || '') + '</span></div>' +
+      '<div class="lgrid">' + f('مبلغ العقد', F.amount != null ? mny(F.amount) : '') + f('بعد التغيير', F.amountAfter != null ? mny(F.amountAfter) : '') + f('الكلفة المصادقة', F.appr != null ? mny(F.appr) : '') +
+      f('مجموع المصروف الكلي', F.spent != null ? mny(F.spent) : '', A && F.spent != null && Math.abs(F.spent - A) <= 1 ? 'color:var(--green)' : '') + f('السلف المرفوعة', F.raised != null ? mny(F.raised) : '') + f('السلف المصروفة', F.paidAdv != null ? mny(F.paidAdv) : '') +
+      f('غير المصروفة (بانتظار الصرف)', F.pending ? mny(F.pending) : '', 'color:var(--amber, #b26a00)') + f('رقم السلفة', F.advNo) + f('المستلم من المصرف', F.bank != null ? mny(F.bank) : '') +
+      f('الإنجاز المالي', F.finPct != null ? pc(F.finPct) : '') + f('الإنجاز الفعلي', F.actPct != null ? pc(F.actPct) : '') + f('الحالة في المالية', F.status) + f('الخطة', F.plan) + f('المصدر', F.src) + f('اضبارة المالية', F.finFileNo) + '</div>' +
+      (L.length > 1 ? '<div class="reasons">التطور: ' + L.map(x => D(x.at) + ' ' + mny(x.spent)).join(' ← ') + '</div>' : '') + '</div>';
+  }
   /* بطاقة موقف الإنجاز من ملف التخطيط في ملف العقد */
   function planCard(c) {
     const P = c.progress; if (!P) return '';
@@ -1165,7 +1226,7 @@
       inp('special.materialAdvancePct', 'نسبة التسليف على المواد ٪', sp.materialAdvancePct, 'number') + inp('special.minInsurance', 'الحد الأدنى للتأمين على المسؤولية عن الغير (د.ع)', sp.minInsurance, 'number') + '</div>' +
       '</div>' +
       '<div class="phase two"><span class="pn">ثانياً</span><b>بيانات ما بعد توقيع العقد</b><span class="reasons">التنفيذ حتى الإغلاق</span></div>' +
-      (signed ? planCard(c) + linkCard(c) + '<div class="card">' +
+      (signed ? planCard(c) + finCard(c) + linkCard(c) + '<div class="card">' +
         '<h2 style="margin-block-start:0">الأرشفة على المنصة</h2><div class="form">' + inp('archiveNo', 'رقم الأرشفة على المنصة', c.archiveNo) + inp('archiveDate', 'تاريخ الأرشفة', c.archiveDate, 'date') + '</div>' +
         '<h2>المباشرة والمدة والمبلغ الحاليان</h2><div class="form">' + startFields(c) +
         calc('المبلغ الحالي (من الملاحق الموقّعة)', money(C.currentAmount(c)) || '—') + calc('المدد المضافة / المدة الحالية', C.addedDuration(c) + ' / ' + C.currentDuration(c) + ' يوماً') +

@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('ct', {
   registry: pick => ipcRenderer.invoke('ct:registry', pick),
   /* المزامنة بين حاسبات القسم، والتبادل مع القسم الهندسي */
   syncGet: () => ipcRenderer.invoke('ct:syncGet'), syncSet: c => ipcRenderer.invoke('ct:syncSet', c), syncNow: () => ipcRenderer.invoke('ct:syncNow'),
+  cmCall: (code, op, payload) => ipcRenderer.invoke('ct:cmCall', code, op, payload),   // حاسبة لجنة الفتح أو التحليل ← حاسبة الخادم
   syncDiscover: k => ipcRenderer.invoke('ct:syncDiscover', k), pickFolder: t => ipcRenderer.invoke('ct:pickFolder', t),
   onSyncState: cb => ipcRenderer.on('ct:syncState', (_e, s) => cb(s)), onSynced: cb => ipcRenderer.on('ct:synced', (_e, d) => cb(d)),        // مشاريع النظام الموحد (سجل المشاريع المشترك registry.json)
   /* Google Drive لبريد القسم (كالنظام الموحد) */

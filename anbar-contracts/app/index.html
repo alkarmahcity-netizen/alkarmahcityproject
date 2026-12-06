@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="companies.css">
 <link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="committee.css">
 </head>
 <body>
 <header class="top">
@@ -30,8 +31,9 @@
     <button data-view="backup">النسخ الاحتياطي</button>
     <button data-view="settings">الإعدادات</button>
   </nav>
-  <div class="who"><span id="today"></span><span id="user"></span><span id="syDot" class="sydot off" title="المزامنة" data-act="goSync">●</span></div>
+  <div class="who"><span id="today"></span><span id="user"></span><span id="syDot" class="sydot off" title="المزامنة" data-act="goSync">●</span><button type="button" id="swUser" class="swu" data-act="swUser">تبديل المستخدم</button></div>
 </header>
+<div id="login" class="login" hidden></div>
 <main id="main"></main>
 <footer class="foot" id="foot">
   <img class="fseal" src="img/logo-gold.png" alt="">
@@ -56,6 +58,7 @@
 <script src="planxlsx.js"></script>
 <script src="finxlsx.js"></script>
 <script src="companies.js"></script>
+<script src="committee.js"></script>
 <script src="reports.js"></script>
 <script src="app.js"></script>
 </body>

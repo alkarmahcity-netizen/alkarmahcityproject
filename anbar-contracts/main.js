@@ -8,6 +8,7 @@ const os = require('os');
 const createStore = require('./store');
 const { readXlsx } = require('./xlsx-read');
 const CtSync = require('./ctsync');
+const CMod = require('./app/committee');
 const createBackup = require('./ctbackup');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
@@ -81,7 +82,12 @@ function createWindow() {
 const known = { ct: new Set(), pt: new Set(), lt: new Set() };
 const ids = arr => new Set((arr || []).filter(r => r && r.id != null).map(r => String(r.id)));
 ipcMain.on('ct:load', e => {
-  try { const L = store.load(); known.ct = ids(L.data.records); known.pt = ids(L.data.parties); e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion(), sync: sync ? sync.get().mode : 'off', prefs: uiPrefs() }); }
+  try {
+    const sc = readJ(path.join(store.dir, 'sync-config.json')) || {}, cmRemote = sc.mode === 'committee';
+    const L = cmRemote ? { data: { records: [], parties: [] }, settings: null } : store.load();   // حاسبة اللجنة: لا بيانات محلية، كل شيء من حاسبة الخادم
+    known.ct = ids(L.data.records); known.pt = ids(L.data.parties);
+    e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion(), sync: sync ? sync.get().mode : sc.mode || 'off', prefs: uiPrefs(), cmRemote, cmServer: cmRemote ? sc.server || '' : '' });
+  }
   catch (err) { logError('load: ' + err.message); e.returnValue = { error: err.message }; }
 });
 /* الحفظ: الواجهة ترسل البيانات كاملة؛ لا يُمسح ما وصل من حاسبة أخرى ولا يُستبدل الأحدث بأقدم، والمحذوف يُسجَّل شاهدَ حذف للمزامنة */
@@ -460,6 +466,22 @@ function syncApplied(list) {
 ipcMain.handle('ct:syncGet', () => (sync ? Object.assign(sync.get(), { state: sync.state(), modes: CtSync.MODES }) : null));
 ipcMain.handle('ct:syncSet', (_e, c) => { const r = sync.set(c); store.audit({ user: user(), device: device(), action: 'إعداد المزامنة', detail: CtSync.MODES[r.mode] + (r.xdir ? ' · مجلد التبادل' : '') }); return r; });
 ipcMain.handle('ct:syncNow', async () => { await sync.now(); return sync.state(); });
+/* حاسبة اللجنة ← حاسبة الخادم (pull: مناقصات الرمز، push: حفظ المسودة أو تسليمها) */
+ipcMain.handle('ct:cmCall', async (_e, code, op, payload) => { try { return await sync.cmCall(String(code || ''), op === 'push' ? 'push' : 'pull', payload || {}); } catch (err) { return { ok: false, error: err.message }; } });
+/* حاسبة الخادم تخدم اللجان بقواعد committee.js نفسها */
+const committeeCtx = {
+  codes: () => CMod.codes(store.load().data.records),
+  pull: code => ({ items: CMod.find(store.load().data.records, code).map(x => Object.assign(CMod.view(x.c, x.k), { _k: x.k })), name: (sync && sync.get().name) || device() }),
+  push: (code, p) => {
+    const d = store.load().data, hit = CMod.find(d.records, code).find(x => x.c.id === p.cid && x.k === p.k);
+    if (!hit) return { ok: false, error: 'المناقصة ليست ضمن هذا الرمز' };
+    const r = CMod.apply(hit.c, p.k, p.draft, p.action, p.who, Date.now()); if (!r.ok) return r;
+    hit.c.updated = Date.now(); store.saveData(d);
+    store.audit({ user: 'لجنة: ' + String(p.who || '').slice(0, 80), device: 'حاسبة لجنة', action: (p.action === 'submit' ? 'تسليم ' : 'حفظ مسودة ') + CMod.MINUTE[p.k], fileNo: hit.c.fileNo, detail: hit.c.title || '' });
+    if (sync) sync.changed(); pushData(['ct']);
+    return { ok: true, item: Object.assign(CMod.view(hit.c, p.k), { _k: p.k }) };
+  }
+};
 ipcMain.handle('ct:syncDiscover', (_e, k) => sync.discover(String(k || '')));
 ipcMain.handle('ct:pickFolder', async (_e, title) => {
   if (process.env.CT_TEST_PICK_DIR) return process.env.CT_TEST_PICK_DIR;
@@ -480,7 +502,7 @@ app.whenReady().then(() => {
   setInterval(backupAll, 2 * 3600 * 1000);
   createWindow();
   sync = CtSync.createSync({ dir: () => store.dir, version: app.getVersion(), sets: SETS,
-    files: { dir: filesDir, wanted: () => store.load().data.records.flatMap(r => Object.values(r.files || {}).map(f => f && f.id).filter(Boolean)) }, applied: syncApplied, exportText, importRegistry, log: m => logError('sync: ' + m) });
+    files: { dir: filesDir, wanted: () => store.load().data.records.flatMap(r => Object.values(r.files || {}).map(f => f && f.id).filter(Boolean)) }, applied: syncApplied, exportText, importRegistry, committee: committeeCtx, log: m => logError('sync: ' + m) });
   sync.onState(st => { if (win && !win.isDestroyed()) win.webContents.send('ct:syncState', st); });
   sync.init();
 });

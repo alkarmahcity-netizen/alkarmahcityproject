@@ -111,6 +111,28 @@ t('التبادل مع القسم الهندسي: ملخص العقود يُكت
   A.s.stop();
 });
 
+t('حاسبة اللجنة: ترى مناقصة رمزها فقط، ولا تكتب إلا مسودتها، والرمز الخاطئ مرفوض', async () => {
+  const CMod = require('../app/committee'), port = 47950 + Math.floor(Math.random() * 40);
+  const recs = [{ id: 'k1', title: 'مدرسة (مثال)', amount: 5, tender: { no: '9/2026', estimate: 100 }, bids: [] }, { id: 'k2', title: 'آخر (مثال)', tender: {} }];
+  const e = CMod.issue(recs[0], 'openMin', { until: '2099-01-01' }, recs, 'القسم', 1);
+  const ctx = { committee: {
+    codes: () => CMod.codes(recs),
+    pull: code => ({ items: CMod.find(recs, code).map(x => Object.assign(CMod.view(x.c, x.k), { _k: x.k })), name: 'الخادم' }),
+    push: (code, p) => { const hit = CMod.find(recs, code).find(x => x.c.id === p.cid && x.k === p.k); if (!hit) return { ok: false, error: 'ليست ضمن الرمز' }; return CMod.apply(hit.c, p.k, p.draft, p.action, p.who, 5); }
+  } };
+  const A = pc('خادم', null, ctx); A.s.set({ mode: 'server', key: 'ق', name: 'الخادم', port }); await wait(300);
+  const L = pc('لجنة'); L.s.set({ mode: 'committee', name: 'لجنة', server: '127.0.0.1:' + port, port });
+  const r = await L.s.cmCall(e.code, 'pull', { who: 'عضو (مثال)' });
+  assert.strictEqual(r.items.length, 1); assert.strictEqual(r.items[0].id, 'k1'); assert.strictEqual(r.items[0].amount, undefined); assert.strictEqual(r.items[0].cmte.openMin.code, undefined);
+  await assert.rejects(L.s.cmCall('000000', 'pull', {}), /الرمز/);
+  const w = await L.s.cmCall(e.code, 'push', { who: 'عضو (مثال)', cid: 'k1', k: 'openMin', action: 'save', draft: { bids: [{ company: 'شركة (مثال)', amount: 7, winner: 1 }] } });
+  assert.ok(w.ok); assert.strictEqual(recs[0].bids.length, 0, 'المسودة فقط'); assert.strictEqual(recs[0].cmte.openMin.draft.bids[0].winner, undefined);
+  assert.strictEqual((await L.s.cmCall(e.code, 'push', { cid: 'k2', k: 'openMin', action: 'save', draft: {} })).ok, false, 'لا يصل إلى مناقصة أخرى');
+  assert.ok(A.s.state().peers.some(p => /^لجنة: عضو/.test(p.name)));
+  CMod.setStatus(recs[0], 'openMin', 'stopped', 'القسم'); await assert.rejects(L.s.cmCall(e.code, 'pull', {}), /الرمز/, 'الرمز الموقوف');
+  [A, L].forEach(p => p.s.stop());
+});
+
 (async () => {
   for (const [name, f] of tests) { await f(); n++; console.log('✓ ' + name); }
   console.log('\nsync: ' + n + ' passed'); process.exit(0);

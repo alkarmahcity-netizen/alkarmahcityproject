@@ -26,7 +26,7 @@ const dgram = require('dgram');
 /* منافذ النظام الموحد (مزامنته 47900 واكتشافه 47901): إن كتبها المستخدم مع عنوان الخادم المشترك بين القسمين فالمقصود الحاسبة نفسها بمنفذ قسم العقود */
 const UNI_PORTS = [47900, 47901];
 const PORT = +process.env.CT_SYNC_PORT || 47920, DISC = +process.env.CT_DISC_PORT || 47921, EVERY = +process.env.CT_SYNC_MS || 30000;
-const MODES = { off: 'معطلة (حاسبة واحدة)', server: 'حاسبة الخادم', client: 'حاسبة في القسم (تتصل بالخادم)', folder: 'مجلد مشترك (Google Drive أو مجلد شبكة)' };
+const MODES = { off: 'معطلة (حاسبة واحدة)', committee: 'حاسبة لجنة فتح أو تحليل (في الديوان، تتصل بحاسبة الخادم)', server: 'حاسبة الخادم', client: 'حاسبة في القسم (تتصل بالخادم)', folder: 'مجلد مشترك (Google Drive أو مجلد شبكة)' };
 
 /* ---------------- الدمج (دوال نقية) ---------------- */
 const U = r => +(r && r.updated) || 0;
@@ -116,6 +116,7 @@ function createSync(ctx) {
   function handle(req, res) {
     const send = (code, o) => { const b = Buffer.from(JSON.stringify(o)); res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': b.length }); res.end(b); };
     if (req.method === 'GET' && req.url === '/ct/ping') return send(200, { app: 'anbar-contracts', name: myName(), ver: String(ctx.version || '') });
+    if (req.method === 'POST' && req.url === '/ct/cm') return cmHandle(req, send);
     if (req.method !== 'POST' || !/^\/ct\/(sync|push|files|fput)$/.test(req.url)) return send(404, { error: 'not found' });
     const chunks = []; let size = 0;
     req.on('data', c => { size += c.length; if (size > 64 * 1024 * 1024) req.destroy(); else chunks.push(c); });
@@ -138,6 +139,22 @@ function createSync(ctx) {
         const n = apply(ds, body.items, body.tomb); if (n) changedSets([ds]);
         return send(200, seal({ ok: true, n }, cfg.key));
       } catch (e) { log('server ' + ds + ': ' + e.message); return send(500, { error: e.message }); }
+    });
+  }
+  /* حاسبة اللجنة: الطلب مشفّر برمز اللجنة (لا برمز القسم)، والرمز يُعرف من بصمته؛ والرد مناقصات الرمز فقط (ctx.committee) */
+  function cmHandle(req, send) {
+    const chunks = []; let size = 0;
+    req.on('data', c => { size += c.length; if (size > 8 * 1024 * 1024) req.destroy(); else chunks.push(c); });
+    req.on('end', () => {
+      if (!ctx.committee) return send(404, { error: 'not found' });
+      let body, code; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); code = ctx.committee.codes().find(x => hk('cm|' + x) === body.h); } catch (_) {}
+      if (!code) return send(401, { error: 'الرمز غير صحيح أو انتهت صلاحيته أو أوقفه قسم العقود' });
+      let p; try { p = open(body.box, code); } catch (_) { return send(401, { error: 'الرمز غير صحيح' }); }
+      try {
+        const r = p.op === 'push' ? ctx.committee.push(code, p) : ctx.committee.pull(code);
+        peers['لجنة: ' + String(p.who || '')] = { name: 'لجنة: ' + String(p.who || '').slice(0, 60), address: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), ver: String(p.ver || ''), last: Date.now() };
+        return send(200, seal(r, code));
+      } catch (e) { log('committee: ' + e.message); return send(500, { error: e.message }); }
     });
   }
   function startServer() {
@@ -174,6 +191,25 @@ function createSync(ctx) {
     const t = String(cfg.server || '').trim(); if (t) { const m = /^([^:\s/]+)(?::(\d+))?$/.exec(t); if (m) return { host: m[1], port: (+m[2] && !UNI_PORTS.includes(+m[2])) ? +m[2] : cfg.port || PORT }; }
     if (st.found) { const [h, p] = st.found.split(':'); return { host: h, port: +p || PORT }; }
     return null;
+  }
+  /* من حاسبة اللجنة إلى حاسبة الخادم */
+  function cmCall(code, op, payload) {
+    const t = target(); if (!t) return Promise.reject(new Error('لم تُحدَّد حاسبة الخادم: اكتب اسمها أو عنوانها'));
+    code = String(code || '');
+    const b = Buffer.from(JSON.stringify({ h: hk('cm|' + code), box: seal(Object.assign({ op, ver: String(ctx.version || '') }, payload || {}), code) }));
+    return new Promise((res, rej) => {
+      const req = http.request({ host: t.host, port: t.port, path: '/ct/cm', method: 'POST', timeout: 15000, headers: { 'Content-Type': 'application/json', 'Content-Length': b.length } }, r => {
+        const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => {
+          const txt = Buffer.concat(ch).toString('utf8');
+          if (r.statusCode !== 200) { let e = ''; try { e = JSON.parse(txt).error; } catch (_) {} return rej(new Error(e || (r.statusCode === 404 ? 'حاسبة الخادم لا تخدم اللجان (حدّث البرنامج عليها)' : 'خطأ من الخادم ' + r.statusCode))); }
+          try { res(open(JSON.parse(txt), code)); } catch (_) { rej(new Error('رد غير مقروء من الخادم')); }
+        });
+      });
+      const at = ' (' + t.host + ':' + t.port + ')';
+      req.on('timeout', () => req.destroy(Object.assign(new Error('لا يصل الاتصال إلى حاسبة الخادم' + at), { code: 'CT_TIMEOUT' })));
+      req.on('error', e => rej(new Error(e.code === 'CT_TIMEOUT' ? e.message : e.code === 'ECONNREFUSED' ? 'حاسبة الخادم لا تستقبل' + at + ': البرنامج مغلق عليها أو وضعها ليس «حاسبة الخادم»' : e.code === 'ENOTFOUND' ? 'لا توجد حاسبة بهذا الاسم على الشبكة' + at : 'تعذّر الاتصال' + at + ': ' + e.message)));
+      req.end(b);
+    });
   }
   function call(p, obj) {
     const t = target(); if (!t) return Promise.reject(new Error('لم يُعثر على حاسبة الخادم'));
@@ -243,7 +279,7 @@ function createSync(ctx) {
 
   /* ---------------- التبادل مع القسم الهندسي ---------------- */
   function exchangeOnce() {
-    if (!cfg.xdir || cfg.mode === 'client') return;
+    if (!cfg.xdir || cfg.mode === 'client' || cfg.mode === 'committee') return;
     try {
       if (!fs.existsSync(cfg.xdir)) throw new Error('مجلد التبادل غير موجود: ' + cfg.xdir);
       const text = ctx.exportText ? ctx.exportText() : '', h = crypto.createHash('sha1').update(text).digest('hex'), out = path.join(cfg.xdir, 'Contracts-Export.json');
@@ -275,6 +311,7 @@ function createSync(ctx) {
   }
   function restart() {
     stopServer(); clearInterval(timer); clearTimeout(kick); st.ok = null; st.error = ''; st.found = ''; st.foundName = '';
+    if (cfg.mode === 'committee') { notify(); return; }   // حاسبة اللجنة لا تزامن بيانات: تطلب مناقصات رمزها عند الدخول
     if (cfg.mode !== 'off' && !cfg.key) { st.ok = false; st.error = 'اكتب رمز القسم'; notify(); return; }
     if (cfg.mode === 'server') startServer();
     timer = setInterval(once, cfg.mode === 'folder' ? Math.max(EVERY, 60000) : EVERY);
@@ -290,9 +327,9 @@ function createSync(ctx) {
       try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg, null, 1)); } catch (_) {}
       xHash = ''; folderSig = ''; seen = {}; restart(); return state();
     },
-    state, now: () => once(), discover: k => discover(k, 1800),
+    state, now: () => once(), discover: k => discover(k, 1800), cmCall,
     /* حفظ محلي: مزامنة قريبة، وشواهد الحذف للمحذوف */
-    changed() { if (cfg.mode === 'off' && !cfg.xdir) return; clearTimeout(kick); kick = setTimeout(once, 3000); },
+    changed() { if (cfg.mode === 'committee' || (cfg.mode === 'off' && !cfg.xdir)) return; clearTimeout(kick); kick = setTimeout(once, 3000); },
     tomb(ds, ids, at) { if (!ids || !ids.length) return; const t = T(ds), w = at || Date.now(); ids.forEach(id => { t[String(id)] = w; }); saveTombs(); },
     onState(cb) { onState = cb; },
     stop() { stopServer(); clearInterval(timer); clearTimeout(kick); clearTimeout(xKick); }

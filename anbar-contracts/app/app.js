@@ -31,6 +31,8 @@
     letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
   const boot = host.load();
+  const CM = window.Committee;
+  let CMROLE = null, STAFF = null;   // CMROLE: {k, code, name, remote} عند دخول لجنة؛ STAFF: {name, admin} عند دخول موظف بحساب
   if (boot.error) document.body.innerHTML = '<div class="empty">تعذّرت قراءة البيانات: ' + esc(boot.error) + '</div>';
   const DB = boot.data; let RULES = mergeRules(boot.settings);
   const TODAY = C.todayISO();
@@ -38,6 +40,8 @@
   const chipC = c => c.legacy ? chip('legacy') : chip(c.status);
 
   async function persist(audit) {
+    if (CMROLE && CMROLE.remote) return true;   // حاسبة اللجنة لا تحفظ بيانات: كل شيء عند حاسبة الخادم
+    if (audit && !audit.who) { const w = CMROLE ? 'لجنة: ' + CMROLE.name : STAFF ? STAFF.name : ''; if (w) audit.who = w; }
     const r = await host.save(DB, audit);
     if (!r || !r.ok) { toast('لم يُحفظ: ' + ((r && r.error) || 'خطأ غير معروف')); return false; }
     return true;
@@ -86,13 +90,13 @@
 
   /* ---------------- التنقل ---------------- */
   function go(view, cid, tab) { S.view = view; if (cid !== undefined) S.cid = cid; if (tab) S.tab = tab; render(); $('#main').scrollTop = 0; }
-  $('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view, null); });
+  $('#nav').addEventListener('click', e => { if (CMROLE) return; const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view, null); });
   /* شريط الأنظمة: نظام العقود (هذه الصفحة) ونظام المخاطبات (صفحته تحت الشريط في النافذة نفسها، كالنظام الموحد) */
   let SYS = 'ct';
   function setSys(id) { SYS = id === 'lt' ? 'lt' : 'ct'; document.body.classList.toggle('sys-lt', SYS === 'lt'); document.querySelectorAll('#systems button').forEach(b => b.classList.toggle('on', b.dataset.sys === SYS)); }
   const headH = () => Math.ceil($('header.top').getBoundingClientRect().bottom);
   const footH = () => { const f = $('#foot'); return f ? Math.max(0, Math.ceil(window.innerHeight - f.getBoundingClientRect().top)) : 0; };   // التذييل يبقى ظاهراً تحت المخاطبات
-  $('#systems').addEventListener('click', e => { const b = e.target.closest('button[data-sys]'); if (!b) return; if (host.system) host.system(b.dataset.sys, headH(), footH()); else setSys(b.dataset.sys); });
+  $('#systems').addEventListener('click', e => { if (CMROLE) return; const b = e.target.closest('button[data-sys]'); if (!b) return; if (host.system) host.system(b.dataset.sys, headH(), footH()); else setSys(b.dataset.sys); });
   if (host.onSystem) host.onSystem(id => { setSys(id); if (id === 'ct' && S.view === 'contract' && S.tab === 'lt') render(); });
   window.addEventListener('resize', () => { if (SYS === 'lt' && host.system) host.system('lt', headH(), footH()); });
   $('#today').innerHTML = 'اليوم: ' + D(TODAY);
@@ -102,7 +106,9 @@
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts') || (S.view === 'company' && b.dataset.view === 'companies')));
     const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings, backup: viewBackup, companies: viewCompanies, company: viewCompany }[S.view] || viewDeadlines;
     draftSnapAll();
-    $('#main').innerHTML = v();
+    if (CMROLE) { const ok = S.view === 'committee' && S.minK === CMROLE.k && cmItems().some(c => c.id === S.cid); if (!ok) S.view = 'cmHome'; }
+    else if (S.view === 'cmHome') S.view = 'deadlines';
+    $('#main').innerHTML = (S.view === 'cmHome' ? viewCmHome : v)();
     const after = AFTER[S.view]; if (after) after();
     draftApply();
   }
@@ -169,6 +175,7 @@
   /* معالجة النقرات بسمة data-act */
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
+    if (CMROLE && !CM_ACTS.has(el.dataset.act)) { e.preventDefault(); return; }
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
   document.addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.mf || e.target.dataset.mb) && e.target.type !== 'checkbox') minInput(e.target); if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#cform') && /^(contractNo|signDate|award\.date)$/.test(e.target.dataset.k || '')) paintSeq(); if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
@@ -430,6 +437,7 @@
   }
   const coIsParty = n => DB.parties.some(p => p.role === 'supplier' && p.name === n);
   function coSuggest(el) {
+    if (CMROLE) return;   // اللجنة لا ترى أسماء الشركات من بقية الملفات
     const box = el.parentElement.querySelector('.sugg'); if (!box) return;
     const v = el.value.trim(), L = v ? Link.suggest(v, coNames(), 8, 0.45) : [];
     if (!L.length || (L.length === 1 && L[0].name === v)) { box.hidden = true; box.innerHTML = ''; return; }
@@ -1465,7 +1473,7 @@
       inp('award.approvalDate', 'تاريخ قرار اللجنة المركزية للمصادقة على الإحالة', aw.approvalDate, 'date', { hint: 'إلزامي قبل كتاب الإحالة' }) + inp('award.approvalNo', 'رقم القرار أو الكتاب المبلِّغ به', aw.approvalNo) + inp('award.approvedTo', 'الشركة المصادق عليها', aw.approvedTo, 'text', { co: 1 }) + inp('award.approvedAmount', 'مبلغ الإحالة المصادق (د.ع)', aw.approvedAmount, 'number') + inp('award.approvedDuration', 'المدة المصادقة (يوم)', aw.approvedDuration, 'number') + calc('مهلة كتاب الإحالة', aw.approvalDate ? 'خلال ' + ((RULES.awardLetter || {}).days || 7) + ' أيام عمل من القرار' : 'بعد قرار اللجنة') +
       inp('award.warnDate', 'تاريخ إنذار الفائز بالتوقيع', aw.warnDate, 'date', { hint: 'بعده ' + ((RULES.signWarn || {}).days || 15) + ' يوماً، ثم يُعد ناكلاً' }) + '</div>') +
       '<div id="tmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveT">حفظ</button></div>') + '</div>' +
-      filesCard(c, locked) +
+      cmteCard(c, locked) + filesCard(c, locked) +
       '<div class="card" id="bidsCard"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء</th><th>الانحراف عن التخمينية</th><th>التأمينات الأولية</th><th>نافذة لغاية</th><th>الفحص</th><th>النتيجة</th><th>الإعادة</th><th></th></tr></thead><tbody>' +
       (B.map((b, i) => { const iss = C.bidBondIssues(c, b, RULES), dv = est && C.num(b.amount) ? (C.num(b.amount) - est) / est * 100 : null;
@@ -1484,6 +1492,7 @@
   const BID_KEEP = ['id', 'company', 'amount', 'bondAmount', 'bondForm', 'bondBank', 'bondExpiry', 'rep', 'sealed', 'openNote', 'corrAmount', 'qLegal', 'qFin', 'qTech', 'excluded', 'rank', 'note'];
   function minDraft(c, k) {
     if (S.min && S.min.cid === c.id && S.min.k === k) return S.min;
+    if (minUsesDraft(k)) return (S.min = cmDraftOf(c, k));
     const fs = ((c.doc || {}).forms || {}), saved = fs[k] || {}, T = c.tender || {}, f = {};
     MIN_F[k].forEach(x => { f[x] = saved[x] != null ? saved[x] : ''; });
     if (!f.tenderNo) f.tenderNo = T.no || ''; if (k === 'openMin' && !f.openDate) f.openDate = T.openDate || ''; if (k === 'analysis' && !f.meetDate) f.meetDate = T.analysisDate || '';
@@ -1499,7 +1508,7 @@
     return L; }
   function viewCommittee() {
     const c = byId(S.cid); if (!c || !MIN_KINDS[S.minK]) { S.view = 'contract'; return viewContract(); }
-    const M = minDraft(c, S.minK), A = M.k === 'analysis', T = c.tender || {}, I = C.tenderInfo(c), est = C.num(T.estimate), lock = C.isLocked(c);
+    const M = minDraft(c, S.minK), A = M.k === 'analysis', T = c.tender || {}, I = C.tenderInfo(c), est = C.num(T.estimate), lock = C.isLocked(c) || minReadOnly(c, S.minK);
     const fi = (k, l, t, o) => '<label' + (o && o.wide ? ' class="wide"' : '') + '>' + l + (t === 'textarea' ? '<textarea data-mf="' + k + '" rows="' + ((o && o.rows) || 3) + '">' + esc(M.f[k]) + '</textarea>' : '<input data-mf="' + k + '" type="' + (t || 'text') + '" value="' + esc(M.f[k]) + '">') + (o && o.hint ? '<span class="hint">' + esc(o.hint) + '</span>' : '') + '</label>';
     const ci = (i, k, t, w) => '<input data-mb="' + i + '.' + k + '" type="' + (t || 'text') + '" value="' + esc(M.bids[i][k] == null ? '' : M.bids[i][k]) + '"' + (w ? ' style="inline-size:' + w + '"' : '') + (k === 'company' ? ' data-co="1" autocomplete="off" placeholder="اسم مقدم العطاء (الشركة)"' : '') + '>' + (k === 'company' ? '<div class="sugg" hidden></div>' : '');
     const cb = (i, k) => '<input type="checkbox" data-mb="' + i + '.' + k + '"' + (M.bids[i][k] !== false ? ' checked' : '') + '>';
@@ -1510,9 +1519,9 @@
         ? '<td>' + esc(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td>' + ci(i, 'corrAmount', 'number', '7.5em') + '</td><td class="n">' + (dv == null ? '—' : dv.toFixed(2) + '٪') + '</td><td>' + (iss.length ? '<span style="color:var(--red)" title="' + esc(iss.join('؛ ')) + '">غير مطابقة</span>' : '<span style="color:var(--green)">مطابقة</span>') + '</td>' +
           QK.map(q => '<td class="n">' + cb(i, q) + '</td>').join('') + '<td class="n"><input type="checkbox" data-mb="' + i + '.excluded"' + (b.excluded ? ' checked' : '') + '></td><td>' + ci(i, 'rank', 'number', '3em') + '</td><td>' + ci(i, 'note', 'text', '8em') + '</td>'
         : '<td class="cocell">' + ci(i, 'company', 'text', '14em') + '</td><td>' + ci(i, 'amount', 'number', '9.5em') + '</td><td>' + ci(i, 'bondAmount', 'number', '8em') + '</td><td><select data-mb="' + i + '.bondForm">' + sel(C.GUARANTEE_FORMS, b.bondForm || 'lg') + '</select></td><td>' + ci(i, 'bondBank', 'text', '8em') + '</td><td>' + ci(i, 'bondExpiry', 'date') + '</td><td>' + ci(i, 'rep', 'text', '9em') + '</td><td class="n">' + cb(i, 'sealed') + '</td><td>' + ci(i, 'openNote', 'text', '9em') + '</td><td class="n">' + (lock ? '' : '<button class="btn sm ghost" data-act="minDel" data-i="' + i + '" title="حذف الصف">✕</button>') + '</td>') + '</tr>'; }).join('');
-    return '<div class="mnwrap"><div class="card mnin" id="minIn"><div class="row"><button class="btn ghost sm" data-act="minBack">رجوع إلى ملف المناقصة</button><span class="sp"></span><b>' + esc(MIN_KINDS[M.k]) + '</b></div>' +
+    return '<div class="mnwrap"><div class="card mnin" id="minIn"><div class="row">' + (CMROLE ? '<button class="btn ghost sm" data-act="cmHome">رجوع إلى مناقصاتي</button>' : '<button class="btn ghost sm" data-act="minBack">' + (S.minReview ? 'رجوع إلى ملف المناقصة (معاينة ما سلّمته اللجنة)' : 'رجوع إلى ملف المناقصة') + '</button>') + '<span class="sp"></span><b>' + esc(MIN_KINDS[M.k]) + '</b></div>' +
       '<div class="reasons" style="margin-block:6px">' + esc(c.title || '') + (T.no ? ' · مناقصة ' + esc(T.no) : '') + (est ? ' · الكلفة التخمينية ' + money(est) : '') + (I.validityEnd ? ' · نفاذية العطاءات حتى ' + D(I.validityEnd) : '') + '</div>' +
-      '<div class="form">' + fi('tenderNo', 'رقم المناقصة') + (A ? fi('meetDate', 'تاريخ اجتماع اللجنة', 'date') : fi('openDate', 'تاريخ الفتح', 'date', { hint: T.closeDate ? 'الغلق ' + D(T.closeDate) : '' }) + fi('hour', 'الساعة', 'text', { hint: 'فارغ = التاسعة صباحاً' })) +
+      '<div class="form">' + fi('tenderNo', 'رقم المناقصة') + (A ? fi('meetDate', 'تاريخ اجتماع اللجنة', 'date') : fi('openDate', 'تاريخ الفتح', 'date', { hint: T.closeDate ? 'الغلق ' + C.fmtAr(T.closeDate) : '' }) + fi('hour', 'الساعة', 'text', { hint: 'فارغ = التاسعة صباحاً' })) +
       fi('orderNo', 'رقم أمر تشكيل اللجنة') + fi('orderDate', 'تاريخه', 'date') + fi('members', 'أعضاء اللجنة: سطر لكل عضو «الاسم / العنوان الوظيفي»، الأول رئيس اللجنة', 'textarea', { wide: true, rows: 4 }) + '</div>' +
       '<h3 style="margin-block:12px 6px">' + (A ? 'التدقيق والتحليل' : 'العطاءات المفتوحة') + ' (' + M.bids.length + ')</h3>' +
       (A && !M.bids.length ? '<div class="msg warn">لا عطاءات: تُسجَّل أولاً في محضر لجنة الفتح.</div>' : '') +
@@ -1524,9 +1533,10 @@
             '<label class="chk">' + cb(i, 'sealed') + '<span class="box"></span> الظرف مختوم ومغلق</label></div></div>'; }).join('') || '<div class="empty">أضف العطاءات بالترتيب الذي فُتحت به</div>') + '</div>') +
       '<div class="row" style="margin-block-start:6px">' + (lock ? '' : A ? '<button class="btn sm" data-act="minRank" title="يستبعد من لم يستوفِ التأهيل أو تأميناته غير مطابقة، ويرتب الباقي من الأوطأ">ترتيب تلقائي حسب المبلغ</button>' : '<button class="btn sm gold" data-act="minAdd">＋ عطاء</button>') + '</div>' +
       '<div class="form" style="margin-block-start:10px">' + (A ? fi('recommendation', 'التوصية (فارغ = الإحالة على المرشح الأول)', 'textarea', { wide: true }) : '') + fi('notes', 'ملاحظات اللجنة', 'textarea', { wide: true }) + '</div>' +
-      '<div id="minMsg"></div><div class="row" style="margin-block-start:10px">' + (lock ? '' : '<button class="btn gold" data-act="minSave">حفظ المحضر</button>') +
-      '<button class="btn" data-act="minPrint">طباعة للتوقيع</button><button class="btn" data-act="minPdf">PDF</button><span class="sp"></span><button class="btn ghost sm" data-act="minIssue" title="يحفظ ثم يفتح المحضر في نافذة المخاطبات برقم وترويسة رسميين">إصدار في المخاطبات</button></div>' +
-      '<div class="reasons" style="margin-block-start:8px">بعد توقيع اللجنة: ارفع المحضر الموقّع PDF من «قرارات اللجان» في تبويب المناقصة.</div></div>' +
+      cmBanner(c, S.minK) +
+      '<div id="minMsg"></div><div class="row" style="margin-block-start:10px">' + (lock ? '' : CMROLE ? '<button class="btn" data-act="minSave">حفظ المسودة</button><button class="btn gold" data-act="cmSubmit">تسليم المحضر لقسم العقود</button>' : '<button class="btn gold" data-act="minSave">حفظ المحضر</button>') +
+      '<button class="btn" data-act="minPrint">طباعة للتوقيع</button><button class="btn" data-act="minPdf">PDF</button>' + (CMROLE || S.minReview ? '</div>' : '<span class="sp"></span><button class="btn ghost sm" data-act="minIssue" title="يحفظ ثم يفتح المحضر في نافذة المخاطبات برقم وترويسة رسميين">إصدار في المخاطبات</button></div>') +
+      (CMROLE ? '<div class="reasons" style="margin-block-start:8px">يُحفظ ما تكتبه مسودةً باسمك، ولا يصل إلى ملف المناقصة إلا بعد تسليمه واعتماده من قسم العقود. اطبع المحضر للتوقيع قبل التسليم أو بعده.</div></div>' : '<div class="reasons" style="margin-block-start:8px">بعد توقيع اللجنة: ارفع المحضر الموقّع PDF من «قرارات اللجان» في تبويب المناقصة.</div></div>') +
       '<div class="mnprev"><div id="minPrev"></div></div></div>';
   }
   function paintMin() {
@@ -1535,7 +1545,7 @@
   }
   AFTER.committee = () => paintMin();
   ACT.minOpen = d => { const c = byId(S.cid); if (!c) return; if (!(S.min && S.min.cid === c.id && S.min.k === d.f)) S.min = null; S.minK = d.f; S.view = 'committee'; render(); $('#main').scrollTop = 0; };
-  ACT.minBack = () => { if (S.min && S.min.dirty && !confirm('لم يُحفظ المحضر. الرجوع دون حفظ؟')) return; S.min = null; S.view = 'contract'; S.tab = 'tender'; render(); };
+  ACT.minBack = () => { if (S.min && S.min.dirty && !S.minReview && !confirm('لم يُحفظ المحضر. الرجوع دون حفظ؟')) return; S.min = null; S.minReview = null; S.view = 'contract'; S.tab = 'tender'; render(); };
   ACT.minAdd = () => { const c = byId(S.cid); S.min.bids.push({ id: C.uid(), bondForm: 'lg', bondAmount: (c.tender || {}).bondAmount || '', sealed: true }); S.min.dirty = true; render(); const r = document.querySelectorAll('[data-mb$=".company"]'); if (r.length) r[r.length - 1].focus(); };
   ACT.minDel = d => { const b = S.min.bids[+d.i]; if (b && b.company && !confirm('حذف عطاء ' + b.company + '؟')) return; S.min.bids.splice(+d.i, 1); S.min.dirty = true; render(); };
   ACT.minRank = () => {
@@ -1552,8 +1562,8 @@
       if (k === 'excluded' && el.checked) { b.rank = ''; const r = document.querySelector('[data-mb="' + i + '.rank"]'); if (r) r.value = ''; } }
     M.dirty = true; clearTimeout(paintMin.h); paintMin.h = setTimeout(paintMin, 200);
   }
-  ACT.minSave = async () => {
-    const c = byId(S.cid), M = S.min, e = [], w = [], T = c.tender || {};
+  function minCheck(c, M) {
+    const e = [], w = [], T = c.tender || {};
     M.bids.forEach((b, i) => { if (!String(b.company || '').trim()) e.push('العطاء ' + (i + 1) + ': اسم مقدم العطاء مطلوب'); });
     if (M.k === 'openMin') { if (M.f.openDate && T.closeDate && M.f.openDate < T.closeDate) e.push('تاريخ الفتح أقدم من تاريخ الغلق ' + D(T.closeDate));
       M.bids.forEach(b => { if (b.company && !C.num(b.amount)) w.push(b.company + ': لم يُكتب مبلغ العطاء'); }); }
@@ -1561,13 +1571,21 @@
       const r1 = M.bids.filter(b => C.num(b.rank) === 1 && !b.excluded); if (r1.length > 1) e.push('أكثر من عطاء بالتسلسل 1');
       if (M.bids.length && !r1.length) w.push('لم يُحدَّد المرشح الأول (التسلسل 1)'); }
     if (!String(M.f.members || '').trim()) w.push('لم تُكتب أسماء أعضاء اللجنة: تُطبع نقاطاً للتوقيع');
-    if (e.length) { $('#minMsg').innerHTML = msgs(e); return false; }
-    const old = {}; (c.bids || []).forEach(b => { old[b.id] = b; });
+    return { e, w };
+  }
+  function minCommit(c, M) {
+    const T = c.tender || {}, old = {}; (c.bids || []).forEach(b => { old[b.id] = b; });
     c.bids = M.bids.map(b => { const o = Object.assign({}, old[b.id] || {}); BID_KEEP.forEach(k => { if (b[k] !== undefined) o[k] = b[k]; }); o.company = String(o.company || '').trim(); return o; });
     c.tender = Object.assign({}, c.tender, M.k === 'openMin' ? { openDate: M.f.openDate || T.openDate || '', bidsCount: c.bids.length } : { analysisDate: M.f.meetDate || T.analysisDate || '' });
     if (M.k === 'analysis') { const W = c.bids.find(b => C.num(b.rank) === 1 && !b.excluded); if (W) { c.tender.winner = W.company; if (!c.supplierId && !c.supplierName) c.supplierName = W.company; if (!c.amount) c.amount = C.num(W.corrAmount) || W.amount || ''; } }
     c.doc = Object.assign({}, c.doc); c.doc.forms = Object.assign({}, c.doc.forms, { [M.k]: Object.assign({}, (c.doc.forms || {})[M.k], M.f) });
-    touch(c); await persist({ action: 'حفظ ' + MIN_KINDS[M.k], fileNo: c.fileNo, detail: c.bids.length + ' عطاء' });
+    touch(c);
+  }
+  ACT.minSave = async () => {
+    if (CMROLE) return cmSave('save');
+    const c = byId(S.cid), M = S.min, { e, w } = minCheck(c, M);
+    if (e.length) { $('#minMsg').innerHTML = msgs(e); return false; }
+    minCommit(c, M); await persist({ action: 'حفظ ' + MIN_KINDS[M.k], fileNo: c.fileNo, detail: c.bids.length + ' عطاء' });
     S.min = null; render(); $('#minMsg').innerHTML = w.length ? msgs([], w) : ''; toast('حُفظ ' + MIN_KINDS[M.k]); return true;
   };
   async function minPrintMode(fn) {
@@ -1582,6 +1600,245 @@
     const c = byId(S.cid), M = minDraft(c, k), L = minLetter(c, M);
     host.letters({ newFor: Object.assign({ ctId: c.id, ctRef: c.contractNo || '', fileNo: c.fileNo || '' }, L) }); toast('فُتح «' + MIN_KINDS[k] + '» في نافذة المخاطبات');
   };
+  /* ---------------- دور لجنتي الفتح والتحليل (committee.js) ----------------
+     اللجنة تدخل برمز يصدره القسم، وترى مناقصاتها فقط، وتكتب محضرها مسودةً ثم تسلّمه؛ والقسم يعتمده أو يعيده. */
+  const CM_ACTS = new Set(['cmOpen', 'cmHome', 'cmSubmit', 'cmRefresh', 'minSave', 'minAdd', 'minDel', 'minRank', 'minPrint', 'minPdf', 'swUser', 'close']);
+  const who = () => (STAFF ? STAFF.name : boot.user || 'قسم العقود');
+  const fmtTs = ms => { if (!ms) return ''; const d = new Date(ms), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const isoPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const cmE = (c, k) => ((c && c.cmte) || {})[k];
+  const cmReady = (c, k) => { const e = cmE(c, k) || {}; return e.ready != null ? !!e.ready : CM.ready(c, k); };
+  function cmItems() {
+    if (!CMROLE) return [];
+    if (CMROLE.remote) return DB.records.filter(c => cmE(c, CMROLE.k));
+    return CM.find(DB.records, CMROLE.code).filter(x => x.k === CMROLE.k).map(x => x.c);
+  }
+  const minUsesDraft = k => (CMROLE && CMROLE.k === k) || S.minReview === k;
+  const minReadOnly = (c, k) => !!S.minReview || (!!CMROLE && (!CM.canEdit(cmE(c, k)) || !cmReady(c, k)));
+  /* محضر اللجنة من مسودتها: فقرات المحضر، والعطاءات (الفتح من مسودته، والتحليل فوق العطاءات المعتمدة) */
+  function cmDraftOf(c, k) {
+    const e = cmE(c, k) || {}, dr = e.draft || {}, com = ((c.doc || {}).forms || {}).committees || {}, T = c.tender || {}, f = {};
+    CM.F[k].forEach(x => { const v = (dr.f || {})[x]; f[x] = v != null ? v : ''; });
+    if (!f.tenderNo) f.tenderNo = T.no || ''; if (!f.orderNo) f.orderNo = e.orderNo || com.no || ''; if (!f.orderDate) f.orderDate = e.orderDate || com.date || '';
+    if (!f.members) f.members = e.members || (k === 'openMin' ? com.openMembers : com.anaMembers) || '';
+    if (k === 'openMin' && !f.openDate) f.openDate = T.openDate || T.closeDate || ''; if (k === 'analysis' && !f.meetDate) f.meetDate = T.analysisDate || '';
+    let bids;
+    if (k === 'openMin') bids = (dr.bids || []).map(b => Object.assign({}, b));
+    else { const g = new Map((dr.bids || []).map(b => [String(b.id), b])); bids = (c.bids || []).map(b => { const o = Object.assign({}, b), d = g.get(String(b.id)); if (d) CM.ANA_BID.forEach(q => { if (d[q] !== undefined) o[q] = d[q]; }); else QK.forEach(q => { if (o[q] == null) o[q] = !o.excluded; }); return o; }); }
+    return { cid: c.id, k, f, bids, dirty: false };
+  }
+  function cmBanner(c, k) {
+    const e = cmE(c, k); if (!e || !(CMROLE || S.minReview)) return '';
+    if (S.minReview) return '<div class="msg ok" style="margin-block-start:10px">معاينة ما ' + (e.status === 'submitted' ? 'سلّمته' : 'حفظته') + ' ' + esc(CM.KINDS[k]) + (e.by ? ' باسم ' + esc(e.by) : '') + (e.submittedAt ? ' في ' + esc(fmtTs(e.submittedAt)) : '') + ' — للقراءة فقط؛ الاعتماد من بطاقة اللجان في ملف المناقصة.</div>';
+    if (!cmReady(c, k)) return '<div class="msg warn" style="margin-block-start:10px">لم يعتمد قسم العقود العطاءات من محضر لجنة الفتح بعد: يبدأ التحليل بعد الاعتماد.</div>';
+    if (e.status === 'returned') return '<div class="msg err" style="margin-block-start:10px"><b>أعاده القسم للتصحيح:</b> ' + esc(e.note || '') + '</div>';
+    if (e.status === 'submitted') return '<div class="msg ok" style="margin-block-start:10px">سُلِّم المحضر إلى قسم العقود في ' + esc(fmtTs(e.submittedAt)) + ': لا تعديل عليه إلا إذا أعاده القسم.</div>';
+    if (e.status === 'approved') return '<div class="msg ok" style="margin-block-start:10px">اعتمد قسم العقود هذا المحضر.</div>';
+    return '';
+  }
+  async function cmSave(action) {
+    const c = byId(S.cid), M = S.min, k = CMROLE && CMROLE.k; if (!c || !M || !k) return false;
+    const draft = { f: M.f, bids: M.bids }; let r;
+    if (CMROLE.remote) {
+      r = await host.cmCall(CMROLE.code, 'push', { cid: c.id, k, draft, action, who: CMROLE.name }).catch(e => ({ ok: false, error: e.message }));
+      if (r && r.ok && r.item) { const i = DB.records.findIndex(x => x.id === c.id); if (i >= 0) DB.records[i] = r.item; }
+    } else {
+      r = CM.apply(c, k, draft, action, CMROLE.name, Date.now());
+      if (r.ok) { touch(c); if (!(await persist({ action: (action === 'submit' ? 'تسليم ' : 'حفظ مسودة ') + CM.MINUTE[k], fileNo: c.fileNo, detail: c.title || '' }))) return false; }
+    }
+    if (!r || !r.ok) { const m = $('#minMsg'); if (m) m.innerHTML = msgs([(r && r.error) || 'تعذّر الحفظ']); return false; }
+    S.min = null; render(); toast(action === 'submit' ? 'سُلِّم المحضر إلى قسم العقود' : 'حُفظت المسودة'); return true;
+  }
+  ACT.cmSubmit = async () => { if (!confirm('تسليم المحضر إلى قسم العقود؟\nلا يمكن تعديله بعد التسليم إلا إذا أعاده القسم للتصحيح.')) return; await cmSave('submit'); };
+  ACT.cmHome = () => { if (S.min && S.min.dirty && !confirm('لم تُحفظ المسودة. الرجوع دون حفظ؟')) return; S.min = null; S.view = 'cmHome'; render(); };
+  ACT.cmOpen = d => { const c = cmItems().find(x => x.id === d.id); if (!c) return; S.cid = c.id; S.minK = CMROLE.k; S.min = null; S.view = 'committee'; render(); $('#main').scrollTop = 0; };
+  ACT.cmRefresh = async () => { if (!CMROLE || !CMROLE.remote) return render(); const r = await cmPull(CMROLE.code, CMROLE.k); if (r.error) return toast(r.error); DB.records = r.items; render(); toast('حُدِّثت المناقصات من حاسبة الخادم'); };
+  /* نافذة اللجنة: مناقصاتها فقط */
+  function viewCmHome() {
+    const k = CMROLE.k, L = cmItems(), T0 = C.todayISO();
+    const pill = (c, e) => { if (!cmReady(c, k)) return '<span class="cmst st-wait">بانتظار اعتماد العطاءات</span>'; const st = e.status; return '<span class="cmst st-' + st + '">' + esc(st === 'active' ? (e.draft ? 'مسودة محفوظة' : 'لم يُبدأ') : CM.STATUS[st]) + '</span>' + (st === 'returned' && e.note ? '<div class="reasons">«' + esc(e.note) + '»</div>' : ''); };
+    const card = c => { const e = cmE(c, k) || {}, T = c.tender || {}, nb = k === 'openMin' ? ((e.draft || {}).bids || []).length : (c.bids || []).length, edit = CM.canEdit(e) && cmReady(c, k);
+      const near = k === 'openMin' && T.closeDate ? (T.closeDate === T0 ? 'اليوم' : T.closeDate > T0 ? '' : '') : '';
+      return '<div class="cmrow st-' + esc(e.status || '') + '"><div><div class="tt">' + esc(c.title || 'مناقصة') + '</div><div class="reasons">' + (T.no ? 'مناقصة ' + esc(T.no) : '') + ((c.listing || {}).duration ? ' · مدة التنفيذ ' + esc(c.listing.duration) + ' يوماً' : '') + (C.num(T.estimate) ? ' · الكلفة التخمينية ' + money(T.estimate) : '') + '</div></div>' +
+        '<div><div class="reasons">' + (k === 'openMin' ? 'الغلق' : 'تاريخ الفتح') + '</div><b>' + (D(k === 'openMin' ? T.closeDate : T.openDate) || '—') + (near ? ' (' + near + ')' : '') + '</b></div>' +
+        '<div><div class="reasons">العطاءات</div><b>' + nb + '</b></div><div>' + pill(c, e) + '</div>' +
+        '<div><button class="btn sm ' + (edit ? 'gold' : 'ghost') + '" data-act="cmOpen" data-id="' + esc(c.id) + '">' + (edit ? (e.draft ? 'إكمال المحضر' : 'فتح المحضر') : 'عرض وطباعة') + '</button></div></div>'; };
+    return '<div class="row"><h1>المناقصات المحالة إلى ' + esc(CM.KINDS[k]) + '</h1><span class="sp"></span>' + (CMROLE.remote ? '<button class="btn ghost sm" data-act="cmRefresh">تحديث من حاسبة الخادم</button>' : '') + '</div>' +
+      '<div class="reasons" style="margin-block-end:10px">تظهر هنا فقط المناقصات التي حددها قسم العقود لهذا الرمز. يدخل باسم: <b>' + esc(CMROLE.name) + '</b>' + (CMROLE.remote ? ' · حاسبة الخادم: ' + esc(CMROLE.server || '') : '') + '</div>' +
+      '<div class="cmlist">' + (L.map(card).join('') || '<div class="empty">لا مناقصات نافذة لهذا الرمز</div>') + '</div>' +
+      '<div class="cmlock">لا يظهر للجنة: العقود والضمانات والمخاطبات والشركات والإعدادات، ولا أي مناقصة لم تُحل إليها. وكل ما تُدخله يُسجَّل باسم العضو ووقته.</div>';
+  }
+
+  /* بطاقة اللجان في تبويب «الإدراج والمناقصة» (عند القسم) */
+  function cmteCard(c, locked) {
+    if (c.legacy) return '';
+    const com = ((c.doc || {}).forms || {}).committees || {}, X = c.cmte || {}, T0 = C.todayISO();
+    const fld = (n, l, v, t) => '<label>' + l + '<input data-cm="' + n + '" type="' + (t || 'text') + '" value="' + esc(v || '') + '"></label>';
+    const one = k => {
+      const e = X[k], exp = e && e.status !== 'stopped' && e.status !== 'approved' && e.until && e.until < T0;
+      const head = '<h3>' + esc(CM.KINDS[k]) + (e ? ' <span class="cmst st-' + esc(e.status) + '">' + esc(CM.STATUS[e.status] || '') + (exp ? ' — انتهت الصلاحية' : '') + '</span>' : '') + '</h3>';
+      if (!e) return locked ? '<div class="cmc">' + head + '<div class="reasons">لم يُصدر رمز.</div></div>' :
+        '<div class="cmc" data-cmk="' + k + '">' + head + '<div class="form">' + fld('orderNo', 'رقم أمر التشكيل', com.no) + fld('orderDate', 'تاريخه', com.date, 'date') + fld('until', 'الرمز صالح حتى', isoPlus(14), 'date') +
+        '<label class="wide">الأعضاء: سطر لكل عضو «الاسم / العنوان الوظيفي»، الأول رئيس اللجنة<textarea data-cm="members" rows="3">' + esc(k === 'openMin' ? com.openMembers : com.anaMembers) + '</textarea></label></div>' +
+        '<div class="row"><button class="btn gold sm" data-act="cmIssue" data-k="' + k + '">إصدار رمز الدخول</button>' + (k === 'analysis' ? '<span class="reasons">تبدأ لجنة التحليل بعد اعتماد العطاءات</span>' : '') + '</div></div>';
+      const log = (e.log || []).slice(-4).reverse().map(l => '<div>' + esc(fmtTs(l.at)) + ' — ' + esc(l.who ? l.who + ': ' : '') + esc(l.a) + '</div>').join('');
+      const nb = k === 'openMin' ? ((e.draft || {}).bids || []).length : null;
+      return '<div class="cmc">' + head + '<div class="kv"><span>رمز الدخول</span><b class="cmcode">' + esc(e.code) + '</b><span>صالح حتى</span><b>' + (D(e.until) || 'غير محدد') + '</b>' +
+        '<span>أمر التشكيل</span><b>' + esc(e.orderNo || '—') + (e.orderDate ? ' في ' + D(e.orderDate) : '') + '</b>' + (nb != null ? '<span>العطاءات المسجلة</span><b>' + nb + '</b>' : '') +
+        (e.note && e.status === 'returned' ? '<span>سبب الإعادة</span><b>' + esc(e.note) + '</b>' : '') + '</div>' + (log ? '<div class="cmlog">' + log + '</div>' : '') +
+        (locked ? '' : '<div class="row">' + (e.status === 'submitted' ? '<button class="btn gold sm" data-act="cmApprove" data-k="' + k + '">اعتماد ونقل إلى ملف المناقصة</button><button class="btn sm ghost" data-act="cmReturn" data-k="' + k + '">إعادة للتصحيح</button>' : '') +
+          (e.draft ? '<button class="btn sm ghost" data-act="cmPreview" data-k="' + k + '">معاينة المحضر</button>' : '') +
+          (e.status === 'approved' ? '' : e.status === 'stopped' ? '<button class="btn sm ghost" data-act="cmEdit" data-k="' + k + '">إعادة التفعيل</button>' : '<button class="btn sm ghost" data-act="cmEdit" data-k="' + k + '">الصلاحية أو رمز جديد</button><button class="btn sm ghost" data-act="cmStop" data-k="' + k + '">إيقاف الرمز</button>') + '</div>') + '</div>';
+    };
+    const noPw = !(RULES.users || []).length;
+    return '<div class="card" id="cmteCard"><h2 style="margin:0 0 4px">لجنتا الفتح والتحليل</h2><div class="reasons">لكل لجنة رمز دخول لهذه المناقصة: تدخل به من «تبديل المستخدم» أعلى الشاشة على حاسبة في القسم، أو من حاسبة لجنة في الديوان متصلة بحاسبة الخادم. ' +
+      'لا ترى اللجنة غير محضرها، وما تكتبه لا يصل إلى ملف المناقصة إلا باعتمادك.' + (noPw ? ' <b style="color:var(--amber)">لكي لا تصل اللجنة إلى بقية البرنامج على حاسبات القسم، أضف حسابات الموظفين بكلمات مرور من «الإعدادات ← المستخدمون».</b>' : '') + '</div>' +
+      '<div class="cmgrid">' + one('openMin') + one('analysis') + '</div></div>';
+  }
+  ACT.cmIssue = async d => {
+    const c = byId(S.cid), box = document.querySelector('[data-cmk="' + d.k + '"]'); if (!c || !box) return;
+    const g = n => ((box.querySelector('[data-cm="' + n + '"]') || {}).value || '').trim();
+    const o = { orderNo: g('orderNo'), orderDate: g('orderDate'), until: g('until'), members: g('members') };
+    if (!o.until || o.until < C.todayISO()) return toast('حدّد تاريخ صلاحية الرمز (اليوم أو بعده)');
+    CM.issue(c, d.k, o, DB.records, who(), Date.now());
+    c.doc = Object.assign({}, c.doc); const fs = c.doc.forms = Object.assign({}, c.doc.forms), com = fs.committees = Object.assign({}, fs.committees), mk = d.k === 'openMin' ? 'openMembers' : 'anaMembers';
+    if (!com.no && o.orderNo) com.no = o.orderNo; if (!com.date && o.orderDate) com.date = o.orderDate; if (!com[mk] && o.members) com[mk] = o.members;
+    touch(c); await persist({ action: 'إصدار رمز ' + CM.KINDS[d.k], fileNo: c.fileNo, detail: (c.tender || {}).no || '' }); render(); toast('صدر رمز ' + CM.KINDS[d.k] + ': ' + c.cmte[d.k].code);
+  };
+  ACT.cmEdit = d => { const c = byId(S.cid), e = cmE(c, d.k); if (!e) return;
+    openDlg('<h3>' + esc(CM.KINDS[d.k]) + ': صلاحية الرمز</h3><div class="form"><label>صالح حتى<input id="cmUntil" type="date" value="' + esc(e.until && e.until >= C.todayISO() ? e.until : isoPlus(14)) + '"></label>' +
+      '<label class="chk"><input type="checkbox" id="cmNewCode"><span class="box"></span> إصدار رمز جديد (يتوقف الرمز الحالي ' + esc(e.code) + ')</label></div><div class="row"><button class="btn gold" data-act="cmEditGo" data-k="' + d.k + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>'); };
+  ACT.cmEditGo = async d => { const c = byId(S.cid), e = cmE(c, d.k), u = $('#cmUntil').value; if (!u || u < C.todayISO()) return toast('حدّد تاريخاً من اليوم أو بعده');
+    if ($('#cmNewCode').checked) CM.issue(c, d.k, { until: u, orderNo: e.orderNo, orderDate: e.orderDate, members: e.members }, DB.records, who(), Date.now());
+    else { e.until = u; if (e.status === 'stopped') CM.setStatus(c, d.k, e.submittedAt ? 'submitted' : 'active', who(), null, Date.now()); (e.log = e.log || []).push({ at: Date.now(), who: who(), a: 'الصلاحية حتى ' + u }); }
+    touch(c); await persist({ action: 'تعديل رمز ' + CM.KINDS[d.k], fileNo: c.fileNo }); closeDlg(); render(); };
+  ACT.cmStop = async d => { const c = byId(S.cid); if (!confirm('إيقاف رمز ' + CM.KINDS[d.k] + '؟ لا تستطيع اللجنة الدخول به بعد ذلك.')) return; CM.setStatus(c, d.k, 'stopped', who(), null, Date.now()); touch(c); await persist({ action: 'إيقاف رمز ' + CM.KINDS[d.k], fileNo: c.fileNo }); render(); };
+  ACT.cmPreview = d => { S.minReview = d.k; S.minK = d.k; S.min = null; S.view = 'committee'; render(); $('#main').scrollTop = 0; };
+  ACT.cmReturn = d => openDlg('<h3>إعادة ' + esc(CM.MINUTE[d.k]) + ' للتصحيح</h3><label class="wide" style="display:block">ما المطلوب تصحيحه (يظهر للجنة)<textarea id="cmNote" rows="3" style="inline-size:100%"></textarea></label><div class="row"><button class="btn gold" data-act="cmReturnGo" data-k="' + d.k + '">إعادة للجنة</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  ACT.cmReturnGo = async d => { const c = byId(S.cid), n = $('#cmNote').value.trim(); if (!n) return toast('اكتب ما المطلوب تصحيحه'); CM.setStatus(c, d.k, 'returned', who(), n, Date.now()); touch(c); await persist({ action: 'إعادة ' + CM.MINUTE[d.k] + ' للجنة', fileNo: c.fileNo, detail: n }); closeDlg(); S.minReview = null; S.view = 'contract'; S.tab = 'tender'; render(); toast('أُعيد إلى اللجنة'); };
+  ACT.cmApprove = async d => {
+    const c = byId(S.cid), e = cmE(c, d.k); if (!e || !e.draft) return;
+    const M = cmDraftOf(c, d.k), r = minCheck(c, M);
+    if (r.e.length) { openDlg('<h3>لا يمكن اعتماد ' + esc(CM.MINUTE[d.k]) + '</h3>' + msgs(r.e) + '<div class="row"><button class="btn" data-act="cmReturn" data-k="' + d.k + '">إعادة للتصحيح</button><button class="btn ghost" data-act="close">إغلاق</button></div>'); return; }
+    if (!confirm('اعتماد ' + CM.MINUTE[d.k] + ' ونقل ' + (d.k === 'openMin' ? M.bids.length + ' عطاء' : 'نتائج التحليل والمرشح الأول') + ' إلى ملف المناقصة؟')) return;
+    minCommit(c, M); CM.setStatus(c, d.k, 'approved', who(), null, Date.now()); touch(c);
+    await persist({ action: 'اعتماد ' + CM.MINUTE[d.k], fileNo: c.fileNo, detail: 'سلّمته اللجنة باسم ' + (e.by || '') });
+    render(); if (r.w.length) $('#tmsg').innerHTML = msgs([], r.w); toast('اعتُمد ' + CM.MINUTE[d.k]);
+  };
+
+  /* ---------------- الدخول: موظفو القسم بحساباتهم، واللجان برموزها ---------------- */
+  const hex = a => [...new Uint8Array(a)].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function pwHash(pw, salt) {
+    const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' }, key, 256));
+  }
+  const newSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+  const USERS = () => RULES.users || [];
+  const lockMin = () => +RULES.lockMinutes || 20;
+  function needLogin() { return !!boot.cmRemote || USERS().length > 0; }
+  async function cmPull(code, k) {
+    const r = await host.cmCall(code, 'pull').catch(e => ({ error: e.message }));
+    if (!r || r.error) return { error: (r && r.error) || 'تعذّر الاتصال بحاسبة الخادم' };
+    const items = (r.items || []).filter(x => x._k === k); if (!items.length) return { error: (r.items || []).length ? 'هذا الرمز ليس لـ' + CM.KINDS[k] : 'الرمز غير صحيح أو انتهت صلاحيته' };
+    return { items, name: r.name || '' };
+  }
+  function setHeader() {
+    document.body.classList.toggle('cmmode', !!CMROLE);
+    $('#user').textContent = CMROLE ? CM.KINDS[CMROLE.k] + ' · ' + CMROLE.name : (STAFF ? STAFF.name : boot.user || '') + (boot.device ? ' — ' + boot.device : '');
+    const b = $('#swUser'); if (b) b.textContent = CMROLE ? 'خروج' : 'تبديل المستخدم';
+  }
+  function showLogin(msg) {
+    if (SYS === 'lt' && host.system) host.system('ct', headH(), footH());   // نافذة المخاطبات فوق الصفحة: تُخفى قبل شاشة الدخول
+    closeDlg(); $('#main').innerHTML = '';
+    const L = $('#login'), remote = !!boot.cmRemote, U = USERS(), roles = remote ? ['openMin', 'analysis'] : ['staff', 'openMin', 'analysis'];
+    let role = roles.includes(showLogin.role) ? showLogin.role : roles[0];
+    const paint = m => {
+      const staff = role === 'staff';
+      L.innerHTML = '<div class="lcard"><img class="lg" src="img/logo-gold.png" alt="شعار محافظة الأنبار"><h2>نظام قسم العقود</h2><div class="ls">ديوان محافظة الأنبار' + (remote ? ' — حاسبة لجنة' : '') + '</div>' +
+        '<div class="lseg">' + roles.map(r => '<button type="button" data-lr="' + r + '"' + (r === role ? ' class="on"' : '') + '>' + (r === 'staff' ? 'موظف قسم العقود' : CM.KINDS[r]) + '</button>').join('') + '</div>' +
+        (staff ? (U.length ? '<label>الاسم<select id="lgUser">' + U.map(u => '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>').join('') + '</select></label><label>كلمة المرور<input id="lgPw" type="password" autocomplete="current-password"></label>' : '<div class="reasons" style="margin-block:8px">لا حسابات بكلمات مرور على هذا البرنامج بعد: الدخول مباشرة.</div>')
+          : '<label>رمز اللجنة (يسلّمه قسم العقود مع أمر التشكيل)<input id="lgCode" inputmode="numeric" maxlength="6" class="lcode" autocomplete="off"></label><label>اسم العضو الذي يُدخل البيانات<input id="lgName" maxlength="80"></label>') +
+        '<div id="lgMsg">' + (m ? '<div class="msg err">' + esc(m) + '</div>' : '') + '</div><button type="button" class="btn gold lgo" id="lgGo">دخول</button>' +
+        (remote ? '<div class="lnote">حاسبة الخادم: <b class="dir-ltr">' + esc(boot.cmServer || 'غير محددة') + '</b> · <a href="#" data-lgx="srv">تغيير</a> · <a href="#" data-lgx="normal">إرجاع هذه الحاسبة إلى الوضع العادي</a></div>'
+          : '<div class="lnote">' + (staff ? (U.length ? 'يُقفل البرنامج بعد ' + lockMin() + ' دقيقة دون استعمال.' : '') : 'الرمز يخص مناقصة أو أكثر حددها القسم، وينتهي بتاريخ صلاحيته أو بإيقافه.') + '</div>') + '</div>';
+      L.hidden = false; const f = L.querySelector('#lgPw,#lgCode'); if (f) f.focus();
+    };
+    L.onclick = async e => {
+      const r = e.target.closest('[data-lr]'); if (r) { role = showLogin.role = r.dataset.lr; return paint(); }
+      const x = e.target.closest('[data-lgx]'); if (x) { e.preventDefault(); return lgCfg(x.dataset.lgx); }
+      if (e.target.id === 'lgGo') return lgGo();
+    };
+    L.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) lgGo(); };
+    async function lgGo() {
+      const err = m => { $('#lgMsg').innerHTML = '<div class="msg err">' + esc(m) + '</div>'; };
+      if (role === 'staff') {
+        if (U.length) { const u = U.find(x => x.id === $('#lgUser').value), pw = $('#lgPw').value; if (!u || !pw) return err('اكتب كلمة المرور');
+          if ((await pwHash(pw, u.salt)) !== u.hash) { $('#lgPw').value = ''; return err('كلمة المرور غير صحيحة'); }
+          STAFF = { id: u.id, name: u.name, admin: !!u.admin }; } else STAFF = null;
+        CMROLE = null; L.hidden = true; S.view = S.view === 'cmHome' || S.view === 'committee' ? 'deadlines' : S.view; setHeader(); render(); return;
+      }
+      const code = $('#lgCode').value.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/\D/g, ''), name = $('#lgName').value.trim();
+      if (code.length !== 6) return err('الرمز ستة أرقام'); if (name.length < 3) return err('اكتب اسم العضو');
+      let server = '';
+      if (remote) { $('#lgGo').disabled = true; const p = await cmPull(code, role); $('#lgGo').disabled = false; if (p.error) return err(p.error); DB.records = p.items; server = p.name; }
+      else if (!CM.find(DB.records, code).some(x => x.k === role)) return err(CM.find(DB.records, code).length ? 'هذا الرمز ليس لـ' + CM.KINDS[role] : 'الرمز غير صحيح أو انتهت صلاحيته أو أوقفه القسم');
+      CMROLE = { k: role, code, name, remote, server }; STAFF = null; S.min = null; S.minReview = null; S.view = 'cmHome'; L.hidden = true; setHeader(); render();
+    }
+    paint(msg);
+  }
+  async function lgCfg(a) {
+    const g = (host.syncGet && (await host.syncGet())) || {};
+    if (a === 'srv') { openDlg('<h3>حاسبة الخادم في قسم العقود</h3><div class="form"><label class="wide">اسمها أو عنوانها على الشبكة (مثل 192.168.1.20)<input id="cmSrv" dir="ltr" value="' + esc(g.server || '') + '"></label></div><div class="row"><button class="btn gold" id="cmSrvGo">حفظ</button><button class="btn ghost" id="cmSrvX">إلغاء</button></div>');
+      $('#cmSrvX').onclick = closeDlg; $('#cmSrvGo').onclick = async () => { await host.syncSet(Object.assign({}, g, { mode: 'committee', server: $('#cmSrv').value.trim() })); location.reload(); }; return; }
+    if (a === 'normal' && confirm('إرجاع هذه الحاسبة إلى الوضع العادي (حاسبة في قسم العقود)؟')) { await host.syncSet(Object.assign({}, g, { mode: 'off' })); location.reload(); }
+  }
+  ACT.swUser = () => {
+    if (CMROLE && S.min && S.min.dirty && !confirm('لم تُحفظ المسودة. الخروج دون حفظ؟')) return;
+    if (CMROLE && CMROLE.remote) DB.records = [];
+    CMROLE = null; STAFF = null; S.min = null; S.minReview = null; setHeader(); showLogin();
+  };
+  /* القفل بعد مدة دون استعمال (عند وجود حسابات، أو في حاسبة اللجنة) */
+  let lastUse = Date.now();
+  ['mousemove', 'keydown', 'mousedown', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastUse = Date.now(); }, true));
+  setInterval(() => { if (!$('#login').hidden || !needLogin() || Date.now() - lastUse < lockMin() * 60000) return; if (CMROLE && CMROLE.remote) DB.records = []; CMROLE = null; STAFF = null; S.min = null; setHeader(); showLogin('قُفل البرنامج بعد ' + lockMin() + ' دقيقة دون استعمال'); }, 30000);
+
+  /* حسابات الموظفين (الإعدادات): أول حساب مسؤول، وبعده يُطلب الدخول عند التشغيل */
+  function usersCard() {
+    const U = USERS(), can = !U.length || (STAFF && STAFF.admin);
+    return '<h2>المستخدمون وكلمات المرور</h2><div class="card" id="usersCard"><div class="reasons">' + (U.length ? 'الدخول بكلمة مرور مفعّل: يُطلب عند التشغيل وبعد ' + lockMin() + ' دقيقة دون استعمال، ويُسجَّل اسم المستخدم في سجل التدقيق. الحسابات تنتقل إلى حاسبات القسم مع المزامنة.'
+        : 'لا حسابات بعد، فالبرنامج يُفتح دون كلمة مرور. بإضافة أول حساب (ويكون مسؤولاً) يُطلب الدخول عند التشغيل، ولا تصل لجان الفتح والتحليل إلا إلى نافذتها.') + '</div>' +
+      (U.length ? '<table class="t" style="margin-block:8px"><thead><tr><th>الاسم</th><th>الصلاحية</th><th></th></tr></thead><tbody>' + U.map(u => '<tr><td>' + esc(u.name) + (STAFF && STAFF.id === u.id ? ' <span class="reasons">(أنت)</span>' : '') + '</td><td>' + (u.admin ? 'مسؤول (يدير الحسابات)' : 'موظف') + '</td><td>' +
+        (can ? '<button class="btn sm ghost" data-act="uPass" data-id="' + esc(u.id) + '">تغيير كلمة المرور</button> <button class="btn sm ghost" data-act="uDel" data-id="' + esc(u.id) + '">حذف</button>' : STAFF && STAFF.id === u.id ? '<button class="btn sm ghost" data-act="uPass" data-id="' + esc(u.id) + '">تغيير كلمة المرور</button>' : '') + '</td></tr>').join('') + '</tbody></table>' : '') +
+      (can ? '<div class="form" id="uform" style="margin-block-start:8px"><label>الاسم<input id="uName" maxlength="60"></label><label>كلمة المرور (6 أحرف على الأقل)<input id="uPw" type="password" autocomplete="new-password"></label><label>تأكيدها<input id="uPw2" type="password" autocomplete="new-password"></label>' +
+        '<label>القفل بعد (دقيقة دون استعمال)<input id="uLock" type="number" min="3" max="240" value="' + lockMin() + '"></label><label class="chk"><input type="checkbox" id="uAdm"' + (U.length ? '' : ' checked disabled') + '><span class="box"></span> مسؤول (يدير الحسابات)</label></div><div id="umsg"></div>' +
+        '<div class="row"><button class="btn gold" data-act="uAdd">إضافة حساب</button>' + (U.length ? '<button class="btn ghost" data-act="uLockSave">حفظ مدة القفل</button>' : '') + '</div>' : '<div class="reasons">إضافة الحسابات وحذفها لمسؤول النظام.</div>') + '</div>';
+  }
+  async function saveUsers(U, extra) { const r = deep(RULES); r.users = U; Object.assign(r, extra || {}); const res = await host.saveSettings(r); if (!res || !res.ok) { toast('لم يُحفظ: ' + ((res && res.error) || '')); return false; } RULES = r; return true; }
+  ACT.uAdd = async () => {
+    const U = USERS().slice(), name = $('#uName').value.trim(), pw = $('#uPw').value, e = [];
+    if (name.length < 3) e.push('اكتب الاسم'); if (U.some(u => u.name === name)) e.push('الاسم مستعمل');
+    if (pw.length < 6) e.push('كلمة المرور 6 أحرف على الأقل'); if (pw !== $('#uPw2').value) e.push('التأكيد لا يطابق كلمة المرور');
+    if (e.length) { $('#umsg').innerHTML = msgs(e); return; }
+    const salt = newSalt(), u = { id: C.uid(), name, admin: !U.length || $('#uAdm').checked, salt, hash: await pwHash(pw, salt), at: Date.now() };
+    U.push(u); const lm = Math.min(240, Math.max(3, +$('#uLock').value || 20));
+    if (!(await saveUsers(U, { lockMinutes: lm }))) return;
+    if (!STAFF && U.length === 1) STAFF = { id: u.id, name: u.name, admin: true };
+    setHeader(); render(); toast(U.length === 1 ? 'أُضيف أول حساب: يُطلب الدخول عند التشغيل من الآن' : 'أُضيف حساب ' + name);
+  };
+  ACT.uLockSave = async () => { const lm = Math.min(240, Math.max(3, +$('#uLock').value || 20)); if (await saveUsers(USERS(), { lockMinutes: lm })) { render(); toast('القفل بعد ' + lm + ' دقيقة'); } };
+  ACT.uDel = async d => {
+    const U = USERS(), u = U.find(x => x.id === d.id); if (!u) return;
+    const rest = U.filter(x => x.id !== d.id);
+    if (rest.length && !rest.some(x => x.admin)) return toast('لا يُحذف آخر مسؤول ما دامت هناك حسابات أخرى');
+    if (!confirm('حذف حساب ' + u.name + '؟' + (rest.length ? '' : '\nهذا آخر حساب: يُفتح البرنامج بعده دون كلمة مرور.'))) return;
+    if (!(await saveUsers(rest))) return; if (STAFF && STAFF.id === d.id) STAFF = null; setHeader(); render(); toast('حُذف الحساب');
+  };
+  ACT.uPass = d => { const u = USERS().find(x => x.id === d.id); if (!u) return;
+    openDlg('<h3>كلمة مرور جديدة: ' + esc(u.name) + '</h3><div class="form"><label>كلمة المرور الجديدة<input id="upNew" type="password" autocomplete="new-password"></label><label>تأكيدها<input id="upNew2" type="password" autocomplete="new-password"></label></div><div id="upMsg"></div><div class="row"><button class="btn gold" data-act="uPassGo" data-id="' + esc(u.id) + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>'); };
+  ACT.uPassGo = async d => { const pw = $('#upNew').value; if (pw.length < 6 || pw !== $('#upNew2').value) { $('#upMsg').innerHTML = msgs([pw.length < 6 ? 'كلمة المرور 6 أحرف على الأقل' : 'التأكيد لا يطابق']); return; }
+    const U = USERS().map(x => Object.assign({}, x)), u = U.find(x => x.id === d.id), salt = newSalt(); Object.assign(u, { salt, hash: await pwHash(pw, salt) });
+    if (await saveUsers(U)) { closeDlg(); toast('غُيّرت كلمة المرور'); } };
+
   /* قرار اللجنة المركزية للمصادقة على الإحالة إلزامي قبل كتاب الإحالة، ولا يسبق محضر التحليل */
   function awardOrderErrors(c) {
     const a = c.award || {}, t = c.tender || {}, e = [];
@@ -1913,13 +2170,14 @@
       '<label>العطلة الأسبوعية' + [5, 6, 0, 4].map(d => '<span><input type="checkbox" data-wd="' + d + '" style="inline-size:auto"' + ((RULES.weekend || []).includes(d) ? ' checked' : '') + '> ' + ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d] + '</span>').join(' ') + '</label>' +
       '<label class="wide">العطل الرسمية (تاريخ في كل سطر بصيغة 2026-12-25)<textarea id="hol" rows="5" style="direction:ltr;text-align:end">' + esc((RULES.holidays || []).join('\n')) + '</textarea></label></div>' +
       '<div id="smsg"></div><div class="row"><button class="btn gold" data-act="sSave">حفظ الإعدادات</button><button class="btn ghost" data-act="sReset">استعادة القيم الافتراضية</button></div></div>' +
-      syncCard() + lookCard() +
+      syncCard() + usersCard() + lookCard() +
       '<h2>البيانات</h2><div class="card"><div class="reasons">مجلد البيانات: <span class="dir-ltr">' + esc(boot.dataDir) + '</span> · الإصدار ' + esc(boot.version) + ' · نسخة احتياطية يومية تلقائية (آخر 30 يوماً)</div>' +
       '<div class="row" style="margin-block-start:10px"><button class="btn ghost" data-act="folder">فتح مجلد البيانات</button><button class="btn ghost" data-act="exportJson">تصدير نسخة كاملة (JSON)</button>' + (DB.records.some(r => r.demo) ? '<button class="btn danger sm" data-act="undemo">حذف الأمثلة التجريبية</button>' : '') + '</div></div>' +
       '<h2>سجل التدقيق</h2><div id="audit" class="card reasons">جارٍ التحميل...</div>';
   }
   /* ---------------- المزامنة بين حاسبات القسم والتبادل مع القسم الهندسي ---------------- */
   const SY_HELP = {
+    committee: 'لحاسبة تعمل عليها لجنة الفتح أو التحليل خارج القسم: لا تُحفظ عليها بيانات العقود، وتطلب من حاسبة الخادم مناقصات رمز اللجنة فقط عند الدخول. اكتب عنوان حاسبة الخادم (يجب أن يكون وضعها «حاسبة الخادم»). بعد الحفظ تُفتح شاشة دخول اللجان.',
     off: 'هذه الحاسبة وحدها: لا تتبادل البيانات مع غيرها. ويمكن مع ذلك تحديد مجلد التبادل مع القسم الهندسي.',
     server: 'حاسبة الخادم: تحفظ النسخة المرجعية لبيانات القسم (العقود، الأطراف، المخاطبات، القواعد) وتستقبل حاسبات القسم على الشبكة المحلية. تبقى مشغّلة وعليها البرنامج مفتوحاً أثناء الدوام، وهي التي تتبادل مع القسم الهندسي.',
     client: 'حاسبة في القسم: تجد حاسبة الخادم تلقائياً برمز القسم (أو بعنوانها)، وتتبادل معها التعديلات كل 30 ثانية وبعد كل حفظ. ما يُحذف هنا يُحذف هناك، والأحدث يغلب.',
@@ -1955,14 +2213,16 @@
   }
   function syShow() {
     const m = ($('#syMode') || {}).value || 'off', f = $('#syform'); if (!f) return;
-    f.querySelectorAll('.sy-client').forEach(x => { x.hidden = m !== 'client'; });
+    f.querySelectorAll('.sy-client').forEach(x => { x.hidden = m !== 'client' && m !== 'committee'; });
     f.querySelectorAll('.sy-folder').forEach(x => { x.hidden = m !== 'folder'; });
     f.querySelectorAll('.sy-x').forEach(x => { x.hidden = m === 'client'; });
-    const k = f.querySelector('[data-k=key]'); if (k) k.closest('label').hidden = m === 'off';
+    const k = f.querySelector('[data-k=key]'); if (k) k.closest('label').hidden = m === 'off' || m === 'committee';
+    f.querySelectorAll('.sy-x').forEach(x => { if (m === 'committee') x.hidden = true; });
     const h = $('#syHelp'); if (h) h.textContent = SY_HELP[m] || '';
   }
   ACT.sySave = async () => {
     const f = readForm($('#syform'));
+    if (f.mode === 'committee') { if (!f.server) { toast('اكتب عنوان حاسبة الخادم'); return; } if (!confirm('تحويل هذه الحاسبة إلى «حاسبة لجنة»؟\nلا تُعرض عليها بيانات العقود بعد ذلك، وتُفتح شاشة دخول اللجان.')) return; await host.syncSet(f); location.reload(); return; }
     if (f.mode !== 'off' && !f.key) { toast('اكتب رمز القسم'); return; }
     if (f.mode === 'folder' && !f.folder) { toast('اختر المجلد المشترك'); return; }
     const st = await host.syncSet(f); await paintSync(); const b = $('#syStatBox'); if (b) b.innerHTML = syStat(st); toast(f.mode === 'off' ? 'المزامنة معطلة' : 'شُغّلت المزامنة: ' + (await host.syncGet()).modes[f.mode]);
@@ -2008,7 +2268,7 @@
     const res = await host.saveSettings(r); if (!res.ok) { $('#smsg').innerHTML = msgs([res.error]); return; }
     RULES = r; render(); toast('حُفظت الإعدادات');
   };
-  ACT.sReset = async () => { if (!confirm('استعادة كل القواعد إلى القيم الافتراضية؟ (تبقى العطل الرسمية)')) return; const r = deep(C.RULES_DEFAULT); r.holidays = RULES.holidays; await host.saveSettings(r); RULES = r; render(); };
+  ACT.sReset = async () => { if (!confirm('استعادة كل القواعد إلى القيم الافتراضية؟ (تبقى العطل الرسمية)')) return; const r = deep(C.RULES_DEFAULT); r.holidays = RULES.holidays; r.users = RULES.users; await host.saveSettings(r); RULES = r; render(); };
   ACT.folder = () => host.openFolder();
   ACT.exportJson = async () => { const p = await host.exportFile('نسخة-قسم-العقود_' + TODAY + '.json', JSON.stringify({ exportedAt: new Date().toISOString(), data: DB, settings: RULES }, null, 1)); if (p) toast('صُدّرت: ' + p); };
 
@@ -2235,5 +2495,5 @@
   };
 
   uniFonts(false).then(loadFonts).then(() => { if (S.view === 'contract' && S.tab === 'doc') render(); });
-  if (!boot.error) { render(); if (boot.recovered) toast('كان ملف البيانات تالفاً، واستُرجع آخر حفظ سليم (.bak)'); }
+  if (!boot.error) { if (needLogin()) showLogin(); else render(); if (boot.recovered) toast('كان ملف البيانات تالفاً، واستُرجع آخر حفظ سليم (.bak)'); }
 })();

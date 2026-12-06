@@ -1,0 +1,52 @@
+/* دور لجنتي الفتح والتحليل، وشاشة الدخول (committee.js وapp.js) */
+
+/* شاشة الدخول */
+.login { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: auto; background: radial-gradient(900px 520px at 50% 18%, var(--navy2), var(--navy)); }
+.login[hidden] { display: none; }
+.lcard { inline-size: min(460px, 92vw); background: #fff; border-radius: 16px; padding: 24px 28px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); border-block-start: 4px solid var(--gold); }
+.lcard .lg { display: block; margin: 0 auto 6px; block-size: 92px; filter: brightness(.62) saturate(1.5) contrast(1.15); }
+.lcard h2 { text-align: center; margin: 0; color: var(--navy); }
+.lcard .ls { text-align: center; color: var(--muted); font-size: 13px; margin-block-end: 14px; }
+.lseg { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-block-end: 14px; }
+.lseg button { font: inherit; font-size: 13px; font-weight: 600; padding: 9px 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--navy); cursor: pointer; }
+.lseg button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.lcard label { display: block; font-size: 13px; color: var(--muted); margin-block-end: 10px; }
+.lcard input, .lcard select { display: block; inline-size: 100%; box-sizing: border-box; margin-block-start: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 15px; color: var(--ink); background: #fbfbf7; }
+.lcard .lcode { letter-spacing: 10px; text-align: center; font-size: 22px; font-weight: 700; direction: ltr; }
+.lcard .lgo { display: block; inline-size: 100%; padding: 10px; font-size: 15px; margin-block-start: 6px; }
+.lcard .lnote { font-size: 12px; color: var(--muted); margin-block-start: 12px; line-height: 1.7; }
+.lcard .lnote a { color: var(--blue); }
+
+/* زر تبديل المستخدم في الشريط العلوي */
+.who .swu { font: inherit; font-size: 12px; color: var(--gold2); background: transparent; border: 1px solid rgba(255, 255, 255, .35); border-radius: 12px; padding: 1px 10px; cursor: pointer; margin-inline-start: 6px; }
+.who .swu:hover { background: rgba(255, 255, 255, .12); }
+
+/* وضع اللجنة: لا تنقل ولا أنظمة ولا مزامنة */
+body.cmmode #nav, body.cmmode #systems, body.cmmode #syDot, body.cmmode .foot .fbk { display: none !important; }
+body.cmmode #user { color: var(--gold2); font-weight: 600; }
+
+/* نافذة اللجنة */
+.cmlist { display: grid; gap: 10px; }
+.cmrow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 90px 190px 140px; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-inline-start: 5px solid var(--navy); border-radius: 10px; padding: 12px 16px; }
+.cmrow .tt { font-weight: 700; color: var(--navy); font-size: 15px; }
+.cmrow.st-returned { border-inline-start-color: var(--red); } .cmrow.st-submitted, .cmrow.st-approved { border-inline-start-color: var(--green); }
+.cmlock { margin-block-start: 14px; padding: 10px 14px; border-radius: 10px; background: #fff; border: 1px dashed var(--gold); color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) { .cmrow { grid-template-columns: 1fr 1fr; } }
+
+/* حالات اللجنة */
+.cmst { display: inline-block; border-radius: 14px; padding: 1px 10px; font-size: 12.5px; font-weight: 600; background: #e7eef8; color: #1d4f8a; vertical-align: middle; }
+.cmst.st-returned, .cmst.st-stopped { background: var(--redbg); color: var(--red); }
+.cmst.st-submitted { background: var(--amberbg); color: var(--amber); }
+.cmst.st-approved { background: var(--greenbg); color: var(--green); }
+.cmst.st-wait { background: #eee; color: var(--muted); }
+
+/* بطاقة اللجان عند القسم */
+.cmgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; margin-block-start: 10px; }
+.cmc { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fcfcf9; }
+.cmc h3 { margin: 0 0 8px; color: var(--navy); font-size: 15px; }
+.cmc .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 10px; font-size: 13.5px; align-items: center; }
+.cmc .kv > span { color: var(--muted); }
+.cmcode { direction: ltr; unicode-bidi: isolate; display: inline-block; font-size: 22px; letter-spacing: 6px; color: var(--navy); background: #f6f3e6; border: 1px dashed var(--gold); border-radius: 8px; padding: 2px 12px; justify-self: start; }
+.cmlog { margin-block: 10px 4px; border-inline-start: 2px solid var(--line); padding-inline-start: 12px; font-size: 12px; color: var(--muted); }
+.cmlog div { margin-block-end: 3px; }
+@media print { .login, .who .swu { display: none !important; } }

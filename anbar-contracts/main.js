@@ -114,22 +114,57 @@ const filesDir = () => { const d = path.join(store.dir, 'files'); fs.mkdirSync(d
 const fileOf = id => { if (!/^[a-z0-9-]{8,64}$/i.test(String(id || ''))) throw new Error('معرّف مرفق غير صحيح'); return path.join(filesDir(), id + '.pdf'); };
 const MAX_PDF = 40 * 1024 * 1024;
 /* خطوط مضافة من ملف (TTF/OTF) لنموذج العقد: تُنسخ إلى مجلد البيانات وتُحمَّل في البرنامج، فتظهر في المعاينة وPDF ولو لم تُثبَّت في Windows */
-const fontsDir = () => { const d = path.join(store.dir, 'fonts'); fs.mkdirSync(d, { recursive: true }); return d; };
+/* مجلد «خطوط» هو خزانة المخاطبات نفسها (fontstore.js)، فالخط المضاف يظهر في النافذتين. «fonts» مجلد الإصدارات 0.26 يُقرأ أيضاً */
+const fontsDir = () => { const d = path.join(store.dir, 'خطوط'); fs.mkdirSync(d, { recursive: true }); return d; };
+const oldFontsDir = () => path.join(store.dir, 'fonts');
 const FONT_RE = /^[^\\/:*?"<>|]{1,120}\.(ttf|otf|ttc)$/i;
+const FONT_MAGIC = b => ['\x00\x01\x00\x00', 'OTTO', 'true', 'ttcf'].includes(b.slice(0, 4).toString('latin1'));
+const fontFiles = () => { const out = new Map(); for (const d of [oldFontsDir(), fontsDir()]) { try { fs.readdirSync(d).filter(f => FONT_RE.test(f)).forEach(f => out.set(f, path.join(d, f))); } catch (_) {} } return out; };
+/* خطوط النظام الموحد: خزانة خطوطه (بيانات-النظام-الموحد\خطوط بجانب برنامجه)، والخطوط المضمَّنة في ملف برنامجه (build/fonts داخل app.asar)
+   حين يكون مفتوحاً (يُفك البرنامج المحمول في مجلد المؤقت). تُنسخ كلها إلى خزانة هذا البرنامج، ويُختار مجلد النظام الموحد يدوياً إن لم يُعثر عليه */
+const UNI_DATA = 'بيانات-النظام-الموحد';
+function uniFontDirs(extra) {
+  const c = [];
+  if (process.env.CT_UNI_FONTS) c.push(process.env.CT_UNI_FONTS);
+  const bases = [process.env.PORTABLE_EXECUTABLE_DIR, app.isPackaged ? path.dirname(app.getPath('exe')) : ''].filter(Boolean);
+  bases.forEach(b => { c.push(path.join(b, UNI_DATA, 'خطوط')); try { fs.readdirSync(b).forEach(n => { if (/موحد|unified/i.test(n)) c.push(path.join(b, n, UNI_DATA, 'خطوط'), path.join(b, n, 'خطوط')); }); } catch (_) {} });
+  if (!process.env.CT_UNI_FONTS) { try { const t = os.tmpdir(); fs.readdirSync(t).slice(0, 400).forEach(n => c.push(path.join(t, n, 'resources', 'app.asar', 'build', 'fonts'))); } catch (_) {} }
+  if (extra) c.push(extra, path.join(extra, 'خطوط'), path.join(extra, UNI_DATA, 'خطوط'), path.join(extra, 'build', 'fonts'), path.join(extra, 'resources', 'app.asar', 'build', 'fonts'));
+  return [...new Set(c)].filter(d => { try { return fs.statSync(d).isDirectory() && fs.readdirSync(d).some(f => FONT_RE.test(f)); } catch (_) { return false; } });
+}
+function copyUniFonts(extra) {
+  const have = fontFiles(), dirs = uniFontDirs(extra), copied = [];
+  for (const d of dirs) for (const f of fs.readdirSync(d).filter(x => FONT_RE.test(x))) {
+    try { const src = path.join(d, f), st = fs.statSync(src); if (st.size > 30 * 1024 * 1024) continue;
+      if (have.has(f) && fs.statSync(have.get(f)).size === st.size) continue;
+      const b = fs.readFileSync(src); if (!FONT_MAGIC(b)) continue;
+      fs.writeFileSync(path.join(fontsDir(), f), b); have.set(f, path.join(fontsDir(), f)); copied.push(f); } catch (_) {}
+  }
+  if (copied.length) store.audit({ user: user(), device: device(), action: 'نسخ خطوط النظام الموحد', detail: copied.join('، ') });
+  return { dirs, copied, total: fontFiles().size };
+}
+ipcMain.handle('ct:fontsUni', async (_e, pick) => {
+  let r = copyUniFonts();
+  if (pick && !r.dirs.length) {
+    const d = await dialog.showOpenDialog(win, { title: 'اختر مجلد النظام الموحد (الذي فيه برنامجه ومجلد «' + UNI_DATA + '»)، أو مجلد الخطوط', properties: ['openDirectory'] });
+    if (!d.canceled && d.filePaths.length) r = copyUniFonts(d.filePaths[0]);
+  }
+  return r;
+});
 ipcMain.handle('ct:fontAdd', async () => {
   const r = process.env.CT_TEST_OPEN_FONT ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_FONT] } : await dialog.showOpenDialog(win, { title: 'اختر ملف الخط (TTF أو OTF)', properties: ['openFile'], filters: [{ name: 'خط', extensions: ['ttf', 'otf', 'ttc'] }] });
   if (r.canceled || !r.filePaths.length) return null;
   const src = r.filePaths[0], name = path.basename(src), st = fs.statSync(src);
   if (!FONT_RE.test(name)) return { error: 'الملف ليس خطاً (TTF أو OTF)' };
   if (st.size > 30 * 1024 * 1024) return { error: 'حجم ملف الخط أكبر من 30 ميغابايت' };
-  const b = fs.readFileSync(src), m = b.slice(0, 4).toString('latin1');
-  if (!['\x00\x01\x00\x00', 'OTTO', 'true', 'ttcf'].includes(m)) return { error: 'الملف ليس خطاً صالحاً' };
+  const b = fs.readFileSync(src);
+  if (!FONT_MAGIC(b)) return { error: 'الملف ليس خطاً صالحاً' };
   fs.writeFileSync(path.join(fontsDir(), name), b);
   store.audit({ user: user(), device: device(), action: 'إضافة خط', detail: name });
   return { file: name, b64: b.toString('base64') };
 });
-ipcMain.handle('ct:fontList', () => { try { return fs.readdirSync(fontsDir()).filter(f => FONT_RE.test(f)).map(f => ({ file: f, b64: fs.readFileSync(path.join(fontsDir(), f)).toString('base64') })); } catch (_) { return []; } });
-ipcMain.handle('ct:fontDel', (_e, f) => { if (typeof f !== 'string' || !FONT_RE.test(f) || f !== path.basename(f)) return false; try { fs.unlinkSync(path.join(fontsDir(), f)); store.audit({ user: user(), device: device(), action: 'حذف خط', detail: f }); return true; } catch (_) { return false; } });
+ipcMain.handle('ct:fontList', () => { try { return [...fontFiles()].map(([f, p]) => ({ file: f, b64: fs.readFileSync(p).toString('base64') })); } catch (_) { return []; } });
+ipcMain.handle('ct:fontDel', (_e, f) => { if (typeof f !== 'string' || !FONT_RE.test(f) || f !== path.basename(f)) return false; try { [oldFontsDir(), fontsDir()].forEach(d => { const x = path.join(d, f); if (fs.existsSync(x)) fs.unlinkSync(x); }); store.audit({ user: user(), device: device(), action: 'حذف خط', detail: f }); return true; } catch (_) { return false; } });
 ipcMain.handle('ct:attachPick', async (_e, title) => {
   const r = process.env.CT_TEST_OPEN_PDF ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_PDF] } : await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'اختر ملف PDF', properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths.length) return null;

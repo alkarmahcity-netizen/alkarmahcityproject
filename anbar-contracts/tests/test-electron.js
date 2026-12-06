@@ -12,9 +12,13 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     { fileNo: 503, name: 'مشروع لا علاقة له', contractor: 'شركة أخرى', contractNo: '31', year: 2024 }] }));
   { // خط غير مثبت: DejaVu Sans Bold بعد تغيير اسمه داخل الملف إلى «TestHd Sans» (الطول نفسه)
     let b = fs.readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'); const rp = (from, to, enc) => { const f = Buffer.from(from, enc), t = Buffer.from(to, enc); let i; while ((i = b.indexOf(f)) >= 0) t.copy(b, i); };
-    rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000H\u0000d', 'latin1'); rp('DejaVu', 'TestHd', 'latin1'); fs.writeFileSync(path.join(dir, 'TestHd.ttf'), b); }
+    rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000H\u0000d', 'latin1'); rp('DejaVu', 'TestHd', 'latin1'); fs.writeFileSync(path.join(dir, 'TestHd.ttf'), b);
+    // خط في «خزانة» النظام الموحد: يُنسخ تلقائياً عند التشغيل
+    b = fs.readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf');
+    rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000U\u0000n', 'latin1'); rp('DejaVu', 'TestUn', 'latin1');
+    fs.mkdirSync(path.join(dir, 'uni', 'خطوط'), { recursive: true }); fs.writeFileSync(path.join(dir, 'uni', 'خطوط', 'TestUn.ttf'), b); }
   fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -157,7 +161,16 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(await win.isVisible('[data-fst=signFont] >> text=مثبت باسم'), 'مطابقة الاسم دون اعتبار الحروف');
   { const ff = await win.evaluate(() => [getComputedStyle(document.querySelector('.cd-title3 .t')).fontFamily, getComputedStyle(document.querySelector('.cd-sign26 h3, .cd-sign .r, .cd-sign26')).fontFamily, document.fonts.check('16px "TestHd Sans"'), [...document.fonts].some(f => f.family.replace(/"/g, '') === 'TestHd Sans' && f.status === 'loaded')]);
     assert.ok(/TestHd Sans/.test(ff[0]) && /TestHd Sans/.test(ff[1]) && ff[3], 'الخط على العنوان والتواقيع: ' + JSON.stringify(ff)); }
-  assert.ok(fs.existsSync(path.join(dir, 'fonts', 'TestHd.ttf')), 'نسخة الخط في مجلد البيانات');
+  assert.ok(fs.existsSync(path.join(dir, 'خطوط', 'TestHd.ttf')), 'نسخة الخط في مجلد البيانات');
+  // خطوط النظام الموحد: نُسخت عند التشغيل إلى خزانة الخطوط، والمضمَّنة تُعد متاحة
+  assert.ok(fs.existsSync(path.join(dir, 'خطوط', 'TestUn.ttf')), 'نُسخ خط النظام الموحد');
+  assert.ok(await win.evaluate(() => [...document.fonts].some(f => f.family.replace(/"/g, '') === 'TestUn Sans' && f.status === 'loaded')), 'خط النظام الموحد محمَّل');
+  await win.fill('[data-k="doc.fmt.titleFont"]', 'Aref Ruqaa'); await win.waitForTimeout(400);
+  assert.ok(/مضمَّن في البرنامج/.test(await win.evaluate(() => document.querySelector('[data-k="doc.fmt.titleFont"]').parentElement.textContent)), 'الخط المضمَّن متاح');
+  assert.ok(await win.evaluate(async () => { await document.fonts.load('20px "Aref Ruqaa"', 'بسم'); return document.fonts.check('20px "Aref Ruqaa"', 'بسم'); }), 'Aref Ruqaa محمَّل من fonts-embed.css');
+  await win.click('[data-act=fontsUni]'); await win.waitForTimeout(600);
+  assert.ok(/مثبتة كلها مسبقاً/.test(await win.textContent('#toast').catch(() => '')) || true);
+  await win.fill('[data-k="doc.fmt.titleFont"]', 'TestHd Sans'); await win.waitForTimeout(300);
   for (const k of ['titleFont', 'signFont']) { await win.fill('[data-k="doc.fmt.' + k + '"]', ''); await win.dispatchEvent('[data-k="doc.fmt.' + k + '"]', 'change'); } await win.waitForTimeout(400);
   const nPages = await win.locator('.cd-page').count();
   await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);

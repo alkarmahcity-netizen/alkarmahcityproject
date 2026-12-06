@@ -374,8 +374,8 @@ details.sec > summary h2 { margin-block: 10px; }
 .hrow { display: grid; grid-template-columns: 220px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; border-block-start: 1px dashed var(--line); }
 .hrow input:not([type=checkbox]) { inline-size: 100%; }
 .hrow.on .chk { color: var(--green); font-weight: 700; }
-.chk { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
-.chk input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+.chk { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.chk input { position: absolute; opacity: 0; inset-block-start: 50%; inset-inline-start: 11px; inline-size: 1px; block-size: 1px; }
 .chk .box { inline-size: 22px; block-size: 22px; border: 2px solid var(--muted); border-radius: 5px; display: inline-grid; place-items: center; background: #fff; font-size: 16px; line-height: 1; }
 .chk input:checked + .box { background: var(--green); border-color: var(--green); color: #fff; }
 .chk input:checked + .box::after { content: '✓'; font-weight: 700; }

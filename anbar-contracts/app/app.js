@@ -27,7 +27,7 @@
     pdf: async () => { window.print(); return null; }, saveBin: async (name, bin) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = name; a.click(); (window.__saved = window.__saved || []).push({ name, size: bin.length }); return name; }, print: async () => window.print(),
     pickXlsx: async () => window.__xlsxFiles || [],   // للتجربة في المتصفح
     attachPick: async () => window.__pdfPick || null, attachOpen: async id => { (window.__opened = window.__opened || []).push(id); return ''; }, attachSave: async (id, name) => name,
-    attachHas: async () => true, attachDel: async () => true, fontAdd: async () => window.__fontPick || null, fontList: async () => [], fontDel: async () => true,
+    attachHas: async () => true, attachDel: async () => true, fontAdd: async () => window.__fontPick || null, fontList: async () => [], fontDel: async () => true, fontsUni: async () => ({ dirs: [], copied: [], total: 0 }),
     letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
   const boot = host.load();
@@ -521,7 +521,9 @@
 
   /* ---- الخطوط: المثبتة على الحاسبة (queryLocalFonts) والمضافة من ملف (مجلد البيانات/fonts) ----
      الاسم المكتوب يُطابَق مع الاسم الفعلي للخط المثبت (دون اعتبار المسافات والحروف الكبيرة)، ويُنبَّه إن لم يوجد فيُطبع بخط بديل */
-  const FONTS = { local: null, added: [] };
+  const FONTS = { local: null, added: [], uni: null };
+  /* خطوط مضمَّنة في البرنامج (fonts-embed.css، الخطوط العربية المفتوحة في النظام الموحد): متاحة في كل حاسبة دون تثبيت */
+  const EMB_FONTS = ['Noto Naskh Arabic', 'Amiri', 'Scheherazade New', 'Lateef', 'Markazi Text', 'Noto Kufi Arabic', 'Cairo', 'Tajawal', 'IBM Plex Sans Arabic', 'Reem Kufi', 'El Messiri', 'Aref Ruqaa', 'Lalezar'];
   const fkey = n => String(n || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]/g, '');
   function ttfFamily(u8) {
     try { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let base = 0;
@@ -541,24 +543,28 @@
       for (const f of L) { if (FONTS.added.some(x => x.file === f.file)) continue; const u8 = Uint8Array.from(atob(f.b64), ch => ch.charCodeAt(0)), family = ttfFamily(u8) || f.file.replace(/\.[^.]+$/, '');
         try { const ff = new FontFace(family, u8.buffer); await ff.load(); document.fonts.add(ff); FONTS.added.push({ file: f.file, family }); } catch (_) {} } } catch (_) {}
   }
-  const fontAll = () => (FONTS.local || []).concat(FONTS.added.map(x => x.family));
+  const fontAll = () => [...new Set((FONTS.local || []).concat(FONTS.added.map(x => x.family), EMB_FONTS))];
   function fontName(n) { n = String(n || '').trim(); if (!n) return ''; const all = fontAll(); if (!all.length || all.includes(n)) return n;
     const k = fkey(n), hit = all.find(f => fkey(f) === k) || all.find(f => fkey(f).includes(k) || (k.length > 5 && k.includes(fkey(f)) && fkey(f).length > 5)); return hit || n; }
-  function fontState(n) { n = String(n || '').trim(); if (!n) return ''; if (!FONTS.local && !FONTS.added.length) return '';
+  function fontState(n) { n = String(n || '').trim(); if (!n) return ''; if (!FONTS.local && !FONTS.added.length && !EMB_FONTS.includes(n)) return '';
     const r = fontName(n), all = fontAll(); if (!all.includes(r)) return '<span style="color:var(--red)">⚠ غير مثبت على هذه الحاسبة: يُطبع بخط بديل. ثبّته في Windows أو أضفه من ملف</span>';
-    return '<span style="color:var(--green)">✓ ' + (r !== n ? 'مثبت باسم «' + esc(r) + '»' : FONTS.added.some(x => x.family === r) ? 'مضاف إلى البرنامج' : 'مثبت') + '</span>'; }
+    return '<span style="color:var(--green)">✓ ' + (r !== n ? 'مثبت باسم «' + esc(r) + '»' : FONTS.added.some(x => x.family === r) ? 'مضاف إلى البرنامج' : (FONTS.local || []).includes(r) ? 'مثبت' : 'مضمَّن في البرنامج') + '</span>'; }
   const fmtResolved = F => { if (!F) return F; const o = Object.assign({}, F); ['titleFont', 'bodyFont', 'signFont'].forEach(k => { if (o[k]) o[k] = fontName(o[k]); }); return o; };
-  function fontOptions() { const all = fontAll(); if (!all.length) return CD.FMT_FONTS; const pref = CD.FMT_FONTS.map(fontName).filter(f => all.includes(f));
+  function fontOptions() { const all = fontAll(); const pref = CD.FMT_FONTS.map(fontName).filter(f => all.includes(f));
     return [...new Set(pref.concat(FONTS.added.map(x => x.family), all.slice().sort()))]; }
   function paintFontStats() { document.querySelectorAll('[data-fst]').forEach(el => { const i = el.parentElement.querySelector('input'); el.innerHTML = fontState(i && i.value); }); }
   ACT.fontAdd = async () => { const r = await host.fontAdd(); if (!r) return; if (r.error) return toast(r.error); await loadFonts(); const f = FONTS.added.find(x => x.file === r.file); render(); toast(f ? 'أُضيف الخط «' + f.family + '»: اختره من القائمة' : 'تعذّر تحميل الخط'); };
+  /* استيراد خطوط النظام الموحد: يُحاول تلقائياً عند التشغيل (صامتاً)، والزر يطلب اختيار مجلده إن لم يُعثر عليه */
+  async function uniFonts(pick) { if (!host.fontsUni) return null; try { const r = await host.fontsUni(pick); FONTS.uni = r; if (r && r.copied && r.copied.length) await loadFonts(); return r; } catch (_) { return null; } }
+  ACT.fontsUni = async () => { const r = await uniFonts(true); if (!r) return; render();
+    toast(!r.dirs.length ? 'لم يُعثر على خطوط النظام الموحد: اختر مجلده (الذي فيه برنامجه) أو مجلد الخطوط' : r.copied.length ? 'ثُبّت ' + r.copied.length + ' خطاً من النظام الموحد: ' + FONTS.added.filter(x => r.copied.includes(x.file)).map(x => x.family).join('، ') : 'خطوط النظام الموحد مثبتة كلها مسبقاً (' + r.total + ' خطاً)'); };
   ACT.fontDel = async d => { const f = FONTS.added.find(x => x.file === d.f); if (!f || !confirm('حذف الخط المضاف «' + f.family + '» من البرنامج؟')) return; await host.fontDel(d.f); FONTS.added = FONTS.added.filter(x => x !== f); render(); toast('حُذف الخط (يبقى ظاهراً حتى إعادة تشغيل البرنامج)'); };
   /* تنسيق الطباعة: خطوط العنوان والبنود والتواقيع وأحجامها، وتنزيل التواقيع أو تصعيدها على الورقة */
   function fmtFields(F) {
     const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="الافتراضي" value="' + esc(F[k] || '') + '"><span class="hint fst" data-fst="' + k + '"></span></label>';
     const size = (k, l) => inp('doc.fmt.' + k, l, F[k], 'number', { hint: 'فارغ = حجم النموذج' });
     return '<h3>تنسيق الطباعة</h3><datalist id="ctFonts">' + fontOptions().map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>' +
-      '<div class="row" style="margin-block-end:6px"><span class="reasons">القائمة من الخطوط المثبتة على هذه الحاسبة. الخط غير المثبت يُطبع بخط بديل.</span><span class="sp"></span><button class="btn sm ghost" data-act="fontAdd" title="مثل PT Bold Heading: يُحمَّل في البرنامج فيظهر في المعاينة والطباعة وPDF">＋ إضافة خط من ملف</button></div>' +
+      '<div class="row" style="margin-block-end:6px"><span class="reasons">القائمة من الخطوط المثبتة على هذه الحاسبة والخطوط المضمَّنة في البرنامج وخطوط النظام الموحد. الخط غير المثبت يُطبع بخط بديل.</span><span class="sp"></span><button class="btn sm ghost" data-act="fontsUni" title="ينسخ خطوط النظام الموحد (PT Bold Heading والثلث وSimplified Arabic وغيرها) من مجلده على هذه الحاسبة إلى البرنامج">⤓ خطوط النظام الموحد</button><button class="btn sm ghost" data-act="fontAdd" title="مثل PT Bold Heading: يُحمَّل في البرنامج فيظهر في المعاينة والطباعة وPDF">＋ إضافة خط من ملف</button></div>' +
       (FONTS.added.length ? '<div class="reasons" style="margin-block-end:6px">خطوط مضافة: ' + FONTS.added.map(x => '<bdi>' + esc(x.family) + '</bdi> <button class="btn sm ghost" data-act="fontDel" data-f="' + esc(x.file) + '" title="حذف الخط المضاف">✕</button>').join('، ') + '</div>' : '') + '<div class="form">' +
       font('titleFont', 'خط العنوان') + size('titleSize', 'حجم العنوان (نقطة)') + font('bodyFont', 'خط البنود') + size('bodySize', 'حجم البنود (نقطة)') +
       font('signFont', 'خط التواقيع') + size('signSize', 'حجم التواقيع (نقطة)') +
@@ -1896,6 +1902,6 @@
     await persist({ action: 'حذف الأمثلة التجريبية' }); render();
   };
 
-  loadFonts().then(() => { if (S.view === 'contract' && S.tab === 'doc') render(); });
+  uniFonts(false).then(loadFonts).then(() => { if (S.view === 'contract' && S.tab === 'doc') render(); });
   if (!boot.error) { render(); if (boot.recovered) toast('كان ملف البيانات تالفاً، واستُرجع آخر حفظ سليم (.bak)'); }
 })();

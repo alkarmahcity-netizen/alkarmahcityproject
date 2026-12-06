@@ -890,7 +890,9 @@
   /* opt.lh = { head, foot }: بايتات صورتي ترويسة قسم العقود وتذييله (نمط الديوان الحالي) */
   /* تنسيق الطباعة (c.doc.fmt): خط وحجم العنوان والبنود والتواقيع، وإزاحة التواقيع بالمليمتر (موجب = تنزيل، سالب = تصعيد).
      الحجم للسطر الأكبر في الكتلة، وبقية أسطرها بالنسبة نفسها؛ والتصعيد يقلّص المسافة فوق التواقيع حتى الصفر */
-  const FMT_FONTS = ['Simplified Arabic', 'Traditional Arabic', 'Arial', 'Times New Roman', 'PT Bold Heading', 'Sakkal Majalla', 'Tahoma', 'Noto Naskh Arabic', 'Amiri', 'Cairo', 'Tajawal'];
+  /* خطوط النظام الموحد كلها: التجارية (تُنسخ من مجلده على الحاسبة) والمفتوحة (مضمَّنة في البرنامج) */
+  const FMT_FONTS = ['Simplified Arabic', 'Traditional Arabic', 'Arial', 'Times New Roman', 'PT Bold Heading', 'Sakkal Majalla', 'Tahoma', 'Noto Naskh Arabic', 'Amiri', 'Cairo', 'Tajawal',
+    'DecoType Thuluth II', 'DecoType Thuluth', 'Dima Thuluth', 'Palestine', 'AH Manal Black', 'SF Arabic', 'Panorama Naskh Long', 'Scheherazade New', 'Lateef', 'Markazi Text', 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', 'Reem Kufi', 'El Messiri', 'Aref Ruqaa', 'Lalezar'];
   const fmtKind = t => /^title/.test(t) ? 'title' : /^sign/.test(t) ? 'sign' : 'body';
   let FMT = null;
   function fmtDocx(xml, b) {

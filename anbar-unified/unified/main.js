@@ -104,7 +104,14 @@ function resolveDataDir() {
 }
 const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'Workflow-Attachments.json' };   // wfa: مرفقات التبليغات (صور / PDF)   // pl: مشاريع التخطيط (ملف لجنة تحديث الخطة)   // ملفات بيانات بلا نافذة نظام (لوحة سير المعاملات)
 const dataFile = id => path.join(dataDir, APPS[id] ? APPS[id].data : EXTRA_DATA[id]);
-function atomicWrite(file, text) {
+/* نسخة من الإعدادات (المزامنة وعنوان حاسبة القسم، ورابط ورمز التقارير الشهرية…) في ملف المستخدم على الحاسبة:
+   تشغيل نسخة جديدة من مجلد آخر (مجلد بيانات جديد) يستعيدها بدل أن تضيع */
+const MIRROR_FILES = ['prefs.json', 'sync-config.json'];
+const mirrorDir = () => path.join(app.getPath('userData'), 'settings-mirror');
+function mirrorSave(name) { try { if (!dataDir || path.resolve(mirrorDir()) === path.resolve(dataDir)) return; const f = path.join(dataDir, name); if (!fs.existsSync(f)) return; fs.mkdirSync(mirrorDir(), { recursive: true }); fs.copyFileSync(f, path.join(mirrorDir(), name)); } catch (_) {} }
+function mirrorRestore() { for (const n of MIRROR_FILES) { try { const f = path.join(dataDir, n), m = path.join(mirrorDir(), n); if (!fs.existsSync(f) && fs.existsSync(m)) { fs.copyFileSync(m, f); } else if (fs.existsSync(f)) mirrorSave(n); } catch (_) {} } }
+function atomicWrite(file, text) { try { return atomicWrite0(file, text); } finally { if (dataDir && path.basename(file) === 'prefs.json' && path.dirname(path.resolve(file)) === path.resolve(dataDir)) mirrorSave('prefs.json'); } }
+function atomicWrite0(file, text) {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, text, 'utf8');
   try { if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak'); } catch (_) {}
@@ -282,7 +289,7 @@ ipcMain.handle('audit:list', () => audit.list());
 ipcMain.handle('audit:photo', (_e, rel) => audit.photoData(rel));
 ipcMain.handle('audit:openDir', () => { fs.mkdirSync(audit.dir(), { recursive: true }); shell.openPath(audit.dir()); return true; });
 // الاستلام يحفظ في صفحاته (localStorage): تُقرأ سجلاته كل بضع ثوانٍ ما دام مفتوحاً (وبعد مغادرته بقليل) وتُقارن بالقراءة السابقة
-const AC_KEYS_JS = "JSON.stringify({pac:localStorage.getItem('pac_records_v1'),pap:localStorage.getItem('pap_records_v1'),fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1')})";
+const AC_KEYS_JS = "JSON.stringify({pac:localStorage.getItem('pac_records_v1'),pap:localStorage.getItem('pap_records_v1'),fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1'),rac:localStorage.getItem('rac_records_v1')})";
 let acSnap = null, acLeft = 0, acBusy = false;
 setInterval(async () => {
   if (current === 'ac') acLeft = Date.now();
@@ -513,7 +520,7 @@ ipcMain.handle('pl:clean', async (_e, eo) => {
 });
 /* سجلات شهادات الاستلام (الأولي، الجزئي، النهائي، النهائي الجزئي) — نسخة نظام الاستلام في مجلد البيانات؛ للقراءة فقط (مصدر لنواقص ملف التخطيط) */
 ipcMain.handle('ac:recsRead', e => { if (!win || e.sender !== win.webContents) return []; const out = [];
-  try { const d = JSON.parse(fs.readFileSync(ACR_FILE(), 'utf8')) || {}; for (const t of ['pac', 'pap', 'fac', 'fpa']) { let o = d[t]; if (typeof o === 'string') { try { o = JSON.parse(o); } catch (_) { o = null; } } if (!o || typeof o !== 'object') continue;
+  try { const d = JSON.parse(fs.readFileSync(ACR_FILE(), 'utf8')) || {}; for (const t of ['pac', 'pap', 'fac', 'fpa', 'rac']) { let o = d[t]; if (typeof o === 'string') { try { o = JSON.parse(o); } catch (_) { o = null; } } if (!o || typeof o !== 'object') continue;
       for (const [serial, r] of Object.entries(o)) if (r && typeof r === 'object') out.push(Object.assign({}, r, { t, serial: String(r.serial || serial) })); } } catch (_) {}
   return out; });
 ipcMain.handle('pl:export', async (_e, updates, eo) => {
@@ -533,7 +540,7 @@ ipcMain.handle('pl:export', async (_e, updates, eo) => {
   }
   /* «موقف الخطة التشغيلية» (eo.op === 'op'): ملء النواقص فقط + «فروقات للتدقيق»، ونسب الإنجاز والحالة تُكتب دائماً، ومشاريع المنافذ وإعادة الاستقرار من الموقف تُضاف صفوفاً */
   const OP = !!(eo && eo.op === 'op');
-  const xo = OP ? { fillOnly: true, always: ['planPct', 'actPct', 'status', 'status2', 'updated', 'stopDays'], appends: Array.isArray(eo.appends) ? eo.appends : [] } : {};
+  const xo = OP ? { fillOnly: true, always: ['planPct', 'actPct', 'status', 'status2', 'updated', 'stopDays', 'advRaised', 'advPaid'] /* 2.20.5: السلف تُكتب حين يكون رقم البرنامج (الموقف أو ملف الحسابات) أكبر فقط — advBest في planlink */, appends: Array.isArray(eo.appends) ? eo.appends : [] } : {};
   let res; try { res = await planWork({ op: 'export', buf: fs.readFileSync(src), model, updates: ups, opts: Object.assign({ lockPw, dash: !(eo && eo.dash === false) }, xo) }); } catch (e) { return { error: String(e.message || e) }; }
   const name = OP ? 'موقف الخطة التشغيلية-' + new Date().toISOString().slice(0, 10) + '.xlsx' : String(rec.file || 'خطة.xlsx').replace(/\.(xlsx|xlsm)$/i, '') + '-محدثة-' + new Date().toISOString().slice(0, 10) + '.xlsx';
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';
@@ -583,10 +590,10 @@ ipcMain.on('data:peek', (e, id) => { e.returnValue = okId(id) ? readData(id) : n
 /* تقرير العمل الأسبوعي: بيانات كل الأنظمة (ملفات JSON + محاضر الاستلام من نافذة الاستلام) */
 ipcMain.handle('report:data', async () => {
   const out = {}; for (const id of ['co', 'du', 'ad', 'in', 'lt', 'fu']) { try { out[id] = JSON.parse(readData(id) || '{}'); } catch (_) { out[id] = {}; } }
-  try { out.ac = acAvailable() ? JSON.parse(await acEval("JSON.stringify({pac:localStorage.getItem('pac_records_v1'),pap:localStorage.getItem('pap_records_v1'),fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1')})")) : {}; } catch (_) { out.ac = {}; }
+  try { out.ac = acAvailable() ? JSON.parse(await acEval("JSON.stringify({pac:localStorage.getItem('pac_records_v1'),pap:localStorage.getItem('pap_records_v1'),fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1'),rac:localStorage.getItem('rac_records_v1')})")) : {}; } catch (_) { out.ac = {}; }
   return out;
 });
-ipcMain.handle('ac:final', async () => { try { return await acEval("JSON.stringify({fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1')})"); } catch (_) { return '{}'; } });
+ipcMain.handle('ac:final', async () => { try { return await acEval("JSON.stringify({fac:localStorage.getItem('fac_records_v1'),fpa:localStorage.getItem('fpa_records_v1'),rac:localStorage.getItem('rac_records_v1')})"); } catch (_) { return '{}'; } });
 // دليل الاستخدام (كتالوج PDF) — يُعرض داخل البرنامج بعارض PDF المدمج.
 // يُبحث عن الملف في: الموارد بجانب البرنامج (manual)، ثم داخل البرنامج نفسه (asar)، ثم مجلد البيانات (دليل-الاستخدام.pdf)، ثم بجانب ملف البرنامج.
 // الملف المأخوذ من داخل البرنامج يُنسخ أولاً إلى مجلد المستخدم (عارض PDF لا يقرأ من داخل asar).
@@ -646,7 +653,7 @@ ipcMain.on('reg:load', e => {
   e.returnValue = null;
 });
 ipcMain.on('reg:save', (e, text) => {
-  try { JSON.parse(text); fs.mkdirSync(path.dirname(regFile()), { recursive: true }); atomicWrite(regFile(), text); regVer++; if (sync) sync.changed(); e.returnValue = true; }
+  try { JSON.parse(text); fs.mkdirSync(path.dirname(regFile()), { recursive: true }); atomicWrite(regFile(), text); regVer++; if (sync) sync.changed(); clearTimeout(ctx.h); ctx.h = setTimeout(() => ctxWrite(false), 3000); e.returnValue = true; }
   catch (_) { e.returnValue = false; }
 });
 function filtersFor(name) {
@@ -729,6 +736,19 @@ ipcMain.handle('arch:put', (_e, rec, name, data) => { if (!okRec(rec)) return nu
 ipcMain.handle('arch:open', async (_e, rec, name) => { if (!okRec(rec)) return 'bad'; const f = path.join(archDir(), rec, cleanName(name)); if (!fs.existsSync(f)) return 'missing'; const err = await shell.openPath(f); return err ? err : 'ok'; });
 ipcMain.handle('arch:show', (_e, rec, name) => { if (!okRec(rec)) return false; const f = path.join(archDir(), rec, cleanName(name)); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(archDir()); return true; });
 ipcMain.handle('arch:del', (_e, rec, name) => { if (!okRec(rec)) return false; try { fs.unlinkSync(path.join(archDir(), rec, cleanName(name))); return true; } catch (_) { return false; } });
+/* 2.20.3: «الملف لم يصل»: مزامنة فورية ثم إعادة الفحص، وإن لم يصل يُذكر السبب (المزامنة معطلة، غير متصل، تعذّر نقل المرفقات وسببه، أو جزء منه وصل) */
+ipcMain.handle('arch:fetch', async (_e, rec, name) => {
+  if (!okRec(rec)) return { ok: false, why: 'bad' };
+  const f = path.join(archDir(), rec, cleanName(name)), has = () => fs.existsSync(f);
+  if (has()) return { ok: true };
+  if (!sync) return { ok: false, why: 'off' };
+  const st0 = sync.state(); if (st0.mode !== 'client') return { ok: false, why: st0.mode === 'server' ? 'server' : 'off' };
+  try { await sync.syncNow(); } catch (_) {}
+  if (has()) return { ok: true };
+  const st = sync.state(); let part = 0, total = 0;
+  try { for (const x of fs.readdirSync(path.join(archDir(), rec))) { const m = /^\.part-(\d+)-(.+)$/.exec(x); if (m && m[2] === cleanName(name)) { total = +m[1]; part = fs.statSync(path.join(archDir(), rec, x)).size; } } } catch (_) {}
+  return { ok: false, why: !st.ok ? 'conn' : (/مرفقات الأرشيف|arf/.test(st.warn || '') ? 'arf' : part ? 'part' : 'notyet'), error: st.error || '', warn: st.warn || '', part, total, serverVer: st.serverVer || '', last: st.last || 0 };
+});
 ipcMain.on('arch:has', (e, rec, name) => { e.returnValue = okRec(rec) && fs.existsSync(path.join(archDir(), rec, cleanName(name))); });
 ipcMain.on('sync:mode', e => { try { e.returnValue = sync ? (sync.getConfig() || {}).mode || 'off' : 'off'; } catch (_) { e.returnValue = 'off'; } });
 /* لجنة تسجّل الدخول على جهاز عميل: تُحذف من هذا الجهاز مرفقات الكتب التي ليست في صندوقها */
@@ -746,13 +766,13 @@ ipcMain.handle('bk:restore', async (_e, key, ids, pw) => { const it = bkList[+ke
   const m = checkMaster(pw); if (m !== true) return { error: m === 'wait' ? 'محاولات كثيرة — انتظر دقيقة' : 'كلمة سر المدير غير صحيحة' };
   { const until = Date.now() + 15000; for (const g of bsEnsure().GROUPS) if ((ids || []).includes(g.id)) for (const ds of g.ds) bkHold[ds] = until; }
   try { const r = await bsEnsure().restore(it, (ids || []).map(String), { after: async (g, o) => {
-      if (g.id === 'ac' && o.data.acr) { try { const d = JSON.parse(o.data.acr); await acEval(`(()=>{const d=${JSON.stringify(d)};for(const k of ['pac','pap','fac','fpa']){if(typeof d[k]==='string')localStorage.setItem(k+'_records_v1',d[k]);else localStorage.removeItem(k+'_records_v1');}return 1})()`); } catch (e) { logError('bk:ac', String(e && e.message || e)); } } } });
+      if (g.id === 'ac' && o.data.acr) { try { const d = JSON.parse(o.data.acr); await acEval(`(()=>{const d=${JSON.stringify(d)};for(const k of ['pac','pap','fac','fpa','rac']){if(typeof d[k]==='string')localStorage.setItem(k+'_records_v1',d[k]);else localStorage.removeItem(k+'_records_v1');}return 1})()`); } catch (e) { logError('bk:ac', String(e && e.message || e)); } } } });
     audit.note('home', 'restore', `استرجاع نسخة احتياطية (${it.file ? path.basename(it.file) : it.at}) للأنظمة: ${r.done.join('، ')}`).catch(() => {});
     if (sync) try { sync.changed(); } catch (_) {}
     setTimeout(() => { for (const id of Object.keys(views)) { try { const wc = views[id].webContents; if (bkHold[id]) wc.once('did-finish-load', () => setTimeout(() => { delete bkHold[id]; }, 1500)); wc.reload(); } catch (_) {} } try { flowNotify(); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.reload(); } catch (_) {} }, 400);
     return Object.assign({ ok: true }, r); } catch (e) { return { error: String(e && e.message || e) }; } });
 /* سجلات شهادات الاستلام: نسخة في مجلد البيانات (تدخل النسخ الاحتياطية) كلما تغيّرت في نافذة الاستلام */
-ipcMain.handle('ac:recs', (e, d) => { try { if (!views.ac || e.sender !== views.ac.webContents || !d || typeof d !== 'object') return false; const o = {}; for (const k of ['pac', 'pap', 'fac', 'fpa']) o[k] = typeof d[k] === 'string' ? d[k] : null;
+ipcMain.handle('ac:recs', (e, d) => { try { if (!views.ac || e.sender !== views.ac.webContents || !d || typeof d !== 'object') return false; const o = {}; for (const k of ['pac', 'pap', 'fac', 'fpa', 'rac']) o[k] = typeof d[k] === 'string' ? d[k] : null;
   const t = JSON.stringify(o); let old = ''; try { old = fs.readFileSync(ACR_FILE(), 'utf8'); } catch (_) {} if (old !== t) atomicWrite(ACR_FILE(), t); return true; } catch (_) { return false; } });
 /* ---------- النسخ الاحتياطي الخارجي (فلاشة / قرص ثانٍ / مجلد شبكة) ---------- */
 const deviceName = () => { let n = ''; try { n = (sync && sync.getConfig && (sync.getConfig() || {}).name) || ''; } catch (_) {} return n || require('os').hostname(); };
@@ -805,7 +825,7 @@ ipcMain.handle('file:show', (_e, p) => { shell.showItemInFolder(String(p || ''))
    فيرى تقارير ملفاتها أنشأها السكربت. ملفات PDF تُنزَّل الى «تقارير-المقيمين» في مجلد البيانات فتُفتح دون إنترنت. */
 const mrFromView = e => !!views.mr && e.sender === views.mr.webContents;
 const mrSafe = s => String(s || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 60) || 'بلا-اسم';
-const mrPath = r => path.join(dataDir, 'تقارير-المقيمين', mrSafe(r.project), mrSafe(r.month) + '-' + mrSafe(r.resident) + '.pdf');
+const mrPath = r => path.join(dataDir, 'تقارير-المقيمين', mrSafe(r.project), mrSafe(r.monthSrc || r.month) + '-' + mrSafe(r.resident) + '.pdf');
 function mrCall(body) {
   return new Promise((resolve, reject) => {
     const p = prefs(), url = String(p.mrUrl || '').trim(), code = String(p.mrCode || '');
@@ -830,8 +850,8 @@ async function mrFetchPdf(r) {
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(String(j.b64 || ''), 'base64')); return f;
 }
 ipcMain.handle('mr:cfg', (e, set) => { if (!mrFromView(e)) return null; const p = prefs();
-  if (set && typeof set === 'object') { if (typeof set.url === 'string') p.mrUrl = set.url.trim(); if (typeof set.code === 'string' && set.code) p.mrCode = set.code; if (p.mrShare) p.mrShareAt = Date.now(); delete p.mrSharedAt; atomicWrite(prefsFile(), JSON.stringify(p)); }
-  return { url: p.mrUrl || '', hasCode: !!p.mrCode, share: !!p.mrShare, server: !!(sync && sync.state && sync.state().mode === 'server'), shared: !!p.mrSharedAt }; });
+  if (set && typeof set === 'object') { if (typeof set.url === 'string') p.mrUrl = set.url.trim(); if (typeof set.code === 'string' && set.code) p.mrCode = set.code; if (p.mrShare !== false) p.mrShareAt = Date.now(); delete p.mrSharedAt; atomicWrite(prefsFile(), JSON.stringify(p)); }
+  return { url: p.mrUrl || '', hasCode: !!p.mrCode, share: p.mrShare !== false && !!(p.mrUrl && p.mrCode), server: !!(sync && sync.state && sync.state().mode === 'server'), shared: !!p.mrSharedAt }; });
 /* مشاركة الرابط والرمز مع بقية الحاسبات عبر المزامنة (مشفّرين بمفتاح رمز القسم) — من حاسبة القسم وبكلمة سر المدير */
 ipcMain.handle('mr:share', (e, on, masterPw) => { if (!mrFromView(e)) return { error: 'غير مسموح' }; const r = checkMaster(masterPw); if (r !== true) return { error: r === 'wait' ? 'محاولات كثيرة — انتظر دقيقة' : 'كلمة سر المدير غير صحيحة' };
   if (on && !(sync && sync.state && sync.state().mode === 'server')) return { error: 'المشاركة تُفعَّل من حاسبة القسم (خادم المزامنة) فقط' };
@@ -844,12 +864,12 @@ ipcMain.handle('mr:pull', async e => { if (!mrFromView(e)) return { error: 'غي
       if (got >= 40) continue; try { files[r.id] = await mrFetchPdf(r); got++; } catch (_) { failed++; } }   // أول جلب كبير يُنزَّل على دفعات (40 ملفاً)
     let phGot = 0, cards = 0; for (const r of mrLatestPh(records)) for (let k = 0; k < Math.min(4, r.photoIds.length) && phGot < 60; k++) { if (fs.existsSync(mrPhPath(r, k))) continue; try { await mrFetchPhoto(r, k); phGot++; } catch (_) {} }   // صور آخر تقرير لكل مشروع (لبطاقة المشروع)
     try { const loc = {}; try { (JSON.parse(readData('mr') || '{}').records || []).forEach(x => { if (x && x.id) loc[x.id] = x; }); } catch (_) {}   // الربط اليدوي بالاضبارة والحذف محفوظان هنا لا في السكربت
-      cards = await mrToCards(records.filter(r => r && r.id).map(r => Object.assign({}, r, { fileNo: (loc[r.id] && loc[r.id].fileNo) || r.fileNo || '', deleted: loc[r.id] && loc[r.id].deleted })).filter(r => !r.deleted), true); } catch (_) {}
+      cards = await mrToCards(records.filter(r => r && r.id).map(r => Object.assign({}, r, { fileNo: (loc[r.id] && loc[r.id].fileNo) || r.fileNo || '', deleted: loc[r.id] && loc[r.id].deleted }, loc[r.id] && loc[r.id].monthFix ? { month: loc[r.id].monthFix, monthSrc: r.month } : {})).filter(r => !r.deleted), true); } catch (_) {}
     return { ok: true, records, saved: j.saved || '', files, downloaded: got, failed, photos: phGot, cards }; }
   catch (err) { return { error: err.message }; } });
 /* صور الموقع من التقرير الشهري → بطاقة المشروع في «الموقف العام» (قسم مستقل؛ صور المشروع الثلاث التي يضيفها القسم لا تُمس).
    تُنزَّل مع الجلب لآخر تقرير لكل مشروع، وتُقرأ للبطاقة من «تقارير-المقيمين». الربط بالمشروع بقاعدة تبويب التقارير نفسها. */
-const mrPhPath = (r, k) => path.join(dataDir, 'تقارير-المقيمين', mrSafe(r.project), mrSafe(r.month) + '-' + mrSafe(r.resident) + '-صورة' + (k + 1) + '.jpg');
+const mrPhPath = (r, k) => path.join(dataDir, 'تقارير-المقيمين', mrSafe(r.project), mrSafe(r.monthSrc || r.month) + '-' + mrSafe(r.resident) + '-صورة' + (k + 1) + '.jpg');
 async function mrFetchPhoto(r, k) {
   const f = mrPhPath(r, k); if (fs.existsSync(f)) return f;
   const j = await mrCall({ action: 'photo', id: r.photoIds[k] }), b = Buffer.from(String(j.b64 || ''), 'base64');
@@ -1029,8 +1049,34 @@ ipcMain.handle('pdf:save', async (e, name) => {
   } catch (_) { return 'error'; }
 });
 ipcMain.on('data:tomb', (_e, id, rid) => { if (okId(id) && sync && rid) { sync.tomb(id, String(rid), Date.now()); sync.changed(); } });
+/* ---------------- التبادل مع قسم العقود (مجلد التبادل) ----------------
+   مجلد مشترك بين حاسبة القسم الهندسي وحاسبة خادم قسم العقود (مجلد شبكة، أو مجلد Google Drive مشترك مزامَن على الحاسبتين):
+   هذا البرنامج يكتب فيه نسخة من سجل المشاريع «registry.json» كلما تغيّر، ويقرأ منه «Contracts-Export.json» ملخص العقود
+   الذي يكتبه برنامج قسم العقود (رقم العقد وتاريخه ومبلغه الحالي ومدته وحالته وخطاب حسن التنفيذ لكل اضبارة). لا يكتب أي برنامج في ملف الآخر. */
+const ctx = { last: 0, error: '', regSig: '' };
+const ctxDir = () => String(prefs().ctxDir || '').trim();
+function ctxWrite(force) {
+  const d = ctxDir(); if (!d) return;
+  try {
+    if (!fs.existsSync(d)) throw new Error('مجلد التبادل غير موجود: ' + d);
+    const f = regFile(); if (!fs.existsSync(f)) { ctx.error = ''; ctx.last = Date.now(); return; }
+    const st = fs.statSync(f), sig = st.mtimeMs + ':' + st.size, out = path.join(d, 'registry.json');
+    if (force || sig !== ctx.regSig || !fs.existsSync(out)) { const t = fs.readFileSync(f, 'utf8'); JSON.parse(t); fs.writeFileSync(out + '.tmp', t); fs.renameSync(out + '.tmp', out); ctx.regSig = sig; }
+    ctx.last = Date.now(); ctx.error = '';
+  } catch (e) { ctx.error = e.message; }
+}
+function ctxContracts() {
+  const d = ctxDir(); if (!d) return null;
+  try { const f = path.join(d, 'Contracts-Export.json'); if (!fs.existsSync(f)) return { missing: true }; const j = JSON.parse(fs.readFileSync(f, 'utf8')); return { at: j.at || fs.statSync(f).mtimeMs, from: j.from || '', contracts: Array.isArray(j.contracts) ? j.contracts : [] }; }
+  catch (e) { return { error: e.message }; }
+}
+app.whenReady().then(() => { setTimeout(() => ctxWrite(true), 4000); setInterval(() => ctxWrite(false), +(process.env.UNI_CTX_MS || 60000)); });
+ipcMain.handle('ctx:get', () => { const c = ctxContracts(); return { dir: ctxDir(), last: ctx.last, error: ctx.error, count: c && c.contracts ? c.contracts.length : 0, at: c && c.at || 0, from: c && c.from || '', missing: !!(c && c.missing) }; });
+ipcMain.handle('ctx:set', (_e, d) => { try { const p = prefs(); p.ctxDir = String(d || '').trim(); atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} ctx.regSig = ''; ctxWrite(true); return { dir: ctxDir(), error: ctx.error }; });
+ipcMain.handle('ctx:pick', async () => { if (process.env.UNI_TEST_PICK_DIR) return process.env.UNI_TEST_PICK_DIR; const r = await dialog.showOpenDialog(win, { title: 'مجلد التبادل مع قسم العقود', properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; });
+ipcMain.handle('ctx:contracts', () => ctxContracts());
 ipcMain.on('sync:get', e => { e.returnValue = sync ? sync.getConfig() : null; });
-ipcMain.handle('sync:set', (_e, c) => (sync ? sync.setConfig(c) : false));
+ipcMain.handle('sync:set', (_e, c) => { const r = sync ? sync.setConfig(c) : false; mirrorSave('sync-config.json'); return r; });
 ipcMain.handle('sync:now', () => (sync ? sync.syncNow() : false));
 ipcMain.handle('sync:discover', (_e, key) => (sync ? sync.discover(key) : []));
 // نوافذ الحوار (كلمة السر، المزامنة...) تُرسم داخل الصفحة الرئيسية، فيجب إخفاء نافذة النظام المفتوح أثناء ظهورها وإلا اختفت خلفه وغطّت الشريط العلوي
@@ -1073,6 +1119,73 @@ function freeStaleAcceptance(exe) {
         if (pid !== process.pid && cmd.includes(name)) { try { process.kill(pid); logError('acceptance', 'أُوقف خادم استلام عالق (PID ' + pid + ')'); } catch (_) {} } }
     }
   } catch (_) {}
+}
+/* ===== «الاستلام (واقع حال)» داخل نظام الاستلام =====
+   صفحة الاستلام الأولي نفسها (من نظام الاستلام) بعبارة «لجنة ذرعة واقع حال» بدل «لجنة الاستلام الأولي»، وخطوط برتقالية محمرة،
+   وسجلات وعدّاد مستقلان (rac_records_v1 — أرقام RA-سنة-تسلسل). تُقدَّم على عنوان النظام نفسه (reality.html) فتعمل بحفظه وتصديره كباقي صفحاته؛
+   ملف الاستلام التنفيذي لا يُعدَّل. */
+const AC_REAL_STEPS = [
+  [/لجنة الاستلام ال[اأ]ولي/g, 'لجنة ذرعة واقع حال'],
+  ['شهادة الاستلام الأولي لمشروع', 'شهادة الاستلام (واقع حال) لمشروع'],
+  [/محضر وشهادة الاستلام الأولي/g, 'محضر وشهادة الاستلام (واقع حال)'],
+  ['بيانات محضر الاستلام الأولي', 'بيانات محضر الاستلام (واقع حال)'],
+  [':root{--navy:#1F3864;--navy2:#2E5597;--ink:#1a1a1a;--line:#c9d3e3;--tint:#E8EEF7;', ':root{--navy:#D9480F;--navy2:#E8590C;--ink:#1a1a1a;--line:#f3c6b0;--tint:#FDEDE4;'],
+  ['const KEY = "pac_records_v1", CNT = "pac_counter_v1";', 'const KEY = "rac_records_v1", CNT = "rac_counter_v1";'],
+  ['APPTYPE="preliminary", APPRX=/^PA-\\d/, APPLABEL="محاضر الاستلام الأولي"', 'APPTYPE="reality", APPRX=/^RA-\\d/, APPLABEL="محاضر الاستلام (واقع حال)"'],
+  ['const SERIAL_PREFIX="PA";', 'const SERIAL_PREFIX="RA";'],
+  ['return `PA-${y}-', 'return `RA-${y}-'],
+  ['\\nالاستلام الأولي: ', '\\nالاستلام (واقع حال): ']];
+function acRealityTransform(s) {
+  for (const [a, b] of AC_REAL_STEPS) {
+    if (a instanceof RegExp) { if (!a.test(s)) throw new Error('reality: لم يُعثر على ' + a); a.lastIndex = 0; s = s.replace(a, b); }
+    else { if (!s.includes(a)) throw new Error('reality: لم يُعثر على «' + a.slice(0, 40) + '»'); s = s.split(a).join(b); }
+  }
+  return s;
+}
+let acRealC = null;
+/* تُقرأ صفحة الاستلام الأولي بجلسة نافذة الاستلام نفسها (كوكي الدخول الذي يضعه النظام) مع اتباع التحويل — نظام الاستلام يحوّل (302) الطلب المباشر */
+function acRealityHtml(wc) {
+  if (acRealC) return Promise.resolve(acRealC);
+  return new Promise((res, rej) => {
+    const { net } = require('electron');
+    let done = false; const fin = (e, v) => { if (done) return; done = true; e ? rej(e) : res(v); };
+    const req = net.request({ method: 'GET', url: `http://127.0.0.1:${AC_PORT}/preliminary.html?t=${AC_TOKEN}`, session: wc ? wc.session : undefined, useSessionCookies: true, redirect: 'follow' });
+    const to = setTimeout(() => { try { req.abort(); } catch (_) {} fin(new Error('timeout')); }, 20000);
+    req.on('response', x => { const b = []; x.on('data', c => b.push(c)); x.on('end', () => { clearTimeout(to);
+      if (x.statusCode !== 200) return fin(new Error('preliminary.html ' + x.statusCode));
+      try { const h = acRealityTransform(Buffer.concat(b).toString('utf8')); acRealC = h; fin(null, h); } catch (e) { fin(e); } }); x.on('error', e => { clearTimeout(to); fin(e); }); });
+    req.on('error', e => { clearTimeout(to); fin(e); });
+    req.end();
+  });
+}
+/* اعتراض هذا العنوان وحده في نافذة الاستلام (لا يمس بقية صفحات النظام ولا أي اتصال آخر) */
+let acRealP = null;
+/* القراءة الأساسية: من داخل نافذة الاستلام نفسها (نفس الأصل ونفس كوكي الدخول) عند تحميل أي صفحة من صفحاته — تُحفظ جاهزة قبل فتح «واقع حال» */
+function acRealityPrefetch(wc) {
+  if (acRealC || acRealP) return acRealP || Promise.resolve(acRealC);
+  const u = wc.getURL(); if (!u.startsWith(`http://127.0.0.1:${AC_PORT}`) || /reality\.html/.test(u)) return null;
+  acRealP = wc.executeJavaScript("fetch('/preliminary.html',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject(new Error('preliminary.html '+r.status)))")
+    .then(t => { acRealC = acRealityTransform(String(t || '')); return acRealC; })
+    .catch(e => { logError('ac-reality', 'prefetch: ' + (e && e.message || e)); return null; })
+    .finally(() => { acRealP = null; });
+  return acRealP;
+}
+function acRealityServe(wc) {
+  wc.on('did-finish-load', () => { try { acRealityPrefetch(wc); } catch (_) {} });
+  try {
+    const dbg = wc.debugger; if (!dbg.isAttached()) dbg.attach('1.3');
+    const on = () => dbg.sendCommand('Fetch.enable', { patterns: [{ urlPattern: `http://127.0.0.1:${AC_PORT}/reality.html*`, requestStage: 'Request' }] }).catch(e => logError('ac-reality', 'enable: ' + (e && e.message || e)));
+    dbg.on('message', async (_e, method, p) => {
+      if (method !== 'Fetch.requestPaused') return;
+      let html;
+      try { if (!acRealC && acRealP) await acRealP; html = acRealC || await acRealityHtml(wc); }
+      catch (e) { logError('ac-reality', String(e && e.message || e)); html = '<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:Tahoma;padding:40px"><h2>تعذّر فتح «الاستلام (واقع حال)»</h2><p>لم تُقرأ صفحة الاستلام الأولي من نظام الاستلام (' + String(e && e.message || e).replace(/</g, '&lt;') + '). أرسل ملف errors.log للمطوّر.</p><p><a href="index.html">رجوع</a></p></body>'; }
+      try { await dbg.sendCommand('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(html, 'utf8').toString('base64') }); }
+      catch (e) { logError('ac-reality', 'fulfill: ' + (e && e.message || e)); try { await dbg.sendCommand('Fetch.continueRequest', { requestId: p.requestId }); } catch (_) {} }
+    });
+    dbg.on('detach', () => { setTimeout(() => { try { if (!wc.isDestroyed() && !dbg.isAttached()) { dbg.attach('1.3'); on(); } } catch (_) {} }, 1500); });
+    on();
+  } catch (e) { logError('ac-reality', 'attach: ' + (e && e.message || e)); }
 }
 async function startAcceptance() {
   try {
@@ -1125,6 +1238,7 @@ function ensureView(id) {
   /* «☁ إصدار ورفع إلى Drive» في المخاطبات والمطالعات والسلف والمدد وتقارير الزيارة (gdissue.js) */
   if (['lt', 'dm', 'cm', 'co', 'ad', 'du', 'fv', 'zc'].includes(id)) v.webContents.on('did-finish-load', () => { try { const js = fs.readFileSync(path.join(__dirname, 'gdissue.js'), 'utf8').replace("'__SYS__'", JSON.stringify(id)); v.webContents.executeJavaScript(js).catch(e => logError('gdissue-' + id, String(e && e.message || e))); } catch (_) {} });
   /* نظام الاستلام: لقطة الشهادات للوحة + تنبيه رمز QR عند الإصدار (acaddon.js) — يُحقن في كل صفحة من صفحاته */
+  if (id === 'ac') acRealityServe(v.webContents);
   if (id === 'ac') v.webContents.on('did-finish-load', () => { try { const js = fs.readFileSync(path.join(__dirname, 'acaddon.js'), 'utf8'); v.webContents.executeJavaScript(js).catch(e => logError('acaddon', String(e && e.message || e))); } catch (_) {} });
   v.webContents.on('before-input-event', touchActivity);
   v.webContents.on('render-process-gone', (_e, d) => {
@@ -1566,6 +1680,7 @@ function startSync() {
     writeData: (id, t) => atomicWrite(dataFile(id), t),
     writeReg: t => { fs.mkdirSync(path.dirname(regFile()), { recursive: true }); atomicWrite(regFile(), t); regVer++; },
     acEval, acAvailable, applied: appliedHook, archDir: () => archDir(),
+    log: m => logError('sync', String(m)),   // أسباب انقطاع المزامنة في errors.log (للتشخيص)
     archCred: () => { try { const s = (JSON.parse(readData('ar') || '{}').settings || {}).dev; return s && s.box ? { box: String(s.box), tok: String(s.tok || '') } : null; } catch (_) { return null; } },
     onState: st => { if (win && !win.isDestroyed()) win.webContents.send('sync:state', st); },
     /* ربط Drive المشترك: حاسبة القسم تعرضه (إن فعّله المدير)، وحاسبة اللجنة غير المربوطة تأخذه */
@@ -1573,8 +1688,8 @@ function startSync() {
     gdWant: () => { try { return !gdEnsure().status().connected; } catch (_) { return false; } },
     gdTake: o => { const ok = gdEnsure().shareIn(o); if (ok) audit.note('', 'gdrive', 'ربط Google Drive وصل من حاسبة القسم عبر المزامنة: ' + (o.email || '')).catch(() => {}); return ok; },
     /* رابط ورمز التقارير الشهرية: حاسبة القسم تعرضهما (إن فعّل المدير المشاركة)، والحاسبة التي ليس فيها إعداد — أو أخذته سابقاً بالمشاركة وتغيّر — تأخذهما */
-    mrOffer: quick => { const p = prefs(); if (!p.mrShare || !p.mrUrl || !p.mrCode) return quick ? 0 : null; return quick ? (+p.mrShareAt || 1) : { url: p.mrUrl, code: p.mrCode, at: +p.mrShareAt || 1 }; },
-    mrWant: at => { const p = prefs(); return !(p.mrUrl && p.mrCode) || (!!p.mrSharedAt && +p.mrSharedAt < +at); },
+    mrOffer: quick => { const p = prefs(); if (p.mrShare === false || !p.mrUrl || !p.mrCode) return quick ? 0 : null;   /* حاسبة القسم تشارك الرابط والرمز تلقائياً (إلا إن أوقفها المدير) */ return quick ? (+p.mrShareAt || 1) : { url: p.mrUrl, code: p.mrCode, at: +p.mrShareAt || 1 }; },
+    mrWant: at => { const p = prefs(); return !(p.mrUrl && p.mrCode) || !p.mrSharedAt || +p.mrSharedAt < +at; },   /* حاسبة القسم هي المرجع: ما أُدخل يدوياً في حاسبة لجنة يُستبدل بما في حاسبة القسم */
     mrTake: o => { if (!o || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(o.url || '')) || !o.code) return false; const p = prefs(); p.mrUrl = String(o.url); p.mrCode = String(o.code); p.mrSharedAt = +o.at || Date.now(); atomicWrite(prefsFile(), JSON.stringify(p));
       audit.note('mr', 'share', 'وصل رابط ورمز التقارير الشهرية من حاسبة القسم عبر المزامنة').catch(() => {}); return true; },
     log: m => logError('sync', m)
@@ -1655,6 +1770,7 @@ else {
   app.whenReady().then(() => {
     nativeTheme.themeSource = 'light';   // الواجهة بخلفية برتقالية مصفرّة ثابتة (لا تتبدل بوضع الويندوز الداكن)
     dataDir = resolveDataDir();
+    mirrorRestore();
     if (VIEWER) { viewerStart(); return; }
     if (ZCAPP) { try { dailyBackup(); } catch (_) {} zcAppStart(); return; }
     dailyBackup();

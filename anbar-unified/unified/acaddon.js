@@ -8,7 +8,7 @@
   'use strict';
   if (window.__acAddon) return; window.__acAddon = 1;
   const D = window.desktop || {};
-  const TYPES = { pac: 'pac_records_v1', pap: 'pap_records_v1', fac: 'fac_records_v1', fpa: 'fpa_records_v1' };
+  const TYPES = { pac: 'pac_records_v1', pap: 'pap_records_v1', fac: 'fac_records_v1', fpa: 'fpa_records_v1', rac: 'rac_records_v1' };   // rac: الاستلام (واقع حال)
   const recsOf = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (_) { return {}; } };
   /* ---------- 1) اللقطة ---------- */
   function snap() {
@@ -26,6 +26,9 @@
   let lastR = '';
   function pushRecs() { try { const d = {}; for (const [t, k] of Object.entries(TYPES)) d[t] = localStorage.getItem(k); const j = JSON.stringify(d); if (j === lastR) return; lastR = j; if (D.acRecsSave) D.acRecsSave(d); } catch (_) {} }
   push(); pushRecs(); setInterval(() => { push(); pushRecs(); }, 4000);
+  /* الصفحة الرئيسية للنظام: بطاقة «الاستلام (واقع حال)» بعد بطاقة الاستلام الأولي */
+  try { const pa = document.querySelector('a.card[href="preliminary.html"]'); if (pa && !document.querySelector('a.card[href="reality.html"]')) { const a = document.createElement('a'); a.className = 'card'; a.href = 'reality.html'; a.style.setProperty('--c', '#D9480F');
+    a.innerHTML = '<i>RA</i><b>الاستلام (واقع حال)</b><span>محضر وشهادة ذرعة واقع حال للمشروع — بنموذج الاستلام الأولي.</span>'; pa.after(a); } } catch (_) {}
   window.addEventListener('beforeunload', () => { push(); pushRecs(); });
 
   /* ---------- 2) رمز QR مقابل المطبوع ---------- */

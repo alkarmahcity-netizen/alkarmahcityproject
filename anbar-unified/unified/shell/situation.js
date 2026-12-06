@@ -106,6 +106,26 @@ const apOf=p=>{if(!p)return null;if(num(p.approvedCost)>0)return {v:num(p.approv
 const aeOf=p=>{if(!p)return '';if(has(p.actualEnd))return String(p.actualEnd);try{const m=AnbarReg.getMeta(p.fileNo);return m&&m.actualEnd?String(m.actualEnd):'';}catch(_){return '';}};
 const aeIso=v=>{const t=String(v||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;m=/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(t);return m?`${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`:'';};
 const aeLate=p=>{const a=aeIso(aeOf(p)),b=aeIso(p&&p.planEnd);if(!a||!b)return null;return Math.round((Date.parse(a)-Date.parse(b))/864e5);};
+/* الصيانة والاستلام النهائي (2.20.0):
+   • صدر استلام أولي (أو جزئي) في نظام الاستلام ← الأيام المتبقية للاستلام النهائي حتى نهاية الصيانة المسجلة في المحضر.
+   • منجز بلا استلام أولي ← الصيانة 360 يوماً من «تاريخ الإنجاز الفعلي».
+   • صدر استلام نهائي ← لا تنبيه. للعرض فقط: لا يغيّر الموقف ولا الأنظمة. */
+const MAINT_DAYS=360,MAINT_WARN=30;
+const dayNow=()=>{const t=new Date();return Date.UTC(t.getFullYear(),t.getMonth(),t.getDate());};
+const isoUTC=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(aeIso(v));return m?Date.UTC(+m[1],+m[2]-1,+m[3]):null;};
+function maintOf(p,L){L=L||{};const R=(L.ac&&L.ac.records)||[];
+  if(R.some(r=>/^(fac|fpa)$/.test(r.type)||(r.status==='closed')))return {k:'fin',txt:'صدر الاستلام النهائي',sev:'ok'};
+  const pr=R.filter(r=>/^(pac|pap)$/.test(r.type));
+  if(pr.length){const e=pr.map(r=>r.mEnd).filter(x=>isoUTC(x)!=null).sort()[0];if(!e)return {k:'pac',txt:'صدر الاستلام الأولي — لا تاريخ لنهاية الصيانة في المحضر',sev:'warn',days:null};
+    const days=Math.round((isoUTC(e)-dayNow())/864e5);
+    return {k:'pac',end:e,days,sev:days<0?'bad':days<=MAINT_WARN?'warn':'ok',txt:days<0?`تجاوز موعد الاستلام النهائي بـ ${fmt(-days)} يوماً`:days===0?'اليوم موعد الاستلام النهائي':`متبقٍّ ${fmt(days)} يوماً للاستلام النهائي`};}
+  if(stKind(p&&p.status)!=='ok')return null;
+  const a=isoUTC(aeOf(p));if(a==null)return {k:'done',txt:'منجز — أدخل «تاريخ الإنجاز الفعلي» لحساب الصيانة (360 يوماً)',sev:'warn',days:null};
+  const end=a+MAINT_DAYS*864e5,days=Math.round((end-dayNow())/864e5),e=new Date(end).toISOString().slice(0,10);
+  return {k:'done',end:e,days,sev:days<0?'bad':days<=MAINT_WARN?'warn':'ok',txt:days<0?`انتهت الصيانة (360 يوماً) منذ ${fmt(-days)} يوماً — لم يصدر استلام أولي`:days===0?'اليوم آخر أيام الصيانة':`الصيانة: متبقٍّ ${fmt(days)} يوماً من 360`};}
+const MT_COL={ok:'#2f6f8f',warn:'#b45309',bad:'#b42318'};
+const maintChip=m=>m&&m.k!=='fin'?`<span class="chip mt" style="background:${MT_COL[m.sev]};color:#fff;margin-inline-start:4px" title="${esc((m.end?(m.k==='pac'?'نهاية الصيانة في محضر الاستلام الأولي ':'نهاية الصيانة ')+DMY(m.end)+' — ':'')+m.txt)}">${m.k==='pac'?'⏳':'🛠'} ${esc(m.txt)}</span>`:'';
+window.SitMaint=maintOf;
 /* خانة السلف في القائمة: إن لم يكن في ملف الموقف رقم للسلف المرفوعة والمصروفة، تُعرض أرقام المشروع من برنامج الشؤون المالية (إن كان مرتبطاً) مع بيان أنها من المالية */
 /* أرقام ملف المالية تختلف عن موقف اللجنة؟ (للاستدلال فقط — لا تغيّر الموقف) */
 function finDiff(p){const f=p&&p._finXl;if(!f)return false;return (f.raised!=null&&Math.round(f.raised)!==Math.round(num(p.advRaised)))||(f.paid!=null&&Math.round(f.paid)!==Math.round(num(p.advPaid)));}
@@ -187,8 +207,8 @@ function rows(){const S=AnbarReg.state();return S.projects.filter(inCom).map(p0=
   if(L.ad)sys.push(['ad',L.ad.count+' سلفة',L.ad.pct>num(p.actualPct)+0.05&&has(p.actualPct)?'warn':'ok']);
   if(L.in)sys.push(['in',L.in.done?'التأمينات صادرة':'التأمينات مسودة',L.in.done?'ok':'warn']);
   if(L.ac&&L.ac.records&&L.ac.records.length){const r=L.ac.records[0];sys.push(['ac',r.typeLabel,r.status==='expired'?'bad':r.status==='soon'?'warn':'ok']);}
-  const iss=issuesOf(p,L,total);
-  return {p,L,total,dev,sys,iss,bad:sys.some(x=>x[2]==='bad')||iss.length>0};});}
+  const iss=issuesOf(p,L,total),mt=maintOf(p,L);
+  return {p,L,total,dev,sys,iss,mt,bad:sys.some(x=>x[2]==='bad')||iss.length>0};});}
 function opts(sel,list,first){const cur=sel.value;sel.innerHTML=`<option value="">${first}</option>`+list.map(x=>`<option>${esc(x)}</option>`).join('');if(list.includes(cur))sel.value=cur;}
 function uniq(P,k){return [...new Set(P.map(p=>p[k]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'ar'));}
 
@@ -224,6 +244,7 @@ function kpis(R,S){const P=R.map(r=>r.p),n=P.length,FV=finVis();
     kf('مبالغ أوامر التغيير (دينار)',`<span title="${money(chg)}">${compact(chg)}</span>`,`${P.filter(p=>num(p.changeCost)).length} مشروع بأوامر تغيير — ${num(sum(p=>p.orig))?pc(chg/num(sum(p=>p.orig))*100):0}% من الكلفة الأصلية`,'warn'),
     kf('إجمالي كلفة العقود (دينار)',`<span title="${money(totalCost)}">${compact(totalCost)}</span>`,`أوامر التغيير: ${chg>=0?'+':''}${money(chg)}`,'gold'),
     (()=>{const nt=P.filter(tlkOn).length;return `<div class="kpi ${nt?'bad':''}" data-kfx="tlk" style="cursor:pointer" title="عرض المشاريع المتلكئة"><span>متلكئة حسب الضوابط</span><b>${nt}</b><small>انحراف أكثر من 20%، أو 90% فأكثر وتجاوز الموعد بأكثر من 30 يوماً — مع صرف كل المرفوع — اضغط للعرض</small></div>`;})(),
+    (()=>{const M=R.map(r=>r.mt).filter(m=>m&&m.k!=='fin'),nd=M.filter(m=>m.k==='done').length,np=M.filter(m=>m.k==='pac').length,nb=M.filter(m=>m.sev==='bad').length,nw=M.filter(m=>m.sev==='warn').length;if(!M.length)return '';return `<div class="kpi ${nb?'bad':nw?'warn':'blue'}" data-kfx="mt" style="cursor:pointer" title="عرض المشاريع في فترة الصيانة أو بانتظار الاستلام النهائي"><span>الصيانة والاستلام النهائي</span><b>${M.length}</b><small>${nd} منجز في الصيانة (360 يوماً) — ${np} بعد الاستلام الأولي بانتظار النهائي${nb?` — <b style="color:#b42318">${nb} تجاوزت الموعد</b>`:''}${nw?` — ${nw} خلال ${MAINT_WARN} يوماً أو بلا تاريخ`:''} — اضغط للعرض</small></div>`;})(),
     k('متوسط الانجاز الفعلي',pc(avgAct)+'%',`المخطط ${pc(avgPl)}% — الفرق ${pc(avgAct-avgPl)}%`,avgAct<avgPl?'warn':'blue'),
     kf('السلف المرفوعة (دينار)',`<span title="${money(raised)}">${compact(raised)}</span>`,`${money(raised)} — ${P.filter(p=>num(p.advRaised)>0).length} مشروع (من الموقف)`,'blue'),
     kf('السلف المصروفة (دينار)',`<span title="${money(paid)}">${compact(paid)}</span>`,`${money(paid)}${raised?` — ${pc(paid/raised*100)}% من المرفوعة`:''}`,'ok'),
@@ -242,10 +263,10 @@ function charts(R){const P=R.map(r=>r.p);
 
 /* ---------- الجدول ---------- */
 function filtered(R){const q=($q('q').value||'').trim().toLowerCase(),fs=$q('fs').value,ff=$q('ff').value,fz=$q('fz').value,fx=$q('fx').value,so=$q('so').value;
-  const EV=engVis();let f=R.filter(r=>{const p=r.p;if(q&&![p.fileNo,p.name,p.contractor,p.contractNo,EV?p.resident:'',p.residentOffice,p.status,EV?AnbarReg.supText(p.fileNo):''].join(' ').toLowerCase().includes(q))return false;
+  const EV=engVis();let f=R.filter(r=>{const p=r.p;if(q&&![p.fileNo,p.name,p.contractor,AnbarReg.coOf?AnbarReg.coOf(p).manager:'',p.contractNo,EV?p.resident:'',p.residentOffice,p.status,EV?AnbarReg.supText(p.fileNo):''].join(' ').toLowerCase().includes(q))return false;
     if(fs&&p.status!==fs)return false;if(ff&&fundGroup(p.fund)!==ff)return false;if(fz&&sectorOf(p)!==fz)return false;
     if(fx==='co'&&!r.L.co)return false;if(fx==='du'&&!r.L.du)return false;if(fx==='ad'&&!r.L.ad)return false;if(fx==='ac'&&!(r.L.ac&&r.L.ac.records))return false;
-    if(fx==='tlk'&&!tlkOn(p))return false;if(fx==='bad'&&!r.bad)return false;if(fx==='mis'&&!r.iss.length)return false;if(fx==='none'&&r.sys.length)return false;return true;});
+    if(fx==='tlk'&&!tlkOn(p))return false;if(fx==='mt'&&!(r.mt&&r.mt.k!=='fin'))return false;if(fx==='mtw'&&!(r.mt&&r.mt.k!=='fin'&&r.mt.sev!=='ok'))return false;if(fx==='bad'&&!r.bad)return false;if(fx==='mis'&&!r.iss.length)return false;if(fx==='none'&&r.sys.length)return false;return true;});
   const cmp={fileNo:(a,b)=>num(a.p.fileNo)-num(b.p.fileNo),name:(a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ar'),cost:(a,b)=>b.total-a.total,
     act:(a,b)=>(has(a.p.actualPct)?num(a.p.actualPct):999)-(has(b.p.actualPct)?num(b.p.actualPct):999),late:(a,b)=>{const x=planDays(a.p),y=planDays(b.p);return (y==null?-1e9:y)-(x==null?-1e9:x);},dev:(a,b)=>(a.dev==null?999:a.dev)-(b.dev==null?999:b.dev)}[so];
   if(cmp)f=f.slice().sort(cmp);return f;}
@@ -258,7 +279,7 @@ function table(f){
     <td><div class="pn">${esc(p.name)}</div><div class="co">${esc(p.contractor||'')}${p.contractNo?' — عقد '+esc(p.contractNo)+(p.year?'/'+esc(p.year):''):''}${p.sector?' — القطاع: '+esc(p.sector):''}${p.district?' — '+esc(p.district)+(p.sub?' / '+esc(p.sub):''):''}</div></td>
     <td class="n"><b>${money(r.total)}</b>${num(p.changeCost)?`<br><span class="co">أوامر التغيير ${num(p.changeCost)>0?'+':''}${money(p.changeCost)}</span>`:''}</td>
     <td style="min-width:130px">${progress(p)}${p.planEnd?`<div class="pdays${planDays(p)>0&&stKind(p.status)!=='ok'?' late':''}" title="تاريخ الإنجاز المخطط ${esc(planDate(p))}">المخطط ${esc(planDate(p))}${planDays(p)!=null?' — '+planDaysTxt(p,1):''}</div>`:''}</td>
-    <td><span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>${stopOpen(p)?`<span class="chip" style="background:#b45309;color:#fff;margin-inline-start:4px" title="متوقف حالياً منذ ${esc(DMY(stopOpen(p).from))} (سجل التوقفات)">⏸ متوقف حالياً</span>`:''}${tlkOn(p)?'<span class="chip tlk" title="متلكئ حسب الضوابط — يجب إكمال الإجراءات القانونية بحق الشركة">متلكئ **</span>':''}${p.legal&&p.legal!=='-'?`<div class="co">${esc(p.legal)}</div>`:''}</td>
+    <td><span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>${stopOpen(p)?`<span class="chip" style="background:#b45309;color:#fff;margin-inline-start:4px" title="متوقف حالياً منذ ${esc(DMY(stopOpen(p).from))} (سجل التوقفات)">⏸ متوقف حالياً</span>`:''}${tlkOn(p)?'<span class="chip tlk" title="متلكئ حسب الضوابط — يجب إكمال الإجراءات القانونية بحق الشركة">متلكئ **</span>':''}${maintChip(r.mt)}${p.legal&&p.legal!=='-'?`<div class="co">${esc(p.legal)}</div>`:''}</td>
     <td class="n">${num(p.advRaised)||num(p.advPaid)?`مرفوعة ${money(p.advRaised)}<br>مصروفة ${money(p.advPaid)}${num(p.advRaised)?` <span class="co">(${pc(num(p.advPaid)/num(p.advRaised)*100)}%)</span>`:''}${finDiff(p)?`<br><span class="co" style="color:#b45309">المالية: ${p._finXl.raised!=null&&Math.round(p._finXl.raised)!==Math.round(num(p.advRaised))?'مرفوعة '+money(p._finXl.raised)+' ':''}${p._finXl.paid!=null&&Math.round(p._finXl.paid)!==Math.round(num(p.advPaid))?'مصروفة '+money(p._finXl.paid):''}</span>`:''}`:finCell(p)}</td>
     <td>${EVt?`<div>${esc(p.resident||'—')}</div>`:`<div class="co" data-finshow="1" style="cursor:pointer" title="كلمة سر المدير">🔒 مخفي</div>`}<div class="co">${esc(p.residentOffice||'')}</div>${EVt&&AnbarReg.supText(p.fileNo)?`<div class="co">المشرفون: ${esc(AnbarReg.supText(p.fileNo))}</div>`:''}</td>
     <td>${r.sys.length?r.sys.map(([a,t,k])=>`<span class="pill ${k}" data-app="${a}">${esc(t)}</span>`).join(''):'<span class="co">لا سجل</span>'}</td></tr>`;}).join('')}</tbody></table>`;}
@@ -296,17 +317,18 @@ function drawer0(fn){const S=AnbarReg.state(),p=ov(S.projects.find(x=>String(x.f
    ${tlkBox(p)}${duBox(p,L)}${stopsSec(p)}
    ${photosSec(p)}${mrPhSec(p)}
    <h5 class="vwsys">ملخص الأنظمة</h5><div class="dg vwsys">${d('سلف لجنة التدقيق',L.ad?L.ad.count+' سلفة — التراكمي '+money(L.ad.cumulative)+(((L.ad.files||[]).length>1)?` — ⚠ للمشروع ${(L.ad.files||[]).length} ملفات: `+(L.ad.files||[]).map(f=>`${f.count} سلفة آخر تراكمي ${money(f.cumulative)}${f.legacy?' (مستورد)':''}`).join('، '):''):(num(p.advRaised)>0?'لا ملف في لجنة التدقيق (لا يمكن مطابقة السلف المرفوعة)':'لا ملف'))}${L.ad?adSrc(fn,p):''}${d(p._finXl?'السلف المرفوعة / المصروفة (مصححة من ملف المالية)':'السلف المرفوعة / المصروفة (الموقف)',money(p.advRaised)+' / '+money(p.advPaid))}${d('أوامر التغيير',L.co?L.co.orders+' أمر — صافي '+money(L.co.changeCost)+((L.co.alts||[]).length?` — ⚠ للمشروع ${(L.co.alts||[]).length+1} ملفات: `+(L.co.alts||[]).map(a=>`${a.orders} أمر بصافي ${money(a.changeCost)}${a.legacy?' (مستورد)':''}`).join('، '):''):'لا ملف')}${d('المدد والتوقف',L.du?(DU_L[L.du.status]||L.du.status||'')+(L.du.ext?' — '+money(L.du.ext)+' يوم':''):'لا ملف')}${d('الاستلام',L.ac&&L.ac.records&&L.ac.records.length?L.ac.records.map(r=>r.typeLabel).join('، '):'لا محاضر')}${d('إطلاق التأمينات',L.in?(L.in.done?'صادرة':'مسودة'):'لا استمارة')}</div>
-   <h5>بيانات المشروع والعقد</h5><div class="dg">${d('الشركة المنفذة',esc(p.contractor))}${d('برنامج التمويل',esc(p.fund))}${d('رقم العقد',esc(p.contractNo)+(p.year?' / '+esc(p.year):''))}${d('الجهة المستفيدة (القطاع)',esc(p.sector))}${d('القضاء / الناحية',esc([p.district,p.sub].filter(Boolean).join(' / ')))}${d('الحالة',`<span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>`)}${d('الإجراءات القانونية',esc(p.legal))}${d('الاحداثيات',has(p.lat)&&has(p.lng)?`<a href="https://www.google.com/maps?q=${encodeURIComponent(p.lat+','+p.lng)}" target="_blank" rel="noopener">${esc(p.lat)} , ${esc(p.lng)}</a>${routeBtn(p)}`:'')}</div>
+   <h5>بيانات المشروع والعقد</h5><div class="dg">${d('الشركة المنفذة',esc(p.contractor))}${(()=>{const c=AnbarReg.coOf?AnbarReg.coOf(p):{};return (c.manager?d('المدير المفوض',esc(c.manager)):'')+(c.phone?d('هاتف الشركة',esc(c.phone)):'');})()}${d('برنامج التمويل',esc(p.fund))}${d('رقم العقد',esc(p.contractNo)+(p.year?' / '+esc(p.year):''))}${d('الجهة المستفيدة (القطاع)',esc(p.sector))}${d('القضاء / الناحية',esc([p.district,p.sub].filter(Boolean).join(' / ')))}${d('الحالة',`<span class="chip ${stKind(p.status)}">${esc(p.status||'—')}</span>`)}${d('الإجراءات القانونية',esc(p.legal))}${d('الاحداثيات',has(p.lat)&&has(p.lng)?`<a href="https://www.google.com/maps?q=${encodeURIComponent(p.lat+','+p.lng)}" target="_blank" rel="noopener">${esc(p.lat)} , ${esc(p.lng)}</a>${routeBtn(p)}`:'')}</div>
    <h5>الكلفة والمدة</h5><div class="dg">${d('الكلفة الأصلية',money(p.orig))}${d('كلفة أوامر التغيير',(num(p.changeCost)>0?'+':'')+money(p.changeCost))}${d('الكلفة الكلية',money(total))}${(()=>{const a=apOf(p);return a?d('الكلفة المصادقة',money(a.v)+` <small class="co">(${a.src})</small>`):'';})()}${d('تاريخ المباشرة',esc(DMY(p.start)))}${d('مدة العقد (يوم)',esc(p.dur))}${d('المدة الإضافية (يوم)',esc(p.extra))}${d('المدة الكلية (يوم)',esc(p.totalDays))}${d('تاريخ الانجاز المخطط',esc(planDate(p)))}${d('المدة المنقضية على الإنجاز المخطط',planDaysTxt(p)||'')}${(()=>{const ae=aeOf(p),done=stKind(p.status)==='ok',lt=aeLate(p);
      const late=lt==null?'':lt>0?` <span style="color:#b42318">(متأخر ${lt} يوماً عن المخطط)</span>`:lt<0?` <span style="color:#2f8a45">(قبل المخطط بـ ${-lt} يوماً)</span>`:' (في موعده)';
      if(ae&&!p._aeIn)return d('تاريخ الإنجاز الفعلي',esc(DMY(aeIso(ae)||ae))+late+' <small class="co">(من ملف الموقف)</small>');
      if(!done&&!ae)return '';
-     return d('تاريخ الإنجاز الفعلي',`<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="date" id="aeIn" value="${esc(aeIso(ae))}" style="font:inherit"><button class="btn sm" data-aesave="${esc(p.fileNo)}">💾 حفظ</button>${ae?esc(DMY(aeIso(ae)))+late:'<span style="color:#b42318">لم يُدخل بعد</span>'}</span>`);})()}</div>
+     return d('تاريخ الإنجاز الفعلي',`<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="date" id="aeIn" value="${esc(aeIso(ae))}" style="font:inherit"><button class="btn sm" data-aesave="${esc(p.fileNo)}">💾 حفظ</button>${ae?esc(DMY(aeIso(ae)))+late:'<span style="color:#b42318">لم يُدخل بعد</span>'}</span>`);})()}${(()=>{const m=maintOf(p,L);if(!m)return '';return d(m.k==='pac'?'الاستلام النهائي':m.k==='fin'?'الصيانة':'الصيانة (360 يوماً)',`<span style="color:${m.k==='fin'?'#2f8a45':MT_COL[m.sev]};font-weight:700">${esc(m.txt)}</span>${m.end?` <small class="co">(نهاية الصيانة ${esc(DMY(m.end))}${m.k==='pac'?' — من محضر الاستلام الأولي':' — من تاريخ الإنجاز الفعلي'})</small>`:''}`);})()}</div>
    <h5>الانجاز</h5><div class="dg f2">${d('',progress(p),'f2')}${d('الانجاز المخطط',has(p.planPct)?pc(p.planPct)+'%':'')}${d('الانجاز الفعلي',has(p.actualPct)?pc(p.actualPct)+'%':'')}${d('الانحراف عن الخطة',has(p.planPct)&&has(p.actualPct)?(num(p.actualPct)-num(p.planPct)>0?'+':'')+pc(num(p.actualPct)-num(p.planPct))+'%':'')}</div>
    <h5>السلف</h5><div class="dg">${d('المرفوعة (موقف اللجنة)',money(p.advRaised))}${d('المصروفة (موقف اللجنة)',money(p.advPaid))}${p._finXl?d('في ملف المالية (للاستدلال)',`مرفوعة ${p._finXl.raised==null?'—':money(p._finXl.raised)}، مصروفة ${p._finXl.paid==null?'—':money(p._finXl.paid)}${finDiff(p)?` <span style="color:#b45309">— تختلف عن موقف اللجنة</span>`:''} — «${esc(p._finXl.src)}» ${esc(DMY(p._finXl.at))}`):''}${d('غير المصروف',money(num(p.advRaised)-num(p.advPaid)))}${d('نسبة الصرف',num(p.advRaised)?pc(num(p.advPaid)/num(p.advRaised)*100)+'%':'')}${L.ad?d('سلف لجنة التدقيق',L.ad.count+' سلفة — التراكمي '+money(L.ad.cumulative)+' ('+pc(L.ad.pct)+'% من الكلفة)','f2'):''}</div>
    ${advTable(L.ad)}
    ${window.FinLink?FinLink.section(p,L):''}
    ${window.PlanLink?PlanLink.section(p):''}
+   <div id="ctxSec"></div>
    <h5>أوامر التغيير المرفوعة</h5>${coTable(L.co)}
    <h5>الكادر الهندسي</h5>${!engVis()?ENGLOCK:stf.length?`<table><thead><tr><th>الاسم</th><th>الصفة</th><th>الدائرة</th><th>الهاتف</th></tr></thead><tbody>${stf.map(x=>`<tr style="cursor:default"><td>${esc(x.name)}</td><td>${esc(x.role||'')}</td><td>${esc(x.dept||'')}</td><td class="n" dir="ltr">${esc(phoneOf(x.name)||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">لا بيانات مهندسين لهذا المشروع.</div>'}
    <h5>حالته في الأنظمة</h5>${sy('in','إطلاق التأمينات',L.in?`${L.in.done?'صادرة':'مسودة'}${L.in.orderNo?' — أمر الاستلام النهائي '+L.in.orderNo:''}${L.in.maintTo?' — الصيانة حتى '+L.in.maintTo:''}`:'لا استمارة بعد',L.in?(L.in.done?'ok':'warn'):'none')}${sy('co','أوامر التغيير',L.co?`${L.co.orders} أمر — صافي ${money(L.co.changeCost)} — مدد ${money(L.co.extraDays)} يوم`:'لا ملف بعد',L.co?(L.co.exceeds?'bad':'ok'):'none')}${sy('du','المدد والتوقف',L.du?`${DU_L[L.du.status]||L.du.status}${L.du.ext?' — مدد '+money(L.du.ext)+' يوم':''}${L.du.curEnd?' — انتهاء العقد '+L.du.curEnd:''}`:'لا ملف بعد',L.du?(L.du.status==='stop'||L.du.status==='over'?'bad':'ok'):'none')}${sy('ad','لجنة تدقيق السلف',L.ad?`${L.ad.count} سلفة — ${money(L.ad.cumulative)}`:'لا سلف بعد',L.ad?'ok':'none')}${sy('ac','الاستلام',ac,L.ac&&L.ac.records?'ok':'none')}
@@ -333,7 +355,15 @@ async function pphCompress(file){let bmp;try{bmp=await createImageBitmap(file,{i
     w=Math.round(w*0.8);h=Math.round(h*0.8);}
   throw new Error('تعذّر تصغير الصورة');}
 async function pphLoad(root){for(const im of (root||document).querySelectorAll('img[data-pph]:not([src])')){const u=await window.desktop.pph.read(im.dataset.fn,im.dataset.pph);if(u)im.src=u;else im.alt='الصورة لم تصل بعد (المزامنة)';}}
-function drawer(fn){drawer0(fn);try{pphLoad($q('drawer'));}catch(_){}try{mrPhLoad(fn);}catch(_){}}
+/* ========== الربط مع برنامج قسم العقود (2.20.1): ملخص العقد من «Contracts-Export.json» في مجلد التبادل — للاطلاع فقط ========== */
+let ctxC={t:0,v:null};
+const ctxD=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||''));return m?`${+m[3]}/${+m[2]}/${m[1]}`:esc(v||'');};
+async function ctxLoad(fn){const box=$q('ctxSec');if(!box||!window.desktop||!window.desktop.ctxContracts)return;
+  try{if(!ctxC.v||Date.now()-ctxC.t>20000){ctxC={t:Date.now(),v:await window.desktop.ctxContracts()};}}catch(_){return;}
+  const r=ctxC.v;if(!r||r.error||r.missing||!Array.isArray(r.contracts)||openFn!==fn)return;
+  const L=r.contracts.filter(c=>String(c.projectFileNo||c.fileNo||'').trim()===String(fn).trim());if(!L.length)return;
+  box.innerHTML=`<h5>📑 العقد في قسم العقود</h5><table><thead><tr><th>رقم العقد</th><th>التوقيع</th><th>المبلغ الحالي</th><th>المدة</th><th>الإنجاز التعاقدي</th><th>الحالة</th><th>حسن التنفيذ حتى</th></tr></thead><tbody>${L.map(c=>`<tr style="cursor:default"><td>${esc(c.contractNo||'')}</td><td>${ctxD(c.signDate)}</td><td>${c.currentAmount?Math.round(c.currentAmount).toLocaleString('en-US'):''}</td><td>${esc(c.currentDuration||c.duration||'')}</td><td>${ctxD(c.completion)}</td><td>${esc(c.statusLabel||'')}</td><td>${ctxD(c.perfExpiry)}</td></tr>`).join('')}</tbody></table><div class="co" style="font-size:12px">من «${esc(r.from||'قسم العقود')}» — للاطلاع فقط، والتعديل في برنامج قسم العقود.</div>`;}
+function drawer(fn){drawer0(fn);try{pphLoad($q('drawer'));}catch(_){}try{mrPhLoad(fn);}catch(_){}try{ctxLoad(fn);}catch(_){}}
 /* صور الموقع من آخر تقرير شهري للمقيم (تبويب التقارير الشهرية) — قسم مستقل لا يمس صور المشروع الثلاث */
 function mrPhSec(p){return window.desktop&&window.desktop.mrCard?`<div id="mrPh" data-fn="${esc(String(p.fileNo))}"></div>`:'';}
 async function mrPhLoad(fn){const el=$q('mrPh');if(!el||el.dataset.fn!==String(fn))return;let c=null;try{c=await window.desktop.mrCard(String(fn));}catch(_){}
@@ -668,7 +698,7 @@ function tplData(I,com,L){const S=AnbarReg.state();
     const st=p.staff||[],rs=st.filter(x=>/مقيم/.test(x.role||''));const res=rs.length?rs.map(x=>x.name).join(' / '):(p.resident||'');
     staff.push({name:p.name||'',res,resDept:(rs[0]&&rs[0].dept)||p.residentOffice||'',sup:st.filter(x=>!/مقيم/.test(x.role||'')).map(x=>[x.name||'',x.dept||''])});
     String(res).split(' / ').forEach(n=>names.add(RN(n)));st.forEach(x=>names.add(RN(x.name)));
-    (Array.isArray(p.stops)?p.stops:[]).forEach(x=>stops.push({name:p.name||'',fileNo:numOrText(p.fileNo),from:x.from||'',to:x.to||'',reason:x.reason||'',stopL:x.stopL||'',resL:x.resL||''}));});
+    (Array.isArray(p.stops)?p.stops:[]).forEach(x=>stops.push({name:p.name||'',fileNo:numOrText(p.fileNo),from:x.from||'',to:x.to||'',days:stopDays(x,p),reason:x.reason||'',stopL:x.stopL||'',resL:x.resL||''}));});
   const eng=(S.engineers||[]).filter(e=>names.has(RN(e.name))).map(e=>[e.name||'',e.role||'',e.dept||'',numOrText(e.phone),e.notes||'']);
   return {title:`موقف مشاريع محافظة الأنبار - ${com}`,rows:rowsOut,staff,engineers:eng,links,stops};}
 async function comExport(){if(!engVis()){flash('ملف اللجان يحوي أسماء المهندسين المشرفين والمقيمين — أدخل كلمة سر المدير',true);finDlg();return;}const R0=rows();if(!R0.length){flash('لا مشاريع للتصدير',true);return;}
@@ -732,9 +762,10 @@ function render(){if(state.current!=='sit')return;try{adStale();}catch(_){}
     const f=filtered(R);$q('tbl').innerHTML=table(f);pickBar();
     $q('info').textContent=`${f.length} من ${sitCom?rows().length+' مشروع في موقف «'+sitCom+'» (من '+S.projects.length+')':S.projects.length+' مشروع'} — الموقف: «${S.source}» (${DMY(String(S.updated).slice(0,10))}). انقر أي مشروع لعرض بياناته كاملة. يتحدّث الجدول تلقائياً عند الحفظ في أي نظام.`;
   }else if(sub==='map'){window.AnbarMap.render(R,{stKind,KCOL,compact,num,drawer});}
+  else if(sub==='co'){try{window.AnbarCo&&AnbarCo.render();}catch(err){console.error(err);}}
   else engView();
   if(openFn&&!$q('drawer').hidden)drawer(openFn);}
-document.querySelectorAll('.st').forEach(b=>b.onclick=()=>{sub=b.dataset.st;document.querySelectorAll('.st').forEach(x=>x.classList.toggle('on',x===b));$q('st-proj').hidden=sub!=='proj';$q('st-eng').hidden=sub!=='eng';$q('st-map').hidden=sub!=='map';$q('pg-sit').classList.toggle('maponly',sub==='map');render();if(sub==='map')setTimeout(()=>window.AnbarMap.resize(),100);});
+document.querySelectorAll('.st').forEach(b=>b.onclick=()=>{sub=b.dataset.st;document.querySelectorAll('.st').forEach(x=>x.classList.toggle('on',x===b));$q('st-proj').hidden=sub!=='proj';$q('st-eng').hidden=sub!=='eng';{const c=$q('st-co');if(c)c.hidden=sub!=='co';}$q('st-map').hidden=sub!=='map';$q('pg-sit').classList.toggle('maponly',sub==='map');render();if(sub==='map')setTimeout(()=>window.AnbarMap.resize(),100);});
 /* البحث والتصفية: الجدول وحده (المؤشرات والمخططات لا تتغير بالتصفية)، بعد 180 ملي ثانية من آخر حرف */
 let tblT=null;
 function renderTable(){if(state.current!=='sit'||sub!=='proj')return;const S=AnbarReg.state();if(!S.projects.length)return;const f=filtered(rows());$q('tbl').innerHTML=table(f);pickBar();
@@ -764,15 +795,22 @@ function repGroups(dim,R){const G=new Map();R.forEach(r=>{const k=repKey(dim,r.p
   let keys=[...G.keys()];if(dim==='pct')keys=PCT_BANDS.filter(k=>G.has(k));else keys.sort((a,b)=>(a==='غير محدد')-(b==='غير محدد')||G.get(b).length-G.get(a).length||a.localeCompare(b,'ar'));
   return keys.map(k=>({name:k,R:G.get(k)}));}
 function repStats(R){const P=R.map(r=>r.p),cost=R.reduce((a,r)=>a+r.total,0),w=k=>{let s=0,ww=0;P.forEach((p,i)=>{if(!has(p[k]))return;const c=R[i].total||1;s+=num(p[k])*c;ww+=c;});return ww?s/ww:null;};
-  const act=w('actualPct'),plan=w('planPct'),paid=P.reduce((a,p)=>a+num(p.advPaid),0),done=P.filter(p=>stKind(p.status)==='ok').length,stop=P.filter(p=>stKind(p.status)==='bad').length;
+  const act=w('actualPct'),plan=w('planPct'),paid=P.reduce((a,p)=>a+num(p.advPaid),0),raised=P.reduce((a,p)=>a+num(p.advRaised),0),rem=P.reduce((a,p)=>{const v=advRem(p);return a+(v===''?0:v);},0),done=P.filter(p=>stKind(p.status)==='ok').length,stop=P.filter(p=>stKind(p.status)==='bad').length;
   const lag=R.filter(r=>r.dev!=null&&r.dev<-10&&stKind(r.p.status)!=='ok').length;
-  return {n:P.length,cost,act,plan,dev:act!=null&&plan!=null?act-plan:null,paid,fin:cost?paid/cost*100:null,done,stop,lag,work:P.length-done-stop};}
+  return {n:P.length,cost,act,plan,dev:act!=null&&plan!=null?act-plan:null,paid,raised,rem,fin:cost?paid/cost*100:null,done,stop,lag,work:P.length-done-stop};}
 /* الإحداثيات كما تقرؤها الخريطة: N وE المقلوبتان تُعدَّلان، والدرجات والدقائق والثواني المتلاصقة تُحوَّل إلى عشرية؛ وما لا يُقرأ يُكتب كما في الموقف */
 function repXY(p,k){try{const c=window.AnbarMap&&AnbarMap.coord?AnbarMap.coord(p):null;if(c)return Math.round(c[k]*1e6)/1e6;}catch(_){}return p[k];}
 const REP_COLS=[['الاضبارة',10,'t',p=>p.fileNo],['اسم المشروع',46,'w',p=>p.name],['الشركة المنفذة',22,'w',p=>p.contractor],['برنامج التمويل',18,'w',p=>p.fund],['رقم العقد',12,'t',p=>p.contractNo],['السنة',8,'t',p=>p.year],['القطاع (الجهة المستفيدة)',18,'w',p=>p.sector],['القضاء',11,'t',p=>p.district],['الناحية',11,'t',p=>p.sub],['الإحداثي N (خط العرض)',13,'c',p=>repXY(p,'lat')],['الإحداثي E (خط الطول)',13,'c',p=>repXY(p,'lng')],
   ['الكلفة الأصلية',16,'n',p=>p.orig],['كلفة أوامر التغيير',15,'n',p=>p.changeCost],['الكلفة الكلية',16,'n',(p,r)=>r.total],['تاريخ المباشرة',12,'t',p=>DMY(p.start)],['مدة العقد',9,'n',p=>p.dur],['المدة الإضافية',9,'n',p=>p.extra],['المدة الكلية',9,'n',p=>p.totalDays],['تاريخ الإنجاز المخطط',12,'t',p=>p.planEnd],
   ['الإنجاز المخطط %',10,'p',p=>p.planPct],['الإنجاز الفعلي %',10,'p',p=>p.actualPct],['الانحراف',9,'d',(p,r)=>r.dev],['الحالة',14,'w',p=>p.status],['الإجراءات القانونية',18,'w',p=>p.legal],['السلف المرفوعة',15,'n',p=>p.advRaised],['السلف المصروفة',15,'n',p=>p.advPaid],['المهندس المقيم',18,'w',p=>p.resident],['الدائرة',14,'w',p=>p.residentOffice],['الهاتف',13,'t',p=>p.phone],['الملاحظات',30,'w',p=>p.notes],['تدقيق الموقف مقابل الأنظمة',46,'w',(p,r)=>(r.iss||[]).map(x=>'⚠ '+x[1]).join('\n')],
-  ['الأيام منذ الإنجاز المخطط (سالب = متبقٍّ)',16,'n',p=>{const n=planDays(p);return n==null?'':n;}],['تاريخ الإنجاز الفعلي',12,'t',p=>{const a=aeOf(p);return a?DMY(aeIso(a)||a):'';}],['الكلفة المصادقة',16,'n',p=>{const a=apOf(p);return a?a.v:'';}]];
+  ['الأيام منذ الإنجاز المخطط (سالب = متبقٍّ)',16,'n',p=>{const n=planDays(p);return n==null?'':n;}],['تاريخ الإنجاز الفعلي',12,'t',p=>{const a=aeOf(p);return a?DMY(aeIso(a)||a):'';}],['الكلفة المصادقة',16,'n',p=>{const a=apOf(p);return a?a.v:'';}],
+  ['المصروف المتبقي (المرفوعة − المصروفة)',16,'n',p=>advRem(p)]];
+/* المصروف المتبقي = السلف المرفوعة − السلف المصروفة (للتقرير فقط، لا يُحفظ). بلا «مرفوعة» تبقى الخانة فارغة، والمصروفة الفارغة صفر، والسالب يظهر بالأحمر */
+function advRem(p){if(!has(p.advRaised))return '';return num(p.advRaised)-(has(p.advPaid)?num(p.advPaid):0);}
+const REP_REM=34;
+/* ترتيب العرض: «المصروف المتبقي» بعد «السلف المصروفة» */
+const REP_ORD=(()=>{const a=REP_COLS.map((_,i)=>i).filter(i=>i!==REP_REM);a.splice(a.indexOf(25)+1,0,REP_REM);return a;})();
+const repOrd=i=>REP_ORD.indexOf(i);
 function repCell(c,p,r){const X=XLW.S,v=c[3](p,r);if(c[2]==='c'){const t=String(v==null?'':v).trim(),n=parseFloat(t.replace(/[^\d.\-]/g,''));return t&&isFinite(n)?{v:n,s:X.txt}:{v:t,s:X.txt};}if(c[2]==='n'){if(!has(v))return {v:'',s:X.txt};const n=num(v);return /[\d]/.test(String(v))?{v:n,s:X.int}:{v:String(v),s:X.txt};}
   if(c[2]==='p')return has(v)?{v:Math.round(num(v)*10)/10,s:X.pct}:{v:'',s:X.txt};if(c[2]==='d')return v==null?{v:'',s:X.txt}:{v:Math.round(v*10)/10,s:X.dev};
   return {v:v==null?'':String(v),s:c[2]==='w'?X.wrap:X.txt};}
@@ -780,14 +818,14 @@ function repSort(R,how){const a=R.slice();if(how==='act')a.sort((x,y)=>(num(y.p.
 function repHead(title,sub,nc){const X=XLW.S;const blank=n=>Array.from({length:n-1},()=>({s:X.title}));
   return {rows:[[{v:'محافظة الأنبار — قسم الشؤون الهندسية',s:X.title},...blank(nc)],[{v:title,s:X.org}],[{v:sub,s:X.sub}]],merges:[`A1:${XLW.colL(nc-1)}1`,`A2:${XLW.colL(nc-1)}2`,`A3:${XLW.colL(nc-1)}3`]};}
 /* ورقة الملخص لتصنيف واحد: جدول المجموعات مع الإجمالي، تبدأ من الصف start */
-function repSummaryTable(dimLabel,groups,start){const X=XLW.S,H=[dimLabel,'عدد المشاريع','% من العدد','الكلفة الكلية (د.ع)','% من الكلفة','المخطط %','الفعلي %','الانحراف','السلف المصروفة (د.ع)','نسبة الصرف %','منجزة','قيد التنفيذ','متوقفة','متلكئة (>10%)'];
+function repSummaryTable(dimLabel,groups,start){const X=XLW.S,H=[dimLabel,'عدد المشاريع','% من العدد','الكلفة الكلية (د.ع)','% من الكلفة','المخطط %','الفعلي %','الانحراف','السلف المرفوعة (د.ع)','السلف المصروفة (د.ع)','المصروف المتبقي (د.ع)','نسبة الصرف %','منجزة','قيد التنفيذ','متوقفة','متلكئة (>10%)'];
   const all=repStats(groups.flatMap(g=>g.R)),rows=[H.map(h=>({v:h,s:X.head}))],r0=start+2,r1=start+1+groups.length;
   groups.forEach(g=>{const s=repStats(g.R);rows.push([{v:g.name,s:X.txt},{v:s.n,s:X.int},{v:all.n?Math.round(s.n/all.n*1000)/10:0,s:X.pct},{v:Math.round(s.cost),s:X.int},{v:all.cost?Math.round(s.cost/all.cost*1000)/10:0,s:X.pct},
-    s.plan==null?{v:'',s:X.txt}:{v:Math.round(s.plan*10)/10,s:X.pct},s.act==null?{v:'',s:X.txt}:{v:Math.round(s.act*10)/10,s:X.pct},s.dev==null?{v:'',s:X.txt}:{v:Math.round(s.dev*10)/10,s:X.dev},{v:Math.round(s.paid),s:X.int},s.fin==null?{v:'',s:X.txt}:{v:Math.round(s.fin*10)/10,s:X.pct},{v:s.done,s:X.int},{v:s.work,s:X.int},{v:s.stop,s:X.int},{v:s.lag,s:X.int}]);});
+    s.plan==null?{v:'',s:X.txt}:{v:Math.round(s.plan*10)/10,s:X.pct},s.act==null?{v:'',s:X.txt}:{v:Math.round(s.act*10)/10,s:X.pct},s.dev==null?{v:'',s:X.txt}:{v:Math.round(s.dev*10)/10,s:X.dev},{v:Math.round(s.raised),s:X.int},{v:Math.round(s.paid),s:X.int},{v:Math.round(s.rem),s:X.int},s.fin==null?{v:'',s:X.txt}:{v:Math.round(s.fin*10)/10,s:X.pct},{v:s.done,s:X.int},{v:s.work,s:X.int},{v:s.stop,s:X.int},{v:s.lag,s:X.int}]);});
   const C=XLW.colL,sum=c=>({f:`SUM(${C(c)}${r0}:${C(c)}${r1})`});
   rows.push([{v:'الإجمالي',s:X.gtT},{...sum(1),v:all.n,s:X.gtI},{v:100,s:X.gtP},{...sum(3),v:Math.round(all.cost),s:X.gtI},{v:100,s:X.gtP},all.plan==null?{v:'',s:X.gtT}:{v:Math.round(all.plan*10)/10,s:X.gtP},all.act==null?{v:'',s:X.gtT}:{v:Math.round(all.act*10)/10,s:X.gtP},all.dev==null?{v:'',s:X.gtT}:{v:Math.round(all.dev*10)/10,s:X.gtD},
-    {...sum(8),v:Math.round(all.paid),s:X.gtI},all.fin==null?{v:'',s:X.gtT}:{v:Math.round(all.fin*10)/10,s:X.gtP},{...sum(10),v:all.done,s:X.gtI},{...sum(11),v:all.work,s:X.gtI},{...sum(12),v:all.stop,s:X.gtI},{...sum(13),v:all.lag,s:X.gtI}]);
-  return {rows,bars:[{ref:`G${r0}:G${r1}`,color:'FF2E7D4F'},{ref:`J${r0}:J${r1}`,color:'FF5B9BD5'},{ref:`C${r0}:C${r1}`,color:'FFC9A227'}],neg:[`H${r0}:H${r1}`],headRow:start+1};}
+    {...sum(8),v:Math.round(all.raised),s:X.gtI},{...sum(9),v:Math.round(all.paid),s:X.gtI},{...sum(10),v:Math.round(all.rem),s:X.gtI},all.fin==null?{v:'',s:X.gtT}:{v:Math.round(all.fin*10)/10,s:X.gtP},{...sum(12),v:all.done,s:X.gtI},{...sum(13),v:all.work,s:X.gtI},{...sum(14),v:all.stop,s:X.gtI},{...sum(15),v:all.lag,s:X.gtI}]);
+  return {rows,bars:[{ref:`G${r0}:G${r1}`,color:'FF2E7D4F'},{ref:`L${r0}:L${r1}`,color:'FF5B9BD5'},{ref:`C${r0}:C${r1}`,color:'FFC9A227'}],neg:[`H${r0}:H${r1}`,`K${r0}:K${r1+1}`],headRow:start+1};}
 function repKpis(R,start){const X=XLW.S,s=repStats(R);const L=[['عدد المشاريع',s.n,X.kpiV],['الكلفة الكلية (د.ع)',Math.round(s.cost),X.kpiV],['الإنجاز الفعلي المرجّح بالكلفة',s.act==null?0:Math.round(s.act*10)/10,X.kpiP],['الإنجاز المخطط المرجّح',s.plan==null?0:Math.round(s.plan*10)/10,X.kpiP],['نسبة الصرف',s.fin==null?0:Math.round(s.fin*10)/10,X.kpiP],['منجزة',s.done,X.kpiV],['متوقفة',s.stop,X.kpiV]];
   const r1=[],r2=[],merges=[];L.forEach((k,i)=>{r1.push({v:k[0],s:X.kpiL},{s:X.kpiL});r2.push({v:k[1],s:k[2]},{s:k[2]});const c=i*2;merges.push(`${XLW.colL(c)}${start+1}:${XLW.colL(c+1)}${start+1}`,`${XLW.colL(c)}${start+2}:${XLW.colL(c+1)}${start+2}`);});
   return {rows:[r1,r2],merges};}
@@ -795,24 +833,24 @@ function buildReport(o){const X=XLW.S,S=AnbarReg.state(),R=o.R,today=new Date().
   const sub=`الموقف: ${S.source||'—'}${S.updated?' — تحديث '+DMY(String(S.updated).slice(0,10)):''} — تاريخ التقرير ${today} — ${R.length} مشروعاً${o.note?' — '+o.note:''}`;
   const foot='نظام الشؤون الهندسية الموحد — '+today,sheets=[];
   /* 1) الملخص */
-  { const hd=repHead(o.title||(o.dim==='all'?'تقرير المشاريع الشامل':'تقرير المشاريع حسب '+dims[0][1]),sub,14),rows=hd.rows,merges=hd.merges.slice(),bars=[],neg=[];rows.push([]);
+  { const hd=repHead(o.title||(o.dim==='all'?'تقرير المشاريع الشامل':'تقرير المشاريع حسب '+dims[0][1]),sub,16),rows=hd.rows,merges=hd.merges.slice(),bars=[],neg=[];rows.push([]);
     const k=repKpis(R,rows.length);k.rows.forEach(r=>rows.push(r));k.merges.forEach(m=>merges.push(m));
-    dims.forEach(d=>{rows.push([]);rows.push([{v:'حسب '+d[1],s:X.grp},...Array.from({length:13},()=>({s:X.grp}))]);merges.push(`A${rows.length}:N${rows.length}`);
+    dims.forEach(d=>{rows.push([]);rows.push([{v:'حسب '+d[1],s:X.grp},...Array.from({length:15},()=>({s:X.grp}))]);merges.push(`A${rows.length}:P${rows.length}`);
       const t=repSummaryTable(d[1],repGroups(d[0],R),rows.length);t.rows.forEach(r=>rows.push(r));bars.push(...t.bars);neg.push(...t.neg);});
-    sheets.push({name:'الملخص',cols:[30,11,10,19,10,10,10,10,19,11,9,10,9,11],rows,merges,bars,neg,heights:{1:30,2:26,6:22},tab:'FF1F5F36',footer:foot,zoom:100});}
+    sheets.push({name:'الملخص',cols:[30,11,10,19,10,10,10,10,19,19,19,11,9,10,9,11],rows,merges,bars,neg,heights:{1:30,2:26,6:22},tab:'FF1F5F36',footer:foot,zoom:100});}
   /* 2) جميع المشاريع مجمّعة حسب التصنيف الأول مع مجموع كل مجموعة */
   /* الأعمدة المختارة (o.cols أرقام في REP_COLS)؛ المجاميع والأشرطة تتبع موضع كل عمود بعد الاختيار */
-  const CI=(Array.isArray(o.cols)&&o.cols.length?[...new Set([1,...o.cols])].sort((a,b)=>a-b):REP_COLS.map((_,i)=>i)),COLS=CI.map(i=>REP_COLS[i]),at=i=>CI.indexOf(i);
-  const d0=dims[0],G=repGroups(o.dim==='all'?'district':d0[0],R),nc=COLS.length,iP=at(19),iA=at(20),iDv=at(21);
+  const CI=(Array.isArray(o.cols)&&o.cols.length?[...new Set([1,...o.cols])].sort((a,b)=>repOrd(a)-repOrd(b)):REP_ORD.slice()),COLS=CI.map(i=>REP_COLS[i]),at=i=>CI.indexOf(i);
+  const d0=dims[0],G=repGroups(o.dim==='all'?'district':d0[0],R),nc=COLS.length,iP=at(19),iA=at(20),iDv=at(21),iRm=at(REP_REM);
   const subRow=(label,RR,st)=>{const s=repStats(RR),row=COLS.map(()=>({s:st[0]}));row[0]={v:label,s:st[0]};if(nc>1)row[1]={v:s.n+' مشروعاً',s:st[0]};
-    [11,12,13,24,25].forEach(i=>{const j=at(i);if(j>0)row[j]={v:Math.round(RR.reduce((a,r)=>a+num(i===13?r.total:REP_COLS[i][3](r.p,r)),0)),s:st[1]};});
+    [11,12,13,24,25,REP_REM].forEach(i=>{const j=at(i);if(j>0)row[j]={v:Math.round(RR.reduce((a,r)=>a+num(i===13?r.total:REP_COLS[i][3](r.p,r)),0)),s:st[1]};});
     if(iP>0)row[iP]=s.plan==null?{s:st[0]}:{v:Math.round(s.plan*10)/10,s:st[2]};if(iA>0)row[iA]=s.act==null?{s:st[0]}:{v:Math.round(s.act*10)/10,s:st[2]};if(iDv>0)row[iDv]=s.dev==null?{s:st[0]}:{v:Math.round(s.dev*10)/10,s:st[3]};return row;};
   const tableSheet=(name,title,groups,grouped,tab)=>{const hd=repHead(title,sub,nc),rows=hd.rows,merges=hd.merges.slice();rows.push(COLS.map(c=>({v:c[0],s:X.head})));const hr=rows.length;
     groups.forEach(g=>{if(grouped){rows.push([{v:`${g.name} — ${g.R.length} مشروعاً`,s:X.grp},...Array.from({length:nc-1},()=>({s:X.grp}))]);merges.push(`A${rows.length}:${XLW.colL(nc-1)}${rows.length}`);}
       repSort(g.R,o.sort).forEach(r=>rows.push(COLS.map(c=>repCell(c,r.p,r))));
       if(grouped)rows.push(subRow('مجموع '+g.name,g.R,[X.stT,X.stI,X.stP,X.stD]));});
     rows.push(subRow('الإجمالي العام',groups.flatMap(g=>g.R),[X.gtT,X.gtI,X.gtP,X.gtD]));
-    return {name,cols:COLS.map(c=>c[1]),rows,merges,freeze:hr,titles:hr,filter:grouped?null:`A${hr}:${XLW.colL(nc-1)}${hr}`,bars:iA>0?[{ref:`${XLW.colL(iA)}${hr+1}:${XLW.colL(iA)}${rows.length-1}`,color:'FF63BE7B'}]:[],neg:iDv>0?[`${XLW.colL(iDv)}${hr+1}:${XLW.colL(iDv)}${rows.length-1}`]:[],heights:{1:30,2:26,[hr]:34},footer:foot,tab,zoom:90,paper:8};};
+    return {name,cols:COLS.map(c=>c[1]),rows,merges,freeze:hr,titles:hr,filter:grouped?null:`A${hr}:${XLW.colL(nc-1)}${hr}`,bars:iA>0?[{ref:`${XLW.colL(iA)}${hr+1}:${XLW.colL(iA)}${rows.length-1}`,color:'FF63BE7B'}]:[],neg:[iDv,iRm].filter(j=>j>0).map(j=>`${XLW.colL(j)}${hr+1}:${XLW.colL(j)}${rows.length}`),heights:{1:30,2:26,[hr]:34},footer:foot,tab,zoom:90,paper:8};};
   sheets.push(tableSheet('جميع المشاريع','جميع المشاريع'+(o.dim==='all'?' حسب القضاء':' حسب '+d0[1]),G,true,'FF2E7D4F'));
   /* 3) ورقة لكل مجموعة */
   if(o.each&&o.dim!=='all')G.forEach(g=>sheets.push(tableSheet(g.name,`${d0[1]}: ${g.name}`,[g],false,'FFC9A227')));
@@ -870,7 +908,7 @@ function reportDlg(opt){opt=opt&&opt.only?opt:null;const S=AnbarReg.state();if(!
    <div class="repn" id="repN"></div>
    <label class="ml">تجميع التقرير حسب</label><div class="repd">${REP_DIMS.map((x,i)=>`<label><input type="radio" name="repDim" value="${x[0]}" ${i===0?'checked':''}> ${x[1]}</label>`).join('')}<label><input type="radio" name="repDim" value="all"> تقرير شامل (كل التصنيفات)</label></div>
    <label class="ml">ترتيب المشاريع داخل كل مجموعة<select id="repSort"><option value="file">رقم الاضبارة</option><option value="act">الإنجاز الفعلي (الأعلى أولاً)</option><option value="actup">الإنجاز الفعلي (الأقل أولاً)</option><option value="cost">الكلفة (الأكبر أولاً)</option></select></label>
-   <details class="repcols"><summary><b>أعمدة التقرير</b> <small id="repColN"></small></summary><div class="row" style="gap:6px;margin:4px 0"><button class="btn" data-cols="all">الكل</button><button class="btn" data-cols="brief">مختصر (الأساسية)</button><button class="btn" data-cols="fin">مالي</button><button class="btn" data-cols="time">المدد والإنجاز</button><button class="btn" data-cols="loc">الموقع والإحداثيات</button></div><div class="rcs">${REP_COLS.map((c,i)=>`<label class="rc"><input type="checkbox" data-col="${i}" ${i===1?'checked disabled':'checked'}> ${esc(c[0])}</label>`).join('')}</div></details>
+   <details class="repcols"><summary><b>أعمدة التقرير</b> <small id="repColN"></small></summary><div class="row" style="gap:6px;margin:4px 0"><button class="btn" data-cols="all">الكل</button><button class="btn" data-cols="brief">مختصر (الأساسية)</button><button class="btn" data-cols="fin">مالي</button><button class="btn" data-cols="time">المدد والإنجاز</button><button class="btn" data-cols="loc">الموقع والإحداثيات</button></div><div class="rcs">${REP_ORD.map(i=>[REP_COLS[i],i]).map(([c,i])=>`<label class="rc"><input type="checkbox" data-col="${i}" ${i===1?'checked disabled':'checked'}> ${esc(c[0])}</label>`).join('')}</div></details>
    <div class="reppick"><b>📌 مشاريع محددة</b> <span class="hint">لتقرير مشروع واحد أو عدة مشاريع بعينها: اكتب رقم الاضبارة أو جزءاً من اسم المشروع ثم Enter (أو عدة أرقام بينها فاصلة)، أو حدّدها بالمربعات في جدول المشاريع.</span>
     <div class="row" style="gap:6px;margin-top:4px;justify-content:flex-start"><input id="repPickQ" list="repPickL" placeholder="رقم الاضبارة أو اسم المشروع… مثال: 1234، 1250، 1301"><button class="btn" data-rp="add">إضافة</button><datalist id="repPickL">${all.slice(0,4000).map(r=>`<option value="${esc(r.p.fileNo)} — ${esc(String(r.p.name||'').slice(0,90))}">`).join('')}</datalist></div>
     <div id="repPickC" class="pchips"></div>
@@ -886,7 +924,7 @@ function reportDlg(opt){opt=opt&&opt.only?opt:null;const S=AnbarReg.state();if(!
   const pick=()=>{let R=$q('repPick').checked?all.filter(r=>picked.has(String(r.p.fileNo))):$q('repFilt').checked?f:all;let c=null;if(cust()){c=crit();R=R.filter(r=>repMatch(r,c));}return {R,c};};
   const upd=()=>{$q('repCust').hidden=!cust();const {R,c}=pick(),t=c?repCritText(c):'';$q('repN').innerHTML=`سيشمل التقرير <b>${R.length}</b> مشروعاً${t?` — <span>${esc(t)}</span>`:''}`;};
   /* الأعمدة */
-  const COLSETS={brief:[0,1,2,3,6,7,9,10,13,19,20,22],fin:[0,1,2,3,6,11,12,13,24,25],time:[0,1,6,7,14,15,16,17,18,31,19,20,21,22],loc:[0,1,6,7,8,9,10,22]};
+  const COLSETS={brief:[0,1,2,3,6,7,9,10,13,19,20,22],fin:[0,1,2,3,6,11,12,13,24,25,34],time:[0,1,6,7,14,15,16,17,18,31,19,20,21,22],loc:[0,1,6,7,8,9,10,22]};
   const colsSel=()=>[...d.querySelectorAll('[data-col]')].filter(x=>x.checked).map(x=>+x.dataset.col);
   const colsSet=L=>{d.querySelectorAll('[data-col]').forEach(x=>{x.checked=x.dataset.col==='1'||!L||L.includes(+x.dataset.col);});colN();};
   const colN=()=>{const n=colsSel().length;$q('repColN').textContent=`(${n} من ${REP_COLS.length})`;};colN();

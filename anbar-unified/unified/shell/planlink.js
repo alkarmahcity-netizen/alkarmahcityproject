@@ -154,6 +154,14 @@ function render(){
   $('plTree').innerHTML=body();try{document.querySelectorAll('[data-plsec]').forEach(b=>b.classList.toggle('pri',b.dataset.plsec===(ui.sec||'main')));}catch(_){}}
 async function doImport(){const r=await window.desktop.plan.import();if(!r)return;if(r.error){alert(r.error);return;}await load();render();
   const mm=matchAll();if(window.flash)window.flash(`استُورد ${r.clean?'«الملف المنظَّم»':'ملف التخطيط'}: ${r.projects} مشروعاً تخطيطياً، ${r.comps} مكوّناً — ${mm?Object.keys(mm.byFn).length:0} مشروعاً من الموقف ارتبط به${r.clean&&!r.hasOriginal?' (لتصدير ملف التخطيط الأصلي محدَّثاً سيُطلب منك الملف الأصلي مرة واحدة)':''}`);try{window.SitRender&&window.SitRender();}catch(_){}}
+/* 2.20.5: السلف المرفوعة والمصروفة في ملف التخطيط (الخطة، والمنافذ وإعادة الاستقرار) تُغذّى أيضاً من ملف الحسابات (المالية) المستورد:
+   يُكتب الأكبر من (الموقف العام، ملف الحسابات)، ولا يُكتب إن كان الرقم الموجود في ملف التخطيط أكبر أو مساوياً (السلف تتراكم: الأكبر هو الأحدث غالباً).
+   لا يغيّر الموقف العام ولا نظام السلف ولا عدّاد محاضرها — يخص ملف التخطيط المُصدَّر فقط. */
+function advBest(p,c,k){if(!p)return null;let m={};try{m=(window.AnbarReg&&AnbarReg.getMeta(String(p.fileNo)))||{};}catch(_){}
+  const fk=k==='advRaised'?'finRaised':'finPaid',fin=m[fk]!=null&&m[fk]!==''&&+m.finV>=2&&num(m[fk])>0?num(m[fk]):null,sit=num(p[k])>0?num(p[k]):null,cur=c&&has(c[k])&&num(c[k])>0?num(c[k]):null;
+  const L=[[sit,'الموقف العام'],[fin,'ملف الحسابات'+(m.finSrc?' «'+m.finSrc+'»':'')]].filter(x=>x[0]!=null);if(!L.length)return null;
+  const best=L.reduce((a,b)=>b[0]>a[0]?b:a);if(cur!=null&&cur>=best[0])return null;return best;}
+window.PlanAdvBest=advBest;
 /* حقول التحديث لكل مكوّن من مشاريعنا (من الموقف العام وملخصات الأنظمة) */
 const stMain={ok:'منجز',bad:'متوقف',warn2:'متلكئ',blue:'مستمر'},stS2={ok:'العمل منجز',bad:'متوقف',warn2:'متلكئ',blue:'مستمر'};
 function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=AnbarReg.state(),today=new Date().toISOString().slice(0,10);
@@ -164,7 +172,7 @@ function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=An
     put('contractNo',String(p.contractNo||'').trim());put('start',iso(p.start));
     {const rs=String(p.resident||'').trim();if(rs.split(/\s+/).length>=2&&!/مديري|دائر|قسم|بلدي|طرق|جسور|الانبار|محافظ|وزار|شعب|هيئ|شرك/.test(rs))put('resident',rs);}
     {const ph=String(p.phone||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(/^0?7\d{9}$/.test(ph))put('phone',ph.replace(/^0/,''));}put('company',String(p.contractor||'').trim());
-    put('dur',num(p.dur)>0?num(p.dur):null);put('approved',num(p.approvedCost)>0?num(p.approvedCost):null);put('advRaised',num(p.advRaised)>0?num(p.advRaised):null);put('advPaid',num(p.advPaid)>0?num(p.advPaid):null);put('ext',num(p.extra)>0?num(p.extra):null);put('planPct',nn(p.planPct));put('actPct',nn(p.actualPct));put('district',String(p.district||'').trim());
+    put('dur',num(p.dur)>0?num(p.dur):null);put('approved',num(p.approvedCost)>0?num(p.approvedCost):null);{const b=advBest(p,c,'advRaised');if(b)put('advRaised',b[0]);}{const b=advBest(p,c,'advPaid');if(b)put('advPaid',b[0]);}put('ext',num(p.extra)>0?num(p.extra):null);put('planPct',nn(p.planPct));put('actPct',nn(p.actualPct));put('district',String(p.district||'').trim());
     if(k)put('status',(c.kind==='s2'?stS2:stMain)[k]);
     const la=num(p.lat),ln=num(p.lng);if(la>29&&la<38&&ln>38&&ln<49){if(c.kind==='s2'){put('lat',la);put('lng',ln);}else put('coords',`N${la} E${ln}`);}
     if(L.co&&has(L.co.orders))put('coCount',num(L.co.orders));
@@ -176,7 +184,7 @@ function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=An
 /* ===== «موقف الخطة التشغيلية»: مصادر النواقص — الموقف العام، ثم شهادات الاستلام، ثم نظام المدد؛ ومشاريع المنافذ وإعادة الاستقرار من الموقف غير الموجودة في الملف ===== */
 const isS2Fund=f=>/منافذ|استقرار/.test(String(f||''));
 const s2Label=f=>/استقرار/.test(String(f||''))?'اعادة استقرار':'منافذ حدودية';
-const AC_T={pac:'الاستلام الأولي',pap:'الاستلام الأولي الجزئي',fac:'الاستلام النهائي',fpa:'الاستلام النهائي الجزئي'};
+const AC_T={pac:'الاستلام الأولي',pap:'الاستلام الأولي الجزئي',fac:'الاستلام النهائي',fpa:'الاستلام النهائي الجزئي',rac:'الاستلام (واقع حال)'};
 function acIndex(recs,P){const by={};const add=(fn,r)=>{(by[fn]=by[fn]||[]).push(r);};
   (recs||[]).forEach(r=>{let fn=String(r.fileNo||'').trim();if(!fn||!P.some(p=>String(p.fileNo)===fn)){const cn=n1(r.cNo),nm=flat(r.pName);const c=P.filter(p=>cn&&n1(p.contractNo)===cn&&dice(flat(p.name),nm)>=0.8);fn=c.length===1?String(c[0].fileNo):'';}if(fn)add(fn,r);});
   const rank={fac:4,fpa:3,pac:2,pap:1};Object.values(by).forEach(L=>L.sort((a,b)=>(rank[b.t]||0)-(rank[a.t]||0)));return by;}
@@ -186,12 +194,12 @@ function opData(acRecs){const m=model(),mm=matchAll();if(!m||!mm)return null;con
   const nn=v=>has(v)&&isFinite(num(v))?num(v):null,pos=v=>{const x=nn(v);return x!=null&&x>0?x:null;};
   const kOf=s=>{s=String(s||'');if(/منجز/.test(s)&&!/غير منجز/.test(s))return 'ok';if(/متوقف|توقف|سحب/.test(s))return 'bad';if(/متلك/.test(s))return 'warn2';return s?'blue':'';};
   /* حقول مكوّن (أو صف جديد) من المصادر: لا يُكتب حقل مرتين — الأول يغلب */
-  function fields(p,L,kind){const set={},src={};const put=(k,v,sr)=>{if(v===''||v==null||(typeof v==='number'&&!isFinite(v))||k in set)return;set[k]=v;src[k]=sr;};
+  function fields(p,L,kind,c){const set={},src={};const put=(k,v,sr)=>{if(v===''||v==null||(typeof v==='number'&&!isFinite(v))||k in set)return;set[k]=v;src[k]=sr;};
     const SIT='الموقف العام';
     if(p){put('contractNo',String(p.contractNo||'').trim(),SIT);put('start',iso(p.start),SIT);put('end',iso(p.actualEnd)||iso(p.planEnd),SIT);
       {const rs=String(p.resident||'').trim();if(rs.split(/\s+/).length>=2&&!/مديري|دائر|قسم|بلدي|طرق|جسور|الانبار|محافظ|وزار|شعب|هيئ|شرك/.test(rs))put('resident',rs,SIT);}
       {const ph=String(p.phone||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(/^0?7\d{9}$/.test(ph))put('phone',ph.replace(/^0/,''),SIT);}
-      put('company',String(p.contractor||'').trim(),SIT);put('dur',pos(p.dur),SIT);put('approved',pos(p.approvedCost),SIT);put('advRaised',pos(p.advRaised),SIT);put('advPaid',pos(p.advPaid),SIT);
+      put('company',String(p.contractor||'').trim(),SIT);put('dur',pos(p.dur),SIT);put('approved',pos(p.approvedCost),SIT);{const b=advBest(p,c,'advRaised');if(b)put('advRaised',b[0],b[1]);}{const b=advBest(p,c,'advPaid');if(b)put('advPaid',b[0],b[1]);}
       put('ext',pos(p.extra),SIT);put('planPct',nn(p.planPct),SIT);put('actPct',nn(p.actualPct),SIT);put('district',String(p.district||'').trim(),SIT);put('contract',pos(p.orig),SIT);put('directorate',String(p.sector||'').trim(),SIT);
       const la=num(p.lat),ln=num(p.lng);if(la>29&&la<38&&ln>38&&ln<49){if(kind==='s2'){put('lat',la,SIT);put('lng',ln,SIT);}else put('coords',`N${la} E${ln}`,SIT);}
       if(kind==='s2'&&has(p.total))put('contractAfter',num(p.total),SIT);
@@ -211,7 +219,7 @@ function opData(acRecs){const m=model(),mm=matchAll();if(!m||!mm)return null;con
     if(k){set.status=(kind==='s2'?stS2:stMain)[k];if(kind==='main'){set.status2=set.status;src.status2=src.status;}}
     if(kind==='main'){set.updated=today;src.updated='تاريخ التصدير';}
     return {set,src};}
-  const updates=[];Object.entries(mm.byFn).forEach(([fn,h])=>{const p=byFnP[fn];if(!p)return;const c=h.c,f=fields(p,S.links[fn]||{},c.kind);updates.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set:f.set,src:f.src});});
+  const updates=[];Object.entries(mm.byFn).forEach(([fn,h])=>{const p=byFnP[fn];if(!p)return;const c=h.c,f=fields(p,S.links[fn]||{},c.kind,c);updates.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set:f.set,src:f.src});});
   /* مشاريع المنافذ وإعادة الاستقرار في الموقف وليست في الملف (لا تُضاف المشكوك فيها: تشبه مكوّنين أو مكوّناً مربوطاً بغيرها) */
   const s2Sheet=Object.keys(m.sheets).find(n=>m.sheets[n].kind==='s2');const appends=[],held=[];
   if(s2Sheet)P.forEach(p=>{const fn=String(p.fileNo);if(mm.byFn[fn]||!isS2Fund((window.AnbarReg&&AnbarReg.fundCanon?AnbarReg.fundCanon(p.fund||''):p.fund)||p.fund))return;

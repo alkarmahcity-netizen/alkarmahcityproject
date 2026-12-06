@@ -20,7 +20,7 @@ function tSave(text){
   try{if(/^https?:$/.test(location.protocol)&&location.hostname==='127.0.0.1'){var x=new XMLHttpRequest();x.open('POST','/__reg',false);x.send(text);if(x.status<300)return true;}}catch(_){}
   try{localStorage.setItem(LSK,text);return true;}catch(_){return false;}
 }
-function blank(){return {app:'anbar-projects-shared',version:1,updated:'',source:'',projects:[],links:{},meta:{},projectsAt:0,metaAt:{},engineers:[],engineersAt:0,parts:{},roster:[],rosterAt:0,rosterSrc:''};}
+function blank(){return {app:'anbar-projects-shared',version:1,updated:'',source:'',projects:[],links:{},meta:{},projectsAt:0,metaAt:{},engineers:[],engineersAt:0,parts:{},roster:[],rosterAt:0,rosterSrc:'',companies:{},companiesAt:0};}
 /* الموقف في الذاكرة: يُعاد قراءته وتحليله فقط إن تغيّر الملف (بصمة سريعة من البرنامج: الحجم ووقت التعديل)، وإلا يُعاد المحفوظ.
    كانت كل قراءة تقرأ الملف كله وتحلله — عدة مرات في كل رسم للصفحة وكل 2.5 ثانية — فيبطئ الموقف والبحث مع الملفات الكبيرة */
 var REGC={text:null,stamp:null,s:null};
@@ -41,7 +41,7 @@ function canonFunds(list){(list||[]).forEach(function(p){if(p&&p.fund){var c=fun
 /* ملخص أُزيل يدوياً («إزالة هذا الملخص»): يُحفظ في بيانات المشروع linkDrop_<النظام> = وقت الملخص المُزال، فلا يعيده برنامج على حاسبة/مستخدم آخر
    بالمزامنة بالوقت نفسه؛ ويعود فقط إن جاء ملخص أحدث (سلفة جديدة فعلاً) */
 function dropTombs(s){try{Object.keys(s.meta||{}).forEach(function(fn){var m=s.meta[fn];if(!m)return;Object.keys(m).forEach(function(k){if(k.indexOf('linkDrop_')!==0)return;var sys=k.slice(9),L=s.links[fn],c=L&&L[sys];if(!c)return;var t=Date.parse(m[k]);if(!isNaN(t)&&(Date.parse(c.at)||0)<=t){delete L[sys];}});});}catch(_){}return s;}
-function parseState(t){var s=blank();try{if(t){var d=JSON.parse(t);if(d&&Array.isArray(d.projects)){s.projects=d.projects;s.source=d.source||'';s.updated=d.updated||'';s.links=d.links&&typeof d.links==='object'?d.links:{};s.meta=d.meta&&typeof d.meta==='object'?d.meta:{};s.projectsAt=+d.projectsAt||0;s.metaAt=d.metaAt&&typeof d.metaAt==='object'?d.metaAt:{};s.engineers=Array.isArray(d.engineers)?d.engineers:[];s.engineersAt=+d.engineersAt||0;s.roster=Array.isArray(d.roster)?d.roster:[];s.rosterAt=+d.rosterAt||0;s.rosterSrc=d.rosterSrc||'';s.parts=d.parts&&typeof d.parts==='object'?d.parts:{};}}}catch(_){}try{canonFunds(s.projects);Object.keys(s.parts).forEach(function(c){if(s.parts[c])canonFunds(s.parts[c].projects);});}catch(_){}dropTombs(s);return s;}
+function parseState(t){var s=blank();try{if(t){var d=JSON.parse(t);if(d&&Array.isArray(d.projects)){s.projects=d.projects;s.source=d.source||'';s.updated=d.updated||'';s.links=d.links&&typeof d.links==='object'?d.links:{};s.meta=d.meta&&typeof d.meta==='object'?d.meta:{};s.projectsAt=+d.projectsAt||0;s.metaAt=d.metaAt&&typeof d.metaAt==='object'?d.metaAt:{};s.engineers=Array.isArray(d.engineers)?d.engineers:[];s.engineersAt=+d.engineersAt||0;s.roster=Array.isArray(d.roster)?d.roster:[];s.rosterAt=+d.rosterAt||0;s.rosterSrc=d.rosterSrc||'';s.parts=d.parts&&typeof d.parts==='object'?d.parts:{};s.companies=d.companies&&typeof d.companies==='object'&&!Array.isArray(d.companies)?d.companies:{};s.companiesAt=+d.companiesAt||0;}}}catch(_){}try{canonFunds(s.projects);Object.keys(s.parts).forEach(function(c){if(s.parts[c])canonFunds(s.parts[c].projects);});}catch(_){}dropTombs(s);return s;}
 /* الحفظ: إن تغيّر ملف الموقف منذ قراءته (مزامنة أو نافذة أخرى كتبت فيه) لا يُكتب فوقه بنسخة قديمة،
    بل تُنقل تعديلات هذه النافذة وحدها (لكل مشروع ولكل لجنة ولكل ربط نظام) إلى النسخة الأحدث ثم تُحفظ */
 function J(x){try{return JSON.stringify(x===undefined?null:x);}catch(_){return '';}}
@@ -53,6 +53,7 @@ function mergeStale(mine,base,fresh){var ch=function(a,b){return J(a)!==J(b);};
   else if(ch(mine.projects,base.projects)){fresh.projects=mine.projects;fresh.projectsAt=mine.projectsAt;fresh.source=mine.source;}
   if(ch(mine.engineers,base.engineers)){fresh.engineers=mine.engineers;fresh.engineersAt=mine.engineersAt;}
   if(ch(mine.roster,base.roster)){fresh.roster=mine.roster;fresh.rosterAt=mine.rosterAt;fresh.rosterSrc=mine.rosterSrc;}
+  {var MC=mine.companies||{},BC=base.companies||{},cc=0;fresh.companies=fresh.companies||{};Object.keys(MC).concat(Object.keys(BC)).forEach(function(k){if(ch(MC[k],BC[k])){cc++;if(MC[k]===undefined)delete fresh.companies[k];else fresh.companies[k]=MC[k];}});if(cc)fresh.companiesAt=Math.max(+fresh.companiesAt||0,+mine.companiesAt||0);}
   return fresh;}
 function put(s){var st=regStamp();if(st!=null&&REGC.stamp!=null&&st!==REGC.stamp&&REGC.text!=null){var t0=tLoad();if(t0&&t0!==REGC.text){try{s=mergeStale(s,parseState(REGC.text),parseState(t0));}catch(_){}}}
   s.updated=new Date().toISOString();var t=JSON.stringify(s),ok=tSave(t);if(ok)REGC={text:t,stamp:regStamp(),s:s,chk:nowMs()};return ok;}
@@ -73,7 +74,7 @@ var COLS=[['seq',/^ت$/],['fileNo',/رقم الاضبار|^الاضبار/],['na
  ['start',/تاريخ المباشره/],['dur',/^مده العقد/],['extra',/المده الاضافيه/],['totalDays',/المده الكليه/],['planEnd',/تاريخ الانجاز المخطط/],['actualEnd',/تاريخ الانجاز الفعلي|تاريخ الانجاز الحقيقي|تاريخ اكمال العمل/],
  ['planPct',/نسبه الانجاز المخطط/],['actualPct',/نسبه الانجاز الفعلي/],['status',/تصنيف حاله|^حاله المشروع|^الحاله$/],['legal',/الاجراءات القانونيه/],
  ['advRaised',/السلف المرفوعه/],['advPaid',/السلف المصروفه/],['lat',/^Nالاحداثيات|^خط العرض/],['lng',/^Eالاحداثيات|^خط الطول/],
- ['resident',/^المهندس المقيم/],['residentOffice',/دائره المهندس المقيم|جهه انتساب المقيم|^دائره المقيم/],['supervisor',/^المهندس المشرف|^المشرف$|^مشرف$/],['supervisorOffice',/دائره (المهندس )?المشرف/],['phone',/رقم الهاتف|^الهاتف/],['notes',/^الملاحظات/],['committee',/^اللجنه|ملف الموقف/]];
+ ['resident',/^المهندس المقيم/],['residentOffice',/دائره المهندس المقيم|جهه انتساب المقيم|^دائره المقيم/],['supervisor',/^المهندس المشرف|^المشرف$|^مشرف$/],['supervisorOffice',/دائره (المهندس )?المشرف/],['coManager',/المدير المفوض|^(ال)?وكيل(\s|$)|وكيل الشركه|المخول/],['coPhone',/هاتف (الشركه|المدير|الوكيل)/],['phone',/رقم الهاتف|^الهاتف/],['notes',/^الملاحظات/],['committee',/^اللجنه|ملف الموقف/]];
 var NUMS={orig:1,changeCost:1,total:1,approvedCost:1,dur:1,extra:1,totalDays:1,advRaised:1,advPaid:1};
 var DATES={start:1,planEnd:1,actualEnd:1};
 function iso(v){if(v==null||v==='')return '';if(typeof v==='number'||/^\d{5}(\.\d+)?$/.test(String(v))){var n=+v;if(n>20000&&n<80000)return new Date(Date.UTC(1899,11,30)+Math.round(n)*864e5).toISOString().slice(0,10);}
@@ -225,6 +226,35 @@ function readSheets(file){var nm=file.name.toLowerCase();
       for(var b=0;b<wb.length;b++){var id=wb[b].getAttribute('r:id')||wb[b].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'),path=rel[id];if(path&&z[path]){used[path]=1;out.push({name:wb[b].getAttribute('name')||'',rows:sheetRows(z[path],ss)});}}}catch(_){}
     Object.keys(z).filter(function(k){return /worksheets\/[^/]+\.xml$/.test(k)&&!used[k];}).forEach(function(k){out.push({name:'',rows:sheetRows(z[k],ss)});});
     return out;});}
+/* الشركات المنفذة: المدير المفوض ورقم الهاتف لكل شركة (المفتاح = اسم الشركة الموحّد coKey)؛ تصل الى صفحة كبار الشخصيات مع نسخة الاطلاع */
+function coKey(n){var t=RN(n).replace(/[ؤ]/g,'و').replace(/[ئ]/g,'ي').replace(/[^ء-ي0-9a-zA-Z\s]/g,' ').toLowerCase(),k=t.replace(/(^|\s)(شركه|شركات|مكتب|مؤسسه|موسسه|لل?مقاولات|(?:ال)?مقاولات|(?:ال)?عامه|(?:ال)?محدوده|ذ\s?م\s?م)(?=\s|$)/g,' ').replace(/(^|\s)ال/g,'$1').replace(/\s+/g,'');return k||t.replace(/\s+/g,'');}
+/* دمج أسماء الشركات المتشابهة 90% فأكثر (للعرض فقط؛ مفاتيح البيانات المحفوظة لا تتغير):
+   الاسم الموحّد للمقارنة يحذف «/ اسم شخص» بعد اسم الشركة وألفاظ التجارة والمقاولات العامة المحدودة؛ الائتلاف «أ + ب» لا يُدمج إلا مع ائتلاف بالعدد نفسه من الشركاء */
+function coNorm(s){return String(s==null?'':s).replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ؤ]/g,'و').replace(/[ئ]/g,'ي').toLowerCase();}
+function coBase(n){var s=String(n==null?'':n),i=s.lastIndexOf('/');if(i>0){var head=s.slice(0,i),tail=coNorm(s.slice(i+1));if(head.trim()&&!/شركه|شركات|مكتب|مقاول|تجار|اعمار|هندس|موسس|مؤسس|استشار|\+/.test(tail))s=head;}return s;}
+function coCanon(n){var t=coNorm(coBase(n)).replace(/[^ء-ي0-9a-z\s]/g,' ').replace(/(^|\s)و?(لل|ال)?(تجاره|تجاريه|مقاولات|عامه|محدوده|انشاءات|انشائيه|استثمار|استثمارات)(?=\s|$)/g,' ');return coKey(t)||coKey(n);}
+function coParts(n){return String(coBase(n)).split(/[+،\/]|\s[-–]\s/).filter(function(x){return x.trim().length>1;}).length||1;}
+var CO_MC={sig:'',m:null};
+function coMerge(items){var sig=items.map(function(x){return x.k+':'+x.w;}).join('|');if(CO_MC.sig===sig&&CO_MC.m)return CO_MC.m;
+  var U={},find=function(x){while(U[x]!==x){U[x]=U[U[x]];x=U[x];}return x;},W={},NL={},byC={},C=[];
+  items.forEach(function(it){U[it.k]=it.k;W[it.k]=it.w||0;NL[it.k]=String(it.name||'').length;var c=coCanon(it.name)||it.k,p=coParts(it.name),ck=c+'#'+p;if(byC[ck]){U[find(it.k)]=find(byC[ck].k);}else{byC[ck]={k:it.k,c:c,p:p};C.push(byC[ck]);}});
+  var bg=function(s){var m={};for(var i=0;i<s.length-1;i++){var t=s.substr(i,2);m[t]=(m[t]||0)+1;}return m;};C.forEach(function(x){x.g=bg(x.c);x.n=Math.max(0,x.c.length-1);});
+  C.sort(function(a,b){return a.c.length-b.c.length;});
+  for(var i=0;i<C.length;i++){var a=C[i];for(var j=i+1;j<C.length;j++){var b=C[j];if(b.c.length-a.c.length>Math.max(2,a.c.length*0.25))break;if(a.p!==b.p||!a.n||!b.n)continue;
+    var x=0;for(var t in a.g)if(b.g[t])x+=Math.min(a.g[t],b.g[t]);if(2*x/(a.n+b.n)>=0.9){var ra=find(a.k),rb=find(b.k);if(ra!==rb)U[ra]=rb;}}}
+  var best={};Object.keys(U).forEach(function(k){var r=find(k),o=best[r];if(!o||W[k]>W[o]||(W[k]===W[o]&&NL[k]>NL[o]))best[r]=k;});
+  var m={};Object.keys(U).forEach(function(k){m[k]=best[find(k)];});CO_MC.sig=sig;CO_MC.m=m;return m;}
+/* مجموعات الشركات في الموقف (مفتاح ← المفتاح الممثل) لبطاقة المشروع: المدير والهاتف يُؤخذان من أي اسم مدموج */
+var CO_RS={sig:'',m:null,g:null};
+function coRep(){var s=state(),P=s.projects||[],CM=s.companies||{},sig=(s.projectsAt||0)+'|'+(s.companiesAt||0)+'|'+P.length+'|'+Object.keys(CM).length;if(CO_RS.sig===sig&&CO_RS.m)return CO_RS;
+  var W={},N={};P.forEach(function(p){if(!p||!p.contractor)return;var k=coKey(p.contractor);if(!k)return;W[k]=(W[k]||0)+1;if(!N[k])N[k]=String(p.contractor);});Object.keys(CM).forEach(function(k){if(!N[k]){N[k]=(CM[k]&&CM[k].name)||k;W[k]=0;}});
+  var m=coMerge(Object.keys(N).map(function(k){return {k:k,name:N[k],w:W[k]};})),g={};Object.keys(m).forEach(function(k){(g[m[k]]=g[m[k]]||[]).push(k);});CO_RS.sig=sig;CO_RS.m=m;CO_RS.g=g;return CO_RS;}
+function companies(){return state().companies||{};}
+/* المدير المفوض وهاتف الشركة لمشروع: من «🏢 الشركات» أولاً، وإلا من عمود الموقف (المدير المفوض / الوكيل) */
+function coOf(p){var CM=state().companies||{},k=p&&p.contractor?coKey(p.contractor):'',c=Object.assign({},k?CM[k]:null);
+  if(k&&(!c.manager||!c.phone)){try{var R=coRep(),r=R.m[k]||k;[r].concat(R.g[r]||[]).forEach(function(x){var o=CM[x]||{};if(!c.manager&&o.manager)c.manager=o.manager;if(!c.phone&&o.phone)c.phone=o.phone;});}catch(_){}}
+  return {manager:String(c.manager||(p&&p.coManager)||'').trim(),phone:String(c.phone||(p&&p.coPhone)||'').trim()};}
+function setCompanies(map){var s=state(),now=Date.now(),n=0;s.companies=s.companies||{};Object.keys(map||{}).forEach(function(k){var v=map[k];if(!k)return;if(v==null){if(s.companies[k]){delete s.companies[k];n++;}return;}var o=s.companies[k]||{},x={name:String(v.name||o.name||'').trim(),manager:String(v.manager!=null?v.manager:o.manager||'').trim(),phone:String(v.phone!=null?v.phone:o.phone||'').trim(),at:now};if(!x.manager&&!x.phone&&!s.companies[k])return;if(o.name!==x.name||o.manager!==x.manager||o.phone!==x.phone){s.companies[k]=x;n++;}});if(n){s.companiesAt=now;put(s);}return n;}
 function setRoster(list,src){var s=state();s.roster=list||[];s.rosterAt=Date.now();s.rosterSrc=src||'';put(s);return s.roster.length;}
 function parseDelim(text){var sep=text.indexOf('\t')>=0?'\t':',',rows=[],row=[],cur='',q=false;
   for(var i=0;i<text.length;i++){var ch=text[i];
@@ -404,6 +434,6 @@ function mount(el,opts){if(!el)return;css();opts=opts||{};var sys=opts.system;
   draw();}
 
 function fieldOf(h){var t=RN(h);if(!t)return '';for(var k=0;k<COLS.length;k++)if(COLS[k][1].test(t))return COLS[k][0];return '';}
-window.AnbarReg={srcId:function(){return SRC;},dropMetaKeys:dropMetaKeys,fundCanon:fundCanon,fieldOf:fieldOf,layouts:function(){var P=state().parts||{};var o={};Object.keys(P).forEach(function(k){if(P[k]&&!P[k].removed&&P[k].layout)o[k]=P[k].layout;});return o;},readSheets:readSheets,setRoster:setRoster,invalidate:invalidate,districtOf:districtOf,parts:partsList,removePart:removePart,combineParts:combineParts,committeeKey:committeeKey,setLinks:setLinks,setMetas:setMetas,matchProject:matchProject,_t:{sheetRows:sheetRows,rowsToStaff:rowsToStaff,attachStaff:attachStaff,rowsToProjects:rowsToProjects},state:state,find:find,label:label,findByLabel:findByLabel,importFile:importFile,engineers:engineers,staffOf:staffOf,supervisors:supervisors,supText:supText,residentText:residentText,setLink:setLink,dropLink:dropLink,nameSim:nameSim,links:links,getMeta:getMeta,setMeta:setMeta,mount:mount,fmt:fmt,num:num,
+window.AnbarReg={srcId:function(){return SRC;},dropMetaKeys:dropMetaKeys,fundCanon:fundCanon,fieldOf:fieldOf,layouts:function(){var P=state().parts||{};var o={};Object.keys(P).forEach(function(k){if(P[k]&&!P[k].removed&&P[k].layout)o[k]=P[k].layout;});return o;},readSheets:readSheets,setRoster:setRoster,coKey:coKey,coOf:coOf,coMerge:coMerge,coCanon:coCanon,coBase:coBase,companies:companies,setCompanies:setCompanies,invalidate:invalidate,districtOf:districtOf,parts:partsList,removePart:removePart,combineParts:combineParts,committeeKey:committeeKey,setLinks:setLinks,setMetas:setMetas,matchProject:matchProject,_t:{sheetRows:sheetRows,rowsToStaff:rowsToStaff,attachStaff:attachStaff,rowsToProjects:rowsToProjects},state:state,find:find,label:label,findByLabel:findByLabel,importFile:importFile,engineers:engineers,staffOf:staffOf,supervisors:supervisors,supText:supText,residentText:residentText,setLink:setLink,dropLink:dropLink,nameSim:nameSim,links:links,getMeta:getMeta,setMeta:setMeta,mount:mount,fmt:fmt,num:num,
   RN:RN,cleanDept:cleanDept,_rowsToProjects:rowsToProjects,_parseDelim:parseDelim};
 })();

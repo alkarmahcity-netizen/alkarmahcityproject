@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('desktop', {
   archShow: (rec, name) => ipcRenderer.invoke('arch:show', rec, name),
   archDel: (rec, name) => ipcRenderer.invoke('arch:del', rec, name),
   archHas: (rec, name) => ipcRenderer.sendSync('arch:has', rec, name),
+  archFetch: (rec, name) => ipcRenderer.invoke('arch:fetch', rec, name),
   deviceName: () => ipcRenderer.sendSync('device:name'),
   syncMode: () => ipcRenderer.sendSync('sync:mode'),
   archExportFn: (title, items) => ipcRenderer.invoke('arch:exportFn', title, items),

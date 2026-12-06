@@ -2495,6 +2495,11 @@ table.rs td.d{text-align:center;width:28mm}
 .recbar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px dashed var(--accent);border-radius:6px;padding:8px}
 .recbar .hint{flex-basis:100%}
 #recBox{outline:none;cursor:text;border-radius:3px}
+#op2Box{outline:none;cursor:text;border-radius:3px}
+#op2Box:hover{box-shadow:0 0 0 1.5px rgba(31,107,69,.35)}
+#op2Box:focus{box-shadow:0 0 0 2px #1f6b45;background:rgba(31,107,69,.04)}
+#op2Box.custom{box-shadow:inset 3px 0 0 #c8891e}
+@media print{#op2Box,#op2Box.custom,#op2Box:hover,#op2Box:focus{box-shadow:none!important;background:none!important}}
 #recBox:hover{box-shadow:0 0 0 1.5px rgba(31,107,69,.35)}
 #recBox:focus{box-shadow:0 0 0 2px #1f6b45;background:rgba(31,107,69,.04)}
 #recBox.custom{box-shadow:inset 3px 0 0 #c8891e}
@@ -3589,7 +3594,10 @@ const CAUSES={
   holiday:{t:'عطلة رسمية استثنائية / حظر تجوال',txt:()=>'العطلة الرسمية الاستثنائية / حظر التجوال',subj:'توقف عمل',res:'انتهاء العطلة / رفع الحظر'},
   other:{t:'سبب آخر (يُكتب يدوياً)',txt:()=>'..........',subj:'توقف عمل',res:'زوال أسباب التوقف'}};
 const SR_FINE_LINE='سيتم التعامل مع التأخير الحاصل بموجب قراري مجلس الوزراء المرقم (7) لسنة 2016 والقرار رقم (109) لسنة 2017 بعد تقديم طلب (اعفاء من الغرامات التأخيرية).';
-const SR_FINE_ORDER='وبالإمكان تقديم طلب اعفاء من الغرامات التأخيرية عند زوال الأسباب وصرف المستحقات المالية استناداً الى قراري مجلس الوزراء رقم (7) لسنة 2016 و (109) لسنة 2017';
+/* صيغة القسم الثابتة لكتابَي التوقف والاستئناف (تتغير فيها التواريخ والأرقام والشركة فقط) */
+const SR_FINE_ORDER='وبخصوص التأخير الحاصل بصرف المستحقات المالية بالإمكان تقديم طلب اعفاء من الغرامات التأخيرية بعد انجاز المشروع بالكامل وقبل صدور شهادة الاستلام الاولي استناداً الى قراري مجلس الوزراء رقم (7) لسنة 2016 و (109) لسنة 2017 او بموجب التعليمات الصادرة عن وزارة التخطيط / دائرة العقود الحكومية العامة بموجب كتابها بالعدد (4/7/33814) في 2025/9/9';
+const SR_NO_OBLIG='على ان لا تترتب اي التزامات مالية لصالح الشركة';
+const SR_BASIS_ORD14='للضوابط رقم (6) /أولاً من تعليمات تنفيذ العقود رقم (2) لسنة 2014 والضوابط الملحقة';
 // 2014: الضوابط رقم (6)/أولاً — 2025: المادة (23) من التعليمات (التوقف) والضوابط رقم (6) «التوقف والتمديد والتجديد» الملحقة بها
 const SR_BASIS={'2014':'للضوابط رقم (6) /أولاً من تعليمات تنفيذ العقود الحكومية رقم (2) لسنة 2014 والضوابط الملحقة بها',
   '2025':'للمادة (23) من تعليمات تنفيذ العقود العامة رقم (1) لسنة 2025 والضوابط رقم (6) الخاصة بالتوقف والتمديد والتجديد الملحقة بها'};
@@ -3718,7 +3726,7 @@ const mpoFont=f=>f==='Arial'?'Arial,"Helvetica Neue","Segoe UI",Tahoma,sans-seri
 function mpoStyle(){const o=MPO(),v=[];
   if(o.ff)v.push('--m-ff:'+mpoFont(o.ff));if(o.toFf)v.push('--m-toff:'+mpoFont(o.toFf));if(o.sjFf)v.push('--m-sjff:'+mpoFont(o.sjFf));if(o.sgFf)v.push('--m-sgff:'+mpoFont(o.sgFf));
   v.push('--m-fz:'+(+o.fz||13)+'pt','--m-tofz:'+(+o.toFz||13.5)+'pt','--m-sjfz:'+(+o.sjFz||13.5)+'pt','--m-sgfz:'+(+o.sgFz||11.5)+'pt','--m-tomm:'+(+o.toMm||0)+'mm','--m-cgmm:'+(+o.cgMm||0)+'mm','--m-wmo:'+((+o.wmO||6)/100));
-  if(+o.lh)v.push('--lh:'+(+o.lh/100));if(+o.hk)v.push('--hs:'+(+o.hk/100));if(+o.sgMm)v.push('--sigH:'+(+o.sgMm)+'mm');
+  if(+o.lh)v.push('--lh:'+(+o.lh/100));if(+o.hk)v.push('--hs:'+(+o.hk/100));
   const cls=[o.bodyBold==='1'?'mbB':o.bodyBold==='0'?'mbN':'',o.signBold==='1'?'msB':o.signBold==='0'?'msN':'',+o.wm?'':'nowm'].filter(Boolean).join(' ');
   return {style:v.join(';').replace(/"/g,'&quot;'),cls,o};}
 /* الأرقام: «الأرقام عربية» مطفأة ← ١٢٣ تُكتب 123 في نص المطالعة (لا في وسوم HTML) */
@@ -3833,8 +3841,10 @@ function orderBody(d){
   if((d.body||'').trim())return ar(esc(d.body.trim())).replace(/\n/g,'<br>');
   const st=d.type==='stop',sfx=S.p.coSuffix?' '+esc(S.p.coSuffix):'',pc=num(d.pct);
   const a=`كتابكم المرقم (${ar(dots(d.reNo,4))}) في ${dt(d.reDate)} والمتضمن ${st?'طلب توقف عمل':'استئناف عمل'} للمشروع أعلاه والمحال بعهدة شركة (${dots(S.p.contractor,16)})${sfx}.. وبناءً على ما جاء بمطالعة لجنة المدد الإضافية بتاريخ ${dt(d.memoDate)} `;
-  if(st)return a+`نود اعلامكم بانه قد تم تأشير توقف العمل${pc?' جزئياً بنسبة ( '+ar(pc)+'% )':''} في المشروع اعتباراً من تاريخ ${dt(d.eff)} بسبب ${esc(causeText(d))}، ونحيطكم علماً ان توقف العمل يتم وفقاً ${basisText(d)}${d.cause==='pay'&&(S.p.regime==='2025'?d.fine25===true:d.fine!==false)?'، '+ar(SR_FINE_ORDER):''}${d.inFines?ar(ORD_FINES[S.p.regime]||ORD_FINES['2014']):''} ونحملكم المسؤولية القانونية عن صحة الأوراق والوثائق المقدمة.`;
-  return a+`تم تأشير استئناف العمل في المشروع اعتباراً من تاريخ ${dt(d.eff)} بعد ${esc(resReason(d))} ونحملكم المسؤولية القانونية عن صحة الأوراق والوثائق المقدمة.`;
+  const fineOn=x=>!!x&&x.cause==='pay'&&(S.p.regime==='2025'?x.fine25===true:x.fine!==false);
+  if(st)return a+`نود اعلامكم بانه قد تم تأشير توقف العمل${pc?' جزئياً بنسبة ( '+ar(pc)+'% )':''} اعتباراً من تاريخ ${dt(d.eff)} بسبب ${esc(causeText(d).replace(/\(\s+([^()]*?)\s+\)/g,'($1)'))} ${ar(SR_NO_OBLIG)}، ونحيطكم علماً ان توقف العمل يتم وفقاً ${(d.basis||'').trim()||S.p.regime==='2025'?basisText(d):ar(esc(SR_BASIS_ORD14))}${fineOn(d)?'، '+ar(SR_FINE_ORDER):''}${d.inFines?ar(ORD_FINES[S.p.regime]||ORD_FINES['2014']):''} ونحملكم المسؤولية القانونية عن صحة الأوراق والوثائق المقدمة.`;
+  const so=stopOf(d);
+  return a+`نود اعلامكم بانه قد تم تأشير استئناف العمل في المشروع اعتباراً من تاريخ ${dt(d.eff)}${so&&so.cause==='pay'&&!(d.resReason||'').trim()?(fineOn(so)?'، '+ar(SR_FINE_ORDER):''):' بعد '+esc(resReason(d))} ونحملكم المسؤولية القانونية عن صحة الأوراق والوثائق المقدمة.`;
 }
 function orderSubj(d){
   if(d.type==='resume')return 'استئناف عمل';const pc=num(d.pct);
@@ -3849,9 +3859,9 @@ function pageOrder2(d){
   const cc=L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="bl">•</span><span class="t">${tok(x.to,d)}${x.purpose?' / '+tok(x.purpose,d):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('');
   return `<div class="page po" data-p="o2">${headV()}
   <div class="otop"><div class="ometa"><span>العدد :</span><b>${no}</b><span>التاريخ :</span><b>${date}</b></div>${S.s.qr?'<div class="qrd"><div class="qr" id="qrO2"></div>بيانات الأمر</div>':''}</div>
-  <div class="oto">${esc(L.toPre)} (${dots(S.p.name,30)})</div>
+  <div class="oto">${esc(L.toPre)} (${dots(S.p.name,30).replace(/\d+/g,(m,o,t)=>/[A-Za-z#]/.test(t[o-1]||'')||/[A-Za-z]/.test(t[o+m.length]||'')?m:ar(m))})</div>
   <div class="osub"><span>م/ ${orderSubj(d)}</span></div>
-  <p class="op">${orderBody(d)}</p>
+  <p class="op${(d.body||'').trim()?' custom':''}" id="op2Box" contenteditable="true" spellcheck="false" title="انقر لتعديل نص الكتاب مباشرة">${orderBody(d)}</p>
   <div class="olt">لطفاً...</div>
   <div class="orow"><div class="att">${atts.length?`<u>المرفقات</u>${atts.map(a=>`<div>${esc(a)}</div>`).join('')}`:''}</div>
     <div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<span class="d">${blankDate()}</span></div></div>
@@ -4382,6 +4392,11 @@ function bindCross(){
   b.onblur=()=>upd();
   b.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,(ev.clipboardData||window.clipboardData).getData('text/plain'))};
 }
+/* كتاب التوقف / الاستئناف: تعديل المتن مباشرة في المعاينة (يُحفظ نصاً للحالة؛ «استرجاع النص التلقائي» يعيد صيغة القسم) */
+function bindOp2(){const b=document.getElementById('op2Box');if(!b)return;const d=S.cases[S.cc];if(!d)return;{const rb=document.querySelector('[data-op2reset]');if(rb)rb.disabled=!(d.body||'').trim();}
+  b.oninput=()=>{const d=S.cases[S.cc];if(!d)return;d.body=b.innerText.replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').trim();b.classList.add('custom');save();const f=document.querySelector('[data-op2body]');if(f&&document.activeElement!==f)f.value=d.body;const rb=document.querySelector('[data-op2reset]');if(rb)rb.disabled=!d.body;};
+  b.onblur=()=>{upd()};
+  b.onpaste=ev=>{ev.preventDefault();const t=(ev.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)};}
 function bindRec(){
   const b=document.getElementById('recBox');if(!b)return;
   b.oninput=()=>{const e=S.exts[S.cur];e.recText=cleanRec(b.innerHTML);b.classList.add('custom');save();syncRecUI()};
@@ -4710,8 +4725,11 @@ function applyType(){
   o.style.setProperty('--lh',((S.s.lh||100)/100).toFixed(2));
   o.style.setProperty('--hs',(((S.s&&S.s.hs)||100)/100).toFixed(2));{const L2=S.L2||{};o.style.setProperty('--sy2',(num(L2.sigY)||0)+'mm');o.style.setProperty('--sx2',(num(L2.sigX)||0)+'mm');o.style.setProperty('--sgk2',(sgPct(L2)/100).toFixed(2))}
   o.style.setProperty('--sgk',(sgPct(L)/100).toFixed(2));
-  o.style.setProperty('--sigH',((S.m&&S.m.sigH)||22)+'mm');
+  o.style.setProperty('--sigH',sigHeff()+'mm');
 }
+/* المسافة بين الخاتمة والتواقيع: ما حُرّك في مطالعة المشروع («المسافة فوق أسماء الموقعين») يغلب؛ وإلا إعداد الطباعة العام؛ وإلا 22 ملم
+   (كان الإعداد العام — متى غُيّر مرة — يُلغي شريط المطالعة فلا تنزل التواقيع) */
+function sigHeff(){const m=S.m||{};if(m.sigHSet&&+m.sigH)return +m.sigH;let g=0;try{g=+MPO().sgMm||0;}catch(_){}return g||+m.sigH||22;}
 function fitPages(){
   applyType();
   document.querySelectorAll('#out .page').forEach(p=>{
@@ -5098,7 +5116,8 @@ function drawCaseForm(){
   if(st){f.append(fk('سند التوقف «وفقاً …» (فارغ = حسب التعليمات)',d,'basis','text','full',SR_BASIS[S.p.regime]));
     if(d.cause==='pay'){const l=mkE('label','chk full');const c=document.createElement('input');c.type='checkbox';const k25=S.p.regime==='2025';c.checked=k25?d.fine25===true:d.fine!==false;c.onchange=()=>{if(k25)d.fine25=c.checked;else d.fine=c.checked;upd()};l.append(c,document.createTextNode(' إضافة فقرة إمكانية طلب الإعفاء من الغرامات التأخيرية'));f.append(l)}}
   f.append(fk('المرفقات (سطر لكل مرفق)',d,'atts','area','full'));
-  f.append(fk('نص الأمر يدوياً (فارغ = النص التلقائي)',d,'body','area','full','يُكتب النص تلقائياً من البيانات أعلاه. اكتب هنا فقط إذا أردت نصاً خاصاً.'));
+  {const fb=fk('نص الكتاب (فارغ = صيغة القسم التلقائية)',d,'body','area','full','يمكنك أيضاً الضغط على نص الكتاب في المعاينة وتعديله مباشرة. النص المعدّل لا يتغير بتغيير التواريخ والحقول.');try{const ta=fb.querySelector('textarea');if(ta)ta.setAttribute('data-op2body','1');}catch(_){}f.append(fb);
+   const rb=document.createElement('button');rb.type='button';rb.className='btn sm';rb.textContent='↺ استرجاع النص التلقائي (صيغة القسم)';rb.setAttribute('data-op2reset','1');rb.disabled=!(d.body||'').trim();rb.onclick=()=>{const c=S.cases[S.cc]||d;c.body='';d.body='';save();upd();try{drawCaseForm();}catch(_){}};f.append(rb);}
   f.append(fk('رابط Google Drive للـ QR (اختياري)',d,'qr','url','full'));
   // next step inside the case
   const s=st?d:stopOf(d);
@@ -5130,7 +5149,7 @@ function drawLetter2(){
 function bindV4(){
   $('m_to').value=S.m.to;$('m_to').oninput=e=>{S.m.to=e.target.value;upd()};
   $('m_close').value=S.m.close;$('m_close').oninput=e=>{S.m.close=e.target.value;upd()};
-  const sh=()=>$('m_sigHv').textContent=(S.m.sigH/10).toFixed(1)+' سم';$('m_sigH').value=S.m.sigH;sh();$('m_sigH').oninput=e=>{S.m.sigH=+e.target.value;sh();upd()};
+  const sh=()=>$('m_sigHv').textContent=(sigHeff()/10).toFixed(1)+' سم';$('m_sigH').value=sigHeff();sh();$('m_sigH').oninput=e=>{S.m.sigH=+e.target.value;S.m.sigHSet=1;sh();upd()};
   const hh=()=>{const f=S.s.hs/100,c=x=>(x*f/10).toFixed(1);$('s_hsv').textContent=S.s.hs+'%';$('s_hsi').textContent=`قرار اللجنة ${c(30)} سم · قرار اللجنة المركزية ${c(30)} سم · الأمر الإداري ${c(50)} سم · مطالعات وأوامر التوقف والاستئناف ${c(40)} سم`};
   $('s_hs').value=S.s.hs;hh();$('s_hs').oninput=e=>{S.s.hs=+e.target.value;hh();upd()};
   $('s_dord').value=S.s.dord||'ymd';$('s_dord').onchange=e=>{S.s.dord=e.target.value;upd()};
@@ -5348,7 +5367,7 @@ function upd(){
       if(v==='x'||(v==='all'&&annexOk(c2)))h+=pageAnnex(c2);
       if(!h)h=`<div class="page" style="align-items:center;justify-content:center;font-family:var(--ui);color:#555">لا يوجد قرار للجنة المركزية: المدد التراكمية لا تتجاوز 25%.</div>`;
       $('out').innerHTML=h;try{AnbarAnnex.fit($('out'))}catch(e){}qrs(c2);bindRec();bindCross();syncRecUI();bindOrd();syncOrdUI();
-    }else if(t==='case'&&S.cases[S.cc]){const d=S.cases[S.cc];if(v!=='o')h+=pageMemo(d);if(v!=='m')h+=pageOrder2(d);$('out').innerHTML=h;qrs2()}
+    }else if(t==='case'&&S.cases[S.cc]){const d=S.cases[S.cc];if(v!=='o')h+=pageMemo(d);if(v!=='m')h+=pageOrder2(d);$('out').innerHTML=h;qrs2();bindOp2()}
     else $('out').innerHTML=`<div class="page" style="align-items:center;justify-content:center;font-family:var(--ui);color:#667;font-size:15px;text-align:center;line-height:2">لا يوجد إجراء محدد.<br>أضف «توقف عمل» أو «قرار لجنة المدد» من السجل الزمني.</div>`;
     fitPages();fit();try{memoKashida()}catch(_){}save();
     try{document.fonts.ready.then(()=>{fitPages();fit();try{memoKashida()}catch(_){}})}catch(e){}

@@ -1,4 +1,4 @@
-// مشاركة رابط ورمز التقارير الشهرية من حاسبة القسم الى بقية الحاسبات عبر المزامنة (يفعّلها المدير) — مزامنة حقيقية
+// مشاركة رابط ورمز التقارير الشهرية من حاسبة القسم الى بقية الحاسبات عبر المزامنة (تلقائياً، إلا إن أوقفها المدير) — مزامنة حقيقية
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
 const createSync = require('./sync');
@@ -10,21 +10,21 @@ function node(name, pref) {
   const ctx = { dataDir: () => dir, version: '2.19.7', readData: id => { try { return fs.readFileSync(f(id), 'utf8'); } catch (_) { return null; } },
     writeData: (id, t) => fs.writeFileSync(f(id), t), stamp: () => '', regFile: () => f('reg'), writeReg: t => fs.writeFileSync(f('reg'), t), acAvailable: () => false, acEval: async () => '{}', applied: () => {},
     archDir: () => path.join(dir, 'ملفات-الأرشيف'), archCred: () => null, onState: () => {}, onSynced: () => {},
-    mrOffer: quick => { if (!P.mrShare || !P.mrUrl || !P.mrCode) return quick ? 0 : null; return quick ? (+P.mrShareAt || 1) : { url: P.mrUrl, code: P.mrCode, at: +P.mrShareAt || 1 }; },
-    mrWant: at => !(P.mrUrl && P.mrCode) || (!!P.mrSharedAt && +P.mrSharedAt < +at),
+    mrOffer: quick => { if (P.mrShare === false || !P.mrUrl || !P.mrCode) return quick ? 0 : null; return quick ? (+P.mrShareAt || 1) : { url: P.mrUrl, code: P.mrCode, at: +P.mrShareAt || 1 }; },
+    mrWant: at => !(P.mrUrl && P.mrCode) || !P.mrSharedAt || +P.mrSharedAt < +at,
     mrTake: o => { if (!o || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(o.url || '')) || !o.code) return false; P.mrUrl = o.url; P.mrCode = o.code; P.mrSharedAt = +o.at || Date.now(); return true; } };
   return { P, s: createSync(ctx) };
 }
 (async () => {
-  const PORT = 48671, A = node('dept', { mrUrl: URL0, mrCode: 'CODE-1' });
+  const PORT = 48671, A = node('dept', { mrUrl: URL0, mrCode: 'CODE-1', mrShare: false });
   A.s.init(); A.s.setConfig({ mode: 'server', port: PORT, key: 'k-mr', name: 'القسم' });
   const mkC = (n, pref) => { const X = node(n, pref); X.s.init(); X.s.setConfig({ mode: 'client', server: '127.0.0.1:' + PORT, key: 'k-mr', name: n }); return X; };
   let B = mkC('b'); await new Promise(r => setTimeout(r, 500)); await B.s.syncNow();
-  ok('sharing OFF (default): nothing is sent', !B.P.mrUrl && !B.P.mrCode);
-  A.P.mrShare = true; A.P.mrShareAt = 1000; B.s.stop && B.s.stop(); B = mkC('b'); const C = mkC('c', { mrUrl: URL0, mrCode: 'MY-OWN' });
+  ok('sharing turned OFF by the manager: nothing is sent', !B.P.mrUrl && !B.P.mrCode);
+  delete A.P.mrShare; A.P.mrShareAt = 1000; /* الافتراضي: مشاركة تلقائية */ B.s.stop && B.s.stop(); B = mkC('b'); const C = mkC('c', { mrUrl: URL0, mrCode: 'MY-OWN' });
   await new Promise(r => setTimeout(r, 300)); await B.s.syncNow(); await C.s.syncNow();
-  ok('sharing ON: a PC without the settings receives the link and the code', B.P.mrUrl === URL0 && B.P.mrCode === 'CODE-1', JSON.stringify(B.P));
-  ok('a PC that set its own link and code keeps them', C.P.mrCode === 'MY-OWN' && !C.P.mrSharedAt);
+  ok('sharing ON (default): a PC without the settings receives the link and the code', B.P.mrUrl === URL0 && B.P.mrCode === 'CODE-1', JSON.stringify(B.P));
+  ok('a PC with its own (old) link and code gets the department\'s (the department PC is the reference)', C.P.mrCode === 'CODE-1' && !!C.P.mrSharedAt, JSON.stringify(C.P));
   A.P.mrCode = 'CODE-2'; A.P.mrShareAt = 2000; B.s.stop && B.s.stop(); const B2 = node('b', B.P); B2.s.init(); B2.s.setConfig({ mode: 'client', server: '127.0.0.1:' + PORT, key: 'k-mr', name: 'b' });
   await new Promise(r => setTimeout(r, 300)); await B2.s.syncNow();
   ok('the department changes the code → PCs that got it by sharing receive the new code', B2.P.mrCode === 'CODE-2', JSON.stringify(B2.P));

@@ -169,6 +169,9 @@ function alerts(M){const A=[],L=M.S.links||{};
   if(duP)A.push(['w',`المدد: ${duP} مشروعاً بانتظار قرار لجنة المدد أو تجاوز 25%`,2.5]);
   if(coX)A.push(['',`أوامر التغيير: ${coX} مشروعاً تتجاوز حدود التعليمات`,3]);
   if(acS)A.push(['w',`الاستلام: ${acS} مشروعاً تنتهي صيانته قريباً`,2]);
+  if(window.SitMaint){let mb=0,mw=0,mp=0;const S2=AnbarReg.state();M.all.forEach(p=>{const m=window.SitMaint(p,S2.links[p.fileNo]||{});if(!m||m.k==='fin')return;if(m.sev==='bad')mb++;else if(m.sev==='warn'&&m.days!=null)mw++;if(m.k==='pac')mp++;});
+   if(mb)A.push(['',`الصيانة والاستلام النهائي: ${mb} مشروعاً تجاوز موعد انتهاء الصيانة دون استلام نهائي — «الموقف العام» ← «⏳ الصيانة»`,3.2]);
+   if(mw)A.push(['w',`الصيانة: ${mw} مشروعاً تنتهي صيانته خلال 30 يوماً${mp?` (${mp} مشروعاً صدر لها استلام أولي)`:''}`,2.2]);}
   A.sort((a,b)=>b[2]-a[2]);$('ccA').innerHTML=A.slice(0,7).map(a=>`<div class="al ${a[0]}"><i></i><span>${esc(a[1])}</span></div>`).join('')||'<div class="al g"><i></i><span>لا توجد إنذارات</span></div>';
   const cnt=k=>Object.values(L).filter(l=>l[k]).length;
   $('ccT').innerHTML=M.D.map(d=>`<span>◆ <b>${esc(d.n)}</b> — فعلي ${d.act==null?'—':d.act.toFixed(0)+'%'} / مخطط ${d.plan==null?'—':d.plan.toFixed(0)+'%'} / صرف ${d.fin==null?'—':d.fin.toFixed(0)+'%'} — ${d.P.length} مشروعاً</span>`).join('')

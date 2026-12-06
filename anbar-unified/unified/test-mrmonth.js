@@ -1,0 +1,37 @@
+// 2.20.4: تقرير رفعه المقيم يوم 2 كانون الأول وترك الشهر الافتراضي (كانون الأول) وهو عن تشرين الثاني: يُصحَّح شهره في التبويب، فيظهر ضمن تشرين الثاني،
+// ويبقى التصحيح بعد الجلب التالي من السكربت، ويُذكر الشهر الذي أرسله المقيم.
+const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
+(async () => { const T = fs.mkdtempSync(path.join(os.tmpdir(), 'mrm-')); const mk = n => { const d = path.join(T, n); fs.mkdirSync(d); return d; };
+  const DD = mk('d'), RG = mk('r');
+  fs.writeFileSync(path.join(RG, 'registry.json'), JSON.stringify({ projects: [{ fileNo: '900', name: 'تأهيل شارع (مثال)', contractor: 'شركة مثال', contractNo: '15/2025' }] }));
+  const rec = (id, m, a) => ({ id, projectKey: 'c:15/2025', project: 'تأهيل شارع (مثال)', company: 'شركة مثال', contractNo: '15/2025', resident: 'مقيم (مثال)', month: m, actualPct: a, plannedPct: a, safeStatus: 'ملتزمة', pdfId: 'PDF' + id, updated: 1, srcUpdated: 1 });
+  fs.writeFileSync(path.join(DD, 'MonthlyReports-Data.json'), JSON.stringify({ app: 'anbar-monthly-reports', version: 1, records: [rec('b1', '2026-10', 20), rec('b2', '2026-12', 35)] }));
+  const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, UNI_MULTI: mk('u'), UNI_DATA_DIR: DD, ANBAR_REG_DIR: RG, UNI_AC_PORT: '48583', UNI_NO_JSONSCAN: '1', UNI_NO_LINKREFRESH: '1', UNI_NO_INTRO: '1' } });
+  const pg = await app.firstWindow(); await sleep(1500);
+  await pg.evaluate(() => window.desktop.go('mr')); await sleep(2500);
+  const V = c => app.evaluate(async (_, c) => global.__uni.views.mr.webContents.executeJavaScript(c), c);
+  const heads = () => V(`[...document.querySelectorAll('#grid thead th')].map(t=>t.textContent).join('|')`);
+  ok('before: the report sits under كانون الأول', /كانون الأول/.test(await heads()), await heads());
+  await V(`document.getElementById('vL').click();1`); await sleep(400);
+  ok('each report row has a ✎ month button', (await V(`document.querySelectorAll('[data-mfix]').length`)) >= 1);
+  await V(`document.querySelector('[data-mfix="b2"]').click();1`); await sleep(200);
+  await V(`(()=>{const i=document.querySelector('[data-mfixv="b2"]');i.value='2026-11';document.querySelector('[data-mfixok="b2"]').click();return 1})()`); await sleep(500);
+  const r = await V(`JSON.stringify(MR.db().records.find(r=>r.id==='b2'))`).then(JSON.parse);
+  ok('saved: month 2026-11, original kept as the month the resident sent', r.month === '2026-11' && r.monthFix === '2026-11' && r.monthSrc === '2026-12', JSON.stringify(r));
+  const cell = await V(`document.querySelector('[data-mcell="b2"]').textContent`);
+  ok('the row shows the new month and «أرسله المقيم بشهر كانون الأول»', /تشرين الثاني/.test(cell) && /أرسله المقيم بشهر كانون الأول/.test(cell), cell);
+  await V(`document.getElementById('vP').click();1`); await sleep(400);
+  const h2 = await heads();
+  ok('after: by-project view shows it under تشرين الثاني (no كانون الأول column)', /تشرين الثاني/.test(h2) && !/كانون الأول/.test(h2), h2);
+  const mg = await V(`JSON.stringify(MR.mergeRecords(MR.db().records,[{id:'b2',month:'2026-12',project:'تأهيل شارع (مثال)',actualPct:36,updated:2}]).records.find(r=>r.id==='b2'))`).then(JSON.parse);
+  ok('the next pull from the script keeps the corrected month', mg.month === '2026-11' && mg.monthSrc === '2026-12' && mg.actualPct === 36, JSON.stringify(mg));
+  await V(`document.getElementById('vL').click();1`); await sleep(300);
+  await V(`document.querySelector('[data-mfix="b2"]').click();1`); await sleep(200);
+  await V(`(()=>{const i=document.querySelector('[data-mfixv="b2"]');i.value='2026-12';document.querySelector('[data-mfixok="b2"]').click();return 1})()`); await sleep(400);
+  const r2 = await V(`JSON.stringify(MR.db().records.find(r=>r.id==='b2'))`).then(JSON.parse);
+  ok('returning it to the resident\'s month clears the correction', r2.month === '2026-12' && !r2.monthFix && !r2.monthSrc, JSON.stringify(r2));
+  const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));
+  await app.close();
+  R.forEach(x => console.log(x[0], x[1], x[0] === 'FAIL' ? '— ' + String(x[2]).slice(0, 300) : '')); console.log(`${R.filter(x => x[0] === 'PASS').length}/${R.length}`); process.exit(R.every(x => x[0] === 'PASS') ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

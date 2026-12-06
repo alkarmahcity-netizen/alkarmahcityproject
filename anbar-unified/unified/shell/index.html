@@ -276,6 +276,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 .sydlg .synote{background:#eef7ee;border:1px solid #b9dcbc;border-radius:8px;padding:8px 10px;font-size:13px;margin:6px 0}
 .sydlg .syfind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.sydlg #syFound{font-size:13px}
 .sydlg .syadv{margin:6px 0;font-size:13px}.sydlg .syadv summary{cursor:pointer;color:var(--muted)}
+#st-co .cobtns{display:flex;gap:6px;flex-wrap:wrap}#st-co .cot{width:100%;border-collapse:collapse;font-size:13px}#st-co .cot th{background:#eef4ef;padding:7px 8px;text-align:right;white-space:nowrap;position:sticky;top:0}#st-co .cot td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:middle}#st-co .coalt{font-size:11.5px;color:var(--muted)}#st-co .coin{width:100%;min-width:130px;font:inherit;font-size:13px;padding:4px 7px;border:1px solid var(--line);border-radius:7px}#st-co .coin:not([value=""]){background:#f3faf5}#st-co .coprj td{background:#fafcfa;font-size:12.5px;line-height:1.9}#st-co .coprj small{color:var(--muted)}#st-co .btn.sm{padding:2px 9px;font-size:12.5px}
 .rbox{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;margin:0 0 14px}.rbox .rhd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.rbox .rhd .row{display:flex;gap:6px;flex-wrap:wrap}.rbox .kpis{margin:10px 0 6px}.rbox .rnone b{color:#b42318}.rbox .rout b{color:#1d4ed8}.rbox .rlist>h3{margin:8px 0 6px;font-size:15px}
 .comsel{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 14px;margin:0 0 12px}.comsel label{font-weight:800;color:var(--green-1,#1f5f36)}.comsel select{min-width:300px;font-weight:700;font-size:15px;padding:6px 10px;border-radius:9px;border:1px solid var(--line)}.comsel .cominfo{color:#5f6b65;font-size:13.5px}.comsel.on{background:#fff7e0;border-color:#c9a227;box-shadow:0 0 0 2px #c9a22733}.comsel.on select{border-color:#c9a227}
 .btn.who{font-weight:700;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btn.who.nowho{color:#b42318;border-color:#f3b4ae}.audnote{font-size:12.5px;color:#6b5a1e;background:#fff7e0;border:1px solid #ecd68c;border-radius:8px;padding:6px 9px;margin:8px 0 0}.lgt{width:100%;border-collapse:collapse;background:var(--surface)}.lgt th,.lgt td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;vertical-align:top;font-size:13.5px}.lgt th{background:#eaf3ec;position:sticky;top:0}.lgphs{display:flex;gap:3px;flex-wrap:wrap}.lgph{width:64px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;background:#eee}.lgop{display:inline-block;padding:1px 9px;border-radius:20px;font-weight:700;font-size:12.5px;background:#e8f1fb;color:#1d4ed8}.lgop.add{background:#e7f5ea;color:#1f6b3a}.lgop.del{background:#fde8e6;color:#b42318}.lgbig{display:flex;align-items:center;justify-content:center;cursor:zoom-out}.lgbig img{max-width:90vw;max-height:85vh;border-radius:10px;box-shadow:0 10px 40px #0008}
@@ -297,6 +298,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 .gd-note{background:#fff4e5;border:1px solid #f0b46a;color:#7a3e00;border-radius:6px;padding:4px 8px;font-size:12.5px;margin:4px 0}
 .gd-sh{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.gd-sh .dchip{font-size:12.5px}.gd-br{line-height:2;font-size:14px}.gd-br .lnk{background:none;border:0;color:#1f5f36;cursor:pointer;font:inherit;text-align:right;padding:0}.gd-br .lnk:hover{text-decoration:underline}
 .gd-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gd-ocr{color:#8a6d1f;font-size:11.5px}.gd-more{margin-top:10px}.gd-more summary{cursor:pointer;font-weight:700;color:#335;padding:6px 0}
+.ctxT{width:100%;border-collapse:collapse;font-size:13px}.ctxT th,.ctxT td{border:1px solid #d5dbe1;padding:4px 6px;text-align:right}.ctxT th{position:sticky;top:0;background:#eef2f5}
 </style>
 </head>
 <body>
@@ -340,12 +342,12 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
   <div id="arHome"></div>
   <div id="sitComBar" class="comsel" hidden></div>
   <div id="sitParts" class="sitparts"></div>
-  <div class="subtabs"><button class="st on" data-st="proj">لوحة المشاريع</button><button class="st" data-st="map">🛰 الخريطة التفاعلية</button><button class="st" data-st="eng">المهندسون المشرفون</button></div>
+  <div class="subtabs"><button class="st on" data-st="proj">لوحة المشاريع</button><button class="st" data-st="map">🛰 الخريطة التفاعلية</button><button class="st" data-st="eng">المهندسون المشرفون</button><button class="st" data-st="co">🏢 الشركات</button></div>
   <section id="st-proj">
     <div class="kpis" id="kpis"></div>
     <div class="charts" id="charts"></div>
     <div class="filters"><input id="q" placeholder="بحث: رقم الاضبارة، اسم المشروع، الشركة، المهندس..."><select id="fs"><option value="">كل الحالات</option></select><select id="ff"><option value="">كل برامج التمويل</option></select><select id="fz" title="القطاع (الجهة المستفيدة)"><option value="">كل القطاعات</option></select>
-      <select id="fx"><option value="">كل المشاريع</option><option value="co">لها أوامر تغيير</option><option value="du">لها مدد أو توقف</option><option value="ad">لها سلف</option><option value="ac">لها استلام</option><option value="tlk">متلكئة حسب الضوابط</option><option value="bad">فيها تنبيه</option><option value="mis">⚠ خلل بين الموقف والأنظمة (السلف، الأوامر، المدد، الاستلام)</option><option value="none">بلا أي سجل في الأنظمة</option></select>
+      <select id="fx"><option value="">كل المشاريع</option><option value="co">لها أوامر تغيير</option><option value="du">لها مدد أو توقف</option><option value="ad">لها سلف</option><option value="ac">لها استلام</option><option value="tlk">متلكئة حسب الضوابط</option><option value="mt">في الصيانة أو بانتظار الاستلام النهائي</option><option value="mtw">⏳ الصيانة: تجاوزت الموعد أو خلال 30 يوماً</option><option value="bad">فيها تنبيه</option><option value="mis">⚠ خلل بين الموقف والأنظمة (السلف، الأوامر، المدد، الاستلام)</option><option value="none">بلا أي سجل في الأنظمة</option></select>
       <select id="so"><option value="seq">الترتيب: كما في الموقف</option><option value="fileNo">الاضبارة</option><option value="name">اسم المشروع</option><option value="cost">الكلفة الكلية (الأعلى)</option><option value="act">الانجاز الفعلي (الأدنى)</option><option value="dev">الانحراف عن الخطة (الأسوأ)</option><option value="late">الأكثر تجاوزاً لتاريخ الإنجاز المخطط</option></select>
       <button class="btn" id="bComX" title="ملف نموذج اللجان نفسه (xlsm) مملوءاً بمشاريع الموقف: نفس الأوراق والأعمدة والمعادلات واللوحة والماكرو، مع «الكادر الهندسي» و«قائمة المشرفين» — يُستورد كما هو. لجنة واحدة، أو كل اللجان: ملف لكل لجنة">⬇ تصدير بنموذج اللجان</button><button class="btn sm" id="bComTpl" title="اعتماد ملف نموذج آخر للجان (يُحفظ في البرنامج)، أو العودة إلى النموذج الموحد">📄 النموذج</button><button class="btn" data-finx="dlg" title="ربط الموقف ببرنامج الشؤون المالية (قراءة فقط): السلف المصروفة بدفعاتها وأرقام الصكوك، وخطابات الضمان، وتنبيهات الفروق">💰 ربط المالية</button><button class="btn pri" data-weekly="1" title="ما أُنجز خلال الأسبوع من كل الأنظمة: السلف وأوامر التغيير والاستلام والأوامر الإدارية والكتب والمطالعات">🗓 تقرير العمل الأسبوعي</button><button class="btn pri" id="bRep" title="تقرير Excel منسّق حسب الإنجاز أو التمويل أو القضاء أو القطاع أو الحالة">📊 تقارير Excel</button><button class="btn" id="bCsv">تصدير CSV</button><button class="btn pri" id="bMerge" title="دمج مواقف عدة أقضية في موقف واحد بصيغة Excel دون حذف أي عمود أو تغيير المعادلات، مع كشف المهندسين المقيمين والمشرفين">🧩 دمج مواقف الأقضية</button><button class="btn" id="bPlanPct" title="ملف التخطيط (تخصيصات المحافظة): يُحدَّث فيه «نسبة الإنجاز الفني» (= الفعلي عندنا) و«نسبة الإنجاز المخطط» من الموقف — نسخة جديدة، الأصل لا يُمس، مع مراجعة قبل الحفظ">📊 نسب الإنجاز في ملف التخطيط</button></div>
     <div class="sitpick" id="sitPick" hidden></div>
@@ -360,6 +362,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
     <div id="engs"></div>
     <div id="rosterBox"></div>
   </section>
+  <section id="st-co" hidden></section>
 </div></main>
 <main class="page" id="pg-pl" hidden><div class="wrap">
   <h1 class="pt">📐 مشاريع التخطيط</h1>
@@ -425,10 +428,18 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <div id="syServerBox"><p class="synote">✅ الحاسبات الأخرى تجد هذا الجهاز وحدها. اكتب فيها <b>رمز القسم</b> نفسه واختر «حاسبة لجنة».</p>
  <details class="syadv"><summary>إعدادات متقدمة</summary><label class="ml">المنفذ<input id="syPort" placeholder="47900" inputmode="numeric" style="direction:ltr;text-align:center"></label><p id="syAddr" class="hint"></p></details></div>
 <div id="syClient"><div class="syfind"><button class="btn" id="syFind" type="button">🔍 بحث عن حاسبة القسم</button><span id="syFound"></span></div>
- <details class="syadv"><summary>إعدادات متقدمة (عنوان يدوي أو سحابة)</summary><label class="ml">عنوان الخادم — اتركه فارغاً للبحث التلقائي<input id="syServer" placeholder="فارغ = تلقائي · أو 192.168.1.10:47900 · أو https://….workers.dev" style="direction:ltr;text-align:center"></label>
+ <details class="syadv"><summary>إعدادات متقدمة (عنوان يدوي أو سحابة)</summary><label class="ml">عنوان الخادم — اتركه فارغاً: تتصل بحاسبة القسم الثابتة 172.16.17.205:47900، وإن لم تجدها تبحث في الشبكة<input id="syServer" placeholder="فارغ = حاسبة القسم 172.16.17.205:47900 ثم البحث التلقائي" style="direction:ltr;text-align:center"></label>
  <label class="ml">كلمة سر التشفير (للسحابة فقط)<input id="sySecret" type="password" autocomplete="off" style="direction:ltr;text-align:center"></label><p class="hint" id="syCloudNote" style="margin:4px 0">عند السحابة: كلمة التشفير تُشفّر البيانات قبل رفعها، ونفسها في كل الأجهزة، ولا تُسترجع إن فُقدت.</p></details></div>
+<details class="syadv" id="ctxBox"><summary>📑 التبادل مع قسم العقود</summary>
+ <p class="hint" style="margin:4px 0">مجلد مشترك مع حاسبة خادم قسم العقود (مجلد على الشبكة، أو مجلد Google Drive مشترك بين بريدي القسمين). يُكتب فيه سجل المشاريع، ويُقرأ منه ملخص العقود.</p>
+ <div style="display:flex;gap:6px"><input id="ctxDir" style="flex:1;direction:ltr;text-align:left" placeholder="\\server\تبادل  أو  G:\My Drive\تبادل"><button class="btn" id="ctxPick" type="button">اختيار...</button></div>
+ <div class="hint" id="ctxStat" style="margin:6px 0"></div><div class="row" style="justify-content:flex-start"><button class="btn" id="ctxSave" type="button">حفظ المجلد</button><button class="btn" id="ctxView" type="button">عقود قسم العقود</button></div></details>
 <div class="err" id="syStat" style="color:var(--muted);font-weight:400"></div>
 <div class="row"><button class="btn" id="syNo">إغلاق</button><button class="btn" id="syNow">مزامنة الآن</button><button class="btn pri" id="syOk">حفظ وتشغيل</button></div></div></div></div>
+<div class="ov" id="ctxOv" hidden><div class="dlg" style="width:min(1100px,100%)"><h3>📑 عقود قسم العقود</h3><p class="hint" id="ctxInfo"></p>
+<input id="ctxQ" placeholder="بحث: رقم الاضبارة، رقم العقد، المشروع، الشركة" style="width:100%;margin-bottom:8px">
+<div style="max-height:60vh;overflow:auto"><table class="ctxT"><thead><tr><th>ت</th><th>الاضبارة</th><th>المشروع</th><th>الشركة</th><th>رقم العقد</th><th>التوقيع</th><th>المبلغ الحالي</th><th>المدة</th><th>الإنجاز التعاقدي</th><th>الحالة</th><th>حسن التنفيذ حتى</th></tr></thead><tbody id="ctxBody"></tbody></table></div>
+<div class="row"><button class="btn" id="ctxNo">إغلاق</button></div></div></div>
 <div class="ov" id="mlOv" hidden><div class="dlg" style="width:min(560px,100%)"><h3>إرسال المستند بالبريد الإلكتروني</h3><p id="mlInfo"></p>
 <label class="ml">إلى (يمكن أكثر من عنوان، تفصل بينها فاصلة)<input id="mlTo" list="mlBook" style="direction:ltr;text-align:left" placeholder="name@anbar.iq" autocomplete="off"></label><datalist id="mlBook"></datalist>
 <label class="ml">نسخة إلى (اختياري)<input id="mlCc" list="mlBook" style="direction:ltr;text-align:left" autocomplete="off"></label>
@@ -461,6 +472,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <script src="plancmp.js"></script>
 <script src="softui.js"></script>
 <script src="situation.js"></script>
+<script src="companies.js"></script>
 <script src="weekly.js"></script>
 <script src="anbar-geo.js"></script>
 <script src="command.js"></script>

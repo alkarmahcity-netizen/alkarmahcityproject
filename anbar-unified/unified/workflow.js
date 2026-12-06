@@ -15,7 +15,7 @@ const SYS_NAMES = { ad: 'سلفة', co: 'أمر تغيير', du: 'مدة', ac: '
 /* متى تُعدّ المعاملة متأخرة: أيام منذ استلامها (تاريخ استلام الذمة) ما لم تُنجز — السلف والمدد 15، أوامر التغيير والاستلام 30 (الاستلام: حتى إصدار الشهادة) */
 const LATE_BY = { ad: 15, du: 15, co: 30, ac: 30 };
 /* الاستلام (شهادات): الأنواع الأربعة في نظام الاستلام */
-const AC_T = { pac: 'استلام أولي', pap: 'استلام أولي جزئي', fac: 'استلام نهائي', fpa: 'استلام نهائي جزئي' };
+const AC_T = { pac: 'استلام أولي', pap: 'استلام أولي جزئي', fac: 'استلام نهائي', fpa: 'استلام نهائي جزئي', rac: 'استلام (واقع حال)' };
 const num = v => { const n = +String(v == null ? '' : v).replace(/[^\d.\-]/g, ''); return isFinite(n) ? n : 0; };
 const str = v => String(v == null ? '' : v).trim();
 const ymd = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };

@@ -135,6 +135,18 @@ body.role-box #bMove,body.role-box #bDirSend{display:none}
 'use strict';
 const DESK=window.desktop||null,$=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 2.20.3: حذف ملف مرفق: أرشيف القسم، أو اللجنة المرسل إليها الكتاب (يُزامَن الحذف للقسم وبقية الحاسبات) */
+const canDelFile=r=>!!r&&(ROLE==='dept'||(!!ROLE&&!!(r.dist&&r.dist[ROLE])));
+/* «الملف لم يصل»: مزامنة فورية ثم فتح الملف إن وصل، وإلا يُذكر السبب */
+let fetchBusy=false;
+async function fetchNow(rec,nm,open){if(!DESK||!DESK.archFetch){flash('الملف لم يصل بعد إلى هذا الجهاز — انتظر المزامنة',true);return;}if(fetchBusy)return;fetchBusy=true;flash('⏳ جارٍ طلب الملف من حاسبة القسم...');
+  let r;try{r=await DESK.archFetch(rec,nm);}catch(_){r={ok:false,why:'notyet'};}fetchBusy=false;
+  if(r&&r.ok){flash('✔ وصل الملف');try{renderAll();if(cur)openDoc(cur);}catch(_){}if(open&&DESK.archOpen)DESK.archOpen(rec,nm);return;}
+  const W={off:'المزامنة معطّلة على هذه الحاسبة: افتح «المزامنة» واضبطها «حاسبة لجنة» برمز القسم.',server:'هذه حاسبة القسم (الخادم) والملف غير موجود عليها: أعد إرفاقه من الكتاب الأصلي.',
+    conn:'لا اتصال بحاسبة القسم'+(r&&r.error?': '+r.error:'')+' — تأكد أنها مشغّلة وعلى الشبكة نفسها.',arf:'تعذّر نقل المرفقات: '+(r&&r.warn||'')+' — يُكمل تلقائياً من حيث توقف.',
+    part:'وصل جزء من الملف ('+(r?Math.round(r.part/1048576*10)/10:0)+' من '+(r?Math.round(r.total/1048576*10)/10:0)+' م.ب) — يكتمل مع دورات المزامنة القادمة.',
+    notyet:'المزامنة تعمل لكن الملف غير موجود على حاسبة القسم'+(r&&r.serverVer?' (إصدارها '+r.serverVer+')':'')+'. غالباً أُرفق على حاسبة لم تتزامن بعد مع حاسبة القسم: شغّل المزامنة عليها، أو أعد إرفاقه، أو احذفه وأعد إرساله.'};
+  flash('الملف لم يصل: '+(W[r&&r.why]||W.notyet),true);}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const dmy=s=>{if(!s)return '';const p=String(s).slice(0,10).split('-');return p.length===3?`${+p[2]}/${+p[1]}/${p[0]}`:s;};
@@ -366,7 +378,7 @@ function openDoc(id){const r=R(id);if(!r)return;const ds=Object.entries(r.dist||
   $('dlg').innerHTML=`<h3>📄 ${esc(r.subject||'كتاب')}</h3>
    <table><tbody><tr><th>رقم الأرشيف</th><td>${esc(r.serial)}</td><th>النوع</th><td>${esc(r.kind)} — ${esc(r.dir)}</td></tr><tr><th>العدد</th><td>${esc(r.no||'—')}</td><th>التاريخ</th><td>${dmy(r.date)}</td></tr>
    <tr><th>الجهة</th><td colspan="3">${esc(r.party||'—')}</td></tr><tr><th>الاضبارة</th><td colspan="3">${ROLE==='dept'?`<input id="dFn" list="projList" value="${esc(fnOf(r))}" placeholder="رقم الاضبارة" style="width:9em"> <button class="b" data-setfn="${r.id}">حفظ</button> `:''}<span class="mu">${esc(fnLabel(fnOf(r))||'—')}</span>${(r.moves||[]).length?`<br><small class="mu">نُقلت: ${(r.moves||[]).map(m=>esc(m.from+' ← '+m.to+' ('+tm(m.at)+')')).join('، ')}</small>`:''}</td></tr>${r.notes?`<tr><th>ملاحظات</th><td colspan="3">${esc(r.notes).replace(/\n/g,'<br>')}</td></tr>`:''}<tr><th>أُرشف</th><td colspan="3">${tm(r.created)}${r.by?' — '+esc(r.by):''}</td></tr></tbody></table>
-   <h3 style="margin-top:12px">المرفقات</h3><div class="files">${(r.files||[]).map(f=>{const has=DESK&&DESK.archHas?DESK.archHas(r.id,f.name):true;return `<div class="fl"><span>📄 ${esc(f.name)}</span>${has?`<a data-open="${r.id}" data-f="${esc(f.name)}">فتح</a> <a data-show="${r.id}" data-f="${esc(f.name)}">في المجلد</a>`:'<small class="am">يصل مع المزامنة...</small>'}${ROLE==='dept'?` <a data-fdel="${r.id}" data-f="${esc(f.name)}" style="color:#b42318" title="حذف هذا الملف من الأرشيف ومن حاسبات اللجان المرسل إليها">🗑 حذف</a>`:''}</div>`;}).join('')||'<p class="mu">لا مرفقات.</p>'}</div>
+   <h3 style="margin-top:12px">المرفقات</h3><div class="files">${(r.files||[]).map(f=>{const has=DESK&&DESK.archHas?DESK.archHas(r.id,f.name):true;return `<div class="fl"><span>📄 ${esc(f.name)}</span>${has?`<a data-open="${r.id}" data-f="${esc(f.name)}">فتح</a> <a data-show="${r.id}" data-f="${esc(f.name)}">في المجلد</a>`:`<small class="am">يصل مع المزامنة...</small> <a data-fetch="${r.id}" data-f="${esc(f.name)}">🔄 طلبه الآن</a>`}${canDelFile(r)?` <a data-fdel="${r.id}" data-f="${esc(f.name)}" style="color:#b42318" title="حذف هذا الملف من الأرشيف ومن حاسبات اللجان المرسل إليها">🗑 حذف</a>`:''}</div>`;}).join('')||'<p class="mu">لا مرفقات.</p>'}</div>
    ${ROLE==='dept'?`<div class="dist-bar"><button class="b" data-addf="${r.id}">📎 إضافة مرفق</button></div>`:''}
    <h3 style="margin-top:12px">التوزيع</h3><table><thead><tr><th>الصندوق</th><th>أُرسل</th><th>الاستلام</th><th></th></tr></thead><tbody>${ds.map(([k,d])=>`<tr><td>${esc(BN[k]||k)}</td><td><small>${tm(d.at)}</small></td><td>${d.recvAt?`<span class="gr">✔ ${tm(d.recvAt)}</span> <small class="mu">${esc(d.recvBy||'')}</small>`:'<span class="am">⏳ لم يُستلم</span>'}</td><td>${!d.recvAt&&myBox()==='dept'?`<button class="b bad" data-undist="${r.id}" data-k="${k}">سحب</button>`:''}</td></tr>`).join('')||'<tr><td colspan="4" class="mu">لم يوزّع بعد — اسحب البطاقة إلى صندوق اللجنة.</td></tr>'}</tbody></table>
    <div class="dist-bar"><button class="b" data-print="${r.id}">🖨 طباعة وصل التوزيع</button>${myBox()==='dept'?`<button class="b bad" data-delrec="${r.id}">حذف من الأرشيف</button>`:''}<span class="sp" style="flex:1"></span><button class="b" data-x>إغلاق</button></div>`;
@@ -384,7 +396,8 @@ const act=async e=>{const t=e.target.closest('button,a');if(!t)return;const D=t.
   if(D.recvfn!=null)return receiveFn(D.recvfn,D.k);
   if(D.fnslip!=null)return fnSlip(D.fnslip,D.k);
   if(D.fnsave!=null)return fnSave(D.fnsave,D.k);
-  if(D.open){const r=DESK&&DESK.archOpen?await DESK.archOpen(D.open,D.f):'bad';if(r==='missing')flash('الملف لم يصل بعد إلى هذا الجهاز — انتظر المزامنة',true);else if(r!=='ok')flash('تعذّر فتح الملف: '+r,true);return;}
+  if(D.open){const r=DESK&&DESK.archOpen?await DESK.archOpen(D.open,D.f):'bad';if(r==='missing')return fetchNow(D.open,D.f,true);else if(r!=='ok')flash('تعذّر فتح الملف: '+r,true);return;}
+  if(D.fetch){return fetchNow(D.fetch,D.f,false);}
   if(D.show){DESK&&DESK.archShow&&DESK.archShow(D.show,D.f);return;}
   if(D.doc)return openDoc(D.doc);
   if(D.mv!=null)return moveDlg(D.mv);
@@ -392,9 +405,9 @@ const act=async e=>{const t=e.target.closest('button,a');if(!t)return;const D=t.
   if(D.setfn){const r=R(D.setfn);if(!r)return;const v=normFn($('dFn').value);if(v===fnOf(r))return;const old=fnOf(r);r.fileNo=v;if(old)r.moves=(r.moves||[]).concat([{from:old,to:v||'—',at:Date.now(),by:device(),box:''}]);r.updated=Date.now();persist();renderAll();openDoc(r.id);flash(v?'رُبط الكتاب بالاضبارة '+v:'أُزيل رقم الاضبارة');return;}
   if(D.addf){const r=R(D.addf);const got=DESK&&DESK.archPick?await DESK.archPick(r.id):[];(got||[]).forEach(x=>{if(!x.error){x.at=Date.now();if(r.filesDel)delete r.filesDel[x.name];r.files=(r.files||[]).filter(f=>f.name!==x.name).concat([x]);}});r.updated=Date.now();persist();openDoc(r.id);renderList();return;}
   /* صلاحية أرشيف القسم: حذف ملف مرفق من كتاب أُرسل إلى اللجان — يُحذف هنا ومن حاسبات اللجان (سجل حذف في الكتاب يُزامَن، فلا تعيده المزامنة) */
-  if(D.fdel){if(ROLE!=='dept'){flash('حذف الملفات لأرشيف القسم الهندسي فقط',true);return;}const r=R(D.fdel),nm=D.f;if(!r||!nm)return;
-    const to=Object.keys(r.dist||{}).map(k=>BN[k]||k);if(!confirm('حذف الملف «'+nm+'» نهائياً؟'+(to.length?'\nيُحذف أيضاً من حاسبات: '+to.join('، '):'')))return;
-    r.files=(r.files||[]).filter(f=>f.name!==nm);r.filesDel=Object.assign({},r.filesDel||{},{[nm]:Date.now()});r.updated=Date.now();
+  if(D.fdel){const r=R(D.fdel),nm=D.f;if(!r||!nm)return;if(!canDelFile(r)){flash('حذف الملفات لأرشيف القسم الهندسي وللجنة المرسل إليها الكتاب فقط',true);return;}
+    const to=Object.keys(r.dist||{}).map(k=>BN[k]||k);if(!confirm('حذف الملف «'+nm+'» نهائياً؟'+(ROLE!=='dept'?'\nيُحذف من هذا الكتاب في أرشيف القسم الهندسي وفي كل الحاسبات المرسل إليها مع المزامنة.':to.length?'\nيُحذف أيضاً من حاسبات: '+to.join('، '):'')))return;
+    r.files=(r.files||[]).filter(f=>f.name!==nm);r.filesDel=Object.assign({},r.filesDel||{},{[nm]:Date.now()});r.filesDelBy=Object.assign({},r.filesDelBy||{},{[nm]:{by:device(),box:ROLE||'',at:Date.now()}});r.updated=Date.now();
     try{DESK&&DESK.archDel&&DESK.archDel(r.id,nm);}catch(_){}persist();openDoc(r.id);renderList();flash('حُذف الملف «'+nm+'»'+(to.length?' — ويُحذف من حاسبات اللجان مع المزامنة':''));return;}
   if(D.undist){const r=R(D.undist);if(r&&r.dist&&confirm('سحب الكتاب من '+(BN[D.k]||D.k)+'؟')){delete r.dist[D.k];r.distRemoved=[...new Set([...(r.distRemoved||[]),D.k])];r.updated=Date.now();persist();renderAll();openDoc(r.id);}return;}
   if(D.delrec){if(!confirm('حذف الكتاب من الأرشيف نهائياً؟\nتُحذف معه ملفاته من هذه الحاسبة ومن حاسبات اللجان المرسل إليها (مع المزامنة).'))return;try{const rr=R(D.delrec);(rr&&rr.files||[]).forEach(f=>{try{DESK&&DESK.archDel&&DESK.archDel(rr.id,f.name);}catch(_){}});}catch(_){}DB.records=DB.records.filter(x=>x.id!==D.delrec);try{DESK&&DESK.tomb&&DESK.tomb(D.delrec);}catch(_){}persist();$('ov').hidden=true;cur=null;renderAll();return;}

@@ -24,7 +24,7 @@ const TPL = process.env.UNI_TEST_COMTPL || '';
       if (x !== y && !(isFinite(nx) && isFinite(ny) && Math.abs(nx - ny) < 0.01 && /^[\d.\-]+$/.test(x))) { bad++; if (bad < 60) console.log('DIFF', a.fileNo, k, '|', x.slice(0, 120), '=>', y.slice(0, 120)); } } }
   const stA = A.reduce((t, p) => t + p.stops, 0);
   const R = [['projects re-imported', A.length === B.length && A.length > 0], ['engineers list kept', E1 === E2],
-    ['every field identical after export + re-import (amounts, percentages, dates, resident, supervisors and departments' + (TPL ? ', stop periods' : '') + ')', TPL ? bad === 0 : A.every(a => { const b = byB.get(String(a.fileNo)); return b && Object.keys(a).filter(k => k !== 'stops').every(k => String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]) || (isFinite(parseFloat(a[k])) && Math.abs(parseFloat(a[k]) - parseFloat(b[k])) < 0.01)); })]];
-  if (TPL) R.push(['stop periods exported in «سجل التوقفات» (' + stA + ')', stA === B.reduce((t, p) => t + p.stops, 0)]);
+    ['every field identical after export + re-import (amounts, percentages, dates, resident, supervisors and departments, stop periods)', bad === 0 || A.every(a => { const b = byB.get(String(a.fileNo)); return b && Object.keys(a).every(k => String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]) || (isFinite(parseFloat(a[k])) && Math.abs(parseFloat(a[k]) - parseFloat(b[k])) < 0.01)); })]];
+  R.push(['stop periods exported in «سجل التوقفات» (' + stA + ')' + (TPL ? '' : ' — sheet added to the bundled template that lacks it'), stA === B.reduce((t, p) => t + p.stops, 0)]);
   const e = await app.evaluate(() => (global.__uniErrors || []).slice()); R.push(['no JavaScript errors', e.length === 0]);
   await app.close(); R.forEach(x => console.log(x[1] ? 'PASS' : 'FAIL', x[0])); console.log(`${R.filter(x => x[1]).length}/${R.length}`); process.exit(R.every(x => x[1]) ? 0 : 1); })().catch(e => { console.error(e); process.exit(1); });

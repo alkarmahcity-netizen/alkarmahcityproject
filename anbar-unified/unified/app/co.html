@@ -13777,7 +13777,7 @@ function newRecord(){return {id:uid(),v:2,status:'draft',updated:Date.now(),ctyp
   letter:defLetter()};}
 function migrate(r){const b=newRecord();const m=Object.assign(b,r||{});
   m.project=Object.assign(newRecord().project,m.project||{});m.party=Object.assign(defParty(),m.party||{});m.decision=Object.assign(newRecord().decision,m.decision||{});
-  m.letter=Object.assign(defLetter(),m.letter||{});if(!Array.isArray(m.letter.cc))m.letter.cc=defLetter().cc;m.d339=Object.assign({on:false,kind:'auto'},m.d339||{});
+  m.letter=Object.assign(defLetter(),m.letter||{});if(!Array.isArray(m.letter.cc))m.letter.cc=defLetter().cc;m.d339=Object.assign({on:false,kind:'auto'},m.d339||{});if(m.r339||m.d339.on)m.r339=r339Mig(m.r339);
   m.orders=(Array.isArray(m.orders)&&m.orders.length?m.orders:[newOrder()]).map(o=>{const n=Object.assign(newOrder(),o);if(!n.formNo&&n.legacy&&+n.legacy.id>0)n.formNo=String(n.legacy.id);
     if(Array.isArray(o.items)){n.del=0;n.add=0;n.nw=0;o.items.forEach(it=>{const a=(+it.qty||0)*(+it.rate||0);if(it.type==='del')n.del+=a;else if(it.type==='new')n.nw+=a;else n.add+=a;});delete n.items;}
     return n;});
@@ -14281,7 +14281,8 @@ function renderBar(){const r=R(),c=calc(r);
   <button class="btn sm" data-act="savejson">حفظ JSON</button>
   <button class="btn sm" data-act="qrdl">تحميل رمز QR</button>
   <button class="btn sm" data-act="pdf">حفظ PDF</button>
-  <button class="btn primary sm" data-act="print">طباعة</button>`;}
+  <button class="btn primary sm" data-act="print">طباعة</button>
+  ${r.d339&&r.d339.on?'<button class="btn sm" data-r3a="open" style="border-color:#1F3864;color:#1F3864;font-weight:700">📋 تقرير القرار 339</button>':'<span class="r3hint">فعّل القرار 339 من «التعليمات النافذة والحدود» لإعداد التقرير.</span>'}`;}
 function setTab(t){tab=t;const ed=document.getElementById('editor');if(!ed)return;ed.dataset.tab=t;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='prev')doRender();else fitPreview();}
 
@@ -14908,6 +14909,359 @@ async function startCam(){const v=document.getElementById('cam');if(!v)return;
 function stopCam(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}}
 
 let toastT;function flash(msg,bad){const t=document.getElementById('toast');t.textContent=msg;t.className='show'+(bad?' bad':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',bad?4500:2400);}
+
+/*R339-BEGIN*/
+/* ===================== «📋 تقرير القرار 339» — التقرير الأولي للجنة جهة التعاقد وكتاب رفعه الى اللجنة المركزية =====================
+   آلية تدقيق الدراسات والتصاميم وتحديد المسؤولية عن الأخطاء الفنية (قرار مجلس الوزراء 339 لسنة 2026 — المواد 7–13 و30–41 و48).
+   قسم مستقل: بياناته في r.r339 فقط، ولا يغيّر أي احتساب موجود (ex339 والمحضر والاستمارة وكتاب الأمر والعدادات كما هي). */
+const R3_CLS={D:['د','خطأ دراسات','30',1],S:['ص','خطأ تصميم','31',1],J:['ج','خطأ جداول كميات','32',1],Q:['ق','خطأ تدقيق','33',1],
+  X1:['س1','تعديل طلبته جهة التعاقد أو المستفيد بعد الاعتماد','34/1',0],X2:['س2','تغيير نطاق أو استحداث أعمال جديدة','34/2',0],
+  X3:['س3','ظرف طارئ أو قوة قاهرة','34/3',0],X4:['س4','تشريع أو كود صدر بعد الاعتماد','34/4',0]};
+const R3_ST={draft:'مسودة',approved:'صادق عليه رئيس جهة التعاقد',sent:'رُفع للمركزية'};
+const R3_FUND={investment:'الموازنة الاستثمارية',self:'تمويل ذاتي',grant:'منحة / قرض'};
+const R3_PARTY={designer:'جهة التصميم',auditor:'جهة التدقيق',both:'جهتا التصميم والتدقيق',none:'لا توجد أخطاء تستوجب المسؤولية'};
+const R3_EV=[['contracts','عقدا التصميم والتدقيق أو أوامر التكليف.'],['drawings','المخططات والمواصفات المعتمدة.'],['boq','جداول الكميات والكلفة التخمينية.'],
+  ['orders','أوامر التغيير ومحاضرها والمراسلات المتعلقة بها.'],['reports','تقارير الإشراف والمختبرات والكشوفات الموقعية.'],['notices','كتب إشعار جهتي التصميم والتدقيق وردودهما.']];
+const R3_SUB='لجنة تدقيق الدراسات والتصاميم<br>وتحديد المسؤولية عن الأخطاء الفنية';
+function r339Def(){const N=()=>({no:'',date:'',days:'',replyNo:'',replyDate:'',summary:'',opinion:''}),G=()=>({name:'',kind:'employee',org:'',refNo:'',refDate:''});
+  return {status:'draft',committee:{orderNo:'',orderDate:'',meetDates:'',experts:'',members:[{name:'',title:'',spec:'',role:'رئيساً'},{name:'',title:'',spec:'',role:'عضواً'},{name:'',title:'',spec:'قانوني',role:'عضواً (ممثل القسم القانوني)'}]},
+    designer:G(),auditor:G(),preAudit2017:false,estCost:0,finalCost:0,progress:'',progressDate:'',fundKind:'investment',orders:[],items:[],
+    split:{designerPct:50,auditorPct:50},joint:{on:false,party:'',pct:0},notice:{designer:N(),auditor:N()},
+    liability:{party:'',basis:'',fraud:false,fraudFacts:''},evidence:{contracts:false,drawings:false,boq:false,orders:false,reports:false,notices:false,other:''},
+    recs:['',''],approval:{name:'',date:''},letter:{no:'',date:'',unit:'',circNo:'',circDate:'2026-10-06'},pw:'all'};}
+function r3merge(d,x){if(!x||typeof x!=='object'||Array.isArray(x))return d;
+  for(const k in d){const v=x[k];if(v===undefined||v===null)continue;
+    if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k]))d[k]=r3merge(d[k],v);else if(Array.isArray(d[k]))d[k]=Array.isArray(v)?v:d[k];else d[k]=v;}
+  for(const k in x)if(!(k in d))d[k]=x[k];return d;}
+function r339Mig(x){const m=r3merge(r339Def(),x);
+  m.committee.members=(Array.isArray(m.committee.members)?m.committee.members:[]).map(y=>Object.assign({name:'',title:'',spec:'',role:'عضواً'},y));
+  m.items=(Array.isArray(m.items)?m.items:[]).map(y=>Object.assign({orderIdx:0,item:'',qty:'',amount:0,cause:'',cls:'',doc:''},y));
+  m.orders=(Array.isArray(m.orders)?m.orders:[]).map(Number).filter(n=>n>=0);m.recs=Array.isArray(m.recs)?m.recs:['',''];return m;}
+
+/* ---------- الحسابات (القسم 4 من الوصف) ---------- */
+const r3num=v=>{if(typeof v==='number')return isFinite(v)?v:0;const t=String(v==null?'':v).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/−/g,'-').replace(/[^\d.\-]/g,'');const n=parseFloat(t);return isNaN(n)?0:n;};
+function r3iso(s){const m=String(s||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?new Date(+m[1],m[2]-1,+m[3]):null;}
+const r3isoOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+/* أيام العمل: الأحد–الخميس (الجمعة والسبت عطلة)؛ لا توجد في النظام قائمة عطل رسمية */
+function r3addWork(iso,n){const d=r3iso(iso);if(!d)return '';let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==5&&w!==6)k++;}return r3isoOf(d);}
+function r3workBetween(a,b){const x=r3iso(a),y=r3iso(b);if(!x||!y)return 0;let k=0,s=x<y?1:-1;const d=new Date(x);while(r3isoOf(d)!==r3isoOf(y)){d.setDate(d.getDate()+s);const w=d.getDay();if(w!==5&&w!==6)k+=s;}return k;}
+function r339Calc(r){const c=calc(r),X=r.r339,V=c.V,k=c.k339,p=c.p339,n=r.orders.length;
+  let S=(X.orders||[]).filter(i=>i<n);S=[...new Set(S)].sort((a,b)=>a-b);if(!S.length)S=r.orders.map((_,i)=>i);
+  const last=S[S.length-1];
+  const ord=S.map(i=>{const o=r.orders[i],y=c.rows[i];return {i,o,addNew:(+o.add||0)+(+o.nw||0),del:+o.del||0,net:y.net,pct:V?y.net/V*100:0};});
+  const totAddNew=ord.reduce((a,x)=>a+x.addNew,0),totDel=ord.reduce((a,x)=>a+x.del,0),totNet=ord.reduce((a,x)=>a+x.net,0),totPct=V?totNet/V*100:0;
+  const fc=+X.finalCost||0,costAfter=fc>0?fc:c.rows[last].newValue,increase=costAfter-V,increasePct=V?increase/V*100:0;
+  let sumErr=0,sumExc=0,unclassified=0;X.items.forEach(it=>{const a=+it.amount||0,C=R3_CLS[it.cls];if(!C)unclassified++;else if(C[3])sumErr+=a;else sumExc+=a;});
+  const gap=(sumErr+sumExc)-totNet;
+  const jp=X.joint.on?(+X.joint.pct||0):0,errAttrib=X.joint.on?sumErr*(1-jp/100):sumErr;
+  const base=V,lim=base*p/100,accountable=k?Math.max(0,errAttrib-lim):0;
+  const dp=+X.split.designerPct||0,ap=+X.split.auditorPct||0;
+  let designerAmt,auditorAmt;if(X.preAudit2017){designerAmt=0;auditorAmt=accountable;}else{designerAmt=Math.round(accountable*dp/100);auditorAmt=accountable-designerAmt;}
+  const due=X.approval.date?r3addWork(X.approval.date,15):'',left=due?r3workBetween(today(),due):0;
+  return {c,V,k,p,art:k?D339[k].art:'',S,last,ord,totAddNew,totDel,totNet,totPct,costAfter,finalUsed:fc>0,increase,increasePct,sumErr,sumExc,unclassified,gap,
+    errAttrib,base,lim,accountable,designerAmt,auditorAmt,dp,ap,due,left,overdue:!!due&&today()>due&&X.status!=='sent'};}
+/* ---------- التحقق والرسائل (القسم 5) — في النموذج فقط ---------- */
+const r3norm=s=>String(s||'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+function r339Check(r,K){const X=r.r339,M=[],F=x=>fd(x);
+  if(!K.k)M.push(['warn','القرار 339: لم يُعرف نوع المشروع من اسمه — اختره في «التعليمات النافذة والحدود» (أو من تبويب «البيانات المستمدة»).']);
+  if(K.unclassified>0)M.push(['block',`توجد ${K.unclassified} فقرة غير مصنفة — صنّفها قبل المصادقة.`]);
+  if(Math.abs(K.gap)>1&&X.items.length)M.push(['warn',`مجموع مبالغ الفقرات المصنفة (${fmt(K.sumErr+K.sumExc)}) لا يساوي صافي أوامر التغيير المشمولة (${fmt(K.totNet)}) — الفرق ${fmt(K.gap)} دينار.`]);
+  const ban=new Map();(r.committee||[]).forEach(m=>{if(r3norm(m.name))ban.set(r3norm(m.name),m.name);});
+  [X.designer.name,X.auditor.name,r.project.supervisor].forEach(n=>{if(r3norm(n))ban.set(r3norm(n),n);});
+  X.committee.members.forEach(m=>{const k=r3norm(m.name);if(k&&ban.has(k))M.push(['warn',`لا يجوز أن يكون ${m.name} عضواً في اللجنة لاشتراكه في التصميم أو التدقيق أو الإشراف (المادة 8).`]);});
+  if(!X.committee.members.some(m=>/قانون/.test(m.spec+' '+m.role)))M.push(['warn','يجب أن تضم اللجنة ممثل القسم القانوني (المادة 7).']);
+  if(!String(X.notice.designer.no).trim())M.push(['block','لم تُمنح جهة التصميم فرصة تقديم ملاحظاتها (المادة 11).']);
+  if(!String(X.notice.auditor.no).trim())M.push(['block','لم تُمنح جهة التدقيق فرصة تقديم ملاحظاتها (المادة 11).']);
+  if(Math.abs(K.dp+K.ap-100)>1e-9)M.push(['block','مجموع نسب التوزيع يجب أن يساوي 100%.']);
+  ['designer','auditor'].forEach(w=>{const N=X.notice[w];if(N.date&&+N.days>0&&!String(N.replyNo).trim()){const d=r3iso(N.date);d.setDate(d.getDate()+(+N.days));const e=r3isoOf(d);
+    if(today()>e)M.push(['warn',`جهة ${w==='designer'?'التصميم':'التدقيق'}: لم يرد — انقضت المهلة في ${F(e)}.`]);}});
+  if(K.k){if(K.accountable<=0)M.push(['info',`الزيادة المنسوبة للأخطاء (${fmt(K.errAttrib)}) ضمن الحد (${fmt(K.lim)}) — لا تبعات مالية، وتلتزم جهتا التصميم والتدقيق بالتصحيحات على نفقتهما.`]);
+    else M.push(['info',`الزيادة الخاضعة للمساءلة (أولياً): ${fmt(K.accountable)} دينار — جهة التصميم ${fmt(K.designerAmt)} / جهة التدقيق ${fmt(K.auditorAmt)}.`]);}
+  if(X.liability.fraud)M.push(['info','تُحال شبهة الفساد أو الإهمال الجسيم الى الجهات المختصة (المادة 48).']);
+  if(K.due){M.push([K.overdue?'block2':'info',`موعد رفع التقرير الى اللجنة المركزية: ${F(K.due)} — المتبقي ${Math.max(0,K.left)} يوم عمل (لا تشمل العطل الرسمية)`]);
+    if(K.overdue)M.push(['block2','⛔ تجاوز موعد الرفع (15 يوم عمل من المصادقة — المادة 12)']);}
+  return M;}
+
+/* ---------- المستند ---------- */
+const r3AD=h=>String(h).replace(/(<[^>]*>)|(&#?\w+;)|([0-9])/g,(m,t,e,d)=>t||e||'٠١٢٣٤٥٦٧٨٩'[d]);
+const r3E=v=>String(v==null?'':v).trim()?esc(v):'(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)';
+const r3D=s=>s?fd(s):`<span class="adt" dir="ltr">${CY()}/(&nbsp;&nbsp;&nbsp;&nbsp;)/(&nbsp;&nbsp;&nbsp;&nbsp;)</span>`;
+const r3N=v=>`<span class="r3n">${fmt(v)}</span>`;
+const r3P=v=>`<span class="r3n">${pctf(v)}</span>`;
+function r3Gov(g){const k=g.kind==='consultant'?'استشاري':'موظف';const t=[];if(String(g.name).trim())t.push(esc(g.name));t.push(k);if(String(g.org).trim())t.push(esc(g.org));
+  return (String(g.name).trim()||String(g.org).trim()?t.join(' – '):r3E(''))+(String(g.refNo).trim()?` – عقد / أمر تكليف رقم ( ${esc(g.refNo)} ) في ${r3D(g.refDate)}`:'');}
+/* كتل التقرير: نص {h} أو جدول {head,rows,cls} أو عنوان قسم {sec} */
+function r339Blocks(r,K){const X=r.r339,P=r.project,B=[],H=(h,k)=>B.push({h,k}),T=(head,rows,cls='')=>B.push({head,rows,cls}),SEC=t=>B.push({sec:t});
+  const kindTxt=K.k==='new'?'مشروع جديد – الحد 5% (المادة 38)':K.k==='rehab'?'تأهيل / صيانة / تطوير – الحد 7% (المادة 39)':'(لم يُحدد نوع المشروع)';
+  H(`<div class="r3title">التقرير الأولي</div><div class="r3proj">لمشروع ( ${r3E(P.name)} )</div><p class="r3basis">معدّ استناداً الى المادتين (9) و(10) من آلية تدقيق الدراسات والتصاميم وجداول الكميات والكلف التخمينية وتحديد المسؤولية عن الأخطاء الفنية الصادرة تنفيذاً لقرار مجلس الوزراء رقم (339) لسنة 2026</p>`);
+  const C=X.committee;
+  SEC('أولاً: سند تشكيل اللجنة وأعضاؤها');
+  H(`<p class="r3p">شُكّلت اللجنة بموجب الأمر الإداري المرقم ( ${r3E(C.orderNo)} ) في ${r3D(C.orderDate)} الصادر عن رئيس جهة التعاقد استناداً الى المادتين (7) و(8) من الآلية، وعقدت اجتماعاتها بتاريخ ( ${r3E(C.meetDates)} ).</p>`);
+  T('<tr><th class="c">ت</th><th>الاسم</th><th>العنوان الوظيفي</th><th>الاختصاص</th><th>الصفة في اللجنة</th></tr>',
+    C.members.map((m,i)=>`<tr><td class="c">${i+1}</td><td>${esc(m.name)}</td><td>${esc(m.title)}</td><td>${esc(m.spec)}</td><td>${esc(m.role)}</td></tr>`));
+  H(`<p class="r3g">يُقر أعضاء اللجنة بأنهم لم يشتركوا في إعداد الدراسات أو التصاميم أو تدقيقها أو الإشراف على تنفيذ المشروع (المادة 8).${String(C.experts).trim()?' '+esc(C.experts):''}</p>`);
+  SEC('ثانياً: بيانات المشروع');
+  const pr=String(X.progress).trim(),prT=pr?esc(pr)+(/%$/.test(pr)?'':'%'):r3E('');
+  T('<tr><th style="width:42%">البيان</th><th>التفاصيل</th></tr>',[
+    ['اسم المشروع',r3E(P.name)],['رقم العقد وتاريخه',`${r3E(P.contractNo)} في ${r3D(P.contractDate)}`],
+    ['التعليمات الحاكمة للعقد',r.regime==='2014'?'تعليمات (2) لسنة 2014':'تعليمات (1) لسنة 2025'],['المقاول / المجهز',r3E(P.contractor)],
+    ['جهة التصميم (الاسم والصفة) ورقم عقدها أو أمر تكليفها',r3Gov(X.designer)],['جهة التدقيق (الاسم والصفة) ورقم عقدها أو أمر تكليفها',r3Gov(X.auditor)],
+    ['الجهة المشرفة على التنفيذ',r3E(P.supervisor)],['مصدر التمويل',(R3_FUND[X.fundKind]||R3_FUND.investment)+(String(P.fund||'').trim()?' – '+esc(P.fund):'')],
+    ['نوع المشروع لأغراض الآلية',kindTxt],
+    ['تصميم أُعدّ قبل الضابطة (8) لسنة 2014 وأُعيد تدقيقه بالكتاب 4/7/27081 في 18/12/2017',X.preAudit2017?'نعم – المسؤولية على جهة التدقيق (المادة 40)':'لا'],
+    ['الكلفة التخمينية (دينار)',+X.estCost?r3N(X.estCost):r3E('')],['الكلفة التعاقدية / قيمة العقد الأصلية (دينار)',r3N(K.V)],
+    ['الكلفة بعد أوامر التغيير أو النهائية (دينار)',r3N(K.costAfter)+(K.finalUsed?' (الكلفة النهائية)':'')],
+    ['مقدار الزيادة (دينار) ونسبتها من الكلفة التعاقدية',`${r3N(K.increase)} ( ${r3P(K.increasePct)} )`],
+    ['نسبة الإنجاز الفعلية وتاريخها',`${prT} في ${r3D(X.progressDate)}`]].map(([a,b])=>`<tr><td class="k">${a}</td><td>${b}</td></tr>`));
+  SEC('ثالثاً: أوامر التغيير والأعمال الإضافية محل التدقيق');
+  T('<tr><th class="c">ت</th><th>رقم أمر التغيير وتاريخه</th><th>الإضافة والاستحداث (دينار)</th><th>الحذف (دينار)</th><th>الصافي (دينار)</th><th>النسبة من العقد</th></tr>',
+    K.ord.map((x,j)=>{const o=x.o,dn=String(o.decNo||'').trim();return `<tr><td class="c">${j+1}</td><td>${oname(o,x.i+1)}${dn?` – العدد ( ${esc(dn)} )`:''} في ${r3D(o.decDate||o.date)}</td><td class="n">${r3N(x.addNew)}</td><td class="n">${r3N(x.del)}</td><td class="n">${r3N(x.net)}</td><td class="n">${r3P(x.pct)}</td></tr>`;})
+    .concat([`<tr class="sh"><td colspan="2">المجموع</td><td class="n">${r3N(K.totAddNew)}</td><td class="n">${r3N(K.totDel)}</td><td class="n">${r3N(K.totNet)}</td><td class="n">${r3P(K.totPct)}</td></tr>`]));
+  SEC('رابعاً: تحليل أسباب الزيادة وتصنيفها (المواد 9 و30–34)');
+  T('<tr><th class="c">ت</th><th>الفقرة</th><th>الكمية</th><th>المبلغ (دينار)</th><th>سبب الزيادة</th><th class="c">التصنيف *</th><th>المستند المؤيد</th></tr>',
+    (X.items.length?X.items.map((it,j)=>`<tr><td class="c">${j+1}</td><td>${esc(it.item)}</td><td>${esc(it.qty)}</td><td class="n">${r3N(+it.amount||0)}</td><td>${esc(it.cause)}</td><td class="c">${R3_CLS[it.cls]?R3_CLS[it.cls][0]:''}</td><td>${esc(it.doc)}</td></tr>`)
+      :['<tr><td class="c">1</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'])
+    .concat([`<tr class="sh"><td colspan="3">مجموع الزيادات المستثناة (المادة 34)</td><td class="n">${r3N(K.sumExc)}</td><td colspan="3"></td></tr>`,
+      `<tr class="sh"><td colspan="3">مجموع الزيادات المنسوبة لأخطاء فنية</td><td class="n">${r3N(K.sumErr)}</td><td colspan="3"></td></tr>`]),'r3sm');
+  H(`<p class="r3g">* التصنيف: (د) خطأ دراسات – م30 | (ص) خطأ تصميم – م31 | (ج) خطأ جداول كميات – م32 | (ق) خطأ تدقيق – م33 | (س1) تعديل طلبته جهة التعاقد أو المستفيد بعد الاعتماد | (س2) تغيير نطاق أو استحداث أعمال جديدة | (س3) ظرف طارئ أو قوة قاهرة | (س4) تشريع أو كود صدر بعد الاعتماد – م34.</p><p class="r3g">تُحتسب في المسؤولية الزيادة الناتجة مباشرةً عن الخطأ فقط، بعد استبعاد الزيادات المستثناة (المادتان 36 و37).</p>`);
+  SEC('خامساً: الاحتساب الأولي للزيادة الخاضعة للمساءلة (المواد 36–39)');
+  const v=x=>K.k?r3N(x):'—';
+  const rows5=[['(أ) مجموع الزيادات المنسوبة لأخطاء فنية (دينار)',r3N(K.sumErr)]];
+  if(X.joint.on)rows5.push([`(أ′) بعد استبعاد حصة ${r3E(X.joint.party)} (${+X.joint.pct||0}%) – المادة 41`,r3N(K.errAttrib)]);
+  rows5.push([`(ب) الأساس: ${K.k==='rehab'?'قيمة العقد الأصلية (م39)':K.k==='new'?'الكلفة التعاقدية المعتمدة (م38)':'الكلفة التعاقدية المعتمدة (م38) / قيمة العقد الأصلية (م39)'} (دينار)`,r3N(K.base)],
+    [`(ج) الحد: (ب) × ${K.k?K.p+'%':'5% أو 7%'} (دينار)`,v(K.lim)],
+    ['(د) الزيادة الخاضعة للمساءلة = (أ) − (ج) إن كانت موجبة، وإلا صفر (دينار)',v(K.accountable),'sh'],
+    ['التوزيع المقترح: جهة التصميم (%) / جهة التدقيق (%)',X.preAudit2017?'المسؤولية على جهة التدقيق (المادة 40)':`${K.dp}% / ${K.ap}%`],
+    ['المبلغ المقترح تحميله: جهة التصميم / جهة التدقيق (دينار)',K.k?`${r3N(K.designerAmt)} / ${r3N(K.auditorAmt)}`:'—']);
+  T('<tr><th style="width:62%">البند</th><th>القيمة</th></tr>',rows5.map(([a,b,c])=>`<tr${c?` class="${c}"`:''}><td class="k">${a}</td><td class="n">${b}</td></tr>`));
+  H(`<p class="r3g">يُقارن الحد بالزيادة المنسوبة للأخطاء الفنية فقط بعد استبعاد الحالات المستثناة (المادتان 36 و37)، لا بصافي أوامر التغيير كله. إذا كانت (أ) ضمن الحد فلا تبعات مالية، وتلتزم جهتا التصميم والتدقيق بإجراء التصحيحات وتدقيقها على نفقتهما. الأرقام أعلاه أولية، واعتماد مقدار الزيادة الخاضعة للمساءلة والنسب من اختصاص اللجنة المركزية.</p>`);
+  SEC('سادساً: ملاحظات جهتي التصميم والتدقيق (المادة 11)');
+  const Nd=X.notice.designer,Na=X.notice.auditor,nl=N=>String(N.no).trim()?`( ${esc(N.no)} ) في ${r3D(N.date)}`:r3E(''),
+    rp=N=>String(N.replyNo).trim()?`( ${esc(N.replyNo)} ) في ${r3D(N.replyDate)}`:(String(N.no).trim()?'لم يرد':r3E('')),dy=N=>+N.days>0?`${+N.days} يوماً`:r3E('');
+  T('<tr><th style="width:30%">البيان</th><th>جهة التصميم</th><th>جهة التدقيق</th></tr>',[
+    ['رقم وتاريخ كتاب الإشعار وطلب الملاحظات',nl(Nd),nl(Na)],['المدة الممنوحة للرد',dy(Nd),dy(Na)],['رقم وتاريخ الرد (أو: لم يرد)',rp(Nd),rp(Na)],
+    ['خلاصة الملاحظات',r3E(Nd.summary),r3E(Na.summary)],['رأي اللجنة في الملاحظات',r3E(Nd.opinion),r3E(Na.opinion)]].map(([a,b,c])=>`<tr><td class="k">${a}</td><td>${b}</td><td>${c}</td></tr>`));
+  SEC('سابعاً: المسؤولية الأولية');
+  const L=X.liability;
+  H(`<p class="r3p">1- الجهة المسؤولة أولياً: ${R3_PARTY[L.party]||r3E('')}.</p><p class="r3p">2- وجه الخطأ وصلته المباشرة بالزيادة: ${r3E(L.basis)}</p>
+    <p class="r3p">3- خطأ مشترك مع جهة غير مشمولة بالآلية (المادة 41): ${X.joint.on?`نعم، وهي ( ${r3E(X.joint.party)} ) ونسبة مساهمتها ( ${+X.joint.pct||0}% )`:'لا'}</p>
+    <p class="r3p">4- شبهة فساد أو إهمال جسيم تستوجب الإحالة الى الجهات المختصة (المادة 48): ${L.fraud?`نعم، ووقائعها ( ${r3E(L.fraudFacts)} )`:'لا'}</p>`);
+  SEC('ثامناً: الأدلة والوثائق المرفقة (المادة 9)');
+  const ev=R3_EV.filter(([k])=>X.evidence[k]).map(([,t])=>t);if(String(X.evidence.other).trim())ev.push('أخرى: '+esc(X.evidence.other));
+  H(ev.length?ev.map(t=>`<p class="r3li">-&nbsp; ${t}</p>`).join(''):`<p class="r3li">${r3E('')}</p>`);
+  SEC('تاسعاً: التوصيات');
+  const rc=['رفع التقرير مع الوثائق الى وزارة التخطيط / اللجنة المركزية خلال (15) يوم عمل من تاريخ مصادقته (المادة 12).','إلزام جهتي التصميم والتدقيق بإجراء التصحيحات اللازمة وتدقيقها على نفقتهما.'];
+  if(L.fraud)rc.push('إحالة شبهة الفساد أو الإهمال الجسيم الى الجهات المختصة (المادة 48).');
+  X.recs.forEach(t=>{if(String(t).trim())rc.push(esc(t));});
+  H(rc.map((t,i)=>`<p class="r3li">${i+1}- ${t}</p>`).join('')+`<p class="r3g">لا يرتب هذا التقرير أي أثر قانوني أو تعاقدي قبل اعتماده من اللجنة المركزية (المادة 13)، ولا يُستقطع أي مبلغ من جهتي التصميم والتدقيق استناداً إليه وحده.</p>`);
+  const mem=C.members.filter(m=>String(m.name).trim()||String(m.role).trim());
+  H(`<div class="r3sig">${mem.map(m=>`<div><div>التوقيع : ..............</div><b>${esc(m.name)}</b><div>${/رئيس/.test(m.role)&&!/معاون/.test(m.role)?'رئيس اللجنة':esc(m.role)}</div></div>`).join('')}</div>`,'sig');
+  H(`<div class="r3apr"><b>مصادقة رئيس جهة التعاقد (المادة 12)</b><p>صادقنا على التقرير وتقرر رفعه الى وزارة التخطيط / اللجنة المركزية.</p><div class="r3aprl"><span>التوقيع : ....................</span><span>الاسم : ${String(X.approval.name).trim()?esc(X.approval.name):'....................'}</span><span>التاريخ : ${r3D(X.approval.date)}</span></div></div>`,'apr');
+  return B;}
+function r339Letter(r,K){const X=r.r339,P=r.project,Lt=X.letter,C=X.committee,circNo=(DB.settings&&DB.settings.circ339No)||Lt.circNo||'';
+  return `<div class="r3to">الى / وزارة التخطيط / اللجنة المركزية لتدقيق الدراسات والتصاميم وتحديد المسؤولية عن الأخطاء الفنية .... المحترمون</div>
+  <div class="r3subj">م / رفع تقرير أولي – مشروع ( ${r3E(P.name)} )</div><p class="r3p">تحية طيبة ...</p>
+  <p class="r3p r3ind">استناداً الى أحكام المادة (12) من آلية تدقيق الدراسات والتصاميم وجداول الكميات والكلف التخمينية وتحديد المسؤولية عن الأخطاء الفنية الصادرة تنفيذاً لقرار مجلس الوزراء رقم (339) لسنة 2026، والمعممة بكتاب وزارة التخطيط / دائرة العقود الحكومية العامة ذي العدد ( ${r3E(circNo)} ) في ${r3D(Lt.circDate)}، نرفق لكم طياً التقرير الأولي للجنة المشكّلة بموجب الأمر الإداري المرقم ( ${r3E(C.orderNo)} ) في ${r3D(C.orderDate)} بشأن مشروع ( ${r3E(P.name)} ) المنفذ بموجب العقد المرقم ( ${r3E(P.contractNo)} ) في ${r3D(P.contractDate)}، والمصادق عليه بتاريخ ${r3D(X.approval.date)}، مع الوثائق المؤيدة له.</p>
+  <p class="r3p r3ind">وقد بيّن التقرير ان مقدار الزيادة في كلفة المشروع ( ${r3N(K.increase)} ) دينار عراقي، منها ( ${r3N(K.errAttrib)} ) دينار منسوبة أولياً لأخطاء فنية، والحد المقرر ( ${K.k?r3N(K.lim):r3E('')} ) دينار وفق المادة ( ${K.art||r3E('')} ) من الآلية.</p>
+  <p class="r3p r3ind">للتفضل بالاطلاع وإجراء التدقيق النهائي وإصدار التقرير الفني النهائي ... مع التقدير.</p>
+  <div class="r3att"><b>المرفقات:</b><div>-&nbsp; التقرير الأولي مصادقاً عليه.</div><div>-&nbsp; الوثائق المؤيدة المبينة في الفقرة (ثامناً) من التقرير.</div><div>-&nbsp; ملاحظات جهتي التصميم والتدقيق.</div></div>
+  <div class="r3lsig"><b>رئيس جهة التعاقد</b><div>التوقيع / الاسم</div></div>
+  <div class="r3cc"><b>صورة عنه الى:</b><div>-&nbsp; جهة التصميم ( ${r3E(X.designer.org||X.designer.name)} ) / للعلم.</div><div>-&nbsp; جهة التدقيق ( ${r3E(X.auditor.org||X.auditor.name)} ) / للعلم.</div><div>-&nbsp; لجنة تدقيق الدراسات والتصاميم في جهة التعاقد.</div><div>-&nbsp; الإضبارة.</div><div>-&nbsp; الصادرة.</div></div>`;}
+const r3tbl=(b,rows)=>`<table class="r3t ${b.cls||''}"><thead>${b.head}</thead><tbody>${rows.join('')}</tbody></table>`;
+/* الترقيم على صفحات A4 ثابتة: الترويسة الرسمية للقسم الهندسي وتحتها «اللجنة الفرعية لقرار 339» في الصفحة الأولى، والجداول تُكمل في الصفحة التالية مع تكرار رأسها */
+function r339Paginate(box,r,K){const X=r.r339,MM=96/25.4,pages=[];
+  const meta=(no,dt)=>r3AD(`<div class="r3meta"><div>العدد : ${no?esc(no):'(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}</div><div>التاريخ : ${r3D(dt)}</div></div>`);
+  const mk=(kind,first,subT,metaH)=>{const p=document.createElement('div');p.className='page r3pg r3'+kind;p.dataset.k=kind;
+    p.innerHTML=`<div class="wm"><img src="${IMG_WM}" alt=""></div>${first?head()+(subT?`<div class="r3sub">${subT}</div>`:'')+metaH:''}<div class="r3body"></div><div class="r3pno"></div>${gbar}`;
+    if(!first)p.classList.add('r3cont');box.appendChild(p);pages.push(p);return p;};
+  const fits=p=>{const b=p.querySelector('.r3body'),g=p.querySelector('.gbar');return b.getBoundingClientRect().bottom<=g.getBoundingClientRect().top-4*MM*(b.getBoundingClientRect().width/b.offsetWidth||1);};
+  /* التقرير */
+  let p=mk('rep',true,R3_SUB,meta('','')),body=p.querySelector('.r3body');
+  const next=()=>{p=mk('rep',false);body=p.querySelector('.r3body');};
+  const blocks=r339Blocks(r,K);
+  for(let bi=0;bi<blocks.length;bi++){const b=blocks[bi];
+    if(b.sec!=null){const d=document.createElement('div');d.className='r3sec';d.innerHTML=r3AD(esc(b.sec));body.appendChild(d);
+      /* لا يبقى عنوان القسم وحده في أسفل الصفحة */
+      const sp=document.createElement('div');sp.style.height='22mm';body.appendChild(sp);const ok=fits(p);sp.remove();
+      if(!ok&&body.children.length>1){d.remove();next();body.appendChild(d);}continue;}
+    if(b.head==null){const d=document.createElement('div');d.className='r3blk';d.innerHTML=r3AD(b.h);body.appendChild(d);
+      if(!fits(p)&&body.children.length>1){d.remove();next();body.appendChild(d);}continue;}
+    let t=document.createElement('table');t.className='r3t '+(b.cls||'');t.innerHTML=r3AD(`<thead>${b.head}</thead><tbody></tbody>`);body.appendChild(t);let tb=t.tBodies[0],n=0;
+    for(const rw of b.rows){tb.insertAdjacentHTML('beforeend',r3AD(rw));n++;
+      if(!fits(p)){const last=tb.lastElementChild;
+        if(n===1){/* لا يتسع حتى صف واحد: ينقل الجدول وعنوانه الى صفحة جديدة */const prev=t.previousElementSibling;t.remove();next();
+          if(prev&&prev.classList.contains('r3sec')&&prev.parentNode&&prev.parentNode.children.length>0&&prev===prev.parentNode.lastElementChild){prev.remove();body.appendChild(prev);}
+          body.appendChild(t);}
+        else{last.remove();next();t=document.createElement('table');t.className='r3t '+(b.cls||'');t.innerHTML=r3AD(`<thead>${b.head}</thead><tbody></tbody>`);body.appendChild(t);tb=t.tBodies[0];tb.appendChild(last);n=1;}}}}
+  /* كتاب الرفع */
+  const lp=mk('let',true,'',meta(X.letter.no,X.letter.date));
+  lp.querySelector('.r3body').innerHTML=r3AD(r339Letter(r,K));
+  const rp=pages.filter(x=>x.dataset.k==='rep');rp.forEach((x,i)=>{x.querySelector('.r3pno').textContent=rp.length>1?r3AD(`صفحة ${i+1} من ${rp.length}`):'';});
+  return pages;}
+/* تصدير Word: صفحة ويب بملف واحد (MHTML) تفتح في Word بالترويسة نفسها */
+function r339Word(r,K){const X=r.r339,img=(u,id)=>{const m=String(u).match(/^data:([^;]+);base64,(.*)$/);return m?{id,mime:m[1],b64:m[2]}:null;};
+  const lh=img(IMG_LHT,'lh.'+(/png/.test(IMG_LHT.slice(0,30))?'png':'jpg')),loc=n=>'file:///C:/r339/'+n;
+  const B=r339Blocks(r,K).filter(b=>!b.k).map(b=>b.sec!=null?`<p class="sec">${esc(b.sec)}</p>`:b.head==null?b.h:r3tbl(b,b.rows)).join('');
+  const hdr=(sub,no,dt)=>`${lh?`<p align="center" style="margin:0"><img src="${loc(lh.id)}" width="640"></p>`:''}${sub?`<table width="100%" style="border-collapse:collapse"><tr><td width="37%" align="center" style="text-align:center;font-weight:bold;font-size:12.5pt">${sub}</td><td></td></tr></table>`:''}<table class="mt"><tr><td>العدد : ${no?esc(no):'(          )'}</td></tr><tr><td>التاريخ : ${r3D(dt)}</td></tr></table>`;
+  const css=`@page WS{size:595.3pt 841.9pt;margin:28pt 40pt 40pt 40pt}div.WS{page:WS}body{font-family:'Simplified Arabic','Times New Roman';font-size:12pt;direction:rtl}
+   p{margin:2pt 0;text-align:justify}.sec{font-weight:bold;font-size:13pt;margin-top:8pt}.sub{text-align:center;font-weight:bold;font-size:13pt}.r3title{text-align:center;font-weight:bold;font-size:16pt}.r3proj{text-align:center;font-weight:bold;font-size:13pt}
+   .r3basis{text-align:center;font-size:10pt}.r3g{color:#555;font-size:10pt}table.r3t{border-collapse:collapse;width:100%}table.r3t td,table.r3t th{border:1px solid #000;padding:2pt 4pt;font-size:10.5pt;vertical-align:top}
+   table.r3t th{background:#dde6f0}tr.sh td{background:#eef2f7;font-weight:bold}td.k{background:#f4f6f8;font-weight:bold}.c{text-align:center}.mt td{font-size:11pt;padding:0}
+   .r3sig div,.r3apr div{margin:2pt 0}.r3to,.r3subj{font-weight:bold}.r3subj{text-align:center}.r3lsig{text-align:left;font-weight:bold;margin-top:20pt}`;
+  const sig=X.committee.members.filter(m=>String(m.name).trim()||String(m.role).trim());
+  let body=r3AD(B
+    +`<table width="100%" style="margin-top:16pt"><tr>${sig.map(m=>`<td align="center" style="vertical-align:top">التوقيع : ..............<br><b>${esc(m.name)}</b><br>${/رئيس/.test(m.role)&&!/معاون/.test(m.role)?'رئيس اللجنة':esc(m.role)}</td>`).join('')}</tr></table>`);
+  body=body+r3AD(`<p class="sec" align="center" style="text-align:center;margin-top:14pt">مصادقة رئيس جهة التعاقد (المادة 12)</p><p align="center" style="text-align:center">صادقنا على التقرير وتقرر رفعه الى وزارة التخطيط / اللجنة المركزية.</p><p align="center" style="text-align:center">التوقيع : ....................&nbsp;&nbsp;&nbsp; الاسم : ${String(X.approval.name).trim()?esc(X.approval.name):'....................'}&nbsp;&nbsp;&nbsp; التاريخ : ${r3D(X.approval.date)}</p>`);
+  const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>${css}</style></head><body dir="rtl"><div class="WS" dir="rtl">
+    ${r3AD(hdr(R3_SUB,'',''))}${body}<br clear="all" style="page-break-before:always">${r3AD(hdr('',X.letter.no,X.letter.date))}${r3AD(r339Letter(r,K))}</div></body></html>`;
+  const bd='----=_R339_'+Date.now().toString(36),u8=new TextEncoder().encode(html);let bin='';for(let i=0;i<u8.length;i+=8192)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));
+  const wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
+  let out=`MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${bd}"; type="text/html"\r\n\r\n--${bd}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${loc('report.htm')}\r\n\r\n${wrap(btoa(bin))}`;
+  if(lh)out+=`\r\n--${bd}\r\nContent-Type: ${lh.mime}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${loc(lh.id)}\r\n\r\n${wrap(lh.b64)}`;
+  return out+`\r\n--${bd}--\r\n`;}
+
+/* ---------- صفحة الإدخال والمعاينة (page339) ---------- */
+let R3tab='d',R3t=null;
+function r3css(){if(document.getElementById('r3css'))return;const st=document.createElement('style');st.id='r3css';st.textContent=`
+.r3hint{font-size:12px;color:var(--muted);max-width:330px;line-height:1.5}
+.r3ov{position:fixed;inset:0;z-index:9000;background:var(--bg,#eef2ef);overflow:auto;display:flex;flex-direction:column}
+.r3top{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+.r3top .ttl{flex:1;min-width:180px;font-weight:700;color:#1F3864}.r3top select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.r3sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 14px}.r3sum>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12.5px;color:var(--muted)}
+.r3sum b{display:block;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}.r3sum .bad b{color:var(--red)}
+.r3msg{padding:0 14px}.r3msg div{border-radius:8px;padding:5px 10px;margin:3px 0;font-size:13px}.r3msg .block,.r3msg .block2{background:#fdecea;color:#b42318}.r3msg .warn{background:#fff7e0;color:#8a5a00}.r3msg .info{background:#eaf2fb;color:#1F3864}
+.r3tabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px}.r3tabs button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:13px}.r3tabs button.on{background:#1F3864;color:#fff;border-color:#1F3864}
+.r3form{padding:4px 14px 10px}.r3card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.r3g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.r3g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.r3ro{width:100%;border-collapse:collapse;font-size:13px}.r3ro td{border-bottom:1px solid var(--line);padding:4px 6px}.r3ro td:first-child{color:var(--muted);width:34%}
+.r3et{width:100%;border-collapse:collapse;font-size:12.5px}.r3et th{background:var(--field);text-align:right;padding:4px;border-bottom:1px solid var(--line);font-weight:600}.r3et td{padding:2px 3px;vertical-align:top}
+.r3et input,.r3et select,.r3et textarea{width:100%;min-width:0;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
+.r3ck{display:flex;gap:6px;align-items:center;font-size:13.5px;margin:3px 0}.r3ck input{width:auto}.r3h{font-weight:700;color:#1F3864;margin:10px 0 4px}
+.r3prev{padding:10px 0 40px;overflow:hidden}.r3prev .page{margin:0 auto 18px}
+.r3pg{font-size:calc(13px * var(--fs,1));line-height:calc(1.6 * var(--lh,1))}.r3pg.r3cont{padding-top:12mm}.r3pg .adt{display:inline}
+.r3sub{width:37%;margin:0 0 0 auto;text-align:center;font-weight:700;font-size:1.05em;line-height:1.5}.r3meta{width:max-content;margin:0 4mm 2mm 0;line-height:1.8}
+.r3title{text-align:center;font-weight:700;font-size:1.35em;margin-top:1mm}.r3proj{text-align:center;font-weight:700;font-size:1.1em}.r3basis{text-align:center;font-size:.86em;margin:1mm 6mm 2mm}
+.r3sec{font-weight:700;font-size:1.05em;margin:2.5mm 0 1mm;color:#000}.r3p{margin:.6mm 0;text-align:justify}.r3ind{text-indent:10mm}.r3g{color:#555;font-size:.84em;margin:.8mm 0;text-align:justify}.r3li{margin:.4mm 0}
+table.r3t{width:100%;border-collapse:collapse;font-size:.86em;margin:.5mm 0}table.r3t th,table.r3t td{border:1px solid #333;padding:1px 4px;vertical-align:top;text-align:right}
+table.r3t th{background:#dde6f0;font-weight:700}table.r3t td.k{background:#f4f6f8;font-weight:700}table.r3t .c{text-align:center}table.r3t .n{white-space:nowrap}
+table.r3t tr.sh td{background:#e9eef5;font-weight:700}table.r3t,table.r3t *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.r3n{font-family:'Times New Roman',serif}
+.r3sig{display:flex;flex-wrap:wrap;justify-content:space-around;gap:3mm;margin-top:5mm;text-align:center}.r3sig>div{min-width:36mm}
+.r3apr{text-align:center;margin-top:5mm}.r3apr p{margin:1mm 0}.r3aprl{display:flex;justify-content:space-around;margin-top:3mm}
+.r3pno{position:absolute;left:0;right:0;bottom:15mm;text-align:center;font-size:10px;color:#555}
+.r3to{font-weight:700;margin:4mm 0 3mm;line-height:1.9}.r3subj{text-align:center;font-weight:700;margin:2mm 0}.r3att{margin-top:4mm}.r3lsig{text-align:center;width:max-content;margin:12mm 0 8mm auto;margin-inline-start:auto;font-weight:700;margin-left:12mm}.r3cc{font-size:.92em}
+@media (max-width:900px){.r3sum{grid-template-columns:repeat(2,1fr)}.r3g4{grid-template-columns:repeat(2,1fr)}}
+@media print{body.pr339 main,body.pr339 .r3top,body.pr339 .r3sum,body.pr339 .r3msg,body.pr339 .r3tabs,body.pr339 .r3form{display:none!important}
+ body.pr339 .r3ov{position:static;overflow:visible;background:#fff;display:block}body.pr339 .r3prev{padding:0}body.pr339 .r3prev .page{margin:0!important}
+ body:not(.pr339) .r3ov{display:none!important}}`;document.head.appendChild(st);}
+const r3fld=(l,path,o={})=>{const X=R().r339,v=path.startsWith('@')?(DB.settings[path.slice(1)]||''):getPath(X,path);
+  if(o.sel)return `<label class="fld${o.full?' full':''}"><span>${l}</span><select data-r3="${path}">${o.sel.map(([a,b])=>`<option value="${a}" ${String(v)===String(a)?'selected':''}>${b}</option>`).join('')}</select></label>`;
+  if(o.area)return `<label class="fld${o.full?' full':''}"><span>${l}</span><textarea data-r3="${path}" rows="2">${esc(v)}</textarea></label>`;
+  return `<label class="fld${o.full?' full':''}"><span>${l}</span><input data-r3="${path}" ${o.num?'data-r3n="1" inputmode="decimal"':''} type="${o.date?'date':'text'}" value="${esc(o.num?(+v?fmt(v):''):v)}"></label>`;};
+const r3ck=(l,path)=>`<label class="r3ck"><input type="checkbox" data-r3="${path}" ${getPath(R().r339,path)?'checked':''}> ${l}</label>`;
+function r339Form(r,K){const X=r.r339,P=r.project,t=R3tab;let h='';
+  if(t==='d'){const det=(()=>{const n=RN339(P.name);return /تاهيل|ترميم|صيانه|تطوير/.test(n)?'rehab':/انشاء|بناء|تشييد/.test(n)?'new':'';})();
+    h=`<table class="r3ro">${[['اسم المشروع',esc(P.name)],['رقم الاضبارة',esc(P.fileNo)],['رقم العقد وتاريخه',`${esc(P.contractNo)} — ${P.contractDate?fd(P.contractDate):''}`],
+      ['التعليمات الحاكمة',r.regime==='2014'?'تعليمات (2) لسنة 2014':'تعليمات (1) لسنة 2025'],['المقاول',esc(P.contractor)],['الجهة المشرفة',esc(P.supervisor)],['جهة التخصيص',esc(P.fund)],
+      ['الكلفة التعاقدية / قيمة العقد الأصلية',fmt(K.V)],['المبلغ المصادق عليه',fmt(P.approved)],['الكلفة بعد آخر أمر مشمول',fmt(K.c.rows[K.last].newValue)]].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
+      <tr><td>نوع المشروع لأغراض القرار 339</td><td><select data-r3k="1">${[['auto',`تلقائي من الاسم${det?` (${D339[det].t} — ${D339[det].p}%)`:' (لم يُعرف — اختر)'}`],['new','مشروع جديد — حد 5% (المادة 38)'],['rehab','تأهيل / صيانة / تطوير — حد 7% (المادة 39)']].map(([a,b])=>`<option value="${a}" ${(r.d339.kind||'auto')===a?'selected':''}>${b}</option>`).join('')}</select></td></tr></table>
+      <div class="r3h">أوامر التغيير المشمولة بالتقرير</div><div>${r.orders.map((o,i)=>`<label class="r3ck"><input type="checkbox" data-r3o="${i}" ${K.S.includes(i)?'checked':''}> ${oname(o,i+1)} — الصافي ${fmt(K.c.rows[i].net)} دينار</label>`).join('')}</div>
+      <div class="r3h">بيانات تُدخل</div><div class="r3g4">${r3fld('الكلفة التخمينية (دينار)','estCost',{num:1})}${r3fld('الكلفة النهائية إن وُجدت (دينار)','finalCost',{num:1})}${r3fld('نسبة الإنجاز الفعلية','progress')}${r3fld('تاريخ نسبة الإنجاز','progressDate',{date:1})}
+      ${r3fld('مصدر التمويل','fundKind',{sel:Object.entries(R3_FUND)})}</div>${r3ck('تصميم أُعدّ قبل الضابطة (8) لسنة 2014 وأُعيد تدقيقه بالكتاب 4/7/27081 في 18/12/2017 — المسؤولية على جهة التدقيق (المادة 40)','preAudit2017')}`;}
+  if(t==='c'){const C=X.committee;h=`<div class="r3g4">${r3fld('رقم الأمر الإداري بتشكيل اللجنة','committee.orderNo')}${r3fld('تاريخه','committee.orderDate',{date:1})}${r3fld('تواريخ الاجتماعات','committee.meetDates',{full:0})}</div>
+    <div class="r3h">أعضاء اللجنة (الرئيس أولاً ثم الأعضاء ثم ممثل القسم القانوني)</div><table class="r3et"><tr><th>ت</th><th>الاسم</th><th>العنوان الوظيفي</th><th>الاختصاص</th><th>الصفة في اللجنة</th><th></th></tr>
+    ${C.members.map((m,i)=>`<tr><td>${i+1}</td>${['name','title','spec','role'].map(k=>`<td><input data-r3="committee.members.${i}.${k}" value="${esc(m[k])}"></td>`).join('')}<td><button class="btn sm danger" data-r3a="mdel" data-i="${i}">حذف</button></td></tr>`).join('')}</table>
+    <button class="btn sm" data-r3a="madd" style="margin-top:6px">+ عضو</button>${r3fld('الاستعانة بجهة استشارية أو خبراء (المادة 7) — تُطبع بعد إقرار الأعضاء','committee.experts',{area:1,full:1})}
+    <p class="hint">لا يجوز أن يكون عضواً من اشترك في إعداد الدراسات أو التصاميم أو تدقيقها أو الإشراف على المشروع (المادة 8).</p>`;}
+  if(t==='g'){const g=w=>`<div class="r3card"><div class="r3h">جهة ${w==='designer'?'التصميم':'التدقيق'}</div><div class="r3g2">${r3fld('الاسم',w+'.name')}${r3fld('الصفة',w+'.kind',{sel:[['employee','موظف'],['consultant','استشاري']]})}${r3fld('الجهة / الشركة',w+'.org')}${r3fld('رقم العقد أو أمر التكليف',w+'.refNo')}${r3fld('تاريخه',w+'.refDate',{date:1})}</div>
+    <div class="r3h">الإشعار وطلب الملاحظات (المادة 11)</div><div class="r3g2">${r3fld('رقم كتاب الإشعار',`notice.${w}.no`)}${r3fld('تاريخه',`notice.${w}.date`,{date:1})}${r3fld('المدة الممنوحة للرد (يوم)',`notice.${w}.days`,{num:1})}<span></span>${r3fld('رقم الرد',`notice.${w}.replyNo`)}${r3fld('تاريخ الرد',`notice.${w}.replyDate`,{date:1})}</div>
+    ${r3fld('خلاصة الملاحظات',`notice.${w}.summary`,{area:1})}${r3fld('رأي اللجنة في الملاحظات',`notice.${w}.opinion`,{area:1})}</div>`;h=`<div class="r3g2">${g('designer')}${g('auditor')}</div>`;}
+  if(t==='i'){h=`<table class="r3et"><tr><th>ت</th><th style="width:14%">الأمر</th><th>الفقرة</th><th style="width:8%">الكمية</th><th style="width:13%">المبلغ (± دينار)</th><th>السبب</th><th style="width:17%">التصنيف</th><th>المستند</th><th></th></tr>
+    ${X.items.map((it,i)=>`<tr><td>${i+1}</td><td><select data-r3="items.${i}.orderIdx" data-r3i="1">${K.S.map(j=>`<option value="${j}" ${+it.orderIdx===j?'selected':''}>${oname(r.orders[j],j+1)}</option>`).join('')}</select></td>
+      <td><textarea rows="1" data-r3="items.${i}.item">${esc(it.item)}</textarea></td><td><input data-r3="items.${i}.qty" value="${esc(it.qty)}"></td><td><input data-r3="items.${i}.amount" data-r3n="1" value="${+it.amount?fmt(it.amount):''}"></td>
+      <td><textarea rows="1" data-r3="items.${i}.cause">${esc(it.cause)}</textarea></td><td><select data-r3="items.${i}.cls" ${it.cls?'':'style="border-color:#b42318"'}><option value="">— غير مصنف —</option>${Object.entries(R3_CLS).map(([k,v])=>`<option value="${k}" ${it.cls===k?'selected':''}>(${v[0]}) ${v[1]} – م${v[2]}</option>`).join('')}</select></td>
+      <td><input data-r3="items.${i}.doc" value="${esc(it.doc)}"></td><td><button class="btn sm danger" data-r3a="idel" data-i="${i}">حذف</button></td></tr>`).join('')}</table>
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm" data-r3a="iadd">+ فقرة</button><button class="btn sm" data-r3a="iimp" title="يُنشئ صفاً لكل أمر مشمول بمبلغ صافيه ونص سببه، ثم تقسّمه وتصنّفه">استيراد سبب الأمر</button></div>
+    <p class="hint">المبلغ موجب للزيادة وسالب للوفر (مثل الفقرات المحذوفة). المنسوب للأخطاء: <b>${fmt(K.sumErr)}</b> — المستثنى: <b>${fmt(K.sumExc)}</b> — صافي الأوامر المشمولة: <b>${fmt(K.totNet)}</b> — الفرق: <b>${fmt(K.gap)}</b>. التصنيف رأي فني تقرره اللجنة (لا تصنيف تلقائي).</p>`;}
+  if(t==='l'){const L=X.liability;h=`<div class="r3g2"><div class="r3card"><div class="r3h">التوزيع بين جهتي التصميم والتدقيق</div><div class="r3g2">${r3fld('جهة التصميم (%)','split.designerPct',{num:1})}<label class="fld"><span>جهة التدقيق (%) — تلقائي</span><input value="${K.ap}" disabled></label></div>
+    ${X.preAudit2017?'<p class="hint">التصميم قبل الضابطة 8/2014 وأُعيد تدقيقه: المسؤولية على جهة التدقيق (المادة 40) ولا يُطبق التوزيع.</p>':''}
+    <div class="r3h">خطأ مشترك مع جهة غير مشمولة (المادة 41)</div>${r3ck('يوجد خطأ مشترك','joint.on')}${X.joint.on?`<div class="r3g2">${r3fld('الجهة','joint.party')}${r3fld('نسبة مساهمتها (%)','joint.pct',{num:1})}</div>`:''}</div>
+    <div class="r3card"><div class="r3h">المسؤولية الأولية</div>${r3fld('الجهة المسؤولة أولياً','liability.party',{sel:[['','—'],...Object.entries(R3_PARTY)]})}${r3fld('وجه الخطأ وصلته المباشرة بالزيادة','liability.basis',{area:1})}
+    ${r3ck('شبهة فساد أو إهمال جسيم (المادة 48)','liability.fraud')}${L.fraud?r3fld('وقائعها','liability.fraudFacts',{area:1}):''}
+    <div class="r3h">الأدلة والوثائق المرفقة (المادة 9)</div>${R3_EV.map(([k,tx])=>r3ck(tx,'evidence.'+k)).join('')}${r3fld('أخرى','evidence.other')}</div></div>`;}
+  if(t==='a'){h=`<div class="r3g2"><div class="r3card"><div class="r3h">التوصيات</div><p class="hint">تُطبع تلقائياً: (1) الرفع خلال 15 يوم عمل (م12)، (2) إلزام جهتي التصميم والتدقيق بالتصحيحات على نفقتهما${X.liability.fraud?'، (3) الإحالة (م48)':''} — ثم التوصيات أدناه.</p>
+    ${X.recs.map((s,i)=>`<div style="display:flex;gap:6px;margin:4px 0"><textarea rows="1" style="flex:1" data-r3="recs.${i}">${esc(s)}</textarea><button class="btn sm danger" data-r3a="rdel" data-i="${i}">حذف</button></div>`).join('')}<button class="btn sm" data-r3a="radd">+ توصية</button>
+    <div class="r3h">مصادقة رئيس جهة التعاقد (المادة 12)</div><div class="r3g2">${r3fld('الاسم','approval.name')}${r3fld('تاريخ المصادقة','approval.date',{date:1})}</div></div>
+    <div class="r3card"><div class="r3h">كتاب الرفع الى اللجنة المركزية</div><div class="r3g2">${r3fld('العدد','letter.no')}${r3fld('التاريخ','letter.date',{date:1})}
+    ${r3fld('عدد كتاب إعمام الآلية (يُحفظ لكل السجلات)','@circ339No')}${r3fld('تاريخ الإعمام','letter.circDate',{date:1})}</div>
+    <div class="r3h">حالة التقرير</div>${r3fld('الحالة','status',{sel:Object.entries(R3_ST)})}<p class="hint">«صادق عليه» يتطلب: تصنيف كل الفقرات، وإشعار جهتي التصميم والتدقيق، ومجموع نسب التوزيع 100%. «رُفع للمركزية» يتطلب عدد كتاب الرفع وتاريخه.</p></div></div>`;}
+  return h;}
+function r339Draw(full){const r=R(),ov=document.getElementById('r3Ov');if(!r||!ov)return;r.r339=r339Mig(r.r339);const X=r.r339,K=r339Calc(r);
+  ov.querySelector('.r3sum').innerHTML=`<div>المنسوب للأخطاء الفنية<b>${fmt(K.errAttrib)}</b></div><div>الحد ${K.k?`(${K.p}%)`:''}<b>${K.k?fmt(K.lim):'—'}</b></div><div class="${K.accountable>0?'bad':''}">الخاضع للمساءلة (أولياً)<b>${K.k?fmt(K.accountable):'—'}</b></div>
+    <div class="${K.overdue?'bad':''}">موعد الرفع (15 يوم عمل)<b>${K.due?fd(K.due):'— بعد المصادقة'}</b></div><div>الحالة<b>${R3_ST[X.status]||R3_ST.draft}</b></div>`;
+  ov.querySelector('.r3msg').innerHTML=r339Check(r,K).map(([k,m])=>`<div class="${k}">${m}</div>`).join('');
+  if(full){ov.querySelector('.r3tabs').innerHTML=[['d','البيانات المستمدة'],['c','اللجنة'],['g','جهتا التصميم والتدقيق'],['i','تصنيف الفقرات'],['l','المسؤولية والتوزيع'],['a','التوصيات والمصادقة']].map(([k,l])=>`<button data-r3a="tab" data-t="${k}" class="${R3tab===k?'on':''}">${l}</button>`).join('');
+    ov.querySelector('.r3form').innerHTML=r339Form(r,K);}
+  r339Prev(r,K);}
+function r339Prev(r,K){const box=document.getElementById('r3Pages');if(!box)return;const X=r.r339;
+  box.style.setProperty('--ff',FONTS[DB.settings.ff]||FONTS.Amiri);box.style.setProperty('--fs',DB.settings.fs||1);box.style.setProperty('--lh',DB.settings.lh||1);box.style.zoom=1;box.innerHTML='';
+  const pages=r339Paginate(box,r,K),w=X.pw||'all';pages.forEach(p=>{const sk=!(w==='all'||w===p.dataset.k);p.classList.toggle('skip',sk);});
+  const vis=pages.filter(p=>!p.classList.contains('skip'));vis.forEach(p=>p.classList.remove('lastp'));if(vis.length)vis[vis.length-1].classList.add('lastp');
+  const pw=box.parentNode.clientWidth;if(pw)box.style.zoom=Math.min(1,(pw-16)/794);}
+function r339Open(){const r=R();if(!r)return;if(!(r.d339&&r.d339.on)){flash('فعّل القرار 339 من «التعليمات النافذة والحدود» لإعداد التقرير.',true);return;}r3css();
+  r.r339=r339Mig(r.r339);let ov=document.getElementById('r3Ov');if(ov)ov.remove();ov=document.createElement('div');ov.id='r3Ov';ov.className='r3ov';ov.dir='rtl';
+  ov.innerHTML=`<div class="r3top"><button class="btn sm" data-r3a="close">→ رجوع</button><span class="ttl">📋 تقرير القرار 339 — ${esc(r.project.name||'مشروع بلا اسم')}</span>
+    <select data-r3="pw" aria-label="ما يُطبع">${[['all','الكل: التقرير + كتاب الرفع'],['rep','التقرير الأولي فقط'],['let','كتاب الرفع فقط']].map(([v,t])=>`<option value="${v}" ${(r.r339.pw||'all')===v?'selected':''}>${t}</option>`).join('')}</select>
+    <button class="btn sm" data-r3a="word">تصدير Word</button><button class="btn sm" data-r3a="pdf">حفظ PDF</button><button class="btn primary sm" data-r3a="print">طباعة</button></div>
+    <div class="r3sum"></div><div class="r3msg"></div><div class="r3tabs"></div><div class="r3form"></div><div class="r3prev"><div id="r3Pages"></div></div>`;
+  document.body.appendChild(ov);r339Draw(true);try{document.fonts&&document.fonts.ready.then(()=>{if(document.getElementById('r3Ov'))r339Draw(false);});}catch(_){}}
+const r3name=r=>'تقرير-القرار-339_'+(r.project.name||'مشروع').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,50);
+function r3schedule(){clearTimeout(R3t);R3t=setTimeout(()=>r339Draw(false),220);}
+function r3setStatus(r,v,el){const X=r.r339,K=r339Calc(r);
+  if(v==='approved'||v==='sent'){const bl=r339Check(r,K).filter(m=>m[0]==='block').map(m=>m[1]);if(bl.length){flash('لا يمكن المصادقة: '+bl.join(' — '),true);el.value=X.status;return false;}}
+  if(v==='sent'&&!(String(X.letter.no).trim()&&X.letter.date)){flash('«رُفع للمركزية» يتطلب عدد كتاب الرفع وتاريخه.',true);el.value=X.status;return false;}
+  X.status=v;return true;}
+document.addEventListener('input',e=>{const el=e.target;if(!el.closest||!el.closest('#r3Ov'))return;const r=R();if(!r)return;const X=r.r339;
+  if(el.dataset.r3o!=null||el.dataset.r3k!=null)return;const p=el.dataset.r3;if(!p)return;
+  if(el.type==='checkbox'||el.tagName==='SELECT')return;   /* تُعالج في change */
+  let v=el.value;if(el.dataset.r3n)v=r3num(v);
+  if(p==='@circ339No'){DB.settings.circ339No=v;persist();}else setPath(X,p,v);
+  if(p==='split.designerPct'){X.split.designerPct=Math.max(0,Math.min(100,+v||0));X.split.auditorPct=100-X.split.designerPct;const a=document.querySelector('#r3Ov input[disabled]');if(a)a.value=X.split.auditorPct;}
+  touch();r3schedule();});
+document.addEventListener('focusout',e=>{const el=e.target;if(!el.closest||!el.closest('#r3Ov')||!el.dataset.r3n)return;const v=getPath(R().r339,el.dataset.r3);el.value=+v?fmt(v):'';});
+document.addEventListener('change',e=>{const el=e.target;
+  if(el.dataset&&el.dataset.b==='d339.on'){setTimeout(()=>{try{renderBar();}catch(_){}},0);return;}
+  if(!el.closest||!el.closest('#r3Ov'))return;const r=R();if(!r)return;const X=r.r339;
+  if(el.dataset.r3k!=null){r.d339.kind=el.value;touch();try{renderPreview();}catch(_){}r339Draw(true);return;}
+  if(el.dataset.r3o!=null){const n=r.orders.length,i=+el.dataset.r3o,K=r339Calc(r);let S=new Set(K.S);if(el.checked)S.add(i);else S.delete(i);
+    if(!S.size){el.checked=true;flash('يجب أن يشمل التقرير أمر تغيير واحداً في الأقل.',true);return;}X.orders=S.size===n?[]:[...S].sort((a,b)=>a-b);touch();r339Draw(true);return;}
+  const p=el.dataset.r3;if(!p||(el.type!=='checkbox'&&el.tagName!=='SELECT'))return;
+  if(p==='status'){if(!r3setStatus(r,el.value,el))return;}
+  else if(el.type==='checkbox')setPath(X,p,el.checked);else setPath(X,p,el.dataset.r3i?+el.value:el.value);
+  touch();r339Draw(el.type==='checkbox'||p==='status');});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-r3a]');if(!b)return;const a=b.dataset.r3a,r=R();if(!r)return;
+  if(a==='open'){r339Open();return;}
+  const X=r.r339,i=+b.dataset.i;
+  switch(a){
+    case 'close':{const ov=document.getElementById('r3Ov');if(ov)ov.remove();persist();return;}
+    case 'tab':R3tab=b.dataset.t;r339Draw(true);return;
+    case 'madd':X.committee.members.push({name:'',title:'',spec:'',role:'عضواً'});break;
+    case 'mdel':X.committee.members.splice(i,1);break;
+    case 'iadd':{const K=r339Calc(r);X.items.push({orderIdx:K.S[K.S.length-1],item:'',qty:'',amount:0,cause:'',cls:'',doc:''});break;}
+    case 'idel':X.items.splice(i,1);break;
+    case 'iimp':{const K=r339Calc(r);K.S.forEach(j=>{const o=r.orders[j];X.items.push({orderIdx:j,item:oname(o,j+1),qty:'',amount:K.c.rows[j].net,cause:String(o.reason||''),cls:'',doc:''});});flash(`أُضيف ${K.S.length} صف — قسّم كل صف الى فقراته وصنّفها.`);break;}
+    case 'radd':X.recs.push('');break;
+    case 'rdel':X.recs.splice(i,1);break;
+    case 'print':{persist();r339Draw(false);document.body.classList.add('pr339');const off=()=>document.body.classList.remove('pr339');window.addEventListener('afterprint',off,{once:true});
+      setTimeout(()=>{try{window.print();}catch(_){flash('الطباعة غير متاحة هنا، استخدم «حفظ PDF»',true);}setTimeout(off,1500);},300);return;}
+    case 'pdf':{if(!DESK){flash('استخدم «طباعة» ثم اختر الحفظ PDF',true);return;}persist();r339Draw(false);document.body.classList.add('pr339');flash('جارٍ إنشاء ملف PDF…');
+      try{const res=await DESK.pdf(r3name(r)+'.pdf');if(res==='ok')flash('تم حفظ ملف PDF');else if(res!=='cancel')flash('تعذّر إنشاء PDF',true);}catch(_){flash('تعذّر إنشاء PDF',true);}
+      document.body.classList.remove('pr339');r339Draw(false);return;}
+    case 'word':{persist();try{await saveFile(r3name(r)+'.doc',r339Word(r,r339Calc(r)),'application/msword');}catch(err){flash('تعذّر تصدير Word: '+(err.message||err),true);}return;}
+    default:return;}
+  touch();r339Draw(true);});
+
+r3css();
+/*R339-END*/
 
 /* ===================== demo (figures from a sample order) ===================== */
 function demo(){const r=newRecord();r.status='review';

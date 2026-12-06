@@ -148,13 +148,13 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
 #pages{transform-origin:top right}
 .fitsel{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}.fitsel select{padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--field,#fff);color:var(--ink);font:inherit}.fitsel small{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fitsel small.warn{color:#b42318}
 .page{--k:1;width:210mm;min-height:297mm;background:#fff;color:#000;margin:0 auto 16px;position:relative;z-index:0;box-shadow:0 3px 18px rgba(10,30,20,.25);font-family:var(--ff);direction:rtl}
-.page .lht{position:absolute;top:5mm;left:0;right:0;margin:0 auto;display:block;width:calc(190mm*var(--hk,1));height:auto;aspect-ratio:2445/580}
+.page .lht{position:absolute;top:5mm;left:0;right:0;margin:0 auto;display:block;width:min(calc(204mm*var(--hk,1)),204mm);height:auto;aspect-ratio:2445/580}
 .page .lhb{position:absolute;bottom:6mm;left:10mm;display:block;width:190mm;height:auto;aspect-ratio:2405/76}
 /* شعار المحافظة علامة مائية خفيفة خلف النص: عرضه 60% من عرض الورقة (126 ملم) في وسط كل صفحة */
 .page .dent{position:absolute;left:10mm;bottom:13mm;font-family:Arial,Tahoma,sans-serif;font-size:7pt;line-height:1;color:#000;opacity:.45;white-space:nowrap;direction:rtl;unicode-bidi:isolate;z-index:1;pointer-events:none}
 .page .wm{position:absolute;left:50%;top:var(--wmy,148.5mm);width:126mm;height:auto;aspect-ratio:791/820;transform:translate(-50%,-50%);opacity:var(--wmo,.08);z-index:-1;pointer-events:none;user-select:none}
 .page table.flow{width:100%;border-collapse:collapse}.page table.flow td{padding:0 14mm 0 13mm;vertical-align:top}
-.page .spT{height:calc(7mm + 45.07mm*var(--hk,1))}.page .spB{height:17mm}
+.page .spT{height:calc(7mm + min(48.39mm*var(--hk,1),48.39mm))}.page .spB{height:17mm}
 .page .mrow{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;margin-top:1mm}
 .page .meta{font-family:var(--mtff,Arial);font-weight:700;font-size:calc(var(--mtFz,11)*1pt);line-height:1.55}   /* العدد والتاريخ: خط وحجم مستقلان (الافتراضي Arial 11) */
 .page .greet{font-weight:700;font-size:calc(var(--fz)*1pt*var(--k));line-height:1.5;margin:0 0 calc(2mm*var(--k));text-align:right}
@@ -182,6 +182,8 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
 .page .cc{font-size:calc(var(--ccFz)*1pt*var(--cck,1));line-height:var(--ccLh);break-inside:avoid;font-weight:400}.page .cc li{font-weight:var(--ccw,400)}
 .page .ccb{position:absolute;right:14mm;width:118mm;bottom:calc(12mm + var(--ccGap)*1mm);z-index:2}
 .page .att ul.al{list-style:none;margin:1mm 0 0;padding:0}
+/* المرفقات: 1 سم أسفل المتن أقصى اليمين، مستقلة عن مسافة توقيع صاحب الكتاب */
+.page .tail .att.hasat{margin-top:calc(10mm - var(--sgg,20)*1mm)}
 .page .body table.tb{width:100%;border-collapse:collapse;margin:1.5mm 0 2.5mm;font-size:calc(.92em*var(--tz,1));line-height:1.45;text-align:center;break-inside:auto;table-layout:auto}
 .page .body table.tb.fit{width:auto;max-width:100%;margin-inline:auto}
 .page .body table.tb th{background:var(--sh,#e8e8e8)!important}.page .body table.tb .sn{white-space:nowrap;text-align:center}.page .body table.tb:not(.fit) .sn{width:1%}.page .body table.tb td.t{text-align:right}.page .body table.tb td{white-space:normal}
@@ -12717,17 +12719,111 @@ function settings(){const S=DB.settings;S.cc=Array.isArray(S.cc)&&S.cc.length?S.
 /* مدخل البيانات: سطر شفاف صغير (7) أسفل يسار الصفحة الأخيرة، يبعد 1 ملم عن الترويسة السفلى */
 const entryText=r=>{const e=r.entry||{},n=String(e.name||'').trim();if(!n)return '';const d=e.date||r.date;return 'مدخل البيانات: '+n+(d?' — '+ymd(d):'');};
 const entryHtml=r=>{const t=entryText(r);return t?`<div class="dent">${esc(t)}</div>`:'';};
+/*ASPH-BEGIN*/
+/* ===================== «قرار لجنة الاسفلت (40-50)» =====================
+   نوع مستند مستقل بجانب الكتاب والمطالعة والأمر الإداري والمذكرة: «إشارة إلى الأمر الإداري … تم تدقيق الطلب الخاص بتجهيز مادة الاسفلت (40-50) وكما يلي»،
+   بنود المشروع والكتب المرفقة ونسبة الإنجاز وكمية القير، مستطيل «التوصيات»، تواقيع أعضاء اللجنة، ثم مدير القسم و«اصادق» نائب المحافظ.
+   القرار الجديد يأخذ الأمر الإداري وأعضاء اللجنة والجهات من آخر قرار، فتُكتب الأسماء مرة واحدة. */
+function asphDef(){return {comName:'لجنة الاسفلت ٤٠-٥٠',title:'قرار لجنة الاسفلت ٤٠-٥٠',orderNo:'',orderDate:'',orderFrom:'مكتب نائب المحافظ للشؤون الفنية',material:'الاسفلت (40-50)',project:'',company:'',
+  letters:[{from:'مديرية طرق وجسور الانبار',no:'',date:''},{from:'(د.م.م)',no:'',date:''}],pct:'',qty:'',unit:'طن',rec:'توصي اللجنة بتجهيز الكمية أعلاه.',perRow:5,
+  members:[{hon:'الفني',name:'',role:'سكرتير اللجنة'},{hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندس',name:'',role:'عضو'},{hon:'المهندسة',name:'',role:'عضو'},
+    {hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندس',name:'',role:'معاون رئيس اللجنة'},{hon:'المهندس',name:'',role:'رئيس اللجنة'}],
+  head:{hon:'المهندس',name:'',title:'مدير القسم الهندسي',date:''},appr:{hon:'اصادق',name:'',title:'نائب المحافظ للشؤون الفنية',date:''}};}
+function asphMig(x){const d=asphDef(),m=Object.assign(d,x||{});m.letters=(Array.isArray(m.letters)?m.letters:[]).map(y=>Object.assign({from:'',no:'',date:''},y));
+  m.members=(Array.isArray(m.members)?m.members:[]).map(y=>Object.assign({hon:'',name:'',role:''},y));m.head=Object.assign(asphDef().head,m.head||{});m.appr=Object.assign(asphDef().appr,m.appr||{});return m;}
+/* قرار جديد: الأمر الإداري والأعضاء والجهات والموقِّعان من آخر قرار، والمشروع والكتب والكمية فارغة */
+function asphInit(n){n.type='asph';const last=DB.records.filter(x=>x.type==='asph'&&x.asph).sort((a,b)=>(b.updated||0)-(a.updated||0))[0],d=asphDef();
+  if(last){const L=last.asph;Object.assign(d,{comName:L.comName||d.comName,title:L.title||d.title,orderNo:L.orderNo,orderDate:L.orderDate,orderFrom:L.orderFrom,material:L.material,unit:L.unit,rec:L.rec,perRow:L.perRow,
+    members:JSON.parse(JSON.stringify(L.members||d.members)),head:Object.assign({},L.head,{date:''}),appr:Object.assign({},L.appr,{date:''}),letters:(L.letters||d.letters).map(y=>({from:y.from,no:'',date:''}))});}
+  else{try{const h=headSign();d.head.name=h.name||'';const v=settings().signs.find(s=>/نائب المحافظ للشؤون الفنية/.test(s.title));d.appr.name=v?v.name:'';}catch(_){}}
+  n.asph=asphMig(d);n.to='';n.closing='custom';n.closingCustom='';n.subject='قرار لجنة الاسفلت';n.cc.forEach(c=>c.on=false);return n;}
+const asphSubj=a=>'قرار لجنة الاسفلت'+(String(a.project||'').trim()?' – '+String(a.project).trim():'');
+const asphB=(v,n=12)=>String(v??'').trim()?esc(v):'&nbsp;'.repeat(n);
+const asphDt=s=>s?`<span class="dt">${esc(ymd(s))}</span>`:`<span class="dt">${new Date().getFullYear()} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`;
+function asphItems(a){const L=[[`اسم المشروع: `,asphB(a.project,30)],[`الشركة المنفذة: `,asphB(a.company,20)]];
+  a.letters.filter(x=>String(x.from).trim()||String(x.no).trim()).forEach(x=>L.push([`مرفق بكتاب ${esc(x.from)} المرقم `,`( ${asphB(x.no,8)} ) بتأريخ ( ${asphDt(x.date)} )`]));
+  L.push(['نسبة إنجاز المشروع الفعلية: ',`${asphB(a.pct,6)} %`],['كمية القير الكلية للمشروع: ',`${asphB(a.qty,8)} ${esc(a.unit||'')}`]);return L;}
+const asphSig=(x,date)=>`<div class="ash">${esc(x.hon)}</div><div class="asn">${asphB(x.name,16)}</div><div class="asr">${esc(x.role||x.title||'')}</div>${date?`<div class="asd">${asphDt(x.date)}</div>`:''}`;
+function asphPage(r,screen,st,o){const a=r.asph=asphMig(r.asph);
+  const mem=a.members.filter(m=>String(m.name).trim()||String(m.hon).trim()||String(m.role).trim()),per=Math.max(1,Math.min(6,+a.perRow||5));
+  const rows=[];for(let i=0;i<mem.length;i+=per)rows.push(mem.slice(i,i+per));
+  return `<div class="page asph" style="${st}"><img class="lht" src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية"><img class="lhb" src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq">${o.wm?`<img class="wm" src="${IMG_LOGO}" alt="" aria-hidden="true">`:''}${entryHtml(r)}
+  <table class="flow"><thead><tr><td><div class="spT"></div></td></tr></thead><tfoot><tr><td><div class="spB"></div></td></tr></tfoot><tbody><tr><td>
+  ${String(a.comName||'').trim()?`<div class="mrow"><div class="meta"><div class="cmt">${esc(a.comName)}</div></div></div>`:''}
+  ${String(a.title||'').trim()?`<div class="ordt">${esc(a.title)}</div>`:''}
+  <div class="body asb"><p>إشارة إلى الأمر الإداري ذي العدد (${asphB(a.orderNo,8)}) في (${asphDt(a.orderDate)}) والصادر من ${esc(a.orderFrom)} تم تدقيق الطلب الخاص بتجهيز مادة ${esc(a.material)} وكما يلي:</p></div>
+  <ul class="asl">${asphItems(a).map(([k,v])=>`<li>${k}${v}</li>`).join('')}</ul>
+  <div class="asbox"><div class="asbh">التوصيات:</div>${String(a.rec||'').split('\n').filter(x=>x.trim()).map(x=>`<div class="asbi">${esc(x)}</div>`).join('')}</div>
+  <div class="asm">${rows.map(rw=>`<div class="asmr">${rw.map(m=>`<div class="asmc">${asphSig(m,false)}</div>`).join('')}</div>`).join('')}</div>
+  <div class="asf"><div class="asmc">${asphSig(a.head,true)}</div><div class="asmc">${asphSig(a.appr,true)}</div></div>
+  </td></tr></tbody></table></div>`;}
+/* Word: بنفس دوال الكتاب (الترويسة والتذييل والخط من إعدادات البرنامج) */
+function asphDocx(r,run,para,o,yr){const a=asphMig(r.asph),fz=o.fz,BL='1F3C88',OR='C55A11',out=[],dt=s=>s?ymd(s):'       /       / '+yr,bl=(v,n)=>String(v??'').trim()?String(v):' '.repeat(n);
+  if(String(a.comName||'').trim())out.push(para(run(a.comName,{sz:12,b:1,f:'PT Bold Heading'}),{jc:'left',after:60,line:300}));
+  if(String(a.title||'').trim())out.push(para(run(a.title,{sz:o.toFz+4,b:1,u:o.orU?1:0}),{jc:'center',before:Math.round(o.toMm*56.7),after:200,line:300}));
+  out.push(para(run(`إشارة إلى الأمر الإداري ذي العدد (${bl(a.orderNo,8)}) في (${a.orderDate?ymd(a.orderDate):'   /   /'+yr}) والصادر من ${a.orderFrom} تم تدقيق الطلب الخاص بتجهيز مادة ${a.material} وكما يلي:`,{sz:fz,b:1}),{jc:'both',after:120}));
+  const items=[['اسم المشروع: ',bl(a.project,30)],['الشركة المنفذة: ',bl(a.company,20)]];
+  a.letters.filter(x=>String(x.from).trim()||String(x.no).trim()).forEach(x=>items.push([`مرفق بكتاب ${x.from} المرقم `,`( ${bl(x.no,8)} ) بتأريخ ( ${x.date?ymd(x.date):'   /   /'+yr} )`]));
+  items.push(['نسبة إنجاز المشروع الفعلية: ',`${bl(a.pct,6)} %`],['كمية القير الكلية للمشروع: ',`${bl(a.qty,8)} ${a.unit||''}`]);
+  items.forEach(([k,v])=>out.push(para(run('•\t',{sz:fz,b:1,c:'9C3D3D'})+run(k+v,{sz:fz,b:1}),{jc:'left',after:20,ind:'<w:tabs><w:tab w:val="left" w:pos="340"/></w:tabs><w:ind w:left="340" w:hanging="340"/>'})));
+  const bd=['top','left','bottom','right'].map(k=>`<w:${k} w:val="single" w:sz="8" w:space="0" w:color="${OR}"/>`).join('');
+  const inner=para(run('التوصيات:',{sz:fz+4,b:1,u:1}),{jc:'left',after:40})+String(a.rec||'').split('\n').filter(x=>x.trim()).map(x=>para(run('•\t',{sz:fz,b:1,c:'9C3D3D'})+run(x,{sz:fz+1,b:1,c:BL}),{jc:'left',after:20})).join('');
+  out.push(para('',{after:60})+`<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="6400" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="6400"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="6400" w:type="dxa"/></w:tcPr>${inner}</w:tc></w:tr></w:tbl>`);
+  const sz=o.sgFz||fz,cellSig=(x,w,date)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para('',{after:Math.round(Math.max(6,o.sgGap||12)*56.7)})}${para(run(x.hon||'',{sz,b:1}),{jc:'center',after:0})}${para(run(x.name||'',{sz,b:1}),{jc:'center',after:0})}${para(run(x.role||x.title||'',{sz,b:1}),{jc:'center',after:0})}${date?para(run(dt(x.date),{sz,b:1}),{jc:'center',after:0}):''}</w:tc>`;
+  const tbl=(cells,n)=>{const w=Math.floor(9638/n);return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${w*n}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${Array.from({length:n},()=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${cells(w)}</w:tr></w:tbl>`;};
+  const mem=a.members.filter(m=>String(m.name).trim()||String(m.hon).trim()||String(m.role).trim()),per=Math.max(1,Math.min(6,+a.perRow||5));
+  for(let i=0;i<mem.length;i+=per){const rw=mem.slice(i,i+per);out.push(tbl(w=>rw.map(m=>cellSig(m,w,false)).join(''),rw.length));}
+  out.push(para('',{after:120})+tbl(w=>cellSig(a.head,w,true)+cellSig(a.appr,w,true),2));
+  return out.join('');}
+function asphRenderForm(r){r.asph=asphMig(r.asph);const a=r.asph,inp=(l,p,t='text',cls='')=>f(l,'asph.'+p,t,cls);
+  document.getElementById('form').innerHTML=`
+  <details class="sec" open><summary>قرار لجنة الاسفلت (40-50)</summary><div class="sec-body grid2">
+    <label class="fld"><span>نوع المستند</span><select data-b="type">${Object.entries(TYPE_AR).map(([k,v])=>`<option value="${k}" ${(r.type||'letter')===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="fld"><span>اللجنة</span><select data-b="lcom"><option value="">غير محددة</option>${[...new Set(comList().concat(r.lcom?[r.lcom]:[]))].map(c=>`<option value="${esc(c)}" ${r.lcom===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    ${inp('اسم اللجنة (على اليمين تحت الترويسة)','comName')}${inp('العنوان (في الوسط)','title')}
+    ${inp('عدد الأمر الإداري (تشكيل اللجنة)','orderNo')}${inp('تاريخه','orderDate','date')}${inp('الصادر من','orderFrom','text','full')}${inp('المادة','material')}<span></span>
+    ${inp('اسم المشروع','project','text','full')}${inp('الشركة المنفذة','company','text','full')}${inp('نسبة إنجاز المشروع الفعلية (%)','pct')}${inp('كمية القير الكلية للمشروع','qty')}${inp('وحدة الكمية','unit')}</div></details>
+  <details class="sec" open><summary>الكتب المرفقة</summary><div class="sec-body">
+    ${a.letters.map((x,i)=>`<div class="grid2" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end;margin-bottom:6px">${inp('مرفق بكتاب','letters.'+i+'.from')}${inp('المرقم','letters.'+i+'.no')}${inp('بتأريخ','letters.'+i+'.date','date')}<button class="btn sm danger" data-asa="ldel" data-i="${i}">حذف</button></div>`).join('')}
+    <button class="btn sm" data-asa="ladd">+ كتاب مرفق</button></div></details>
+  <details class="sec" open><summary>التوصيات</summary><div class="sec-body">${inp('نص التوصية (كل سطر نقطة)','rec','area','full')}</div></details>
+  <details class="sec" open><summary>أعضاء اللجنة (التواقيع)</summary><div class="sec-body">
+    <p class="hint" style="margin:0 0 6px">بالترتيب من اليمين؛ تُكتب مرة واحدة وتنتقل تلقائياً الى كل قرار جديد.</p>
+    ${a.members.map((m,i)=>`<div class="grid2" style="grid-template-columns:1fr 2fr 1.4fr auto auto auto;align-items:end;margin-bottom:5px">${inp(i?'':'اللقب','members.'+i+'.hon')}${inp(i?'':'الاسم','members.'+i+'.name')}${inp(i?'':'الصفة','members.'+i+'.role')}<button class="btn sm" data-asa="mup" data-i="${i}" title="تقديم">▲</button><button class="btn sm" data-asa="mdn" data-i="${i}" title="تأخير">▼</button><button class="btn sm danger" data-asa="mdel" data-i="${i}">حذف</button></div>`).join('')}
+    <button class="btn sm" data-asa="madd">+ عضو</button> <label class="fld" style="display:inline-flex;max-width:220px"><span>عدد التواقيع في السطر</span><input type="number" min="1" max="6" data-b="asph.perRow" value="${+a.perRow||5}"></label></div></details>
+  <details class="sec" open><summary>مدير القسم والمصادقة</summary><div class="sec-body grid2">
+    ${inp('اللقب (يمين)','head.hon')}${inp('الاسم','head.name')}${inp('المنصب','head.title')}${inp('التاريخ (فارغ = يُكتب يدوياً)','head.date','date')}
+    ${inp('العبارة (يسار)','appr.hon')}${inp('الاسم','appr.name')}${inp('المنصب','appr.title')}${inp('التاريخ (فارغ = يُكتب يدوياً)','appr.date','date')}</div></details>`;
+  const t=document.getElementById('edTitle');if(t)t.textContent=asphSubj(a);}
+(function(){const st=document.createElement('style');st.textContent=`
+.page.asph .asb p{text-align:justify;font-weight:700}
+.page.asph .asl{list-style:none;margin:calc(1mm*var(--k)) 0 0;padding:0 calc(4mm*var(--k)) 0 0;font-weight:700;font-size:calc(var(--fz)*1pt*var(--k));line-height:calc(var(--lh)*var(--lhk,1))}
+.page.asph .asl li{position:relative;padding-right:calc(6mm*var(--k))}.page.asph .asl li:before{content:'';position:absolute;right:0;top:.55em;width:.42em;height:.42em;border-radius:50%;background:#9c3d3d}
+.page.asph .asbox{width:62%;margin:calc(7mm*var(--k)) 0 calc(4mm*var(--k)) auto;margin-right:12%;border:1.4px solid #c55a11;padding:calc(1.5mm*var(--k)) calc(4mm*var(--k));font-weight:700;font-size:calc(var(--fz)*1pt*var(--k));break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page.asph .asbh{font-size:1.25em;text-decoration:underline;text-underline-offset:.25em}.page.asph .asbi{color:#1f3c88;position:relative;padding-right:6mm}.page.asph .asbi:before{content:'';position:absolute;right:0;top:.55em;width:.42em;height:.42em;border-radius:50%;background:#9c3d3d}
+.page.asph .asm,.page.asph .asf{font-family:var(--sgff,var(--ff));font-weight:700;font-size:calc(var(--sgFz,13)*1pt*var(--k));line-height:1.45;text-align:center}
+.page.asph .asmr{display:flex;justify-content:space-evenly;margin-top:calc(6mm*var(--k));break-inside:avoid}.page.asph .asmr .asmc{flex:1 1 0;max-width:20%}
+.page.asph .ash{margin-top:calc(var(--sgmm,8)*.6mm*var(--k))}.page.asph .asr{font-weight:700}
+.page.asph .asf{display:flex;justify-content:space-between;margin-top:calc(14mm*var(--k));padding:0 6mm;break-inside:avoid}.page.asph .asf .asmc{min-width:55mm}.page.asph .asd{direction:ltr}`;document.head.appendChild(st);})();
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-asa]');if(!b)return;const r=R();if(!r||r.type!=='asph')return;const a=r.asph=asphMig(r.asph),i=+b.dataset.i;
+  switch(b.dataset.asa){case 'ladd':a.letters.push({from:'',no:'',date:''});break;case 'ldel':a.letters.splice(i,1);break;
+    case 'madd':a.members.push({hon:'المهندس',name:'',role:'عضو'});break;case 'mdel':a.members.splice(i,1);break;
+    case 'mup':if(i>0)[a.members[i-1],a.members[i]]=[a.members[i],a.members[i-1]];break;case 'mdn':if(i<a.members.length-1)[a.members[i+1],a.members[i]]=[a.members[i],a.members[i+1]];break;default:return;}
+  touch();renderForm();renderPreview();});
+/* عنوان القرار في القائمة والبحث يتبع اسم المشروع */
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.dataset.b||!/^asph\.project$/.test(el.dataset.b))return;const r=R();if(!r||r.type!=='asph')return;r.subject=asphSubj(r.asph);const t=document.getElementById('edTitle');if(t)t.textContent=r.subject;});
+/*ASPH-END*/
 function newRecord(type){const S=settings(),sg=S.signs[0]||{name:'',title:''};return {id:uid(),v:1,type:type||'letter',status:'draft',tpl:false,updated:Date.now(),
   no:'',date:'',to:'',tos:[],subject:'',body:'',attach:'',after:'',closing:CLOSINGS[0],closingCustom:'',
   sign:{hon:sg.hon||'',name:sg.name,title:sg.title,date:''},signers:[],tables:[],cc:S.cc.map(t=>({t,on:false})),
   memo:{margin:true,marginTitle:'هامش السيد نائب المحافظ للشؤون الفنية',committee:'',raise:'لجنة'},greet:'',box:{kind:'',text:''},entry:{name:DB.settings.entryName||'',date:today()}};}
-function migrate(r){const b=newRecord(r&&r.type),m=Object.assign(b,r||{});m.entry=Object.assign({name:'',date:''},m.entry||{});m.sign=Object.assign(newRecord().sign,m.sign||{});m.memo=Object.assign(newRecord().memo,m.memo||{});
+function migrate(r){const b=newRecord(r&&r.type),m=Object.assign(b,r||{});if(m.type==='asph')m.asph=asphMig(m.asph);m.entry=Object.assign({name:'',date:''},m.entry||{});m.sign=Object.assign(newRecord().sign,m.sign||{});m.memo=Object.assign(newRecord().memo,m.memo||{});
   if(!Array.isArray(m.cc))m.cc=[];m.cc=m.cc.filter(x=>x&&x.t).map(x=>({t:String(x.t),on:!!x.on}));
   m.box=Object.assign({kind:'',text:''},m.box||{});m.greet=String(m.greet||'');
   m.tos=(Array.isArray(m.tos)?m.tos:[]).map(x=>String(x==null?'':x));m.after=String(m.after||'');
   m.signers=(Array.isArray(m.signers)?m.signers:[]).map(x=>Object.assign({hon:'المهندس',name:'',title:'',date:''},x||{}));
   m.tables=(Array.isArray(m.tables)?m.tables:[]).map(t=>Object.assign({id:uid(),cols:[],rows:[],serial:true,shade:'D9D9D9',fit:'full'},t||{}));if(!m.id)m.id=uid();return m;}
-const TYPE_AR={letter:'كتاب رسمي',memo:'مطالعة',order:'أمر إداري',note:'مذكرة'};
+const TYPE_AR={letter:'كتاب رسمي',memo:'مطالعة',order:'أمر إداري',note:'مذكرة',asph:'قرار لجنة الاسفلت'};
 /* «مذكرة» داخلية: من مدير القسم إلى لجان القسم وشعبه — عنوان «(مذكرة)» في الوسط، و«الى /» على اليمين بعدة جهات تحت بعضها، و«م /»، والتوقيع لمدير القسم */
 const NOTE_ALL='كافة اللجان والشعب في القسم';
 const noteTos=()=>[NOTE_ALL].concat(commList().map(c=>'لجنة '+c));
@@ -12921,15 +13017,16 @@ function pageHtml(r,screen){const o=PO(),yr=(r.date||today()).slice(0,4);
   const st=`--cgmm:${o.cgMm};--ccw:${+o.ccB?700:400};--wmo:${(o.wmO||8)/100};--ff:${FONTS[o.ff]||FONTS['Simplified Arabic']};--fz:${o.fz};--toFz:${o.toFz};--sjFz:${o.sjFz};--sgFz:${o.sgFz};--ccFz:${o.ccFz};--lh:${o.lh/100};--bw:${o.bodyBold?700:400};--sgw:${o.signBold?700:400};--hk:${o.hk/100};--cg:${o.cg};--sgff:${FONTS[o.sgFf]||FONTS['PT Bold Heading']};--toff:${FONTS[o.toFf]||'var(--ff)'};--sjff:${FONTS[o.sjFf]||'var(--ff)'};--orff:${FONTS[o.orFf]||'var(--ff)'};--ccLh:${o.ccLh/100};--mtff:${FONTS[o.mtFf]||FONTS.Arial};--mtFz:${o.mtFz};--sgg:${o.sgGap};--tomm:${o.toMm};--ccGap:${o.ccGap}`;
   const ccOn=r.cc.filter(x=>x.on&&x.t.trim());
   const att=String(r.attach||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  const blankDate=`<span class="dt">${yr} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/</span>`;
+  const blankDate=`<span class="dt">${yr} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`;   /* فراغ للشهر ولليوم بعد الشرطة الأخيرة (كان اليوم يُكتب ملاصقاً لعبارة «التاريخ :») */
   /* اللقب فوق الاسم؛ في المطالعة يمكن إضافة موقِّعين آخرين فيُطبعون في صف واحد وصاحب التوقيع الأساسي في أقصى اليسار */
-  const sigInner=x=>`<div class="sp"></div>${x.hon?`<div class="hon">${esc(x.hon)}</div>`:''}<div>${esc(x.name)||'&nbsp;'}</div><div>${esc(x.title)}</div><div class="dt">${x.date?esc(ymd(x.date)):`${yr} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/`}</div>`;
+  const sigInner=x=>`<div class="sp"></div>${x.hon?`<div class="hon">${esc(x.hon)}</div>`:''}<div>${esc(x.name)||'&nbsp;'}</div><div>${esc(x.title)}</div><div class="dt">${x.date?esc(ymd(x.date)):`${yr} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`}</div>`;
   const multi=r.type==='memo'&&r.signers.length>0;
   const ccHtml=`<div class="cc"><div class="h">صورة عنه إلى :</div><ul>${ccOn.map(x=>`<li>${esc(x.t)}</li>`).join('')}</ul></div>`;
   const showQR=o.qr&&(!!driveUrl(r)||r.status==='sent'&&(r.subject||r.to||r.type==='order'));
+  if(r.type==='asph')return asphPage(r,screen,st,o);
   return `<div class="page${showQR||o.qr&&screen?' hasqr':''}" style="${st}"><img class="lht" src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية"><img class="lhb" src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq">${o.wm?`<img class="wm" src="${IMG_LOGO}" alt="" aria-hidden="true">`:''}${entryHtml(r)}
   <table class="flow"><thead><tr><td><div class="spT"></div></td></tr></thead><tfoot><tr><td><div class="spB"></div></td></tr></tfoot><tbody><tr><td>
-  <div class="mrow"><div class="meta">${r.type==='memo'&&raiseOf(r)&&(screen||!raiseOf(r).blank)?`<div class="cmt">${raiseOf(r).blank&&raiseOf(r).k?esc(raiseOf(r).k)+' <span class="bl">..............................</span>':esc(raiseOf(r).t)}</div>`:''}<div>العدد : <span class="v">${esc(r.no)}</span></div><div>التاريخ : ${r.date?`<span class="dt">${esc(ymd(r.date))}</span>`:blankDate}</div></div>
+  <div class="mrow"><div class="meta">${r.type==='memo'&&raiseOf(r)&&(screen||!raiseOf(r).blank)?`<div class="cmt">${raiseOf(r).blank&&raiseOf(r).k?esc(raiseOf(r).k)+' <span class="bl">..............................</span>':esc(raiseOf(r).t)}</div>`:''}<div>العدد : <span class="v">${r.no?esc(r.no):(r.type==='memo'?'<span style="display:inline-block;min-width:22mm">&nbsp;</span>':'')}</span></div><div>التاريخ : ${r.date?`<span class="dt">${esc(ymd(r.date))}</span>`:blankDate}</div></div>
    ${showQR?`<div class="qrb" title="${esc(qrSrc(r))}">${qrSvg(qrSrc(r))}<small>${driveUrl(r)?'امسح لفتح الملف<br>Google Drive':'قسم الشؤون الهندسية<br>شهادة صحيحة'}</small></div>`:o.qr&&screen?'<div class="qrph">يظهر رمز QR عند اعتماد الكتاب «صادراً»</div>':''}</div>
   ${r.type==='note'?`<div class="ordt">${PO().orU?'<u>(مذكرة)</u>':'(مذكرة)'}</div>`:''}${r.type==='order'?`<div class="ordt">${PO().orU?'<u>(أمر إداري)</u>':'(أمر إداري)'}</div>${+PO().orSj&&r.subject?`<div class="subj">م / ${PO().sjU?'<u>':''}${esc(r.subject)}${PO().sjU?'</u>':''}</div>`:''}`:r.type==='memo'||r.type==='note'?`${`<div class="to rt${r.type==='note'?' nt':''}"><span class="lb"${r.type==='memo'&&r.toHide?' style="visibility:hidden"':''}>${+PO().toHz?'إلى':'الى'} /&nbsp;</span><span class="ls${PO().toU?' tu':''}"><span>${r.to?esc(glueParens(r.to)):'<span class="bl">..........................</span>'}</span>${toList(r).slice(1).map(x=>`<span>${esc(glueParens(x))}</span>`).join('')}</span></div>`}
   ${r.subject||screen?`<div class="subj">م / ${PO().sjU?'<u>':''}${r.subject?esc(r.subject):'<span class="bl">..............</span>'}${PO().sjU?'</u>':''}</div>`:''}`:`<div class="to">${+PO().toHz?'إلى':'الى'} / ${PO().toU?'<u>':''}${r.to?esc(glueParens(r.to)):'<span class="bl">..........................</span>'}${PO().toU?'</u>':''}</div>
@@ -12938,7 +13035,7 @@ function pageHtml(r,screen){const o=PO(),yr=(r.date||today()).slice(0,4);
   <div class="body">${bodyHtml(r,bad)}</div>
   ${r.type==='memo'&&r.box&&r.box.kind&&String(r.box.text||'').trim()?`<div class="rbox"><div class="rh">${esc(r.box.kind)} :</div>${String(r.box.text).split('\n').filter(x=>x.trim()).map(x=>`<p>${inlineHtml(x,bad)}</p>`).join('')}</div>`:''}
   ${closingOf(r)?`<div class="close">${esc(closingOf(r))}</div>`:''}
-  <div class="tail"><div class="att">${att.length?`<div class="h">المرفقات :</div><ul class="al">${att.map((x,i)=>`<li>${i+1}. ${esc(x)}</li>`).join('')}</ul>`:''}
+  <div class="tail"><div class="att${att.length?' hasat':''}">${att.length?`<div class="h">المرفقات :</div><ul class="al">${att.map((x,i)=>`<li>${i+1}. ${esc(x)}</li>`).join('')}</ul>`:''}
    ${ccOn.length&&!o.ccBottom?ccHtml:''}</div>
    ${multi?'':`<div class="sig">${sigInner(r.sign)}</div>`}</div>
   ${multi?`<div class="sgs" style="grid-template-columns:repeat(${r.signers.length+1},1fr)">${[...r.signers,r.sign].map(x=>`<div>${sigInner(x)}</div>`).join('')}</div>`:''}
@@ -13001,10 +13098,15 @@ function kashida(root){const KASHF=PO().kashP/100;if(!KASHF)return;
     x.L0=linesOf(x.words);
     /* كل سطر عدا الأخير: يُملأ فراغه كله بالكشيدة موزعةً على الكلمات ثم على مواضع الوصل داخل كل كلمة */
     x.plan=x.L0.slice(0,-1).map(L=>{const nat=L.ws.reduce((a,w)=>a+w.getBoundingClientRect().width,0)+x.sp*(L.ws.length-1);let n=Math.floor((avail-nat)*0.97*KASHF/x.tw);
-      const cand=L.ws.map(w=>({w,t:w.textContent,slots:kashidaSlots(w.textContent),c:[]})).filter(c=>c.slots.length);if(n<=0||!cand.length)return cand;
-      cand.forEach(c=>{c.c=c.slots.map(()=>0);});const cap=Math.max(4,Math.ceil(n/cand.length)+1);let guard=0;
-      while(n>0&&guard++<400){let put=false;for(const c of cand){if(n<=0)break;const tot=c.c.reduce((a,b)=>a+b,0);if(tot>=cap*c.slots.length)continue;
-        c.c[c.c.lastIndexOf(Math.min(...c.c))]++;n--;put=true;}if(!put)break;}
+      /* توزيع متناسق: لا كشيدة في الكلمات القصيرة (أقل من 4 حروف: «هل، تم، في») ما دام في السطر كلمات أطول، والكلمة الأطول تأخذ أكثر،
+         وحدّ أقصى 3 في الموضع الواحد و6 في الكلمة — وما بقي من فراغ تملؤه محاذاة السطر بالمسافات (كان «هـــل تـــم» في سطر قليل الكلمات) */
+      const nL=t=>(t.match(/[ء-ي]/g)||[]).length;
+      let cand=L.ws.map(w=>({w,t:w.textContent,slots:kashidaSlots(w.textContent),c:[]})).filter(c=>c.slots.length);
+      if(cand.some(c=>nL(c.t)>=4))cand=cand.filter(c=>nL(c.t)>=4);if(n<=0||!cand.length)return cand;
+      cand.forEach(c=>{c.c=c.slots.map(()=>0);c.n=Math.max(1,nL(c.t));c.cap=Math.min(6,3*c.slots.length);});
+      const tot0=c=>c.c.reduce((a,b)=>a+b,0);let guard=0;
+      while(n>0&&guard++<600){let best=null;for(const c of cand){if(tot0(c)>=c.cap)continue;if(!best||(tot0(c)+1)/c.n<(tot0(best)+1)/best.n)best=c;}if(!best)break;
+        const mi=Math.min(...best.c);if(mi>=3)break;best.c[best.c.lastIndexOf(mi)]++;n--;}
       return cand;});});
   const apply=c=>{const t=c.t;let out='',last=0;c.slots.forEach((pos,i)=>{out+=t.slice(last,pos)+'ـ'.repeat(c.c[i]||0);last=pos;});c.w.textContent=out+t.slice(last);};
   PS.forEach(x=>{if(x.plan)x.plan.forEach(cand=>cand.forEach(apply));});
@@ -13125,7 +13227,7 @@ const SW={subject:6,to:5,no:5,attach:2,cc:2,sign:2,body:1,type:3,memo:3};
 const RFC=new WeakMap();
 function recFieldsC(r){const c=RFC.get(r);if(c&&c.u===r.updated)return c.F;const F=recFields(r);Object.defineProperty(F,'_w',{value:{},enumerable:false});RFC.set(r,{u:r.updated,F});return F;}
 const fWords=(F,k)=>F._w?(F._w[k]||(F._w[k]=[...new Set((F[k]||'').split(' ').filter(w=>w.length>=3).map(stripAl))])):[...new Set((F[k]||'').split(' ').filter(w=>w.length>=3).map(stripAl))];
-function recFields(r){return {subject:nz(r.subject),to:nz([r.to].concat(r.tos||[]).join(' ')),no:nz(r.no),body:nz(r.body+' '+(r.tables||[]).map(t=>t.cols.join(' ')+' '+t.rows.map(x=>x.join(' ')).join(' ')).join(' ')),attach:nz(r.attach),cc:nz(r.cc.filter(x=>x.on).map(x=>x.t).join(' ')),sign:nz(r.sign.name+' '+r.sign.title),type:r.type==='memo'?'مطالعه':r.type==='order'?'امر اداري':r.type==='note'?'مذكره':'كتاب رسمي',memo:nz(r.memo&&r.memo.committee)};}
+function recFields(r){return {subject:nz(r.subject),to:nz([r.to].concat(r.tos||[]).join(' ')),no:nz(r.no),body:nz(r.body+' '+(r.tables||[]).map(t=>t.cols.join(' ')+' '+t.rows.map(x=>x.join(' ')).join(' ')).join(' ')),attach:nz(r.attach),cc:nz(r.cc.filter(x=>x.on).map(x=>x.t).join(' ')),sign:nz(r.sign.name+' '+r.sign.title),type:r.type==='memo'?'مطالعه':r.type==='order'?'امر اداري':r.type==='note'?'مذكره':r.type==='asph'?'قرار لجنه الاسفلت':'كتاب رسمي',memo:nz(r.memo&&r.memo.committee)};}
 function parseQuery(q){const terms=[];String(q||'').replace(/(?:(\S+?)\s*[:：]\s*)?"([^"]+)"|(?:(\S+?)\s*[:：]\s*)?(\S+)/g,(m,f1,ph,f2,w)=>{const f=(f1||f2)?SFIELDS[nz(f1||f2)]||null:null;const t=nz(ph||w);if(t)terms.push({t,phrase:!!ph,field:f});return '';});return terms;}
 /* درجة تطابق كتاب مع الاستعلام (0 = لا يطابق) والحقول التي وُجد فيها */
 function matchRec(r,terms,F){F=F||recFieldsC(r);let score=0;const where=new Set();
@@ -13182,7 +13284,7 @@ function renderHome(){view='home';curId=null;settings();if(DB.settings.lastOpen)
   const all=DB.records.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)),tpls=all.filter(r=>r.tpl),recs=all.filter(r=>!r.tpl&&(!HF.com||(HF.com==='__none__'?!r.lcom:r.lcom===HF.com)));
   main.innerHTML=`<div class="home">${webNote()}<div class="intro"><div><h1>${LTM?esc(LTM.title):'المخاطبات والمطالعات'}</h1><p>${LTM?`مطالعات ${esc(LTM.com)} بمحرر مطالعة برنامج المخاطبات نفسه وإعداداته (الخطوط والأحجام، المسافات، التمطيط، «صورة عنه إلى»، العلامة المائية). تُحفظ في ملف بيانات اللجنة وتُزامن مع حاسباتها. `:''}كتب رسمية ومطالعات بترويسة القسم الهندسي: «الى /» و«م /» في الوسط بخط غامق، متن متساوي الأسطر بالتمطيط العربي، تدقيق لغوي، مرفقات، خاتمة، توقيع، و«صورة عنه إلى» باختيار الجهات. طباعة وPDF وWord.</p></div>
     <div class="stats"><div><b>${A(recs.length)}</b><span>كتاب ومطالعة</span></div><div><b>${A(recs.filter(r=>r.status==='sent').length)}</b><span>صادر</span></div><div><b>${A(tpls.length)}</b><span>قالب</span></div></div>
-    <div class="row-actions">${LTM?`<button class="btn primary" data-act="new" data-t="memo">+ مطالعة جديدة</button><button class="btn" data-act="ltback">→ رجوع إلى ${esc(LTM.parentTitle)}</button>`:`<button class="btn primary" data-act="new" data-t="letter">+ كتاب رسمي</button><button class="btn primary" data-act="new" data-t="memo">+ مطالعة</button><button class="btn primary" data-act="new" data-t="order">+ أمر إداري</button><button class="btn primary" data-act="new" data-t="note" title="مذكرة داخلية من مدير القسم إلى اللجان والشعب">+ مذكرة</button><select id="hfCom" class="btn sm" title="عرض كتب ومطالعات وأوامر لجنة واحدة فقط (الكتاب الجديد يُسجَّل لهذه اللجنة)"><option value="">كل اللجان</option>${comList().map(c=>`<option value="${esc(c)}" ${HF.com===c?'selected':''}>لجنة ${esc(c)} فقط</option>`).join('')}${HF.com&&HF.com!=='__none__'&&!comList().includes(HF.com)?`<option value="${esc(HF.com)}" selected>لجنة ${esc(HF.com)} فقط</option>`:''}<option value="__none__" ${HF.com==='__none__'?'selected':''}>غير محددة اللجنة</option></select>`}
+    <div class="row-actions">${LTM?`<button class="btn primary" data-act="new" data-t="memo">+ مطالعة جديدة</button><button class="btn" data-act="ltback">→ رجوع إلى ${esc(LTM.parentTitle)}</button>`:`<button class="btn primary" data-act="new" data-t="letter">+ كتاب رسمي</button><button class="btn primary" data-act="new" data-t="memo">+ مطالعة</button><button class="btn primary" data-act="new" data-t="order">+ أمر إداري</button><button class="btn primary" data-act="new" data-t="note" title="مذكرة داخلية من مدير القسم إلى اللجان والشعب">+ مذكرة</button><button class="btn primary" data-act="new" data-t="asph" title="قرار لجنة تدقيق طلبات تجهيز مادة الاسفلت (40-50)">+ قرار لجنة الاسفلت</button><select id="hfCom" class="btn sm" title="عرض كتب ومطالعات وأوامر لجنة واحدة فقط (الكتاب الجديد يُسجَّل لهذه اللجنة)"><option value="">كل اللجان</option>${comList().map(c=>`<option value="${esc(c)}" ${HF.com===c?'selected':''}>لجنة ${esc(c)} فقط</option>`).join('')}${HF.com&&HF.com!=='__none__'&&!comList().includes(HF.com)?`<option value="${esc(HF.com)}" selected>لجنة ${esc(HF.com)} فقط</option>`:''}<option value="__none__" ${HF.com==='__none__'?'selected':''}>غير محددة اللجنة</option></select>`}
       <button class="btn sm primary" data-act="verify" style="background:#14532d">☑ التحقق من كتاب (QR)</button><button class="btn sm" data-act="lexcheck" title="تدقيق أي نص بالمعجم الإداري العراقي بلا إنترنت">🧾 تدقيق نص</button><button class="btn sm" data-act="backup" title="كل الكتب والقوالب والقاموس الخاص وقوائم الجهات والتواقيع في ملف واحد">💾 حفظ الأرشيف (JSON)</button><button class="btn sm" data-act="restore" title="يفتح ملف كتاب أو أرشيف محفوظ ويضيفه إلى البرنامج">📂 فتح ملف JSON</button><input type="file" id="rsF" accept=".json" hidden>${DESK?'<button class="btn sm" data-act="datadir">مجلد البيانات</button>':''}</div></div>
 
     <div class="sbox"><div class="q"><input type="search" id="hq" placeholder="🔍 ابحث في الكتب والقوالب: كلمة في المتن، أو اسم الكتاب، أو الجهة، أو العدد..." value="${esc(q)}" autocomplete="off"></div>
@@ -13221,7 +13323,7 @@ function paintList(){const box=document.getElementById('hList');if(!box)return;c
   box.innerHTML=(filtered?`<div class="scount">${res.length?`${A(res.length)} نتيجة من ${A(total)}`:'لا توجد نتائج — جرّب كلمة أقصر أو امسح الفلاتر'}</div>`:'')+
    `<div class="list">${res.length?shown.map(({r,where})=>{const sn=terms.length?snippet(r.body,terms)||snippet(r.cc.filter(x=>x.on).map(x=>x.t).join(' — ')+' '+r.attach,terms):'';
     const hl=t=>terms.length?(snippet(t,terms)||esc(t)):esc(t);
-    return `<div class="rec" data-act="open" data-id="${r.id}"><div><h3>${hl(r.subject)||'بلا موضوع'}${r.type==='memo'?'<span class="chip memo">مطالعة</span>':r.type==='note'?'<span class="chip memo" style="color:#0f766e;border-color:#0f766e">مذكرة</span>':r.type==='order'?'<span class="chip memo" style="color:#7c3aed;border-color:#7c3aed">أمر إداري</span>':''}${r.status==='sent'?'<span class="chip ok">صادر</span>':'<span class="chip">مسودة</span>'}</h3><div class="meta">الى / ${hl(r.to)||'—'}</div>${where.length?`<div class="where">وُجد في: ${where.map(w=>WHERE_AR[w]).join('، ')}</div>`:''}</div>
+    return `<div class="rec" data-act="open" data-id="${r.id}"><div><h3>${hl(r.subject)||'بلا موضوع'}${r.type==='memo'?'<span class="chip memo">مطالعة</span>':r.type==='note'?'<span class="chip memo" style="color:#0f766e;border-color:#0f766e">مذكرة</span>':r.type==='order'?'<span class="chip memo" style="color:#7c3aed;border-color:#7c3aed">أمر إداري</span>':r.type==='asph'?'<span class="chip memo" style="color:#c2410c;border-color:#c2410c">قرار لجنة الاسفلت</span>':''}${r.status==='sent'?'<span class="chip ok">صادر</span>':'<span class="chip">مسودة</span>'}</h3><div class="meta">الى / ${hl(r.to)||'—'}</div>${where.length?`<div class="where">وُجد في: ${where.map(w=>WHERE_AR[w]).join('، ')}</div>`:''}</div>
       <div class="meta">${r.no?'العدد '+esc(A(r.no)):'بلا عدد'}${r.date?' — '+A(ymd(r.date)):''}<br>${new Date(r.updated).toLocaleDateString('ar-IQ')}${r.out?`<div class="pout" title="${esc(OUTK[r.out.k]||'طُبع')}">🖨 ${esc(r.out.by||'(بلا اسم)')} — ${A(fmtOut(r.out))}</div>`:r.from?'<div class="pout cp">📄 نسخة معدّلة من كتاب مطبوع</div>':''}</div>
       <div class="acts"><button class="btn sm" data-act="dup" data-id="${r.id}">نسخ</button><button class="btn sm danger" data-act="delrec" data-id="${r.id}">حذف</button></div>${sn?`<div class="snip">${A(sn)}</div>`:''}</div>`;}).join(''):(filtered?'':'<div class="empty">لا توجد كتب بعد. اضغط «+ كتاب رسمي» أو «+ مطالعة».</div>')}</div>`+(res.length>shown.length?`<div style="text-align:center;margin:12px"><button class="btn" data-act="hmore">عرض المزيد (${A(res.length-shown.length)} متبقية)</button></div>`:'');paintTpls();}
 async function restore(file){if(!file)return;try{const d=JSON.parse(await file.text());
@@ -13254,6 +13356,7 @@ function openRec(id){curId=id;view='edit';const r=R();if(!r)return renderHome();
    <div class="editor"><div class="form-col" id="form"></div><div class="prev-col"><div id="pages"></div></div></div>`;
   renderForm();renderPreview(true);document.getElementById('fq').oninput=()=>{FINDQ=document.getElementById('fq').value;FINDI=-1;markFind();};}
 function renderForm(){const r=R(),S=settings();if(!r)return;try{paintOutBanner();}catch(_){}
+  if(r.type==='asph'){asphRenderForm(r);return;}
   const ccItems=r.cc.map((x,i)=>`<div class="it"><input type="checkbox" data-cc="${i}" ${x.on?'checked':''}><input type="text" data-cct="${i}" value="${esc(x.t)}"><button class="btn sm danger" data-act="ccdel" data-i="${i}" title="حذف من هذا الكتاب">×</button></div>`).join('');
   document.getElementById('form').innerHTML=`
   <details class="sec" open><summary>${TYPE_AR[r.type]||'الكتاب'}: ${r.type==='order'?'العدد والتاريخ':'العدد والجهة والموضوع'}</summary><div class="sec-body grid2">
@@ -13466,7 +13569,7 @@ function buildDocx(r){const o=Object.assign({},PO()),K=FITK;o.lh=Math.round(o.lh
   const inl=(t,sz,b,dc)=>fmtSegs(t).map(g=>glueParens(g.t).split('**').map((p,i)=>p?run(p,{sz,b:b||g.b||i%2===1,c:g.c||dc,hl:g.hl,u:g.u}):'').join('')).join('');
   const body=[],yr=(r.date||today()).slice(0,4),bb=!!o.bodyBold;
   const MTF=X(o.mtFf||'Arial');
-  const RS=r.type==='memo'&&raiseOf(r)&&!raiseOf(r).blank?raiseOf(r):null,metaX=(RS?para(run(RS.blank&&RS.k?RS.k+' ..............................':RS.t,{sz:12,b:1,f:'PT Bold Heading'}),{after:60,line:300}):'')+para(run('العدد : '+(r.no||''),{sz:o.mtFz,b:1,f:MTF}),{after:0,line:300})+para(run('التاريخ : ',{sz:o.mtFz,b:1,f:MTF})+run(r.date?ymd(r.date):'/      / '+yr,{sz:o.mtFz,b:1,f:MTF}),{after:0,line:300});
+  const RS=r.type==='memo'&&raiseOf(r)&&!raiseOf(r).blank?raiseOf(r):null,metaX=(RS?para(run(RS.blank&&RS.k?RS.k+' ..............................':RS.t,{sz:12,b:1,f:'PT Bold Heading'}),{after:60,line:300}):'')+para(run('العدد : '+(r.no||''),{sz:o.mtFz,b:1,f:MTF}),{after:0,line:300})+para(run('التاريخ : ',{sz:o.mtFz,b:1,f:MTF})+run(r.date?ymd(r.date):'       /       / '+yr,{sz:o.mtFz,b:1,f:MTF}),{after:0,line:300});
   const withQR=PO().qr&&(!!driveUrl(r)||r.status==='sent'&&(r.subject||r.to)),cellM=(w,inner,jc)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${inner}</w:tc>`;
   if(withQR)body.push(`<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="7838"/><w:gridCol w:w="1800"/></w:tblGrid><w:tr>${cellM(7838,metaX)}${cellM(1800,`<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>${wpic('rIdQ',3,19,19)}</w:p>`+para(run('قسم الشؤون الهندسية - شهادة صحيحة',{sz:6.5,b:1}),{jc:'center',after:0,line:200}))}</w:tr></w:tbl>`);
   else body.push(metaX);
@@ -13504,17 +13607,18 @@ function buildDocx(r){const o=Object.assign({},PO()),K=FITK;o.lh=Math.round(o.lh
   const att=String(r.attach||'').split('\n').map(x=>x.trim()).filter(Boolean),cell=(w,inner)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${inner||para('')}</w:tc>`;
   const ccL=r.cc.filter(x=>x.on&&x.t.trim()),ccFoot=o.ccBottom&&LASTN===1&&ccL.length;   // في Word تُنزَّل «صورة عنه إلى» إلى تذييل الصفحة فوق الشريط
   const ccPara=x=>para(run('•\t'+x.t,{sz:o.ccFz,b:+o.ccB?1:0}),{after:0,line:Math.round(240*o.ccLh/100),ind:'<w:ind w:left="284" w:hanging="284"/>'});
-  const attX=(att.length?para(run('المرفقات :',{sz:11,b:1,u:1}),{after:0})+att.map((x,i)=>para(run(`${i+1}. ${x}`,{sz:11,b:1}),{after:0})).join(''):'')
+  const attX=(att.length?para(run('المرفقات :',{sz:11,b:1,u:1}),{before:567,after:0})+att.map((x,i)=>para(run(`${i+1}. ${x}`,{sz:11,b:1}),{after:0})).join(''):'')
     +(ccL.length&&!ccFoot?para(run('صورة عنه إلى :',{sz:o.ccFz,b:1,u:1}),{before:att.length?240:700,after:0})+ccL.map(ccPara).join(''):'')||para('');
-  const sw=o.signBold?1:0,sigOf=(x,sz)=>para('',{after:Math.max(0,Math.round(o.sgGap*56.7))})+(x.hon?para(run(x.hon,{sz,b:sw,f:SGF}),{jc:'center',after:0}):'')+para(run(x.name||'',{sz,b:sw,f:SGF}),{jc:'center',after:0})+para(run(x.title||'',{sz,b:sw,f:SGF}),{jc:'center',after:0})+para(run(x.date?ymd(x.date):'/      / '+yr,{sz,b:sw,f:SGF}),{jc:'center',after:0});
+  const sw=o.signBold?1:0,sigOf=(x,sz)=>para('',{after:Math.max(0,Math.round(o.sgGap*56.7))})+(x.hon?para(run(x.hon,{sz,b:sw,f:SGF}),{jc:'center',after:0}):'')+para(run(x.name||'',{sz,b:sw,f:SGF}),{jc:'center',after:0})+para(run(x.title||'',{sz,b:sw,f:SGF}),{jc:'center',after:0})+para(run(x.date?ymd(x.date):'       /       / '+yr,{sz,b:sw,f:SGF}),{jc:'center',after:0});
   const multi=r.type==='memo'&&r.signers.length>0,sigX=multi?para(''):sigOf(r.sign,o.sgFz);
   body.push(`<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="5355"/><w:gridCol w:w="4283"/></w:tblGrid><w:tr>${cell(5355,attX)}${cell(4283,sigX)}</w:tr></w:tbl>`);
   if(multi){const L=[...r.signers,r.sign],w=Math.floor(9638/L.length);body.push(`<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${w*L.length}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${L.map(()=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${L.map(x=>cell(w,sigOf(x,o.sgFz*0.92))).join('')}</w:tr></w:tbl>`);}
   afterOf(r).forEach((x,i)=>body.push(para(inl(x,o.fz,bb),{jc:'left',before:i?0:240,after:60})));
+  if(r.type==='asph'){body.length=0;body.push(asphDocx(r,run,para,o,yr));}
   /* هامش السيد نائب المحافظ يُكتب يدوياً في أي فراغ من المطالعة (لا مستطيل) */
-  const hk=o.hk/100,hw=190*hk,hh=hw*580/2445,topTw=Math.round((5+hh+3)*56.7);
+  const hk=o.hk/100,hw=Math.min(204,204*hk),hh=hw*580/2445,topTw=Math.round((5+hh+3)*56.7);
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${topTw}" w:right="794" w:bottom="964" w:left="737" w:header="283" w:footer="340" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
-  const hdr=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>${wpic('rIdI1',1,hw,hh)}${o.wm?wmAnchor('rIdWM',9,(o.wmO||8)/100,!!WMF[(o.wmO||8)/100]):''}</w:p></w:hdr>`;
+  const hdr=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:ind w:left="-567" w:right="-624"/><w:jc w:val="center"/></w:pPr>${wpic('rIdI1',1,hw,hh)}${o.wm?wmAnchor('rIdWM',9,(o.wmO||8)/100,!!WMF[(o.wmO||8)/100]):''}</w:p></w:hdr>`;
   const ccFX=ccFoot?para(run('صورة عنه إلى :',{sz:o.ccFz,b:1,u:1}),{after:0})+ccL.map((x,i)=>i===ccL.length-1?para(run('•\t'+x.t,{sz:o.ccFz,b:+o.ccB?1:0}),{after:Math.round(o.ccGap*56.7),line:Math.round(240*o.ccLh/100),ind:'<w:ind w:left="284" w:hanging="284"/>'}):ccPara(x)).join(''):'';
   const entP=entryText(r)?`<w:p><w:pPr><w:jc w:val="left"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="8C8C8C"/><w:sz w:val="14"/><w:szCs w:val="14"/><w:rtl/></w:rPr><w:t xml:space="preserve">${X(o.digits?A(entryText(r)):entryText(r))}</w:t></w:r></w:p>`:'';
   const ftr=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>${ccFX}${entP}<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>${wpic('rIdI2',2,190,190*76/2405)}</w:p></w:ftr>`;
@@ -13672,7 +13776,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
     case 'ltback':if(LTM&&DESK&&DESK.go)DESK.go(LTM.parent);break;
     case 'new':{const n=newRecord(b.dataset.t);if(b.dataset.t==='memo'){n.to='السيد نائب المحافظ للشؤون الفنية المحترم';n.closing='للتفضل بالاطلاع والتوجيه ... مع التقدير';n.sign=Object.assign({date:''},headSign());if(LTM){n.memo.committee=LTM.com;n.memo.raise='لجنة';}}
       if(b.dataset.t==='note'){n.to='';n.tos=[];n.closing='custom';n.closingCustom='للعمل بموجبه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
-      if(b.dataset.t==='order'){showOrderChooser();break;}DB.records.push(comStamp(n));persist();openRec(n.id);break;}
+      if(b.dataset.t==='order'){showOrderChooser();break;}if(b.dataset.t==='asph')asphInit(n);DB.records.push(comStamp(n));persist();openRec(n.id);break;}
     case 'open':e.stopPropagation();openRec(b.dataset.id);break;
     case 'fromtpl':{const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.tpl=false;n.status='draft';n.no='';n.date='';n.sign.date='';n.updated=Date.now();DB.records.push(comStamp(n));persist();openRec(n.id);break;}
     case 'dup':{e.stopPropagation();const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.status='draft';n.no='';n.date='';n.updated=Date.now();delete n.out;delete n.outs;delete n.from;delete n.fromOut;DB.records.push(comStamp(n));persist();openRec(n.id);break;}

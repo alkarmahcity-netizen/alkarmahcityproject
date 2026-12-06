@@ -188,6 +188,12 @@ function fill(buf, data) {
   const sto = findSheet(bk, z, (t, s) => s !== main.s && t.some(x => /^اسم المشروع/.test(x)) && t.some(x => /^التوقف من/.test(x)));
   if (sto) fillGrid(z, bk, sto, (data.stops || []).map(x => H => { const t = H; if (/^اسم المشروع/.test(t)) return x.name || null; if (/^التوقف من/.test(t)) return x.from || null; if (/^لغايه/.test(t)) return x.to || null;
     if (/^سبب/.test(t)) return x.reason || null; if (/^كتاب التوقف/.test(t)) return x.stopL || null; if (/^كتاب الاستئناف/.test(t)) return x.resL || null; if (/^رقم الاضبار/.test(t)) return x.fileNo || null; return undefined; }));
+  /* النموذج بلا ورقة «سجل التوقفات» (النموذج الموحد القديم): تُضاف الورقة بأعمدة ملف الموقف الجديد وفيها فترات التوقف من الموقف —
+     تُقرأ عند استيراد الملف كما تُقرأ ورقة الموقف الجديد */
+  if (!sto && Array.isArray(data.stops)) { const P = require('./planning'), dm = v => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(v || '')); return m ? `${+m[3]}/${+m[2]}/${m[1]}` : String(v || ''); };
+    const rows = [['ت', 'اسم المشروع', 'رقم الاضبارة', 'التوقف من تاريخ', 'لغاية تاريخ (الاستئناف) — فارغ = مستمر', 'مدة التوقف (يوم)', 'الحالة', 'سبب التوقف', 'كتاب التوقف (العدد والتاريخ)', 'كتاب الاستئناف (العدد والتاريخ)']]
+      .concat(data.stops.map((x, i) => [i + 1, x.name || '', x.fileNo || '', dm(x.from), dm(x.to), x.days != null && x.days !== '' ? x.days : '', x.to ? 'منتهي' : 'مستمر', x.reason || '', x.stopL || '', x.resL || '']));
+    P.addSheet(z, P.sheetNameFree(bk, 'سجل التوقفات'), rows); }
   /* «تدقيق البيانات»: ملاحظات محفوظة عن بيانات لجنة سابقة — تُفرَّغ (المعادلات تبقى) */
   { const au = bk.sheets.find(x => RN(x.name) === RN('تدقيق البيانات')); if (au && z.has(au.path)) clearValues(z, au.path, 2); }
   for (const nm of data.clearSheets || []) { const s = bk.sheets.find(x => x.name === nm); if (s && z.has(s.path)) clearValues(z, s.path, 2); }

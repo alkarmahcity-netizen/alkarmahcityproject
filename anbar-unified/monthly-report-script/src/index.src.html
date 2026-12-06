@@ -87,7 +87,7 @@ textarea{min-height:76px;resize:vertical}
  </div><p class="hint" style="margin:8px 0 0">تُحفظ بيانات المشروع على هاتفك، فلا تُكتب مرة أخرى في الشهر القادم.</p></div>
 
  <div class="card"><h3>📈 الإنجاز خلال الشهر</h3><div class="g">
-  <label>شهر التقرير <i>*</i><input name="month" type="month" required></label>
+  <label>شهر التقرير <i>*</i><input name="month" type="month" required><small id="mHint" style="display:block;color:#7a3e00;font-weight:700;margin-top:3px"></small></label>
   <label>تاريخ التقرير<input name="reportDate" type="date"></label>
   <label>نسبة الإنجاز المخطط % <i>*</i><span class="pc"><input name="plannedPct" inputmode="decimal" required></span><span class="bar"><i id="bp"></i></span></label>
   <label>نسبة الإنجاز الفعلي % <i>*</i><span class="pc"><input name="actualPct" inputmode="decimal" required></span><span class="bar"><i id="ba"></i></span></label>
@@ -131,7 +131,7 @@ textarea{min-height:76px;resize:vertical}
 (function(){
 'use strict';
 var LOGO='data:image/png;base64,__LOGO__';
-var FORM_VER='10';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
+var FORM_VER='11';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
 /* فُتح الملف نفسه (معاينة الملفات / بريد) بدل رابط Apps Script: لا إرسال ولا قراءة صور — تنبيه واضح */
 var LINKED=!!(window.google&&google.script&&google.script.run);
 if(!LINKED&&!/[?&]test=1/.test(location.search)){var nl=document.getElementById('notLink');if(nl)nl.hidden=false;}
@@ -164,7 +164,9 @@ function keepStamp(d){try{if(d)localStorage.setItem(LSS,d);else localStorage.rem
     '<div style="margin-top:6px"><button type="button" id="clrSaved" style="font:inherit;font-size:13px;padding:4px 10px;border:1px solid #9fc5ad;border-radius:8px;background:#fff;color:#14402c">🗑 مسح المحفوظ والبدء من جديد</button></div>';
   n.hidden=false;
   $('clrSaved').onclick=function(){if(!confirm('مسح كل البيانات المحفوظة في هذا الهاتف (ومنها صورة الختم) وتفريغ النموذج؟'))return;try{localStorage.removeItem(LS);localStorage.removeItem(LSS);localStorage.removeItem('mr_resident_sig_v1');}catch(_){}location.reload();};})();
-(function(){var d=new Date();F.elements.month.value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);F.elements.reportDate.value=d.toISOString().slice(0,10);})();
+/* الإصدار 11: التقرير يُرفع غالباً في أول الشهر التالي — من يوم 1 إلى 15 يُقترح الشهر السابق (يُرفع يوم 2 كانون الأول فيكون عن تشرين الثاني)، وبعد 15 الشهر الحالي؛ والمقيم يغيّره إن شاء */
+(function(){var d=new Date(),y=d.getFullYear(),m=d.getMonth()+1;if(d.getDate()<=15){m--;if(m<1){m=12;y--;}}F.elements.month.value=y+'-'+('0'+m).slice(-2);F.elements.reportDate.value=d.toISOString().slice(0,10);
+  var hint=function(){var h=document.getElementById('mHint');if(h)h.textContent=F.elements.month.value?'📅 هذا التقرير عن شهر '+mLabel(F.elements.month.value)+' — غيّره إن كان عن شهر آخر':'';};F.elements.month.addEventListener('input',hint);F.elements.month.addEventListener('change',hint);hint();})();
 function bars(){var p=parseFloat(lat(val('plannedPct'))),a=parseFloat(lat(val('actualPct')));$('bp').style.width=(isNaN(p)?0:Math.min(100,p))+'%';$('ba').style.width=(isNaN(a)?0:Math.min(100,a))+'%';}
 F.addEventListener('input',function(){coCalc();bars();keep();});coCalc();bars();
 

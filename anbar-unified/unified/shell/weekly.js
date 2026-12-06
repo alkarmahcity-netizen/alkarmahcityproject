@@ -30,7 +30,7 @@ function collect(D,from,to,locked){const inR=d=>d&&d>=from&&d<=to;const pick=(..
     (r.orders||[]).forEach((o,i)=>{const w=when([o.decDate,o.date,dc.orderDate,r.docDate],r.updated);if(!w||!inR(w.d))return;const add=num(o.add),del=num(o.del),nw=num(o.nw);if(!add&&!del&&!nw&&!num(o.extraDays))return;
       R.co.push({d:w.d,est:w.est,fileNo:P.fileNo,name:P.name,contractor:P.contractor,no:i+1,value:num(P.value),add,del,nw,net:add+nw-del,days:num(o.extraDays),decNo:o.decNo||dc.orderNo||'',reason:o.reason||'',status:r.status});});});
   /* محاضر الاستلام بأنواعها */
-  const AC={pac:'استلام أولي',pap:'استلام أولي جزئي',fac:'استلام نهائي',fpa:'استلام نهائي جزئي'};
+  const AC={pac:'استلام أولي',pap:'استلام أولي جزئي',fac:'استلام نهائي',fpa:'استلام نهائي جزئي',rac:'استلام (واقع حال)'};
   if(!lk('ac'))Object.entries(AC).forEach(([k,lb])=>{let o={};try{o=JSON.parse((D.ac||{})[k]||'{}')||{};}catch(_){}
     Object.values(o).forEach(x=>{if(!x||typeof x!=='object')return;const w=when([x.outDate,x.visitDate,x.prelimDate,x.orderDate],x.savedAt?Date.parse(x.savedAt):0);if(!w||!inR(w.d))return;
       R.ac.push({d:w.d,est:w.est,type:lb,serial:x.serial,fileNo:x.fileNo,name:x.pName,contractor:x.contractor,cost:num(x.cost2)||num(x.cost1),outNo:x.outNo,orderNo:x.orderNo,orderDate:x.orderDate,visit:x.visitDate});});});

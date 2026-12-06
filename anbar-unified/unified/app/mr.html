@@ -141,7 +141,7 @@ function mergeRecords(local, remote){
     if (l && l.deleted && (s.updated || 0) <= (l.srcUpdated || 0)) return;   // حُذف هنا: لا يعود بالجلب إلا إن أعاد المقيم إرساله
     if (!l) { by[s.id] = Object.assign({}, s, { srcUpdated: s.updated || 0, updated: now }); added++; return; }
     if ((s.updated || 0) === (l.srcUpdated || 0)) return;
-    by[s.id] = Object.assign({}, s, { fileNo: l.fileNo || s.fileNo || '', srcUpdated: s.updated || 0, updated: now }); changed++; });
+    by[s.id] = Object.assign({}, s, { fileNo: l.fileNo || s.fileNo || '', srcUpdated: s.updated || 0, updated: now }, l.monthFix ? { month: l.monthFix, monthFix: l.monthFix, monthSrc: s.month || l.monthSrc || '' } : {}); changed++; });   // تصحيح الشهر هنا يبقى بعد الجلب
   return { records: Object.keys(by).map(k => by[k]), added, changed };
 }
 
@@ -156,16 +156,20 @@ function msg(t, err){ const m = $('msg'); m.textContent = t || ''; m.className =
 /* ---------- العرض ---------- */
 const dev = r => { const a = parseFloat(lat(r.actualPct)), p = parseFloat(lat(r.plannedPct)); return isNaN(a) || isNaN(p) ? 0 : p - a; };
 const pkey = r => r.projectKey || ('n:' + normName(r.project));
+/* قضاء التقرير — طريقة واحدة للمؤشر والجدول وقائمة الأقضية والعرض حسب المشروع (كان المؤشر يأخذ ما كتبه المقيم والقائمة قضاء الموقف،
+   فيظهر «الحبانية ٤» ولا يُعثر عليها عند اختيارها): قضاء المشروع في الموقف أولاً، ثم ما كُتب في التقرير؛ بلا «قضاء/ناحية» والمسافات الزائدة */
+const normDist = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/^\s*(قضاء|ناحية|ناحيه)\s+/, '').replace(/\s+/g, ' ').trim();
+const distOf = (r, p) => normDist((p && p.district) || (r && r.district) || '');
 function view(){
   const q = $('q').value.trim(), m = $('fm').value, d = $('fd').value, f = $('fl').value;
   return DB.records.filter(r => !r.deleted).map(r => { const mm = matchProject(r, REG); return { r, p: mm.p, by: mm.by, fn: (mm.p && mm.p.fileNo) || r.fileNo || '' }; })
-    .map(x => Object.assign(x, { name: x.r.project || (x.p && x.p.name) || '', co: x.r.company || (x.p && x.p.contractor) || '', dist: x.r.district || (x.p && x.p.district) || '', regName: (x.p && x.p.name) || '' }))
+    .map(x => Object.assign(x, { name: x.r.project || (x.p && x.p.name) || '', co: x.r.company || (x.p && x.p.contractor) || '', dist: distOf(x.r, x.p), regName: (x.p && x.p.name) || '' }))
     .filter(x => (!m || x.r.month === m) && (!d || x.dist === d) && (!f || (f === 'l' ? !!x.fn : !x.fn)) &&
       (!q || [x.name, x.co, x.r.resident, x.fn, x.r.contractNo].join(' ').includes(q)))
     .sort((a, b) => (b.r.month || '').localeCompare(a.r.month || '') || (b.r.updated || 0) - (a.r.updated || 0));
 }
 function fillFilters(){
-  const pm = $('fm').value, pd = $('fd').value, all = DB.records.filter(r => !r.deleted).map(r => { const p = matchProject(r, REG).p; return { m: r.month, d: (p && p.district) || r.district }; });
+  const pm = $('fm').value, pd = $('fd').value, all = DB.records.filter(r => !r.deleted).map(r => { const p = matchProject(r, REG).p; return { m: r.month, d: distOf(r, p) }; });
   const ms = [...new Set(all.map(x => x.m).filter(Boolean))].sort().reverse(), ds = [...new Set(all.map(x => x.d).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   $('fm').innerHTML = '<option value="">كل الأشهر</option>' + ms.map(m => '<option value="' + esc(m) + '">' + esc(mLabel(m)) + '</option>').join('');
   $('fd').innerHTML = '<option value="">كل الأقضية</option>' + ds.map(d => '<option>' + esc(d) + '</option>').join('');
@@ -184,7 +188,7 @@ let draw = function(){
     '<div class="kpi ' + (saf ? 'bad' : '') + '"><b>' + ar(saf) + '</b><span>سلامة مهنية غير مستوفاة</span></div>';
   const by = {}; v.forEach(x => { const k = x.dist || 'غير محدد'; by[k] = (by[k] || 0) + 1; });
   const ks = Object.keys(by).sort((a, b) => by[b] - by[a]), mx = Math.max(1, ...ks.map(k => by[k]));
-  $('dist').innerHTML = ks.length ? ks.map(k => '<div class="hb"><span>' + esc(k) + '</span><div class="t"><i style="width:' + by[k] / mx * 100 + '%"></i></div><em>' + ar(by[k]) + '</em></div>').join('') : '<div class="empty">لا توجد بيانات</div>';
+  $('dist').innerHTML = ks.length ? ks.map(k => '<div class="hb" data-dist="' + esc(k) + '" title="عرض تقارير ' + esc(k) + '" style="cursor:pointer"><span>' + esc(k) + '</span><div class="t"><i style="width:' + by[k] / mx * 100 + '%"></i></div><em>' + ar(by[k]) + '</em></div>').join('') : '<div class="empty">لا توجد بيانات</div>';
   $('dlReg').innerHTML = REG.filter(p => p && p.fileNo != null).map(p => '<option value="' + esc(p.fileNo) + ' — ' + esc(String(p.name || '').slice(0, 70)) + '">').join('');
   $('rows').innerHTML = v.length ? v.map((x, i) => { const r = x.r, bad = dev(r) > 20;
     const pct = 'فعلي ' + (r.actualPct !== '' && r.actualPct != null ? ar(r.actualPct) + '%' : '—') + '<br>مخطط ' + (r.plannedPct !== '' && r.plannedPct != null ? ar(r.plannedPct) + '%' : '—');
@@ -192,7 +196,7 @@ let draw = function(){
         '<div><button class="sm" data-unlink="' + esc(r.id) + '"' + (r.fileNo ? '' : ' style="display:none"') + '>فك</button></div>'
       : '<div class="lk"><input list="dlReg" data-fn="' + esc(r.id) + '" placeholder="رقم الاضبارة" aria-label="رقم الاضبارة"> <button class="sm pri" data-link="' + esc(r.id) + '">ربط</button></div>';
     return '<tr><td class="n">' + ar(i + 1) + '</td><td>' + esc(x.name) + (r.contractNo ? '<div class="sub">عقد ' + esc(ar(r.contractNo)) + '</div>' : '') + (x.regName && normName(x.regName) !== normName(x.name) ? '<div class="sub">في الموقف: ' + esc(x.regName) + '</div>' : '') + '</td>' +
-      '<td>' + esc(x.co) + '</td><td>' + esc(x.dist) + '</td><td>' + esc(r.resident) + '</td><td class="w">' + esc(mLabel(r.month)) + '</td>' +
+      '<td>' + esc(x.co) + '</td><td>' + esc(x.dist) + '</td><td>' + esc(r.resident) + '</td><td class="w" data-mcell="' + esc(r.id) + '">' + esc(mLabel(r.month)) + ' <button class="sm" data-mfix="' + esc(r.id) + '" title="تصحيح شهر التقرير (إن أرسله المقيم بشهر خاطئ)">✎</button>' + (r.monthFix && r.monthSrc && r.monthSrc !== r.month ? '<div class="sub">أرسله المقيم بشهر ' + esc(mLabel(r.monthSrc)) + '</div>' : '') + '</td>' +
       '<td class="w ' + (bad ? 'bad' : '') + '">' + pct + '</td>' +
       '<td>' + (r.safeStatus ? '<span class="pill" style="background:' + (SAFE[r.safeStatus] || '#5a6676') + '">' + esc(r.safeStatus) + '</span>' : '—') + '</td>' +
       '<td>' + link + '</td>' +
@@ -200,13 +204,13 @@ let draw = function(){
   }).join('') : '<tr><td colspan="10" class="empty">' + (DB.records.length ? 'لا تقارير مطابقة' : 'لم تُجلب تقارير بعد — اضبط الربط ثم اضغط «جلب التقارير الجديدة»') + '</td></tr>';
   const st = $('st'); st.textContent = DB.lastPull ? 'آخر جلب: ' + new Date(DB.lastPull).toLocaleString('ar-IQ') : '';
 };
-async function refreshLocal(){ try { if (D && D.mrLocal) FILES = (await D.mrLocal(DB.records.filter(r => r.pdfId).map(r => ({ id: r.id, project: r.project, month: r.month, resident: r.resident })))) || {}; } catch (_) {} }
+async function refreshLocal(){ try { if (D && D.mrLocal) FILES = (await D.mrLocal(DB.records.filter(r => r.pdfId).map(r => ({ id: r.id, project: r.project, month: r.month, monthSrc: r.monthSrc || '', resident: r.resident })))) || {}; } catch (_) {} }
 /* ---------- حسب المشروع: الأشهر جنباً الى جنب (الأقدم يميناً، والجديد يُضاف بجانبه) ---------- */
 let MODE = 'p'; try { MODE = localStorage.getItem('mr_mode') || 'p'; } catch (_) {}
 const num = v => { const n = parseFloat(lat(v)); return isNaN(n) ? null : n; };
 function grid(){
   const q = $('q').value.trim(), d = $('fd').value, f = $('fl').value;
-  const all = DB.records.filter(r => !r.deleted).map(r => { const mm = matchProject(r, REG), fn = (mm.p && mm.p.fileNo) || r.fileNo || ''; return { r, p: mm.p, by: mm.by, fn, name: r.project || (mm.p && mm.p.name) || '', co: r.company || (mm.p && mm.p.contractor) || '', dist: r.district || (mm.p && mm.p.district) || '', regName: (mm.p && mm.p.name) || '' }; })
+  const all = DB.records.filter(r => !r.deleted).map(r => { const mm = matchProject(r, REG), fn = (mm.p && mm.p.fileNo) || r.fileNo || ''; return { r, p: mm.p, by: mm.by, fn, name: r.project || (mm.p && mm.p.name) || '', co: r.company || (mm.p && mm.p.contractor) || '', dist: distOf(r, mm.p), regName: (mm.p && mm.p.name) || '' }; })
     .filter(x => (!d || x.dist === d) && (!f || (f === 'l' ? !!x.fn : !x.fn)) && (!q || [x.name, x.co, x.r.resident, x.fn, x.r.contractNo].join(' ').includes(q)));
   const months = [...new Set(all.map(x => x.r.month).filter(Boolean))].sort();   // تصاعدياً: الأقدم أولاً (يمين الصفحة)
   const P = {}; all.forEach(x => { const k = x.fn ? 'f:' + x.fn : pkey(x.r); const g = P[k] = P[k] || { k, fn: x.fn, name: x.name, co: x.co, dist: x.dist, res: x.r.resident, cno: x.r.contractNo, regName: x.regName, how: x.by, by: {} };
@@ -257,8 +261,16 @@ $('cSave').onclick = async () => {
   try { const c = await D.mrCfg({ url: $('cUrl').value, code: $('cCode').value }); $('cCode').value = ''; $('cCode').placeholder = c && c.hasCode ? '•••• محفوظ' : ''; msg('حُفظ الإعداد'); shareUI(c); } catch (e) { msg('تعذر الحفظ', true); }
 };
 document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('[data-open],[data-show],[data-link],[data-unlink],[data-del]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-open],[data-show],[data-link],[data-unlink],[data-del],[data-mfix],[data-mfixok],[data-mfixno]'); if (!b) return;
   const rec = id => DB.records.find(r => r.id === id);
+  /* 2.20.4: تصحيح شهر التقرير — المقيم الذي رفع تقرير تشرين الثاني يوم 2 كانون الأول وترك الشهر الافتراضي: يُنقل إلى شهره الصحيح، ويبقى التصحيح بعد الجلب */
+  if (b.dataset.mfix) { const r = rec(b.dataset.mfix), td = document.querySelector('[data-mcell="' + b.dataset.mfix + '"]'); if (!r || !td) return;
+    td.innerHTML = '<input type="month" data-mfixv="' + esc(r.id) + '" value="' + esc(r.month || '') + '" style="font:inherit"> <button class="sm pri" data-mfixok="' + esc(r.id) + '">حفظ</button> <button class="sm" data-mfixno="1">إلغاء</button>'; return; }
+  if (b.dataset.mfixno) { redraw(); return; }
+  if (b.dataset.mfixok) { const r = rec(b.dataset.mfixok), v = String((document.querySelector('[data-mfixv="' + b.dataset.mfixok + '"]') || {}).value || '');
+    if (!r) return; if (!/^\d{4}-\d{2}$/.test(v)) return msg('اختر الشهر', true);
+    if (v !== r.month) { const src = r.monthSrc || r.month || ''; r.month = v; if (v === src) { delete r.monthFix; delete r.monthSrc; } else { r.monthFix = v; r.monthSrc = src; } r.updated = Date.now(); persist(); }
+    redraw(); return msg('نُقل التقرير إلى شهر ' + mLabel(v)); }
   if (b.dataset.del) { const r = rec(b.dataset.del); if (!r) return;
     if (!confirm('حذف تقرير شهر ' + mLabel(r.month) + ' لمشروع «' + (r.project || '') + '»؟\n(يُحذف من البرنامج ومن الحاسبات المتزامنة، ولا يعود بالجلب إلا إذا أعاد المقيم إرساله)')) return;
     r.deleted = Date.now(); r.updated = Date.now(); persist(); redraw(); return msg('حُذف التقرير'); }
@@ -268,10 +280,12 @@ document.addEventListener('click', async e => {
   if (b.dataset.unlink) { const r = rec(b.dataset.unlink); r.fileNo = ''; r.updated = Date.now(); persist(); redraw(); return; }
   const r = rec(b.dataset.open || b.dataset.show); if (!r) return;
   try { let p = FILES[r.id];
-    if (!p) { msg('جارٍ تنزيل الملف…'); const x = await D.mrPdf({ id: r.id, project: r.project, month: r.month, resident: r.resident, pdfId: r.pdfId }); if (!x || x.error) throw new Error((x && x.error) || 'تعذر التنزيل'); p = FILES[r.id] = x.path; msg(''); draw(); }
+    if (!p) { msg('جارٍ تنزيل الملف…'); const x = await D.mrPdf({ id: r.id, project: r.project, month: r.month, monthSrc: r.monthSrc || '', resident: r.resident, pdfId: r.pdfId }); if (!x || x.error) throw new Error((x && x.error) || 'تعذر التنزيل'); p = FILES[r.id] = x.path; msg(''); draw(); }
     if (b.dataset.show) D.showFile(p); else D.openFile(p); } catch (err) { msg(err.message, true); }
 });
 ['q', 'fm', 'fd', 'fl'].forEach(i => $(i).addEventListener('input', () => draw()));
+/* الضغط على قضاء في «المشاريع حسب القضاء» يعرض تقاريره (بالفلاتر الحالية نفسها، كالشهر) */
+$('dist').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dist]'); if (!b) return; const k = b.dataset.dist, fd = $('fd'); if (k === 'غير محدد') return; if (![...fd.options].some(o => o.value === k)) fd.add(new Option(k, k)); fd.value = fd.value === k ? '' : k; draw(); });
 $('vP').onclick = () => setMode('p'); $('vL').onclick = () => setMode('l');
 window.__syncReload = function(){ loadDB(); loadReg(); refreshLocal().then(redraw); };
 

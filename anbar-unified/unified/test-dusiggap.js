@@ -1,0 +1,20 @@
+// مطالعة لجنة المدد: «المسافة فوق أسماء الموقعين» في المطالعة تعمل حتى مع ضبط «المسافة بين الخاتمة والتواقيع» العام (كان العام يلغيها فلا تنزل التواقيع)
+const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
+(async () => { const T = fs.mkdtempSync(path.join(os.tmpdir(), 'dsg-')); const mk = n => { const d = path.join(T, n); fs.mkdirSync(d); return d; };
+  const DD = mk('d'); fs.writeFileSync(path.join(DD, 'auth.json'), JSON.stringify({ du: null }));
+  const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, UNI_MULTI: mk('u'), UNI_DATA_DIR: DD, ANBAR_REG_DIR: mk('r'), UNI_AC_PORT: '48615', UNI_NO_JSONSCAN: '1', UNI_NO_LINKREFRESH: '1', UNI_NO_INTRO: '1' } });
+  const pg = await app.firstWindow(); await sleep(1500); await pg.evaluate(() => window.desktop.go('du')); await sleep(3500);
+  const V = c => app.evaluate(async (_, c) => global.__uni.views.du.webContents.executeJavaScript(c), c);
+  const r = JSON.parse(await V(`(async()=>{const W=()=>new Promise(r=>setTimeout(r,400));const g=()=>{const e=document.querySelector('#out .msig');return e?Math.round(parseFloat(getComputedStyle(e).paddingTop)/96*25.4):null;};const out={};
+    S.cases=S.cases||[];S.cases.push({id:'c1',type:'stop',pct:'10',date:'2026-11-01',eff:'2026-11-01',memoNo:'5',cause:Object.keys(CAUSES)[0]});S.cc=S.cases.length-1;S.sel={t:'case'};
+    S.mems=[{name:'أ',role:'عضواً'},{name:'ب',role:'رئيس اللجنة'}];setView('proj');upd();await W();out.def=g();
+    DB.mpo=Object.assign({},DB.mpo||{},{sgMm:35});upd();await W();out.glob=g();
+    const sl=document.getElementById('m_sigH');sl.value=10;sl.dispatchEvent(new Event('input',{bubbles:true}));await W();out.s10=g();
+    sl.value=40;sl.dispatchEvent(new Event('input',{bubbles:true}));await W();out.s40=g();return JSON.stringify(out);})()`));
+  ok('default 22 mm', r.def === 22, JSON.stringify(r));
+  ok('the general print setting (35 mm) applies to a memo whose slider was not moved', r.glob === 35, JSON.stringify(r));
+  ok('the memo slider moves the signatures even with the general setting set (10 mm, 40 mm)', r.s10 === 10 && r.s40 === 40, JSON.stringify(r));
+  const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));
+  await app.close(); R.forEach(x => console.log(x[0], x[1], x[2] ? '— ' + String(x[2]).slice(0, 300) : '')); console.log(`${R.filter(x => x[0] === 'PASS').length}/${R.length}`); process.exit(R.every(x => x[0] === 'PASS') ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

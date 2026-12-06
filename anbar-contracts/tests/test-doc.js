@@ -271,4 +271,9 @@ assert.deepStrictEqual(D0.centralOrders('٦٩٩٠ في ٢٠٢٦/٣/١٥\n8675 ف
   assert.ok(D0.blockHtml(sg).includes('cd-sign26')); assert.ok(D0.docx(A).length > 1000, 'Word');
   const E = D0.amendBlocks(cA, cA.amendments[0], { party: p }).map(b => b.s || '').join('\n');
   assert.ok(E.includes('المادة (٢٢)') && !E.includes('مبلغ العقد بمبلغ') && !E.includes('ضمان حسن تنفيذ عن مبلغ الزيادة'), 'ملحق مدة فقط'); }
+// إعلان المناقصة قبل العقد: المدة من الإدراج، وعمودها حسب الصيغة (التنفيذ/التجهيز)
+{ const T1 = D0.formLetter('tender', Object.assign({}, c2, { duration: '', type: 'supply', listing: { duration: 90 } }), { party: p }, {});
+  const all = JSON.stringify(T1); assert.ok(all.includes('مدة التجهيز') && all.includes('٩٠ يوم تقويمي'), 'مدة التجهيز من الإدراج');
+  const T2 = JSON.stringify(D0.formLetter('tender', Object.assign({}, c2, { duration: '', type: 'works', listing: { duration: 120 } }), { party: p }, {}));
+  assert.ok(T2.includes('مدة التنفيذ') && T2.includes('١٢٠ يوم تقويمي')); }
 console.log('✓ نموذج العقد: حذف البنود وإضافتها، التفقيط، البنود، النقص، Word، الإحالة والفسخ وإلغاء السحب وإعلان المناقصة والحث والإنذارات');

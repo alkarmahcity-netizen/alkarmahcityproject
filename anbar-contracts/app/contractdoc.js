@@ -1069,7 +1069,7 @@
     const kk = kindKey(c), K = TENDER_KIND[kk];
     const est = C.num(f.estimate) || C.num(c.amount), pct = (x, d) => est ? Math.round(est * (x === '' || x == null ? d : C.num(x)) / 100) : 0;
     const fw = String(f.framework || c.framework || '2025') === '2014' ? ['٢', '٢٠١٤'] : ['١', '٢٠٢٥'];
-    const year = AR(f.year || String(new Date().getFullYear())), dur = C.num(c.duration);
+    const year = AR(f.year || String(new Date().getFullYear())), dur = C.num(c.duration) || C.num((c.listing || {}).duration);   // قبل العقد: المدة من الإدراج
     const price = C.num(f.docsPrice) || D.archiveFee, perf = C.num((c.special || {}).perfPct) || D.perfPct;
     const U = t => '{_:' + t + '}';
     const legalB = f.legalB || (kk === 'works'
@@ -1198,7 +1198,7 @@
         tables: [{ cols: ['اسم مقدم العطاء', 'مبلغ العطاء (د.ع)', 'الانحراف عن الكلفة التخمينية', 'التأمينات الأولية', 'الاستجابة', 'التسلسل'], rows: rows.length ? rows : [[DOTS, DOTS, DOTS, DOTS, DOTS, DOTS]], serial: true }] };
     }
     if (kind === 'centralMin') {
-      const aw = c.award || {}, W = winnerOf(c), co2 = aw.approvedTo || W.company || T.winner, amt = C.num(aw.approvedAmount) || C.num(W.amount) || C.num(c.amount), dur = C.num(aw.approvedDuration) || C.num(c.duration);
+      const aw = c.award || {}, W = winnerOf(c), co2 = aw.approvedTo || W.company || T.winner, amt = C.num(aw.approvedAmount) || C.num(W.amount) || C.num(c.amount), dur = C.num(aw.approvedDuration) || C.num(c.duration) || C.num((c.listing || {}).duration);
       const L = nl(f.members || (f._D || {}).centralMembers).map(x => { const [n, ti, ro] = x.split('/').map(y => y.trim()); return { name: n || '', title: ti || '', role: ro || '' }; });
       const st = (m, d) => [m.title, m.role || d].filter(Boolean).join(' / '), S = { sign: L[0] ? { hon: '', name: L[0].name, title: st(L[0], 'رئيس اللجنة') } : null, signers: L.slice(1).reverse().map(m => ({ hon: '', name: m.name, title: st(m, 'عضواً') })) }, yr = (T.announceDate || aw.approvalDate || C.todayISO()).slice(0, 4);
       const O = centralOrders((f._D || {}).centralOrders), ords = O.length ? O.map((o, i) => (i === 0 ? 'بموجب الامر الإداري ذي العدد ( ' : i === O.length - 1 && O.length > 2 ? 'ولاحقاً الأمر الإداري ذي العدد ( ' : 'والأمر الإداري ذي العدد ( ') + AR(o.no) + ' ) في ' + (o.date ? dAr(o.date) : DOTS)).join(' ') : 'بموجب الامر الإداري ذي العدد ( ' + DOTS + ' ) في ' + DOTS;
@@ -1268,7 +1268,7 @@
           (dept === 'legal' ? 'القانونية' : 'شعبة التعاقدات') + ' / إضبارة ' + co + ' / العقد المرقم (' + cno + ') .']), dept };
     }
     if (kind === 'referral') {
-      let amt = C.num(c.amount), dur = C.num(c.duration); const maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
+      let amt = C.num(c.amount), dur = C.num(c.duration) || C.num((c.listing || {}).duration); const maint = C.num(c.maintenanceMonths) ? Math.round(C.num(c.maintenanceMonths) * 30) : D.maintDays;
       const perf = C.num((c.special || {}).perfPct) || D.perfPct;
       const aw = c.award || {}; if (C.num(aw.approvedAmount)) amt = C.num(aw.approvedAmount); if (C.num(aw.approvedDuration)) dur = C.num(aw.approvedDuration);
       const sup = c.type === 'supply';

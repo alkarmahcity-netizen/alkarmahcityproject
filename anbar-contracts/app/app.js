@@ -1085,7 +1085,7 @@
     /* ما سُجّل في التبويبات يُملأ تلقائياً في نافذة الانتقال فلا يُكتب مرتين */
     const DEF = ({ 'listed>tender': { docDate: T.announceDate, docNo: T.no }, 'tender>evaluation': { openDate: T.openDate, bidsCount: (c.bids || []).length || '' },
       'evaluation>review': { docNo: T.analysisNo, docDate: T.analysisDate, winner: T.winner || W.company },
-      'review>pending': { docDate: A.approvalDate, docNo: A.approvalNo, winner: A.approvedTo || T.winner || W.company || '', amount: A.approvedAmount || W.amount || c.amount || '', duration: A.approvedDuration || c.duration || '' },
+      'review>pending': { docDate: A.approvalDate, docNo: A.approvalNo, winner: A.approvedTo || T.winner || W.company || '', amount: A.approvedAmount || W.amount || c.amount || '', duration: A.approvedDuration || c.duration || (c.listing || {}).duration || '' },
       'pending>active': { docDate: c.signDate } })[c.status + '>' + to] || {};
     openDlg('<h3>نقل الحالة: ' + esc(C.STATUSES[c.status].label) + ' ← ' + esc(st.label) + '</h3><div class="reasons">الأثر: ' + esc(st.effect) + '</div>' +
       (pre.block.length ? msgs(pre.block, [], ['أكمل البيانات المطلوبة في ملف العقد ثم أعد المحاولة']) : '') +
@@ -1158,7 +1158,7 @@
     const p = coordsOf(L.coords);
     return '<details class="card presign" open><summary><h2>الإدراج والمناقصة واللجان</h2><span class="reasons">للاطلاع · التعديل من تبويب «الإدراج والمناقصة»</span><span class="sp"></span><button class="btn sm ghost" data-act="tab" data-tab="tender">تعديل</button></summary>' +
       '<div class="pgrid">' +
-      f('جهة الإدراج', esc(C.listingSource(c))) + f('كتاب الإدراج', dn(L.docNo, L.docDate)) + f('التخصيص', esc(c.funding || '')) + f('المبلغ المخصص', L.allocation ? money(L.allocation) : '') +
+      f('جهة الإدراج', esc(C.listingSource(c))) + f('كتاب الإدراج', dn(L.docNo, L.docDate)) + f('التخصيص', esc(c.funding || '')) + f('المبلغ المخصص', L.allocation ? money(L.allocation) : '') + f(durLabel(c), L.duration ? esc(L.duration) + ' يوم' : '') +
       f('القضاء', esc(L.district || '')) + f('الناحية', esc(L.subdistrict || '')) + f('الإحداثيات', L.coords ? '<span dir="ltr">' + esc(L.coords) + '</span>' + (p ? ' <button class="btn sm ghost" data-act="mapOpen">الخريطة</button>' : '') : '') +
       f('رقم المناقصة', esc(T.no || A.tenderNo || '')) + f('الإعلان ← الغلق', [T.announceDate ? D(T.announceDate) : '', T.closeDate ? D(T.closeDate) : ''].filter(Boolean).join(' ← ')) + f('نفاذية العطاءات', I.validityEnd ? 'حتى ' + D(I.validityEnd) : '') +
       f('الكلفة التخمينية', T.estimate ? money(T.estimate) : '') + f('فتح العطاءات', T.openDate ? D(T.openDate) + (B.length ? ' · ' + B.length + ' عطاءات' : '') : B.length ? B.length + ' عطاءات' : '') +
@@ -1181,12 +1181,13 @@
       return '<details class="sec" data-sec="' + id + '"' + (op ? ' open' : '') + '><summary><h2' + (first ? ' style="margin-block-start:0"' : '') + '>' + title + '</h2><span class="secst' + (n === ks.length ? ' full' : '') + '">' + (n === ks.length ? '✓ مكتمل' : n + ' من ' + ks.length) + '</span></summary>' + body + '</details>'; };
     return '<div class="card" id="tdform">' +
       '<div class="reasons" style="margin-block-end:8px">يبدأ خط سير العقد بكتاب إدراج المشروع، ثم الإعلان. بطاقة «الخطوة التالية» أعلاه تبيّن الناقص والكتاب الذي يُطبع وزر الانتقال. القسم المطوي يُفتح بالنقر على عنوانه.</div>' +
-      sec('list', 'الإدراج', ['title', 'listing.source', 'listing.docNo', 'listing.docDate', 'funding', 'listing.allocation'], '<div class="form">' +
+      sec('list', 'الإدراج', ['title', 'listing.source', 'listing.docNo', 'listing.docDate', 'funding', 'listing.allocation', 'listing.duration'], '<div class="form">' +
       inp('title', 'اسم المشروع (كما في كتاب الإدراج)', c.title, 'text', { wide: true }) +
       '<label>جهة الإدراج<select data-k="listing.source" id="lsSrc">' + sel(C.LISTING_SOURCES, L.source, '— حدّد —') + '</select></label>' +
       '<label id="lsOther"' + (oth ? '' : ' hidden') + '>اسم الجهة (يُكتب يدوياً)<input data-k="listing.sourceOther" value="' + esc(L.sourceOther) + '" placeholder="مثل: مجلس المحافظة / وزارة المالية"></label>' +
       inp('listing.docNo', 'رقم كتاب الإدراج', L.docNo) + inp('listing.docDate', 'تاريخه', L.docDate, 'date') +
       inp('funding', 'التخصيص (الخطة أو مصدر التمويل)', c.funding, 'text', { hint: 'مثل: تنمية الأقاليم 2026 — يُكتب في إعلان المناقصة' }) + inp('listing.allocation', 'المبلغ المخصص (د.ع)', L.allocation, 'number') +
+      inp('listing.duration', durLabel(c) + ' (يوم تقويمي)', L.duration, 'number', { hint: 'تُكتب في إعلان المناقصة، وتُقترح مدةً للإحالة والعقد' }) +
       inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>' + hasBox(c), 1) +
       sec('ann', 'الإعلان والغلق والنفاذية', ['tender.no', 'tender.announceDate', 'tender.closeDate', 'tender.validityDays', 'tender.estimate', 'tender.bondAmount'], '<div class="form">' +
       inp('tender.no', 'رقم المناقصة', T.no) + inp('tender.announceDate', 'تاريخ الإعلان', T.announceDate, 'date') + inp('tender.closeDate', 'تاريخ الغلق', T.closeDate, 'date') +
@@ -1316,6 +1317,8 @@
   };
 
   /* --- الملاحق --- */
+  /* مدة الإدراج حسب صيغة العقد: التنفيذ للأشغال، والتجهيز للتجهيز، ومدة العقد للخدمات */
+  function durLabel(c) { return c.type === 'supply' ? 'مدة التجهيز' : (c.type === 'works' || !c.type) ? 'مدة التنفيذ' : 'مدة العقد'; }
   function tabAmend(c, locked) {
     const as = (c.amendments || []).slice().sort((a, b) => (a.date || '9') < (b.date || '9') ? -1 : 1);
     return '<div class="row"><span class="reasons">الملحق «مسودة» حتى توقيعه، والموقّع مقفل، والتصحيح بملحق جديد. المبلغ والمدة الحاليان يُحسبان من الموقّع فقط.</span><span class="sp"></span>' + (locked ? '' : '<button class="btn gold" data-act="aForm">＋ ملحق</button>') + '</div>' +

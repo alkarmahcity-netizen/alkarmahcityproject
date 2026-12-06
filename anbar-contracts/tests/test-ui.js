@@ -587,9 +587,18 @@ const shots = process.argv[2] || '';
   await click('.chead [data-act=trans][data-to=withdrawn]');
   await page.fill('#tform [data-k=docNo]', '55'); await page.fill('#tform [data-k=docDate]', '2024-06-01'); await page.selectOption('#tform [data-k=case]', 'bribe');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
+  // أمر سحب العمل يُفتح للطباعة مباشرة بعد الانتقال، بصيغة القسم المعتمدة
+  assert.ok(await page.isVisible('#dlg h3 >> text=أمر سحب العمل') && await page.isVisible('#dlg .msg.ok >> text=سُجّل سحب العمل'), 'أمر السحب يُفتح تلقائياً');
+  assert.strictEqual(await page.inputValue('#lfform [data-k=style]'), 'dept');
+  await page.fill('#lfform [data-k=warnNo]', '29087'); await page.fill('#lfform [data-k=warnDate]', '2024-05-17');
+  await shot('9e-withdraw-auto');
+  await click('[data-act=ltFormDo]');
+  { const w = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+    assert.ok(w.type === 'order' && w.body.includes('بالنظر لإخلال شركة') && w.body.includes('٢٩٠٨٧ في ٢٠٢٤/٥/١٧') && w.body.includes('ينفذ أمرنا هذا'), JSON.stringify(w).slice(0, 300)); }
   assert.ok(await page.isVisible('.journey .chip >> text=مسحوب العمل (المرة الأولى)'));
   assert.ok(await page.isVisible('.journey .jbr >> text=بين التنفيذ والاستلام الأولي'));
   await click('.journey .jbr [data-act=ltForm][data-k=withdraw]');
+  await page.selectOption('#lfform [data-k=style]', 'detailed');
   assert.strictEqual(await page.inputValue('#lfform [data-k=case]'), 'bribe'); assert.strictEqual(await page.inputValue('#lfform [data-k=nth]'), 'الأولى');
   await click('[data-act=ltFormDo]');
   { const w = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
@@ -598,6 +607,10 @@ const shots = process.argv[2] || '';
   assert.strictEqual(await page.inputValue('#tform [data-k=approval]'), 'اللجنة المركزية للمصادقة على الإحالة');
   await page.fill('#tform [data-k=docNo]', '60'); await page.fill('#tform [data-k=docDate]', '2024-06-20');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('#dlg h3 >> text=أمر إلغاء سحب العمل'), 'أمر الإلغاء يُفتح تلقائياً');
+  await click('[data-act=ltFormDo]');
+  { const u = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+    assert.ok(u.body.includes('أولاً: إلغاء الأمر الإداري المرقم ٥٥') && u.body.includes('سابعاً:'), JSON.stringify(u).slice(0, 300)); }
   assert.ok(await page.isVisible('.chead [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الثانية)'));
   assert.ok(await page.isVisible('.journey .jbr >> text=إلغاء سحب العمل (المرة الأولى)'));
   await click('.chead [data-act=trans][data-to=terminated]');

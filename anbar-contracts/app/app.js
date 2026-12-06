@@ -1294,6 +1294,9 @@
     const from = c.status; C.applyTransition(c, d.to, data, boot.user); touch(c);
     await persist({ action: 'نقل الحالة', fileNo: c.fileNo, detail: C.STATUSES[from].label + ' ← ' + C.STATUSES[d.to].label + (data.docNo ? ' (' + data.docNo + ')' : '') });
     closeDlg(); render(); toast('الحالة الآن: ' + C.STATUSES[d.to].label);
+    /* سحب العمل وإلغاؤه: يُفتح نموذج الأمر للطباعة مباشرة بقيم الانتقال */
+    const autoF = d.to === 'withdrawn' ? 'withdraw' : from === 'withdrawn' && d.to === 'active' ? 'unwithdraw' : '';
+    if (autoF && CD.FORMS[autoF]) { ACT.ltForm({ k: autoF }); const h = $('#dlg h3'); if (h) h.insertAdjacentHTML('afterend', '<div class="msg ok" style="margin-block:6px">سُجّل ' + (autoF === 'withdraw' ? 'سحب العمل' : 'إلغاء سحب العمل') + '. راجع الحقول ثم اضغط «فتح في المخاطبات» لطباعة الأمر الإداري.</div>'); }
   };
   ACT.close = () => closeDlg();
 

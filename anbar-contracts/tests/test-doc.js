@@ -74,7 +74,7 @@ assert.strictEqual(L.type, 'order');
 assert.ok(L.body.includes('كتاب شركة (النور) للمقاولات المرقم م/٥ في ٢٠٢٥/١١/٢٣') && L.body.includes('لعدم إمكانية المباشرة الفعلية'));
 assert.ok(L.body.includes('الفسخ الرضائي للعقد المرقم (٤١ في ٢٠٢٦/٣/١٠)') && L.body.includes('٥- يعتبر هذا الأمر نافذاً'));
 assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
-L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
+L = D.formLetter('unwithdraw', c, { party: p }, { style: 'short', approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
 assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
 assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
 // أمر إنهاء العقد: بالتراضي، ومن طرف واحد، وبعد التوقف، وللمصلحة العامة
@@ -92,13 +92,28 @@ assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.
 { const cw = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'withdrawn', framework: '2025', history: [{ from: 'active', to: 'withdrawn', at: '2026-06-01T00:00:00Z', data: { docNo: '5', docDate: '2026-06-01', case: 'dev40' } }] });
   assert.deepStrictEqual([D.FORM_DEFAULTS(cw).withdraw.case, D.FORM_DEFAULTS(cw).withdraw.nth], ['dev40', 'الأولى']);
   assert.deepStrictEqual([D.FORM_DEFAULTS(cw).unwithdraw.withdrawNo, D.FORM_DEFAULTS(cw).unwithdraw.nth, D.FORM_DEFAULTS(cw).unwithdraw.approval], ['5', 'الأولى', 'اللجنة المركزية للمصادقة على الإحالة']);
-  L = D.formLetter('withdraw', cw, { party: p }, { reason: 'توقف العمل في الموقع', warnNo: '300', warnDate: '2026-05-01', deviation: 45 });
+  L = D.formLetter('withdraw', cw, { party: p }, { style: 'detailed', reason: 'توقف العمل في الموقع', warnNo: '300', warnDate: '2026-05-01', deviation: 45 });
   assert.strictEqual(L.type, 'order'); assert.strictEqual(L.subject, 'سحب عمل');
   assert.ok(L.body.includes('تجاوز الانحراف عن جدول التقدم 40٪ (بلغ الانحراف ٤٥٪)، توقف العمل في الموقع') && L.body.includes('إنذارنا الموجّه إليكم المرقم ٣٠٠ في ٢٠٢٦/٥/١'));
   assert.ok(L.body.includes('الضابطة رقم (١٧)') && L.body.includes('١- سحب العمل للمرة الأولى من شركة (النور) للمقاولات') && L.body.includes('الاحتفاظ بخطاب ضمان حسن التنفيذ'));
   assert.ok(L.body.includes('خلال (٣٠) يوم عمل') && L.body.includes('إيقاف احتساب الغرامات التأخيرية') && L.body.includes('خلال (١٤) يوم عمل') && L.body.includes('٨- ينفذ هذا الأمر'));
-  L = D.formLetter('withdraw', cw, { party: p }, { guarantee: 'liquidate', complete: 'other' });
+  L = D.formLetter('withdraw', cw, { party: p }, { style: 'detailed', guarantee: 'liquidate', complete: 'other' });
   assert.ok(L.body.includes('مصادرة (تسييل) خطاب ضمان') && L.body.includes('عن طريق مقاول آخر')); }
+// نماذج القسم المعتمدة: سحب العمل (الأولى والثانية) وإلغاؤه
+{ const cw = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'withdrawn', framework: '2014', type: 'works', contractNo: '669/2012', listing: { district: 'الفلوجة' }, history: [{ from: 'active', to: 'withdrawn', at: '2025-01-05T00:00:00Z', data: { docNo: '5', docDate: '2025-01-05', case: 'dev40' } }] });
+  assert.strictEqual(D.FORM_DEFAULTS(cw).withdraw.style, 'dept'); assert.strictEqual(D.FORM_DEFAULTS(cw).withdraw.memo, 'لجنة متابعة مشاريع قضاء الفلوجة');
+  L = D.formLetter('withdraw', cw, { party: p }, { warnNo: '29087', warnDate: '2024-11-17', warn2No: '30645', warn2Date: '2024-12-08' });
+  assert.ok(L.body.startsWith('بالنظر لإخلال شركة (النور للمقاولات)') && L.body.includes('العقد المرقم (٦٦٩ لسنة ٢٠١٢)'), L.body.slice(0, 120));
+  assert.ok(L.body.includes('مذكرة لجنة متابعة مشاريع قضاء الفلوجة') && L.body.includes('بالأعداد ٢٩٠٨٧ في ٢٠٢٤/١١/١٧ و٣٠٦٤٥ في ٢٠٢٤/١٢/٨'));
+  assert.ok(L.body.includes('المادة (٦٥) من الشروط العامة') && L.body.includes('الفصل الثالث من تعليمات تنفيذ العقود الحكومية رقم (٢) لسنة ٢٠١٤') && L.body.includes('٧- ينفذ أمرنا هذا') && !L.body.includes('للمرة الثانية'));
+  assert.ok(L.cc.some(x => x.startsWith('قائمقامية قضاء (الفلوجة)')) && L.cc[L.cc.length - 1] === 'شعبة المتابعة / إضبارة سحب العمل / مع الأوليات.');
+  L = D.formLetter('withdraw', cw, { party: p }, { nth: 'الثانية', extDays: 120, pledgeNo: '30382', pledgeDate: '2024-12-03' });
+  assert.ok(L.body.startsWith('(سحب عمل للمرة الثانية)') && L.body.includes('فترة تمديد لمدة (١٢٠) يوم') && L.body.includes('التعهد القانوني ذي العدد ٣٠٣٨٢ في ٢٠٢٤/١٢/٣'));
+  L = D.formLetter('withdraw', Object.assign({}, cw, { framework: '2025' }), { party: p }, {}); assert.ok(L.body.includes('تعليمات تنفيذ العقود العامة رقم (١) لسنة ٢٠٢٥') && !L.body.includes('الفصل الثالث'));
+  L = D.formLetter('unwithdraw', cw, { party: p }, { approvalNo: '1200', approvalDate: '2026-06-10', memoDate: '2026-06-08' });
+  assert.ok(L.body.startsWith('استناداً إلى الصلاحيات المخولة لنا، وبناءً على موافقة اللجنة المركزية') && L.body.includes('أولاً: إلغاء الأمر الإداري المرقم ٥ في ٢٠٢٥/١/٥ الخاص بسحب العمل للمرة الأولى من شركة النور للمقاولات'));
+  assert.ok(L.body.includes('ثانياً: لا يترتب على إلغاء قرار سحب العمل أي إعفاء') && L.body.includes('سابعاً: تلتزم الشركة') && L.body.includes('وثيقة التأمين'));
+  assert.ok(L.cc[0].includes('مطالعة قسم الشؤون القانونية المؤرخة في ٢٠٢٦/٦/٨')); }
 // أمر إلغاء المناقصة قبل توقيع العقد: النوع والمبرر من سجل الحالات، أو من النموذج
 { const cc = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'cancelled', tender: { no: '17' }, award: { letterNo: '880', date: '2026-02-01' },
     history: [{ from: 'pending', to: 'cancelled', at: '2026-02-20T00:00:00Z', data: { cancelKind: 'other', reason: 'انتفاء الحاجة إلى المشروع بقرار المحافظ', docNo: '9', docDate: '2026-02-20' } }] });

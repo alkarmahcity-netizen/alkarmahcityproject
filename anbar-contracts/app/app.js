@@ -282,7 +282,7 @@
         '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol>' +
       (J.branches || []).map(b => '<div class="jbr" data-after="' + b.after + '"><span class="jbt">⑂ ' + esc(b.title) + ':</span>' +
         b.items.map(it => '<span class="jbi" style="border-color:' + it.color + '"><b style="color:' + it.color + '">' + esc(it.label) + '</b>' + (it.date ? ' <span class="jd">' + D(it.date) + '</span>' : '') +
-          (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
+          (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + (it.k === 'cancelled' ? '<button class="btn sm noprint" data-act="ltForm" data-k="cancelSign">🖨 أمر الإلغاء</button>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
   }
   /* --- بطاقة «ماذا أفعل الآن؟»: لكل مرحلة البيانات الناقصة (مطلوب يمنع الانتقال / مستحسن)، والكتاب الذي يُطبع، والخطوة التالية.
      الحقل الناقص يُبرز في مكانه بالتبويب، والنقر عليه ينقل إليه مباشرة */
@@ -316,7 +316,7 @@
     pending: { to: 'active', next: 'توقيع العقد ونفاذه', tip: 'اطبع كتاب الإحالة، ثم أكمل رقم العقد وتاريخ توقيعه وسجّل ضمان حسن التنفيذ، واطبع نموذج العقد من تبويب «نموذج العقد».',
       f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender', 1], ['supplier', '', '', 1], ['contractNo', 'رقم العقد', 'info', 1], ['signDate', 'تاريخ توقيع العقد', 'info', 1], ['perf', '', '', 1], ['framework', 'الإطار الحاكم', 'info', 1],
           ['award.date', 'تاريخ الإحالة', 'info'], ['fCentral'], ['award.notifyDate', 'تاريخ التبلغ بالإحالة', 'info'], ['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']],
-      forms: ['referral', 'bidReturn', 'signWarn'], doc: 1 },
+      forms: ['referral', 'bidReturn', 'signWarn', 'cancelSign'], doc: 1 },
     active: { to: 'prelim', next: 'الاستلام الأولي', tip: 'تابع المهل في تبويب «المهل». عند التأخر اطبع كتاب الحث ثم الإنذار.', f: [['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']], forms: ['urge', 'warn'] },
     lagging: { to: 'active', next: 'معالجة التلكؤ', tip: 'وجّه الحث ثم الإنذار عبر الكاتب العدل قبل أي إجراء آخر.', f: [], forms: ['urge', 'warn', 'terminate'] },
     stopped: { to: 'active', next: 'استئناف العمل', tip: '', f: [], forms: ['urge', 'warn'] },
@@ -442,7 +442,8 @@
   /* --- المخاطبات: كتب العقد ومطالعاته (نافذة المخاطبات بترويسة قسم العقود) --- */
   const LT_TYPES = { letter: 'كتاب رسمي', memo: 'مطالعة', order: 'أمر إداري', note: 'مذكرة' };
   const STAGE_OF = { listed: 'الإعلان', tender: 'الإعلان', evaluation: 'الفتح والتحليل', review: 'اللجنة المركزية للمصادقة على الإحالة', pending: 'الإحالة' };
-  const stageOn = (c, l) => (STAGE_OF[c.status] || 'التنفيذ') === l || (c.status === 'pending' && l === 'التوقيع');
+  const cancelledFrom = c => c.status === 'cancelled' ? ((c.history || []).filter(h => h.to === 'cancelled').pop() || {}).from || '' : '';
+  const stageOn = (c, l) => cancelledFrom(c) === 'pending' ? l === 'التوقيع' : (STAGE_OF[c.status] || 'التنفيذ') === l || (c.status === 'pending' && l === 'التوقيع');
   function tabLetters(c) {
     return '<div class="card"><div class="row"><h2 style="margin:0">المخاطبات والمطالعات</h2><span class="sp"></span>' +
       '<button class="btn gold sm" data-act="ltNew" data-t="letter">كتاب رسمي لهذا العقد</button><button class="btn sm" data-act="ltNew" data-t="memo">مطالعة لهذا العقد</button><button class="btn ghost sm" data-act="letters">كل المخاطبات</button></div>' +
@@ -1131,7 +1132,7 @@
   /* --- معالج نقل الحالة --- */
   ACT.trans = d => {
     const c = byId(S.cid), to = d.to, st = C.STATUSES[to], fields = C.transitionFields(c.status, to);
-    const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, f.type === 'number' ? '1' : 'x'])), RULES);
+    const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, f.type === 'number' ? '1' : f.type === 'textarea' ? 'x'.repeat(12) : f.type === 'select' ? Object.keys(f.options || {})[0] || 'x' : 'x'])), RULES);
     const W = (c.bids || []).filter(b => C.num(b.rank) === 1 && !b.excluded)[0] || {}, T = c.tender || {}, A = c.award || {};
     /* ما سُجّل في التبويبات يُملأ تلقائياً في نافذة الانتقال فلا يُكتب مرتين */
     const DEF = ({ 'listed>tender': { docDate: T.announceDate, docNo: T.no }, 'tender>evaluation': { openDate: T.openDate, bidsCount: (c.bids || []).length || '' },

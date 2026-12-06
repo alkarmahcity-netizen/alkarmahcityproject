@@ -77,6 +77,18 @@ assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
 L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
 assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
 assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
+// أمر إلغاء المناقصة قبل توقيع العقد: النوع والمبرر من سجل الحالات، أو من النموذج
+{ const cc = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'cancelled', tender: { no: '17' }, award: { letterNo: '880', date: '2026-02-01' },
+    history: [{ from: 'pending', to: 'cancelled', at: '2026-02-20T00:00:00Z', data: { cancelKind: 'other', reason: 'انتفاء الحاجة إلى المشروع بقرار المحافظ', docNo: '9', docDate: '2026-02-20' } }] });
+  assert.deepStrictEqual([D.FORM_DEFAULTS(cc).cancelSign.cancelKind, D.FORM_DEFAULTS(cc).cancelSign.reason], ['other', 'انتفاء الحاجة إلى المشروع بقرار المحافظ']);
+  L = D.formLetter('cancelSign', cc, { party: p }, {});
+  assert.strictEqual(L.type, 'order'); assert.strictEqual(L.subject, 'إلغاء مناقصة قبل توقيع العقد');
+  assert.ok(L.body.startsWith('للمبررات الآتية :- انتفاء الحاجة إلى المشروع بقرار المحافظ .'));
+  assert.ok(L.body.includes('١- إلغاء المناقصة العامة المرقمة (١٧)') && L.body.includes('بكتابنا المرقم ٨٨٠ في ٢٠٢٦/٢/١') && L.body.includes('إعادة التأمينات الأولية إلى جميع مقدمي العطاءات') && L.body.includes('٤- ينفذ هذا الأمر'));
+  L = D.formLetter('cancelSign', cc, { party: p }, { cancelKind: 'nokol', reason: 'عدم حضور الشركة لتوقيع العقد', warnNo: '901', warnDate: '2026-02-05' });
+  assert.strictEqual(L.subject, 'إلغاء إحالة لنكول المرشح عن توقيع العقد');
+  assert.ok(L.body.includes('ناكلة') && L.body.includes('رغم إنذارها بكتابنا المرقم ٩٠١ في ٢٠٢٦/٢/٥') && L.body.includes('مصادرة التأمينات الأولية') && L.body.includes('المادة (٢٩)'));
+  assert.ok(L.cc.some(x => x.includes('لتنفيذ الفقرة (٣)'))); }
 // إعلان مناقصة عامة (من الإعلان رقم ٣٢ لسنة ٢٠٢٦ / تجهيز): الجدول بالنسب ٦٠٪ و٣٠٪ و١٪ من الكلفة، وأيام الأسبوع، والتجهيز بنصه
 const ct = { type: 'supply', title: 'تجهيز مواد تعقيم لمديرية ماء الانبار', amount: '994800000', duration: '240', funding: 'خطة محافظة الانبار / المنافذ الحدودية', beneficiary: 'مديرية ماء الانبار', award: { tenderNo: '32' } };
 L = D.formLetter('tender', ct, {}, Object.assign(D.FORM_DEFAULTS(ct).tender, { confDate: '2026-12-09', closeDate: '2026-12-16', year: '2026' }));

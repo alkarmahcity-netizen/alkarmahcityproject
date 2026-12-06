@@ -1151,6 +1151,9 @@
     central: { label: 'طلب المصادقة على قرار الإحالة', type: 'letter', fields: [['tenderNo', 'رقم المناقصة'], ['analysisNo', 'رقم محضر التحليل (فارغ = من المرحلة)'], ['analysisDate', 'تاريخه', 'date']] },
     signWarn: { label: 'إنذار الفائز بتوقيع العقد', type: 'letter', fields: [['awardNo', 'رقم كتاب الإحالة (فارغ = من البيانات)'], ['awardDate', 'تاريخه', 'date'], ['days', 'المدة (يوم)', 'number']] },
     bidReturn: { label: 'إعادة التأمينات الأولية', type: 'letter', fields: [['tenderNo', 'رقم المناقصة'], ['scope', 'الشركات', 'select', { auto: 'حسب المرحلة (غير الثلاثة الأوائل، أو الجميع بعد التوقيع)', others: 'كل غير الفائز', all: 'الجميع (إلغاء المناقصة)' }]] },
+    cancelSign: { label: 'أمر إلغاء المناقصة قبل توقيع العقد', type: 'order', fields: [['cancelKind', 'نوع الإلغاء (فارغ = من سجل الحالات)', 'select', { nokol: 'نكول المرشح عن توقيع العقد', other: 'إلغاء المناقصة لمبرر' }],
+      ['reason', 'المبرر (يُكتب يدوياً — فارغ = من سجل الحالات)', 'textarea'], ['tenderNo', 'رقم المناقصة'], ['awardNo', 'رقم كتاب الإحالة (فارغ = من البيانات)'], ['awardDate', 'تاريخه', 'date'],
+      ['warnNo', 'رقم إنذار التوقيع (للنكول)'], ['warnDate', 'تاريخه', 'date'], ['next', 'الإجراء اللاحق (فارغ = حسب النوع)', 'textarea']] },
     terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     unwithdraw: { label: 'أمر إلغاء سحب العمل', type: 'order', fields: [['approval', 'الجهة الموافقة'], ['approvalNo', 'رقم كتاب الموافقة'], ['approvalDate', 'تاريخه', 'date'], ['nth', 'سحب العمل (للمرة ...)'], ['withdrawNo', 'رقم أمر سحب العمل'], ['withdrawDate', 'تاريخه', 'date'], ['amendRef', 'ملاحق العقد (مثال: وملحقه رقم ١ في ٢٠١٨/١١/١٢)'], ['pledgeNo', 'رقم التعهد القانوني (إن وُجد)'], ['pledgeDate', 'تاريخه', 'date']] }
   };
@@ -1168,7 +1171,7 @@
   const bidAmt = b => C.num(b.corrAmount) || C.num(b.amount);
   const QUALS = [['qLegal', 'الأهلية القانونية'], ['qFin', 'الكفاءة المالية'], ['qTech', 'الخبرة الفنية والأعمال المماثلة']];
   const bidLack = b => QUALS.filter(([k]) => b[k] === false).map(([, l]) => 'لم يستوفِ ' + l);
-  const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['اللجنة المركزية للمصادقة على الإحالة', ['central', 'centralMin']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn']], ['التنفيذ', ['urge', 'warn', 'terminate', 'unwithdraw']]];
+  const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['اللجنة المركزية للمصادقة على الإحالة', ['central', 'centralMin']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn', 'cancelSign']], ['التنفيذ', ['urge', 'warn', 'terminate', 'unwithdraw']]];
   function stageLetter(kind, c, f, sign, co) {
     const fw = FW_OF(c), T = tn(c), title = '( ' + v(c.title) + ' )', saved = ((c.doc || {}).forms || {}).committees || {};
     if (kind === 'committees') {
@@ -1226,6 +1229,29 @@
       return { type: 'letter', to: co, subject: 'إنذار بتوقيع العقد', body, closing: '', sign,
         cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون المالية' + CC_OK, 'شعبة التعاقدات / اضبارة المشروع.']) };
     }
+    if (kind === 'cancelSign') {
+      /* بين الإحالة والتوقيع: النوع والمبرر من آخر انتقال «ملغى» من «بانتظار التوقيع» ما لم يُكتبا في النموذج */
+      const h = (c.history || []).filter(x => x.to === 'cancelled' && x.from === 'pending').pop(), hd = (h && h.data) || {}, aw = c.award || {};
+      const kd = f.cancelKind || hd.cancelKind || 'other', why = String(f.reason || hd.reason || '').trim(), nok = kd === 'nokol';
+      const coName = co, awRef = ref(f.awardNo || aw.letterNo, f.awardDate || aw.date);
+      const cit = fw === '2014' ? INST(fw) + ' والضوابط الملحقة بها' : (nok ? 'المادة (٢٩) من ' + INST(fw) + ' والضابطة رقم (١٢) الملحقة بها' : INST(fw) + ' والضابطة رقم (١٢) الملحقة بها');
+      const items = nok ? [
+        'اعتبار ' + coName + ' ناكلة لامتناعها عن توقيع العقد الخاص بمشروع ' + title + ' المحال بعهدتها بموجب كتابنا المرقم ' + awRef + (f.warnNo || aw.warnDate ? ' رغم إنذارها بكتابنا المرقم ' + ref(f.warnNo, f.warnDate || aw.warnDate) : '') + ' .',
+        'إلغاء الإحالة الصادرة بكتابنا أعلاه، وعدم توقيع العقد مع الشركة المذكورة .',
+        'مصادرة التأمينات الأولية المقدمة من ' + coName + ' ضمن ' + tenderRef(c, f) + ' .',
+        String(f.next || '').trim() || 'النظر في الإحالة على المرشح التالي ضمن مدة نفاذية العطاءات، أو إعادة الإعلان، وفق الصلاحيات .'
+      ] : [
+        'إلغاء ' + tenderRef(c, f) + ' الخاصة بمشروع ' + title + (aw.date || aw.letterNo || f.awardNo ? ' والإحالة الصادرة بكتابنا المرقم ' + awRef : '') + ' قبل توقيع العقد .',
+        'إعادة التأمينات الأولية إلى جميع مقدمي العطاءات .',
+        String(f.next || '').trim() || 'إشعار الشركات المشاركة بقرار الإلغاء .'
+      ];
+      const body = (why ? 'للمبررات الآتية :- ' + why + (/[.؛]$/.test(why) ? '' : ' .') + '\n' : 'للمبررات الآتية :- ' + DOTS + '\n') + 'واستناداً إلى أحكام ' + cit + ' قررنا ما يأتي :-\n' +
+        items.map((x, i) => AR(i + 1) + '- ' + x).join('\n') + '\n' + AR(items.length + 1) + '- ينفذ هذا الأمر اعتباراً من تاريخ صدوره .';
+      return { type: 'order', subject: nok ? 'إلغاء إحالة لنكول المرشح عن توقيع العقد' : 'إلغاء مناقصة قبل توقيع العقد', body, closing: '', sign,
+        cc: ccL(['مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'مديرية التخطيط والمتابعة' + CC_OK,
+          'قسم الشؤون المالية / ' + (nok ? 'لتنفيذ الفقرة (٣) أعلاه' : 'لتنفيذ الفقرة (٢) أعلاه') + ' ... مع التقدير.', 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون الهندسية' + CC_OK,
+          coName + ' / للعلم.', 'شعبة المناقصات / اضبارة المناقصة.']) };
+    }
     if (kind === 'bidReturn') {
       const signed = !!c.signDate, B = bidsOf(c).filter(b => !b.returnDate && (b.bondAmount || b.bondExpiry) && (f.scope === 'all' || (f.scope === 'others' ? C.num(b.rank) !== 1 : signed || C.num(b.rank) > 3 || b.excluded || !b.rank)));
       const why = f.scope === 'all' ? 'لإلغاء المناقصة' : signed ? 'لتوقيع العقد مع الشركة الفائزة بتاريخ ' + dAr(c.signDate) : 'لعدم كونها ضمن المرشحين الثلاثة الأوائل بعد المصادقة على توصية لجنة التحليل';
@@ -1252,7 +1278,8 @@
   }
   /* السند في متن الحث والإنذار: من المرجع القانوني (law.js) حسب إطار العقد — الضوابط 18 للتلكؤ، وضوابط سحب العمل للإنذار النهائي، والمادة 177 مدني (الإعذار) */
   const citeOf = (topic, c, f) => f.cite === 'none' || !C.Law ? '' : C.Law.basis(topic, c.framework || C.suggestFramework(c) || '2025', { civil: topic === 'withdrawal' });
-  const FORM_DEFAULTS = c => ({ warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
+  const cancelHist = c => { const h = (c.history || []).filter(x => x.to === 'cancelled' && x.from === 'pending').pop(); return (h && h.data) || {}; };
+  const FORM_DEFAULTS = c => ({ cancelSign: { cancelKind: cancelHist(c).cancelKind || 'other', reason: cancelHist(c).reason || '', tenderNo: (c.tender || {}).no || '' }, warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: { approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' } });
   function formLetter(kind, c, ctx, f) {
     const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner;
     f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});

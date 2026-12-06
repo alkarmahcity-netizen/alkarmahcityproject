@@ -305,6 +305,24 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('.journey .js.done >> text=قرار اللجنة المركزية'));
   assert.ok(await page.isVisible('.journey .js.on >> text=الإحالة'));
   await shot('8-tender');
+  // بين الإحالة والتوقيع: إلغاء المناقصة قبل التوقيع بمبرر يُكتب يدوياً، ثم أمر الإلغاء للطباعة
+  await click('.chead [data-act=trans][data-to=cancelled]');
+  assert.ok(await page.isVisible('#dlg h3 >> text=إلغاء المناقصة قبل التوقيع'));
+  await page.selectOption('#tform [data-k=cancelKind]', 'other'); await page.fill('#tform [data-k=reason]', 'قصير');
+  await page.fill('#tform [data-k=docNo]', '77'); await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('#tmsg >> text=/عشرة أحرف/'));
+  await page.fill('#tform [data-k=reason]', 'انتفاء الحاجة إلى المشروع (مثال)'); await click('[data-act=doTrans]');
+  if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
+  assert.ok(await page.isVisible('.journey .chip >> text=ملغاة قبل توقيع العقد'));
+  assert.ok(await page.isVisible('.journey .jbr >> text=انتفاء الحاجة إلى المشروع (مثال)'));
+  await click('.journey .jbr [data-act=ltForm][data-k=cancelSign]');
+  assert.strictEqual(await page.inputValue('#lfform [data-k=reason]'), 'انتفاء الحاجة إلى المشروع (مثال)');
+  await click('[data-act=ltFormDo]');
+  { const cs = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+    assert.ok(cs.type === 'order' && cs.subject === 'إلغاء مناقصة قبل توقيع العقد' && cs.body.includes('انتفاء الحاجة إلى المشروع (مثال)'), JSON.stringify(cs).slice(0, 300)); }
+  await click('[data-act=tab][data-tab=lt]'); await page.waitForTimeout(60);
+  assert.ok(await page.isVisible('.fst.on >> text=أمر إلغاء المناقصة قبل توقيع العقد'));
+  await shot('8b-cancel-before-sign');
   await page.fill('#q', '').catch(() => {});
 
   // الإدراج: الملف يبدأ بكتاب الإدراج (جهة مكتوبة يدوياً)، ثم الإعلان — وخط السير أعلى الملف

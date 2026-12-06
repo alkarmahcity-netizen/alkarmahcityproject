@@ -53,6 +53,13 @@
   const F = (key, label, type, extra) => Object.assign({ key, label, type: type || 'text' }, extra || {});
   const DOC_NO = F('docNo', 'رقم الكتاب / القرار'), DOC_DATE = F('docDate', 'تاريخه', 'date');
   const CANCEL_TENDER = [F('reason', 'سبب إلغاء المناقصة'), DOC_NO, DOC_DATE];
+  /* بين الإحالة والتوقيع: إلغاء المناقصة قبل توقيع العقد، بنوعه ومبرر يُكتب يدوياً */
+  const CANCEL_KINDS = { nokol: 'نكول المرشح عن توقيع العقد', other: 'إلغاء المناقصة قبل توقيع العقد لمبرر' };
+  const CANCEL_BEFORE_SIGN = [F('cancelKind', 'نوع الإلغاء', 'select', { options: 'CANCEL_KINDS' }), F('reason', 'المبرر (يُكتب يدوياً)', 'textarea'), DOC_NO, DOC_DATE];
+  /* بين التنفيذ والاستلام الأولي: سحب العمل (المرة الأولى أو الثانية) أو إنهاء العقد بالتراضي أو من طرف واحد */
+  const WITHDRAW = [F('docNo', 'رقم قرار سحب العمل'), F('docDate', 'تاريخ القرار', 'date'), F('case', 'حالة السحب', 'select', { options: 'WITHDRAW_CASES', opt: true })];
+  const TERMINATE = [F('termType', 'نوع الإنهاء', 'select', { options: 'TERM_TYPES' }), F('termBy', 'الطرف الذي طلب الإنهاء', 'select', { options: 'TERM_BY', opt: true }),
+    F('reason', 'مبرر الإنهاء', 'textarea', { opt: true }), DOC_NO, DOC_DATE];
   /* جهة الإدراج: كتاب قسم التخطيط العام أو وزارة التخطيط، أو جهة أخرى يُكتب اسمها يدوياً */
   const LISTING_SOURCES = { planning: 'قسم التخطيط العام', ministry: 'وزارة التخطيط', other: 'جهة أخرى' };
   const listingSource = c => { const L = c.listing || {}; return L.source === 'other' ? (L.sourceOther || '').trim() : LISTING_SOURCES[L.source] || ''; };
@@ -63,16 +70,17 @@
                   tender: [F('reason', 'سبب إعادة الإعلان'), DOC_NO, DOC_DATE], cancelled: CANCEL_TENDER },
     review:     { pending: [F('docDate', 'تاريخ قرار اللجنة المركزية (محضر الاجتماع)', 'date'), F('docNo', 'رقم القرار أو الكتاب المبلِّغ به', 'text', { opt: true }), F('winner', 'الشركة المصادق على الإحالة إليها'), F('amount', 'مبلغ الإحالة المصادق (د.ع)', 'number'), F('duration', 'مدة التنفيذ المصادقة (يوم)', 'number')],
                   evaluation: [F('reason', 'ملاحظات اللجنة (إعادة إلى لجنة التحليل)'), DOC_NO, DOC_DATE], cancelled: CANCEL_TENDER },
-    pending:    { active: [DOC_DATE], cancelled: [F('reason', 'سبب الإلغاء (النكول)'), DOC_NO, DOC_DATE] },
+    pending:    { active: [DOC_DATE], cancelled: CANCEL_BEFORE_SIGN },
     active:     { stopped: [F('docNo', 'رقم أمر التوقف'), F('docDate', 'تاريخ أمر التوقف', 'date'), F('reason', 'سبب التوقف')],
                   lagging: [F('deviation', 'نسبة الانحراف ٪', 'number'), F('docNo', 'رقم محضر اللجنة الفنية'), F('docDate', 'تاريخ المحضر', 'date')],
-                  terminated: [F('termType', 'نوع الإنهاء', 'select', { options: 'TERM_TYPES' }), DOC_NO, DOC_DATE],
+                  withdrawn: WITHDRAW, terminated: TERMINATE,
                   prelim: [F('docNo', 'رقم شهادة الاستلام الأولي'), F('docDate', 'تاريخ الاستلام الأولي', 'date')] },
     stopped:    { active: [F('docNo', 'رقم أمر الاستئناف'), F('docDate', 'تاريخ الاستئناف', 'date')],
-                  terminated: [F('termType', 'نوع الإنهاء', 'select', { options: 'TERM_TYPES' }), DOC_NO, DOC_DATE] },
+                  withdrawn: WITHDRAW, terminated: TERMINATE },
     lagging:    { active: [F('reason', 'المعالجة (عودة إلى النسب المخططة)'), DOC_NO, DOC_DATE],
-                  withdrawn: [F('docNo', 'رقم قرار سحب العمل'), F('docDate', 'تاريخ القرار', 'date'), F('case', 'حالة السحب', 'select', { options: 'WITHDRAW_CASES', opt: true })] },
-    withdrawn:  { completion: [F('reason', 'طريقة الإكمال (لجنة / مقاول آخر)'), DOC_NO, DOC_DATE] },
+                  withdrawn: WITHDRAW, terminated: TERMINATE },
+    withdrawn:  { completion: [F('reason', 'طريقة الإكمال (لجنة / مقاول آخر)'), DOC_NO, DOC_DATE],
+                  active: [F('approval', 'الجهة الموافقة على إلغاء السحب'), F('docNo', 'رقم كتاب الموافقة / قرار الإلغاء'), F('docDate', 'تاريخه', 'date'), F('reason', 'التعهد بمدة وجدول جديدين', 'textarea', { opt: true })] },
     completion: { closed: [] },
     terminated: { closed: [] },
     prelim:     { final: [F('docNo', 'رقم شهادة القبول النهائي'), F('docDate', 'تاريخ القبول النهائي', 'date')] },
@@ -89,7 +97,15 @@
     abandon: { label: 'إيقاف العمل أو العجز 30 يوماً أو الإهمال أو التخلي (بتأييد المهندس)', warn: true },
     penaltyMax: { label: 'بلوغ الغرامات التأخيرية حدها الأعلى', warn: true }
   };
-  const TERM_TYPES = { stop90: 'بعد توقف يتجاوز ٩٠ يوماً', mutual: 'رضائي (بالتراضي)', public: 'للمصلحة العامة' };
+  const TERM_TYPES = { mutual: 'بالتراضي (رضائي)', unilateral: 'من طرف واحد (بطلب أحد الطرفين)', stop90: 'بعد توقف يتجاوز ٩٠ يوماً', public: 'للمصلحة العامة' };
+  const TERM_BY = { buyer: 'جهة التعاقد', supplier: 'المتعاقد (الشركة)' };
+  /* عدد مرات سحب العمل وإلغائه من سجل الحالات: إلغاء السحب للمرة الأولى باللجنة المركزية، والثانية بالمجلس الوزاري المختص */
+  const withdrawCount = c => (c.history || []).filter(h => h.to === 'withdrawn').length;
+  const unwithdrawCount = c => (c.history || []).filter(h => h.from === 'withdrawn' && h.to === 'active').length;
+  const ORD = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة'];
+  const nthAr = n => ORD[n - 1] || String(n);
+  /* قرار السحب النافذ: آخر سحب لم يُلغَ بعده */
+  function liveWithdrawal(c) { const H = c.history || []; let w = null; H.forEach(h => { if (h.to === 'withdrawn') w = h; else if (h.from === 'withdrawn' && h.to === 'active') w = null; }); return w; }
 
   const GUARANTEE_TYPES = { bid: 'تأمينات أولية', performance: 'حسن تنفيذ', advance: 'سلفة تشغيلية', retention: 'أمانات صيانة', amendment: 'ضمان ملحق (أمر غيار)' };
   const GUARANTEE_FORMS = { lg: 'خطاب ضمان', cheque: 'صك مصدق', bill: 'سفتجة', cash: 'نقد', withheld: 'مستحقات محجوزة' };
@@ -180,7 +196,7 @@
     const pct = num(c.penaltyPct), amt = currentAmount(c), dur = currentDuration(c), end = completionDate(c, today);
     if (!(pct > 0 && amt > 0 && dur > 0)) return null;
     const daily = amt / dur * pct / 100, cap = amt * pct / 100, capDays = Math.ceil(cap / daily);
-    const w = (c.history || []).filter(h => h.to === 'withdrawn').map(h => h.data && h.data.docDate).filter(Boolean)[0];
+    const lw = liveWithdrawal(c), w = lw && lw.data && lw.data.docDate;
     const stopAt = c.prelimDate || w || today || todayISO();
     const days = end ? Math.max(0, diffDays(end, stopAt) || 0) : 0;
     return { pct, daily, cap, capDays, days, accrued: Math.min(cap, daily * days), capDate: end ? addDays(end, capDays) : '', reached: days >= capDays, end };
@@ -227,7 +243,7 @@
 
   /* ---------------- آلة الحالات ---------------- */
   function allowedTransitions(c) { return c.legacy ? [] : Object.keys(TRANSITIONS[c.status || 'pending'] || {}); }
-  function transitionFields(from, to) { return ((TRANSITIONS[from] || {})[to] || []).map(f => Object.assign({}, f, f.options === 'TERM_TYPES' ? { options: TERM_TYPES } : f.options === 'WITHDRAW_CASES' ? { options: Object.fromEntries(Object.entries(WITHDRAW_CASES).map(([k, v]) => [k, v.label])) } : {})); }
+  function transitionFields(from, to) { return ((TRANSITIONS[from] || {})[to] || []).map(f => Object.assign({}, f, f.options === 'TERM_TYPES' ? { options: TERM_TYPES } : f.options === 'TERM_BY' ? { options: TERM_BY } : f.options === 'CANCEL_KINDS' ? { options: CANCEL_KINDS } : f.options === 'WITHDRAW_CASES' ? { options: Object.fromEntries(Object.entries(WITHDRAW_CASES).map(([k, v]) => [k, v.label])) } : {})); }
   /* شروط الانتقال: «منع» يوقف الانتقال، «تنبيه» يُعرض ويُسمح بالمتابعة */
   function checkTransition(c, to, data, rules) {
     const R = rules || RULES_DEFAULT, from = c.status || 'pending', d = data || {}, block = [], warn = [];
@@ -265,7 +281,21 @@
       if (d.case === 'dev40') { const dv = lastDeviation(c); if (dv != null && dv <= W.dev) warn.push('آخر انحراف مسجّل ' + dv + '٪ ولم يتجاوز ' + W.dev + '٪'); }
       if (d.case === 'penaltyMax') { const P = penaltyInfo(c, d.docDate); if (P && !P.reached) warn.push('الغرامات المحسوبة لم تبلغ حدها الأعلى بعد (تبلغه في ' + fmtAr(P.capDate) + ')'); }
       if (!d.case) warn.push('حدّد حالة السحب من حالات ' + src + ' لتظهر مهلها');
+      const n = withdrawCount(c) + 1;
+      if (n > 1) warn.push('هذا سحب العمل للمرة ' + nthAr(n) + ': إلغاؤه لا يكون إلا بموافقة المجلس الوزاري المختص (' + src + ')');
     }
+    if (to === 'active' && from === 'withdrawn') {
+      const n = unwithdrawCount(c) + 1, src = refOf(R, 'withdrawal', fw);
+      if (n === 1) warn.push('إلغاء سحب العمل للمرة الأولى: بالتماس المقاول خلال 14 يوماً مع تعهد بمدة وجدول جديدين، وبقرار اللجنة المركزية (' + src + ')');
+      else if (n === 2) warn.push('إلغاء سحب العمل للمرة الثانية: يلزم موافقة المجلس الوزاري المختص (' + src + ')');
+      else block.push('سبق إلغاء سحب العمل مرتين: لا يجوز إلغاؤه مرة أخرى (' + src + ')');
+      const lw = liveWithdrawal(c), wd = lw && lw.data && lw.data.docDate;
+      if (wd && d.docDate && d.docDate < wd) block.push('تاريخ إلغاء السحب أقدم من قرار السحب (' + fmtAr(wd) + ')');
+    }
+    if (to === 'cancelled' && from === 'pending' && d.reason != null && String(d.reason).trim() && String(d.reason).trim().length < 10) block.push('اكتب مبرر الإلغاء بوضوح (عشرة أحرف على الأقل)');
+    if (to === 'cancelled' && from === 'pending' && d.cancelKind === 'nokol') warn.push('النكول: تُصادر التأمينات الأولية للناكل، ويجوز الإحالة على المرشح الثاني ضمن نفاذية العطاءات');
+    if (to === 'terminated' && d.termType === 'unilateral' && !d.termBy) block.push('حدّد الطرف الذي طلب الإنهاء');
+    if (to === 'terminated' && ['unilateral', 'public'].includes(d.termType) && !(d.reason && String(d.reason).trim())) block.push('اكتب مبرر الإنهاء');
     if (to === 'terminated' && d.termType === 'stop90' && from === 'stopped') { const sd = stoppedDays(c), lim = stopLimitOf(c, R); if (sd < lim) warn.push('مدة التوقف الحالية ' + sd + ' يوماً فقط، أقل من ' + lim + ' (' + refOf(R, 'stop90', fw) + ')'); }
     if (to === 'terminated' && d.termType === 'stop90' && from !== 'stopped') warn.push('الإنهاء «بعد توقف يتجاوز ٩٠ يوماً» والعقد غير متوقف');
     if (to === 'closed') {
@@ -644,14 +674,31 @@
     const steps = JOURNEY.map(([k, label], i) => { const x = info[k]; return { k, label, date: x.date || '', ref: x.ref || '', state: i < cur ? (x.date || i === 4 && cur > 5 ? 'done' : 'skip') : i === cur ? 'on' : 'todo' }; });
     if (c.status === 'closed') steps.forEach(s => { if (s.state === 'todo' || s.state === 'on') s.state = s.date ? 'done' : 'skip'; });
     const first = steps.find(s => s.date && s.state === 'done'), lastD = steps.filter(s => s.date).map(s => s.date).sort().pop();
-    return { steps, cur, side, sideLabel: side ? STATUSES[side].label : '', sideColor: side ? STATUSES[side].color : '', since: first ? first.date : '', days: first ? diffDays(first.date, c.status === 'closed' && lastD ? lastD : T) : null };
+    /* الفروع الجانبية: بين الإحالة والتوقيع (إلغاء المناقصة قبل التوقيع) وبين التنفيذ والاستلام الأولي (سحب العمل وإلغاؤه والإنهاء) */
+    const branches = [], hDate = h => (h.data && h.data.docDate) || (h.at || '').slice(0, 10);
+    const pre = H.filter(h => h.to === 'cancelled' && h.from === 'pending').map(h => ({ k: 'cancelled', label: (CANCEL_KINDS[(h.data || {}).cancelKind] || 'إلغاء المناقصة قبل توقيع العقد'), date: hDate(h), note: (h.data || {}).reason || '', color: STATUSES.cancelled.color }));
+    if (pre.length) branches.push({ after: 4, title: 'بين الإحالة والتوقيع', items: pre });
+    let wn = 0, un = 0; const ex = [];
+    H.forEach(h => {
+      const d = h.data || {};
+      if (h.to === 'withdrawn') { wn++; ex.push({ k: 'withdrawn', label: 'سحب العمل (المرة ' + nthAr(wn) + ')', date: hDate(h), note: (WITHDRAW_CASES[d.case] || {}).label || '', color: STATUSES.withdrawn.color }); }
+      else if (h.from === 'withdrawn' && h.to === 'active') { un++; ex.push({ k: 'unwithdraw', label: 'إلغاء سحب العمل (المرة ' + nthAr(un) + ')', date: hDate(h), note: d.approval || (un === 1 ? 'اللجنة المركزية' : 'المجلس الوزاري'), color: STATUSES.active.color }); }
+      else if (h.to === 'terminated') ex.push({ k: 'terminated', label: 'إنهاء العقد ' + (TERM_TYPES[d.termType] || ''), date: hDate(h), note: [TERM_BY[d.termBy] ? 'بطلب ' + TERM_BY[d.termBy] : '', d.reason].filter(Boolean).join(' · '), color: STATUSES.terminated.color });
+      else if (h.to === 'completion') ex.push({ k: 'completion', label: 'إكمال الأعمال المتبقية', date: hDate(h), note: d.reason || '', color: STATUSES.completion.color });
+    });
+    if (ex.length) branches.push({ after: 6, title: 'بين التنفيذ والاستلام الأولي', items: ex });
+    let sideLabel = side ? STATUSES[side].label : '';
+    if (side === 'withdrawn') sideLabel = 'مسحوب العمل (المرة ' + nthAr(withdrawCount(c)) + ')';
+    if (side === 'terminated') { const h = H.filter(x => x.to === 'terminated').pop(), tt = h && TERM_TYPES[(h.data || {}).termType]; if (tt) sideLabel = 'منهى: ' + tt; }
+    if (side === 'cancelled') { const h = H.filter(x => x.to === 'cancelled').pop(); if (h && h.from === 'pending') sideLabel = 'ملغاة قبل توقيع العقد'; }
+    return { steps, cur, side, branches, sideLabel, sideColor: side ? STATUSES[side].color : '', since: first ? first.date : '', days: first ? diffDays(first.date, c.status === 'closed' && lastD ? lastD : T) : null };
   }
   function newListing() { const c = newContract(); c.status = 'listed'; c.listing = { source: 'planning' }; c.tender = {}; c.bids = []; return c; }
   function newTender() { const c = newContract(); c.status = 'tender'; c.tender = {}; c.bids = []; return c; }
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
-    Law, refOf, WITHDRAW_CASES, penaltyInfo, lastDeviation, actualPctOf, stopLimitOf, legalFacts,
+    Law, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, stopLimitOf, legalFacts,
     FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,

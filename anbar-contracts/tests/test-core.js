@@ -205,7 +205,46 @@ t('المناقصة: المراحل والتأمينات الأولية ونفا
   assert.ok(d.find(x => x.kind === 'bidReturn' && x.subjectId === 'b2'));   // خارج الثلاثة الأوائل: تُعاد بعد المصادقة
   c.award.warnDate = '2026-04-25'; assert.strictEqual(C.contractDeadlines(c, R, '2026-04-26').find(x => x.kind === 'signWarn').due, '2026-05-10');
   assert.ok(C.legalFacts(c, R, '2026-04-12').some(f => f.topic === 'tender' && f.lv === 'warn'));
-  assert.ok(C.checkTransition(c, 'cancelled', { reason: 'x', docNo: '1', docDate: '2026-04-12' }, R).ok);
+  assert.ok(!C.checkTransition(c, 'cancelled', { reason: 'x', docNo: '1', docDate: '2026-04-12' }, R).ok);   // نوع الإلغاء ومبرر واضح مطلوبان
+  assert.ok(C.checkTransition(c, 'cancelled', { cancelKind: 'other', reason: 'x', docNo: '1', docDate: '2026-04-12' }, R).block.some(b => /المبرر|مبرر/.test(b)));
+  assert.ok(C.checkTransition(c, 'cancelled', { cancelKind: 'other', reason: 'انتفاء الحاجة إلى المشروع بقرار المحافظ', docNo: '1', docDate: '2026-04-12' }, R).ok);
+  assert.ok(C.checkTransition(c, 'cancelled', { cancelKind: 'nokol', reason: 'امتنع المرشح عن التوقيع بعد إنذاره', docNo: '1', docDate: '2026-04-12' }, R).warn.some(w => /النكول/.test(w)));
+  { const x = JSON.parse(JSON.stringify(c)); C.applyTransition(x, 'cancelled', { cancelKind: 'other', reason: 'انتفاء الحاجة إلى المشروع', docNo: '1', docDate: '2026-04-12' }, 'u');
+    const Jx = C.journey(x, '2026-04-13'); assert.strictEqual(Jx.sideLabel, 'ملغاة قبل توقيع العقد');
+    const b = Jx.branches.find(y => y.after === 4); assert.ok(b && b.items[0].note === 'انتفاء الحاجة إلى المشروع' && /قبل توقيع العقد/.test(b.items[0].label)); }
+});
+
+t('بين التنفيذ والاستلام الأولي: سحب العمل للمرة الأولى والثانية وإلغاؤه، والإنهاء بالتراضي أو من طرف واحد', () => {
+  const c = { id: 'w1', status: 'active', framework: '2025', amount: 1000, duration: 100, penaltyPct: 10, startDate: '2026-01-01', history: [] };
+  assert.ok(C.allowedTransitions(c).includes('withdrawn'));   // السحب مباشرة من «نافذ» دون المرور بالتلكؤ
+  assert.ok(C.allowedTransitions({ status: 'stopped' }).includes('withdrawn'));
+  C.applyTransition(c, 'withdrawn', { docNo: '5', docDate: '2026-03-01', case: 'bribe' }, 'u');
+  assert.strictEqual(C.withdrawCount(c), 1); assert.ok(C.allowedTransitions(c).includes('active'));
+  let J = C.journey(c, '2026-03-02'); assert.strictEqual(J.sideLabel, 'مسحوب العمل (المرة الأولى)');
+  let ck = C.checkTransition(c, 'active', { approval: 'اللجنة المركزية', docNo: '9', docDate: '2026-03-10' }, R);
+  assert.ok(ck.ok && ck.warn.some(w => /للمرة الأولى/.test(w)));
+  assert.ok(C.checkTransition(c, 'active', { approval: 'ل', docNo: '9', docDate: '2026-02-10' }, R).block.some(b => /أقدم من قرار السحب/.test(b)));
+  C.applyTransition(c, 'active', { approval: 'اللجنة المركزية', docNo: '9', docDate: '2026-03-10' }, 'u');
+  assert.strictEqual(C.liveWithdrawal(c), null);   // الغرامات تعود بعد إلغاء السحب
+  ck = C.checkTransition(c, 'withdrawn', { docNo: '6', docDate: '2026-04-01', case: 'bribe' }, R); assert.ok(ck.warn.some(w => /للمرة الثانية/.test(w)));
+  C.applyTransition(c, 'withdrawn', { docNo: '6', docDate: '2026-04-01', case: 'bribe' }, 'u');
+  J = C.journey(c, '2026-04-02'); assert.strictEqual(J.sideLabel, 'مسحوب العمل (المرة الثانية)');
+  const br = J.branches.find(b => b.after === 6); assert.deepStrictEqual(br.items.map(i => i.k), ['withdrawn', 'unwithdraw', 'withdrawn']);
+  assert.ok(/الثانية/.test(br.items[2].label));
+  ck = C.checkTransition(c, 'active', { approval: 'المجلس الوزاري', docNo: '10', docDate: '2026-04-10' }, R); assert.ok(ck.ok && ck.warn.some(w => /المجلس الوزاري/.test(w)));
+  C.applyTransition(c, 'active', { approval: 'المجلس الوزاري', docNo: '10', docDate: '2026-04-10' }, 'u');
+  C.applyTransition(c, 'withdrawn', { docNo: '7', docDate: '2026-05-01' }, 'u');
+  assert.ok(!C.checkTransition(c, 'active', { approval: 'x', docNo: '11', docDate: '2026-05-10' }, R).ok);   // لا إلغاء ثالث
+  assert.strictEqual(C.liveWithdrawal(c).data.docNo, '7');
+  // الإنهاء
+  const e = { id: 'w2', status: 'active', history: [] };
+  assert.ok(C.checkTransition(e, 'terminated', { termType: 'mutual', docNo: '1', docDate: '2026-05-01' }, R).ok);
+  assert.ok(C.checkTransition(e, 'terminated', { termType: 'unilateral', docNo: '1', docDate: '2026-05-01' }, R).block.some(b => /الطرف/.test(b)));
+  assert.ok(C.checkTransition(e, 'terminated', { termType: 'unilateral', termBy: 'supplier', docNo: '1', docDate: '2026-05-01' }, R).block.some(b => /مبرر/.test(b)));
+  C.applyTransition(e, 'terminated', { termType: 'unilateral', termBy: 'supplier', reason: 'عجز المتعاقد', docNo: '1', docDate: '2026-05-01' }, 'u');
+  J = C.journey(e, '2026-05-02'); assert.strictEqual(J.sideLabel, 'منهى: من طرف واحد (بطلب أحد الطرفين)');
+  assert.ok(/بطلب المتعاقد/.test(J.branches[0].items[0].note) && J.branches[0].after === 6);
+  assert.ok(C.allowedTransitions({ status: 'lagging' }).includes('terminated'));
 });
 
 t('التصنيف ومؤشر الصحة', () => {

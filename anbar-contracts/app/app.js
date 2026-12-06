@@ -266,12 +266,23 @@
   /* ---------------- ملف العقد ---------------- */
   const TABS = [['tender', 'الإدراج والمناقصة'], ['sbd', 'الوثيقة القياسية'], ['info', 'البيانات'], ['guar', 'الضمانات'], ['amend', 'الملاحق'], ['dl', 'المهل'], ['law', 'الأحكام'], ['lt', 'المخاطبات'], ['doc', 'نموذج العقد'], ['life', 'شريط الحياة'], ['hist', 'سجل الحالات']];
   /* خط سير العقد: من الإدراج إلى الإغلاق، أعلى الملف في كل التبويبات */
+  /* اسم زر الانتقال: يوضّح الفروع (سحب العمل للمرة الأولى/الثانية، إلغاء السحب، الإنهاء، إلغاء المناقصة قبل التوقيع) */
+  function transLabel(c, to) {
+    if (to === 'withdrawn') return 'سحب العمل (المرة ' + C.nthAr(C.withdrawCount(c) + 1) + ')';
+    if (to === 'active' && c.status === 'withdrawn') return 'إلغاء سحب العمل';
+    if (to === 'terminated') return 'إنهاء العقد (بالتراضي أو من طرف واحد)';
+    if (to === 'cancelled' && c.status === 'pending') return 'إلغاء المناقصة قبل التوقيع';
+    return C.STATUSES[to].label;
+  }
   function journeyHtml(c) {
     const J = C.journey(c, TODAY);
     return '<div class="journey" aria-label="خط سير العقد"><div class="jhead"><b>خط سير العقد</b>' + (J.since ? '<span class="reasons">منذ ' + D(J.since) + ' · ' + J.days + ' يوماً</span>' : '') +
       (J.side ? '<span class="chip" style="background:' + J.sideColor + '">' + esc(J.sideLabel) + '</span>' : '') + '</div><ol class="jsteps">' +
-      J.steps.map((x, i) => '<li class="js ' + x.state + '"' + (x.state === 'skip' ? ' title="لم يُسجَّل تاريخ هذه المرحلة"' : '') + '><span class="jn">' + (x.state === 'done' ? '✓' : i + 1) + '</span><span class="jl">' + esc(x.label) + '</span>' +
-        '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol></div>';
+      J.steps.map((x, i) => '<li class="js ' + x.state + ((J.branches || []).some(b => b.after === i) ? ' fork' : '') + '"' + (x.state === 'skip' ? ' title="لم يُسجَّل تاريخ هذه المرحلة"' : '') + '><span class="jn">' + (x.state === 'done' ? '✓' : i + 1) + '</span><span class="jl">' + esc(x.label) + '</span>' +
+        '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol>' +
+      (J.branches || []).map(b => '<div class="jbr" data-after="' + b.after + '"><span class="jbt">⑂ ' + esc(b.title) + ':</span>' +
+        b.items.map(it => '<span class="jbi" style="border-color:' + it.color + '"><b style="color:' + it.color + '">' + esc(it.label) + '</b>' + (it.date ? ' <span class="jd">' + D(it.date) + '</span>' : '') +
+          (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
   }
   /* --- بطاقة «ماذا أفعل الآن؟»: لكل مرحلة البيانات الناقصة (مطلوب يمنع الانتقال / مستحسن)، والكتاب الذي يُطبع، والخطوة التالية.
      الحقل الناقص يُبرز في مكانه بالتبويب، والنقر عليه ينقل إليه مباشرة */
@@ -390,7 +401,7 @@
     const h = C.health(c, RULES, TODAY), locked = C.isLocked(c);
     const nG = (c.guarantees || []).length, nA = (c.amendments || []).length, dls = C.contractDeadlines(c, RULES, TODAY), nMiss = dls.filter(d => d.state === 'missed').length;
     const count = { guar: nG, amend: nA, dl: dls.length, tender: (c.bids || []).length || null };
-    const trans = locked ? '' : C.allowedTransitions(c).map(to => '<button class="btn sm' + (['cancelled', 'withdrawn', 'terminated'].includes(to) ? ' ghost' : '') + '" data-act="trans" data-to="' + to + '">← ' + esc(C.STATUSES[to].label) + '</button>').join('');
+    const trans = locked ? '' : C.allowedTransitions(c).map(to => '<button class="btn sm' + (['cancelled', 'withdrawn', 'terminated'].includes(to) ? ' ghost' : '') + '" data-act="trans" data-to="' + to + '">← ' + esc(transLabel(c, to)) + '</button>').join('');
     return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div><div class="sub">' + ([c.fileNo ? 'اضبارة ' + esc(c.fileNo) : '', c.contractNo ? 'عقد ' + esc(c.contractNo) : ''].filter(Boolean).join(' · ') || (c.status === 'listed' || c.status === 'tender' ? 'مشروع' : 'عقد')) + '' + '' + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
       chipC(c) + '<span title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> <span class="reasons">' + esc(h.reasons.join(' · ') || 'لا ملاحظات') + '</span></span><span class="sp"></span>' +
       (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
@@ -1126,10 +1137,12 @@
     const DEF = ({ 'listed>tender': { docDate: T.announceDate, docNo: T.no }, 'tender>evaluation': { openDate: T.openDate, bidsCount: (c.bids || []).length || '' },
       'evaluation>review': { docNo: T.analysisNo, docDate: T.analysisDate, winner: T.winner || W.company },
       'review>pending': { docDate: A.approvalDate, docNo: A.approvalNo, winner: A.approvedTo || T.winner || W.company || '', amount: A.approvedAmount || W.amount || c.amount || '', duration: A.approvedDuration || c.duration || (c.listing || {}).duration || '' },
-      'pending>active': { docDate: c.signDate } })[c.status + '>' + to] || {};
-    openDlg('<h3>نقل الحالة: ' + esc(C.STATUSES[c.status].label) + ' ← ' + esc(st.label) + '</h3><div class="reasons">الأثر: ' + esc(st.effect) + '</div>' +
+      'pending>active': { docDate: c.signDate },
+      'withdrawn>active': { approval: C.unwithdrawCount(c) ? 'المجلس الوزاري المختص' : 'اللجنة المركزية للمصادقة على الإحالة' } })[c.status + '>' + to] || {};
+    const nthNote = to === 'withdrawn' ? '<div class="reasons">سحب العمل للمرة ' + C.nthAr(C.withdrawCount(c) + 1) + '</div>' : c.status === 'withdrawn' && to === 'active' ? '<div class="reasons">إلغاء سحب العمل للمرة ' + C.nthAr(C.unwithdrawCount(c) + 1) + '</div>' : '';
+    openDlg('<h3>نقل الحالة: ' + esc(C.STATUSES[c.status].label) + ' ← ' + esc(transLabel(c, to) === st.label ? st.label : transLabel(c, to) + ' — ' + st.label) + '</h3><div class="reasons">الأثر: ' + esc(st.effect) + '</div>' + nthNote +
       (pre.block.length ? msgs(pre.block, [], ['أكمل البيانات المطلوبة في ملف العقد ثم أعد المحاولة']) : '') +
-      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, DEF[f.key] || (f.type === 'date' ? TODAY : ''), f.type, f.key === 'winner' ? { co: 1 } : null)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
+      '<div class="form" id="tform" style="margin-block-start:12px">' + fields.map(f => f.type === 'select' ? selF(f.key, f.label, f.options, '', '— اختر —') : inp(f.key, f.label, DEF[f.key] || (f.type === 'date' ? TODAY : ''), f.type, f.key === 'winner' ? { co: 1 } : f.type === 'textarea' ? { wide: true } : null)).join('') + inp('note', 'ملاحظة', '', 'textarea', { wide: true }) + '</div>' +
       '<div id="tmsg"></div><div class="row"><button class="btn gold" data-act="doTrans" data-to="' + to + '"' + (pre.block.length ? ' disabled' : '') + '>تنفيذ الانتقال</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.doTrans = async d => {
@@ -1569,7 +1582,7 @@
   function tabHist(c) {
     const h = c.history || [];
     return '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>من</th><th>إلى</th><th>رقم الكتاب</th><th>تاريخه</th><th>تفاصيل</th><th>بواسطة</th><th>وقت التسجيل</th></tr></thead><tbody>' +
-      (h.map((x, i) => { const d = x.data || {}, extra = [d.reason, d.deviation ? 'الانحراف ' + d.deviation + '٪' : '', d.termType ? C.TERM_TYPES[d.termType] : '', d.note].filter(Boolean).join(' · ');
+      (h.map((x, i) => { const d = x.data || {}, extra = [d.reason, d.deviation ? 'الانحراف ' + d.deviation + '٪' : '', d.termType ? C.TERM_TYPES[d.termType] + (C.TERM_BY[d.termBy] ? ' بطلب ' + C.TERM_BY[d.termBy] : '') : '', d.cancelKind ? C.CANCEL_KINDS[d.cancelKind] : '', d.approval ? 'الموافقة: ' + d.approval : '', d.note].filter(Boolean).join(' · ');
         return '<tr><td class="n">' + (i + 1) + '</td><td>' + chip(x.from) + '</td><td>' + chip(x.to) + '</td><td>' + esc(d.docNo) + '</td><td>' + D(d.docDate) + '</td><td>' + esc(extra) + '</td><td>' + esc(x.by) + '</td><td class="reasons">' + esc((x.at || '').replace('T', ' ').slice(0, 16)) + '</td></tr>'; }).join('') ||
        '<tr><td colspan="8" class="empty">لم تتغير الحالة بعد</td></tr>') + '</tbody></table></div>';
   }

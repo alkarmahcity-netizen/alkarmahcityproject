@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('ct', {
   pdf: (name, o) => ipcRenderer.invoke('ct:pdf', name, o),     // o.portrait: العقد بصفحات A4 عمودية
   saveBin: (name, bin) => ipcRenderer.invoke('ct:saveBin', name, bin),   // ملف Word
   print: () => ipcRenderer.invoke('ct:print'),
-  pickXlsx: title => ipcRenderer.invoke('ct:pickXlsx', title),
+  pickXlsx: (title, opt) => ipcRenderer.invoke('ct:pickXlsx', title, opt),
   /* مرفقات PDF للعقد: الرفع يعيد { id, name, size, date } */
   attachPick: t => ipcRenderer.invoke('ct:attachPick', t), attachOpen: id => ipcRenderer.invoke('ct:attachOpen', id), attachSave: (id, name) => ipcRenderer.invoke('ct:attachSave', id, name),
   fontAdd: () => ipcRenderer.invoke('ct:fontAdd'), fontList: () => ipcRenderer.invoke('ct:fontList'), fontDel: f => ipcRenderer.invoke('ct:fontDel', f),

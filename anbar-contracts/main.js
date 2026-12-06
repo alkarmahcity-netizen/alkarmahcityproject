@@ -102,11 +102,11 @@ ipcMain.handle('ct:saveBin', async (_e, name, bin) => {
   fs.writeFileSync(f, Buffer.from(bin)); return f;
 });
 /* اختيار ملفات Excel (سجل العقود السنوي) وقراءتها إلى صفوف؛ التحليل والتصحيح في الصفحة (importer.js) */
-ipcMain.handle('ct:pickXlsx', async (_e, title) => {
+ipcMain.handle('ct:pickXlsx', async (_e, title, opt) => {
   /* الاختبارات: CT_TEST_OPEN_FILE يحدد الملف بدل نافذة الاختيار (مثل CT_TEST_SAVE_DIR للحفظ) */
-  const r = process.env.CT_TEST_OPEN_FILE ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_FILE] } : await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'اختر ملفات سجل العقود', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }] });
+  const r = process.env.CT_TEST_OPEN_FILE ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_FILE] } : await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'اختر ملفات سجل العقود', properties: opt && opt.single ? ['openFile'] : ['openFile', 'multiSelections'], filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }] });
   if (r.canceled || !r.filePaths.length) return [];
-  return r.filePaths.map(f => { try { return { fileName: path.basename(f), sheets: readXlsx(fs.readFileSync(f)).sheets }; } catch (e) { return { fileName: path.basename(f), error: e.message }; } });
+  return r.filePaths.map(f => { try { return { fileName: path.basename(f), sheets: readXlsx(fs.readFileSync(f), { visibleOnly: !!(opt && opt.visibleOnly) }).sheets }; } catch (e) { return { fileName: path.basename(f), error: e.message }; } });
 });
 /* ---------------- مرفقات العقد (PDF): قرارات لجان الفتح والتحليل والمركزية ----------------
    تُنسخ إلى مجلد البيانات files/<المعرّف>.pdf، والسجل يحفظ اسمها وحجمها وتاريخ رفعها فقط */

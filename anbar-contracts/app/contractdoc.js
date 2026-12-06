@@ -1154,6 +1154,9 @@
     cancelSign: { label: 'أمر إلغاء المناقصة قبل توقيع العقد', type: 'order', fields: [['cancelKind', 'نوع الإلغاء (فارغ = من سجل الحالات)', 'select', { nokol: 'نكول المرشح عن توقيع العقد', other: 'إلغاء المناقصة لمبرر' }],
       ['reason', 'المبرر (يُكتب يدوياً — فارغ = من سجل الحالات)', 'textarea'], ['tenderNo', 'رقم المناقصة'], ['awardNo', 'رقم كتاب الإحالة (فارغ = من البيانات)'], ['awardDate', 'تاريخه', 'date'],
       ['warnNo', 'رقم إنذار التوقيع (للنكول)'], ['warnDate', 'تاريخه', 'date'], ['next', 'الإجراء اللاحق (فارغ = حسب النوع)', 'textarea']] },
+    termination: { label: 'أمر إنهاء العقد', type: 'order', fields: [['termType', 'نوع الإنهاء (فارغ = من سجل الحالات)', 'select', { mutual: 'بالتراضي (رضائي)', unilateral: 'من طرف واحد', stop90: 'بعد توقف يتجاوز ٩٠ يوماً', public: 'للمصلحة العامة' }],
+      ['termBy', 'الطرف الذي طلب الإنهاء', 'select', { buyer: 'جهة التعاقد', supplier: 'المتعاقد (الشركة)' }], ['reason', 'مبرر الإنهاء (فارغ = من سجل الحالات)', 'textarea'],
+      ['reqNo', 'رقم كتاب الشركة (طلبها)'], ['reqDate', 'تاريخه', 'date'], ['stopDays', 'مدة التوقف (يوم) — للإنهاء بعد التوقف', 'number'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     terminate: { label: 'أمر فسخ رضائي', type: 'order', fields: [['reqNo', 'رقم كتاب الشركة (طلب الفسخ)'], ['reqDate', 'تاريخه', 'date'], ['reason', 'سبب إنهاء العلاقة التعاقدية'], ['beneficiaryCc', 'الجهة المستفيدة في «صورة عنه الى»']] },
     withdraw: { label: 'أمر سحب العمل', type: 'order', fields: [['case', 'حالة السحب (فارغ = من سجل الحالات)', 'select', Object.assign({ '': '— اختر —' }, Object.fromEntries(Object.entries(C.WITHDRAW_CASES || {}).map(([k, x]) => [k, x.label])))],
       ['nth', 'سحب العمل (للمرة ...) — فارغ = من سجل الحالات'], ['reason', 'تفاصيل الإخلال (تُضاف إلى الحالة)', 'textarea'], ['warnNo', 'رقم الإنذار الموجّه'], ['warnDate', 'تاريخه', 'date'],
@@ -1176,7 +1179,7 @@
   const bidAmt = b => C.num(b.corrAmount) || C.num(b.amount);
   const QUALS = [['qLegal', 'الأهلية القانونية'], ['qFin', 'الكفاءة المالية'], ['qTech', 'الخبرة الفنية والأعمال المماثلة']];
   const bidLack = b => QUALS.filter(([k]) => b[k] === false).map(([, l]) => 'لم يستوفِ ' + l);
-  const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['اللجنة المركزية للمصادقة على الإحالة', ['central', 'centralMin']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn', 'cancelSign']], ['التنفيذ', ['urge', 'warn', 'withdraw', 'unwithdraw', 'terminate']]];
+  const STAGE_FORMS = [['الإعلان', ['tender', 'committees']], ['الفتح والتحليل', ['openMin', 'analysis']], ['اللجنة المركزية للمصادقة على الإحالة', ['central', 'centralMin']], ['الإحالة', ['referral', 'bidReturn']], ['التوقيع', ['signWarn', 'cancelSign']], ['التنفيذ', ['urge', 'warn', 'withdraw', 'unwithdraw', 'termination', 'terminate']]];
   function stageLetter(kind, c, f, sign, co) {
     const fw = FW_OF(c), T = tn(c), title = '( ' + v(c.title) + ' )', saved = ((c.doc || {}).forms || {}).committees || {};
     if (kind === 'committees') {
@@ -1287,7 +1290,8 @@
   const cancelHist = c => { const h = (c.history || []).filter(x => x.to === 'cancelled' && x.from === 'pending').pop(); return (h && h.data) || {}; };
   const lastW = c => { const h = (c.history || []).filter(x => x.to === 'withdrawn').pop(); return (h && h.data) || {}; };
   const wCount = c => (c.history || []).filter(x => x.to === 'withdrawn').length;
-  const FORM_DEFAULTS = c => ({ withdraw: { case: lastW(c).case || '', nth: c.status === 'withdrawn' ? AR_ORD(wCount(c)) : AR_ORD(wCount(c) + 1), guarantee: 'hold', complete: 'committee', beneficiaryCc: c.beneficiary || '' }, cancelSign: { cancelKind: cancelHist(c).cancelKind || 'other', reason: cancelHist(c).reason || '', tenderNo: (c.tender || {}).no || '' }, warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: Object.assign({ approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' }, wCount(c) ? { nth: AR_ORD(wCount(c)), approval: wCount(c) > 1 ? 'مجلس الوزراء / المجلس الوزاري للاقتصاد' : 'اللجنة المركزية للمصادقة على الإحالة', withdrawNo: lastW(c).docNo || '', withdrawDate: lastW(c).docDate || '' } : {}) });
+  const termHist = c => { const h = (c.history || []).filter(x => x.to === 'terminated').pop(); return (h && h.data) || {}; };
+  const FORM_DEFAULTS = c => ({ termination: { termType: termHist(c).termType || 'mutual', termBy: termHist(c).termBy || 'buyer', reason: termHist(c).reason || '', stopDays: C.stoppedDays ? String(C.stoppedDays(c) || '') : '', beneficiaryCc: c.beneficiary || '' }, withdraw: { case: lastW(c).case || '', nth: c.status === 'withdrawn' ? AR_ORD(wCount(c)) : AR_ORD(wCount(c) + 1), guarantee: 'hold', complete: 'committee', beneficiaryCc: c.beneficiary || '' }, cancelSign: { cancelKind: cancelHist(c).cancelKind || 'other', reason: cancelHist(c).reason || '', tenderNo: (c.tender || {}).no || '' }, warn: { dept: 'legal', level: '1', days: '14', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب محافظ الأنبار للشؤون الفنية' }, urge: { dept: 'eng', signHon: '', signName: 'جاسم محمد عسل', signTitle: 'نائب المحافظ للشؤون الفنية' }, tender: tenderDefaults(c), referral: { site: (c.doc || {}).site || '', committeeNo: (c.doc || {}).committeeOrder || '' }, terminate: { reason: 'لعدم إمكانية المباشرة الفعلية', beneficiaryCc: c.beneficiary || '' }, unwithdraw: Object.assign({ approval: 'مجلس الوزراء / المجلس الوزاري للاقتصاد', nth: 'الثانية' }, wCount(c) ? { nth: AR_ORD(wCount(c)), approval: wCount(c) > 1 ? 'مجلس الوزراء / المجلس الوزاري للاقتصاد' : 'اللجنة المركزية للمصادقة على الإحالة', withdrawNo: lastW(c).docNo || '', withdrawDate: lastW(c).docDate || '' } : {}) });
   function formLetter(kind, c, ctx, f) {
     const o = ctx || {}, D = deepMerge(DOC_DEFAULT, o.doc || {}), p = o.party, pt = o.partner;
     f = Object.assign({}, FORM_DEFAULTS(c)[kind], f || {});
@@ -1350,6 +1354,32 @@
         cc: ccL([f.beneficiaryCc ? f.beneficiaryCc + CC_OK : '', 'مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'مكتب السيد النائب الاداري' + CC_OK, 'مكتب السيد المعاون الفني' + CC_OK,
           'قسم الشؤون المالية / للتفضل بالاطلاع وتنفيذ الفقرة (٢) أعلاه ... مع التقدير.', 'مديرية التخطيط والمتابعة' + CC_OK, 'قسم الشؤون القانونية' + CC_OK, 'قسم الشؤون الهندسية' + CC_OK, 'قسم التدقيق والرقابة الداخلية' + CC_OK,
           co + ' / كتابكم أعلاه / للعلم والمتابعة ... مع التقدير.', 'شعبة التعاقدات / لتنفيذ الفقرة (٣) أعلاه.']) };
+    }
+    if (kind === 'termination') {
+      /* أمر إنهاء العقد بأنواعه: النوع والطرف والمبرر من آخر انتقال «منهى». السند والتعويض حسب الإطار الحاكم */
+      const tt = f.termType || 'mutual', by = f.termBy || 'buyer', why = String(f.reason || '').trim(), perf = C.num((c.special || {}).perfPct) || D.perfPct, fw = c.framework || C.suggestFramework(c) || '2025';
+      const inst = fw === '2025' ? 'تعليمات تنفيذ العقود العامة رقم (١) لسنة ٢٠٢٥' : 'تعليمات تنفيذ العقود الحكومية رقم (٢) لسنة ٢٠١٤';
+      const req = f.reqNo ? ' بموجب كتابها المرقم ' + ref(f.reqNo, f.reqDate) : '';
+      const sd = C.num(f.stopDays), cit = tt === 'stop90' ? (C.Law ? AR(C.Law.basis('termination', fw)) : inst) : tt === 'public' || (tt === 'unilateral' && by === 'buyer') ? 'شروط العقد و' + inst + ' والضوابط الملحقة بها' : inst + ' والضوابط الملحقة بها والمادة (١٧٧) من القانون المدني العراقي';
+      const lead = {
+        mutual: 'بناءً على طلب ' + co + req + ' ولموافقة الطرفين على إنهاء العلاقة التعاقدية في تنفيذ مشروع ' + title + (why ? ' للمبررات الآتية :- ' + why : ''),
+        unilateral: by === 'supplier' ? 'بناءً على طلب ' + co + req + ' إنهاء العقد الخاص بتنفيذ مشروع ' + title + ' للمبررات الآتية :- ' + (why || DOTS) : 'للمبررات الآتية :- ' + (why || DOTS) + '، ولمقتضيات مصلحة العمل في مشروع ' + title,
+        stop90: 'بالنظر لتوقف العمل في مشروع ' + title + ' لمدة (' + (sd ? AR(sd) : DOTS) + ') يوماً متجاوزاً المدة المحددة في التعليمات' + (why ? '، ' + why : ''),
+        public: 'للمصلحة العامة وللمبررات الآتية :- ' + (why || DOTS)
+      }[tt] || DOTS;
+      const comp = fw === '2025' ? 'تعويض الشركة عما فاتها من ربح بما لا يزيد على (٤٪) من قيمة الأعمال غير المنفذة وفق المادة (٢٥) من ' + inst
+        : 'تعويض الشركة عما فاتها من ربح بما لا يزيد على (٥٪) من (٨٠٪) من قيمة الأعمال غير المنفذة وفق الضوابط رقم (٧) الملحقة ب' + inst;
+      const items = ['إنهاء العقد المرقم ' + ctRef(c) + ' المبرم مع ' + co + (pt ? ' وشريكه شركة ' + coParen(pt) : '') + ' لتنفيذ مشروع ' + title + (tt === 'mutual' ? ' رضائياً' : '') + ' .',
+        'تشكيل لجنة لذرعة واقع الحال للأعمال المنفذة لغاية تاريخ هذا الأمر بحضور ممثل الشركة، واحتساب مستحقاتها عن الفقرات المنجزة .'];
+      if (tt === 'mutual' || (tt === 'unilateral' && by === 'supplier')) items.push('لا يترتب على هذا الإنهاء أي التزام مالي (تعويض) لصالح الشركة بموجب تعهد قانوني يقدم من قبل المدير المفوض أو وكيله .');
+      else if (tt === 'stop90') items.push(fw === '2025' ? 'احتساب التعويض المستحق للشركة وفق المادة (٢٣) من ' + inst + ' ما لم يكن التوقف لقوة قاهرة أو كان انحرافها المادي أكثر من (٢٠٪) أو كانت قد دخلت مرحلة الغرامات التأخيرية .' : 'احتساب مستحقات الشركة عن الفقرات المنجزة دون غيرها وفق التعليمات .');
+      else items.push(comp + ' .');
+      items.push('إعادة خطاب ضمان حسن التنفيذ (' + AR(perf) + '٪) بعد تسوية الحسابات في حال عدم وجود ذمة مالية على الشركة للمحافظة أو أي جهة حكومية أخرى، مع بقاء ضمان صيانة الأعمال المنفذة .', 'إصدار ملحق عقد بالمتغيرات .');
+      const body = lead + (/[.]$/.test(lead) ? '' : ' .') + '\nواستناداً إلى أحكام ' + cit + ' قررنا ما يأتي :-\n' + items.map((x, i) => AR(i + 1) + '- ' + x).join('\n') + '\n' + AR(items.length + 1) + '- ينفذ هذا الأمر اعتباراً من تاريخ صدوره .';
+      return { type: 'order', subject: 'إنهاء عقد', body, closing: '', sign,
+        cc: ccL([f.beneficiaryCc ? f.beneficiaryCc + CC_OK : '', 'مكتب السيد المحافظ' + CC_OK, 'مكتب السيد النائب الفني' + CC_OK, 'مكتب السيد المعاون الفني' + CC_OK,
+          'قسم الشؤون الهندسية / لتنفيذ الفقرة (٢) أعلاه ... مع التقدير.', 'قسم الشؤون المالية / لتنفيذ الفقرتين (٣) و(٤) أعلاه ... مع التقدير.', 'قسم الشؤون القانونية' + CC_OK,
+          'مديرية التخطيط والمتابعة' + CC_OK, 'قسم التدقيق والرقابة الداخلية' + CC_OK, co + (f.reqNo ? ' / كتابكم أعلاه' : '') + ' / للعلم.', 'شعبة التعاقدات / اضبارة المشروع.']) };
     }
     if (kind === 'withdraw') {
       /* أمر سحب العمل: الحالة والرقم والتاريخ من آخر انتقال «مسحوب»، والمهل من قواعد البرنامج (الضابطة 17 في 2025، والضوابط 23 في 2014) */

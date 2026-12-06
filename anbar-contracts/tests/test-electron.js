@@ -187,6 +187,12 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(await win.isVisible('text=يتغير: مبلغ الضمان'), 'معاينة التحديث');
   await win.click('[data-act=gImpDo]'); await win.waitForTimeout(400);
   assert.ok(await win.isVisible('#main td:has-text("30,000,000")'), 'المبلغ المستورد في المحفظة');
+  // ملف التخطيط (نسب الإنجاز): يُقرأ من القرص (الأوراق الظاهرة فقط) وتُعرض المعاينة
+  fs.writeFileSync(filled, Buffer.from(require('../app/reports.js').book([{ name: 'Projects', title: 'نسب الإنجاز (مثال)', cols: [['حالة المشروع', 12], ['رقم العقد', 10], ['اسم المشروع', 30], ['اسم الشركة', 20], ['نسبة الانجار الفني ', 10, 'n'], ['نسبة الإنجاز المخطط(%)', 10, 'n']],
+    rows: [['مستمر', '9', 'مشروع للتجربة (مثال)', 'شركة التجربة (مثال)', 0.4, 0.5], ['منجز', '10', 'مشروع آخر (مثال)', 'شركة أخرى (مثال)', 1, 1]] }])));
+  await win.click('nav [data-view=contracts]'); await win.click('[data-act=planImp]'); await win.waitForSelector('[data-act=planImpDo]');
+  assert.ok(await win.isVisible('#dlg >> text=2 عقداً في الملف'), 'قراءة ملف التخطيط');
+  await win.click('#dlg [data-act=close]');
   // المزامنة: البرنامج «حاسبة الخادم»، وحاسبة أخرى (ctsync في الاختبار) ترسل عقداً جديداً فيظهر في الواجهة دون إعادة تشغيل،
   // ومجلد التبادل: ملخص العقود للقسم الهندسي يُكتب وسجل مشاريعه يُقرأ
   const SY = require('../ctsync'), port = 47800 + Math.floor(Math.random() * 90), xdir = path.join(dir, 'تبادل'); fs.mkdirSync(xdir);

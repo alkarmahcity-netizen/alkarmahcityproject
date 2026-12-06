@@ -330,14 +330,19 @@
   }
   const isLocked = c => c.status === 'closed';
   /* آخر انحراف معروف: من محضر التلكؤ، أو من نسبتي الإنجاز في النظام الموحد */
+  /* مصدر نسب الإنجاز الأحدث: ملف التخطيط (c.progress، نسب مئوية) أو لقطة النظام الموحد (c.link) */
+  function progressSrc(c) {
+    const L = c.link || {}, P = c.progress || {}, has = o => o.actualPct != null && o.actualPct !== '';
+    if (has(P) && (!has(L) || String(P.at || '') >= String(L.at || ''))) return P;
+    return L;
+  }
   function lastDeviation(c) {
-    const p = v => { const x = num(v); return v === '' || v == null ? null : (x <= 1.5 ? x * 100 : x); };
-    const L = c.link || {}, a = p(L.actualPct), pl = p(L.planPct);
+    const L = progressSrc(c), p = v => { const x = num(v); return v === '' || v == null ? null : (x <= 1.5 && L !== c.progress ? x * 100 : x); }, a = p(L.actualPct), pl = p(L.planPct);
     if (a != null && pl != null && pl > 0) return Math.round((pl - a) * 10) / 10;
     const h = (c.history || []).filter(x => x.to === 'lagging' && x.data && x.data.deviation !== '' && x.data.deviation != null).pop();
     return h ? num(h.data.deviation) : null;
   }
-  const actualPctOf = c => { const v = (c.link || {}).actualPct; if (v === '' || v == null) return null; const x = num(v); return x <= 1.5 ? x * 100 : x; };
+  const actualPctOf = c => { const L = progressSrc(c), v = L.actualPct; if (v === '' || v == null) return null; const x = num(v); return x <= 1.5 && L !== c.progress ? x * 100 : x; };
   /* حد التوقف: 90 يوماً للمقاولات (من الإعدادات)، وفي 2025: 30 للتجهيز وغير الاستشارية و60 للاستشارية (م23) */
   const stopLimitOf = (c, R) => c.framework === '2025' && c.type && c.type !== 'works' ? Law.stopLimit('2025', c.type) : num((R || RULES_DEFAULT).stop90.days) || 90;
   /* مراجعة سجل مستورد: يحدد الموظف الحالة الفعلية مباشرة (دون المرور بالانتقالات)، فتبدأ متابعة مهله */
@@ -699,7 +704,7 @@
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
-    Law, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, stopLimitOf, legalFacts,
+    Law, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, progressSrc, stopLimitOf, legalFacts,
     FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,

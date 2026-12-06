@@ -25,7 +25,8 @@ const pad = n => String(n).padStart(2, '0');
 function serialISO(x) { const d = new Date(Math.round((x - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
 const DATE_IDS = new Set([14, 15, 16, 17, 22, 27, 30, 36, 45, 46, 47, 50, 57]);
 
-function readXlsx(buf) {
+function readXlsx(buf, opt) {
+  const visibleOnly = !!(opt && opt.visibleOnly);   // ملف التخطيط: الأوراق المخفية نسخ قديمة، فلا تُقرأ
   const z = unzip(buf), txt = n => (z.has(n) ? z.get(n).toString('utf8') : '');
   const rels = {}; txt('xl/_rels/workbook.xml.rels').replace(/<Relationship\b([^>]*)\/?>/g, (_, a) => { const o = attrs(a); rels[o.Id] = o.Target; });
   const sst = []; txt('xl/sharedStrings.xml').replace(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g, (m, inner) => { const t = (inner || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').match(/<t\b[^>]*>([\s\S]*?)<\/t>/g) || []; sst.push(t.map(x => dec(x.replace(/<t\b[^>]*>|<\/t>/g, ''))).join('')); });
@@ -35,7 +36,7 @@ function readXlsx(buf) {
   if (cx) cx[1].replace(/<xf\b([^>]*?)(?:\/>|>[\s\S]*?<\/xf>)/g, (_, a) => { const id = +(attrs(a).numFmtId || 0); const f = fmts[id] || ''; xfs.push(DATE_IDS.has(id) || (/[dy]/i.test(f.replace(/"[^"]*"|\[[^\]]*\]/g, '')) && !/^[#0.,%\s]*$/.test(f))); });
   const sheets = [];
   txt('xl/workbook.xml').replace(/<sheet\b([^>]*)\/?>/g, (_, a) => {
-    const o = attrs(a); const path = 'xl/' + String(rels[o['r:id']] || '').replace(/^\/?xl\//, '').replace(/^\//, '');
+    const o = attrs(a), hidden = /hidden/i.test(o.state || ''); if (hidden && visibleOnly) return; const path = 'xl/' + String(rels[o['r:id']] || '').replace(/^\/?xl\//, '').replace(/^\//, '');
     const rows = []; const xml = txt(path);
     const sd = /<sheetData\b[^>]*?(?:\/>|>([\s\S]*?)<\/sheetData>)/.exec(xml);
     if (sd && sd[1]) sd[1].replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, (_, ra, inner) => {
@@ -52,7 +53,7 @@ function readXlsx(buf) {
       });
       rows[r - 1] = row;
     });
-    sheets.push({ name: dec(o.name), rows: Array.from(rows, r => r || []) });
+    sheets.push({ name: dec(o.name), hidden, rows: Array.from(rows, r => r || []) });
   });
   return { sheets };
 }

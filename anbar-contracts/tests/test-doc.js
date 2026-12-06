@@ -77,6 +77,17 @@ assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
 L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
 assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
 assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
+// أمر إنهاء العقد: بالتراضي، ومن طرف واحد، وبعد التوقف، وللمصلحة العامة
+{ const mk = (tt, by) => Object.assign(JSON.parse(JSON.stringify(c)), { status: 'terminated', framework: '2025', history: [{ from: 'active', to: 'terminated', at: '2026-07-01T00:00:00Z', data: { termType: tt, termBy: by, reason: 'عدم توفر التخصيص المالي', docNo: '3', docDate: '2026-07-01' } }] });
+  let x = mk('unilateral', 'buyer'); assert.deepStrictEqual([D.FORM_DEFAULTS(x).termination.termType, D.FORM_DEFAULTS(x).termination.reason], ['unilateral', 'عدم توفر التخصيص المالي']);
+  L = D.formLetter('termination', x, { party: p }, {}); assert.strictEqual(L.subject, 'إنهاء عقد');
+  assert.ok(L.body.startsWith('للمبررات الآتية :- عدم توفر التخصيص المالي') && L.body.includes('(٤٪) من قيمة الأعمال غير المنفذة') && L.body.includes('١- إنهاء العقد المرقم'));
+  L = D.formLetter('termination', mk('mutual', 'supplier'), { party: p }, { reqNo: 'م/5', reqDate: '2026-06-20' });
+  assert.ok(L.body.includes('بموجب كتابها المرقم م/٥ في ٢٠٢٦/٦/٢٠') && L.body.includes('رضائياً') && L.body.includes('أي التزام مالي (تعويض)') && !L.body.includes('(٤٪)'));
+  L = D.formLetter('termination', mk('stop90', 'buyer'), { party: p }, { stopDays: 120 });
+  assert.ok(L.body.includes('لمدة (١٢٠) يوماً') && L.body.includes('المادة (٢٣)'));
+  L = D.formLetter('termination', Object.assign(mk('public', 'buyer'), { framework: '2014' }), { party: p }, {});
+  assert.ok(L.body.startsWith('للمصلحة العامة') && L.body.includes('(٥٪) من (٨٠٪)')); }
 // أمر سحب العمل: الحالة والمرة من سجل الحالات، والمهل من القواعد
 { const cw = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'withdrawn', framework: '2025', history: [{ from: 'active', to: 'withdrawn', at: '2026-06-01T00:00:00Z', data: { docNo: '5', docDate: '2026-06-01', case: 'dev40' } }] });
   assert.deepStrictEqual([D.FORM_DEFAULTS(cw).withdraw.case, D.FORM_DEFAULTS(cw).withdraw.nth], ['dev40', 'الأولى']);

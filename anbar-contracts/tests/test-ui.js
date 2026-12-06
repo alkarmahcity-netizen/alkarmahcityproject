@@ -543,6 +543,23 @@ const shots = process.argv[2] || '';
   assert.strictEqual(await page.inputValue('#cform [data-k=startDate]'), '2024-03-01');
   assert.strictEqual(await page.inputValue('#cform [data-k=startBasis]'), 'site');
   await shot('9b-start-basis');
+  // استيراد ملف التخطيط (نسب الإنجاز): معاينة، ثم الحفظ، وبطاقة الموقف في ملف العقد
+  await page.evaluate(() => { const S = v => ({ t: 's', v }), N = v => ({ t: 'n', v });
+    window.__xlsxFiles = [{ fileName: 'نسب الانجاز (مثال).xlsx', sheets: [{ name: 'Projects', rows: [
+      ['حالة المشروع', 'رقم العقد', 'تاريخ العقد', 'اسم المشروع', 'اسم الشركة', 'نسبة الانجار الفني ', 'نسبة الإنجاز المخطط(%)', 'نسبة الانجار المالي ', 'مدة التوقف (يوم)'].map(S),
+      [S('مستمر'), N(1), { t: 'd', v: '2024-01-08' }, S('تبليط طريق تجريبي أ'), S('شركة أفق التجربة'), N(0.6), N(0.82), N(0.5)]] }] }]; });
+  await click('.chead [data-act=back]');
+  await click('[data-act=planImp]');
+  assert.ok(await page.isVisible('#dlg h3 >> text=استيراد ملف التخطيط'));
+  assert.ok(await page.isVisible('#planT >> text=تبليط طريق تجريبي أ'));
+  assert.ok(await page.isVisible('#planT >> text=انحراف 22٪'));
+  await shot('9c-plan-import');
+  await click('[data-act=planImpDo]');
+  await click('[data-act=clearF]');
+  await page.click('tbody tr.click >> text=تبليط طريق تجريبي أ'); await page.waitForTimeout(60);
+  assert.ok(await page.isVisible('.planc >> text=موقف الإنجاز (ملف التخطيط)'));
+  assert.ok(await page.isVisible('.planc >> text=60٪') && await page.isVisible('.planc >> text=82٪'));
+  await page.locator('.planc').scrollIntoViewIfNeeded(); await shot('9c-plan-card');
   // بين التنفيذ والاستلام الأولي: سحب العمل للمرة الأولى، إلغاؤه، ثم سحب للمرة الثانية — فرع ظاهر في خط السير
   assert.ok(await page.isVisible('.chead [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الأولى)'));
   await click('.chead [data-act=trans][data-to=withdrawn]');
@@ -565,6 +582,10 @@ const shots = process.argv[2] || '';
   await page.selectOption('#tform [data-k=termType]', 'mutual'); await page.fill('#tform [data-k=docNo]', '70'); await page.fill('#tform [data-k=docDate]', '2024-07-01');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
   assert.ok(await page.isVisible('.journey .chip >> text=منهى: بالتراضي (رضائي)'));
+  await click('.journey .jbr [data-act=ltForm][data-k=termination]');
+  assert.strictEqual(await page.inputValue('#lfform [data-k=termType]'), 'mutual');
+  await click('[data-act=ltFormDo]');
+  { const t = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor); assert.ok(t.subject === 'إنهاء عقد' && t.body.includes('رضائياً'), JSON.stringify(t).slice(0, 300)); }
   await shot('9c-journey-branches');
   await click('nav [data-view=parties]');
   await page.fill('#pq', 'التجربة');

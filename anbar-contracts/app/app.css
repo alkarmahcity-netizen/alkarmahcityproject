@@ -166,7 +166,7 @@ details summary { cursor: pointer; }
 .cd-sign .r div { font-size: 12pt; }
 @media (max-width: 900px) { .docwrap { grid-template-columns: 1fr; } .docin, .docprev { position: static; max-block-size: none; } #docPrev { zoom: .45; } }
 @media print {
-  body.printdoc .top, body.printdoc .chead, body.printdoc .tabs, body.printdoc .journey, body.printdoc .docin, body.printdoc .locked, body.printdoc .legacy, body.printdoc #toast { display: none !important; }
+  body.printdoc .top, body.printdoc .chead, body.printdoc .chero, body.printdoc .chbar, body.printdoc .foot, body.printdoc .tabs, body.printdoc .journey, body.printdoc .docin, body.printdoc .locked, body.printdoc .legacy, body.printdoc #toast { display: none !important; }
   body.printdoc main, body.printdoc .docwrap, body.printdoc .docprev { display: block; padding: 0; margin: 0; background: none; overflow: visible; max-block-size: none; }
   html:has(body.printdoc), body.printdoc { display: block; block-size: auto; overflow: visible; }
   body.printdoc #docPrev { zoom: 1; }

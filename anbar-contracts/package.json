@@ -1,13 +1,13 @@
 {
   "name": "anbar-contracts",
   "productName": "نظام قسم العقود",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "description": "نظام قسم العقود — ديوان محافظة الأنبار: ملف العقد، الضمانات، الملاحق، حالات العقد، ومركز المهل. يرتبط بالنظام الموحد للشؤون الهندسية برقم الاضبارة",
   "author": "Anbar Governorate - Contracts Department",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/test-core.js && node tests/test-store.js && node tests/test-import.js && node tests/test-doc.js && node tests/test-guar.js && node tests/test-link.js && node tests/test-law.js && node tests/test-sbd.js && node tests/test-sync.js && node tests/test-report.js && node tests/test-plan.js && node tests/test-fin.js && node tests/test-backup.js",
+    "test": "node tests/test-core.js && node tests/test-store.js && node tests/test-import.js && node tests/test-doc.js && node tests/test-guar.js && node tests/test-link.js && node tests/test-law.js && node tests/test-sbd.js && node tests/test-sync.js && node tests/test-report.js && node tests/test-plan.js && node tests/test-fin.js && node tests/test-backup.js && node tests/test-companies.js",
     "test:ui": "node tests/test-ui.js",
     "build:win": "electron-builder --win portable --x64"
   },

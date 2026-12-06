@@ -99,8 +99,8 @@
   $('#user').textContent = (boot.user || '') + (boot.device ? ' — ' + boot.device : '');
 
   function render() {
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts')));
-    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings, backup: viewBackup }[S.view] || viewDeadlines;
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts') || (S.view === 'company' && b.dataset.view === 'companies')));
+    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings, backup: viewBackup, companies: viewCompanies, company: viewCompany }[S.view] || viewDeadlines;
     $('#main').innerHTML = v();
     const after = AFTER[S.view]; if (after) after();
   }
@@ -403,9 +403,7 @@
     const nG = (c.guarantees || []).length, nA = (c.amendments || []).length, dls = C.contractDeadlines(c, RULES, TODAY), nMiss = dls.filter(d => d.state === 'missed').length;
     const count = { guar: nG, amend: nA, dl: dls.length, tender: (c.bids || []).length || null };
     const trans = locked ? '' : C.allowedTransitions(c).map(to => '<button class="btn sm' + (['cancelled', 'withdrawn', 'terminated'].includes(to) ? ' ghost' : '') + '" data-act="trans" data-to="' + to + '">← ' + esc(transLabel(c, to)) + '</button>').join('');
-    return '<div class="chead"><button class="btn ghost sm noprint" data-act="back">رجوع</button><div><div class="ttl">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div><div class="sub">' + ([c.fileNo ? 'اضبارة ' + esc(c.fileNo) : '', c.contractNo ? 'عقد ' + esc(c.contractNo) : ''].filter(Boolean).join(' · ') || (c.status === 'listed' || c.status === 'tender' ? 'مشروع' : 'عقد')) + '' + '' + (supplierName(c) ? ' · ' + esc(supplierName(c)) : '') + (c.framework ? ' · إطار ' + esc(c.framework) : '') + '</div></div>' +
-      chipC(c) + '<span title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> <span class="reasons">' + esc(h.reasons.join(' · ') || 'لا ملاحظات') + '</span></span><span class="sp"></span>' +
-      (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
+    return heroHtml(c, h, trans) +
       journeyHtml(c) + guideHtml(c) +
       (locked ? '<div class="locked">الملف مغلق منذ ' + D((c.closedAt || '').slice(0, 10)) + ' ولا يُعدَّل.</div>' : '') + legacyBanner(c) +
       '<div class="tabs">' + TABS.map(([k, l]) => '<button class="' + (S.tab === k ? 'on' : '') + '" data-act="tab" data-tab="' + k + '">' + l + (count[k] != null ? ' (' + count[k] + ')' : '') + (k === 'dl' && nMiss ? ' <b style="color:#ffb4ae">●</b>' : '') + '</button>').join('') + '</div>' +
@@ -843,7 +841,7 @@
   };
   ACT.legacyList = () => { Object.assign(S, { q: '', st: 'legacy', year: '', fund: '', ben: '', co: '', typ: '' }); go('contracts', null); };
   ACT.tab = d => { S.tab = d.tab; render(); };
-  ACT.back = () => go('contracts', null);
+  ACT.back = () => { const b = S.backTo; S.backTo = null; go(b || 'contracts', null); };
   ACT.printC = () => host.print();
   AFTER.contract = () => { const c = byId(S.cid); syncStartUI($('#cform'), c || {}); if (c) markNeeds(c); if (S.tab === 'lt') paintLetters(); if (S.tab === 'doc') paintDoc(); if (c && C.isLocked(c)) document.querySelectorAll('#main [data-k], #clEd input, #clEd button').forEach(el => { el.disabled = true; }); };
 
@@ -2032,6 +2030,103 @@
     if (r.error) { toast('لم يُسترجع: ' + r.error); return; }
     toast('اكتمل الاسترجاع — حُفظت الحالة السابقة في «' + r.before + '»'); paintBackup();
   };
+
+
+  /* ---------------- لوحة الشركات (جدول تحليلي ولوحة جانبية) وملف الشركة ---------------- */
+  const CO = window.Companies;
+  const bn = v => { const x = Math.abs(v); return x >= 1e9 ? (v / 1e9).toFixed(x >= 1e11 ? 0 : 1) + ' مليار' : x >= 1e6 ? Math.round(v / 1e6) + ' مليون' : x ? Math.round(v).toLocaleString('en-US') : '0'; };
+  const pctTone = p => p == null ? '' : p >= 65 ? 'var(--green)' : p >= 45 ? 'var(--amber)' : 'var(--red)';
+  const stBar = g => '<div class="cbar" title="' + Object.entries(CO.CAT).map(([k, l]) => l + ': ' + g.cats[k]).join(' · ') + '">' + ['done', 'run', 'lag', 'stop', 'pre'].map(k => g.cats[k] ? '<i class="c-' + k + '" style="inline-size:' + (g.cats[k] / g.n * 100) + '%"></i>' : '').join('') + '</div>';
+  const pBar = (p, color) => '<span class="pbar"><i style="inline-size:' + Math.max(0, Math.min(100, p || 0)) + '%;background:' + (color || pctTone(p)) + '"></i></span>';
+  const coLegend = '<div class="cleg">' + Object.entries(CO.CAT).map(([k, l]) => '<span><i class="c-' + k + '"></i>' + l + '</span>').join('') + '</div>';
+  const badge = g => '<span class="cbadge ' + g.level + '">' + esc(g.flag) + '</span>';
+  const coAv = g => { const w = g.name.replace(/^شركة\s+/, '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || ''; return '<span class="cav">' + esc(w.replace(/^ال(?=..)/, '')[0] || '؟') + '</span>'; };
+  const coBoard = () => CO.board(DB.records, DB.parties);
+  const coFind = (B, key) => B.list.find(g => g.key === key);
+  const srcLine = Sx => '<span class="csrc">● موقف التخطيط: ' + (Sx.planAt ? '<b>' + D(Sx.planAt) + '</b>' : '<em>لم يُستورد</em>') + ' &nbsp; ● المالية: ' + (Sx.finAt ? '<b>' + D(Sx.finAt) + '</b>' : '<em>لم يُستورد</em>') + '</span>';
+  function viewCompanies() {
+    const B = coBoard(), T = B.totals, L = CO.filter(B.list, { q: S.coq || '', f: S.cof || 'all', sort: S.cos || 'value' });
+    if (!S.coSel || !L.some(g => g.key === S.coSel)) S.coSel = L[0] ? L[0].key : null;
+    const g = coFind(B, S.coSel);
+    const kpi = (l, v, sub, c) => '<div class="kpi ck" style="--c:' + c + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>';
+    return '<div class="row"><h1>لوحة الشركات</h1>' + srcLine(B.sources) + '<span class="sp"></span><button class="btn ghost sm" data-act="planImp">استيراد موقف التخطيط</button><button class="btn ghost sm" data-act="finImp">استيراد ملف المالية</button><button class="btn ghost sm" data-act="xlsxCo">تصدير Excel</button></div>' +
+      '<div class="ckpis">' + kpi('الشركات المتعاقدة', T.companies, T.lagCo + ' منها لديها تلكؤ أو توقف', 'var(--navy)') + kpi('قيمة المشاريع', bn(T.value), T.n + ' مشروعاً', 'var(--gold)') +
+      kpi('المنجزة', T.done, 'قيمتها ' + bn(T.doneValue), 'var(--green)') + kpi('غير المنجزة', T.open, 'قيمتها ' + bn(T.openValue), 'var(--blue)') +
+      kpi('متلكئة · متوقفة', T.lag + ' · ' + T.stop, 'من حالة العقد وموقف التخطيط', 'var(--amber)') + kpi('المصروف من المرفوع', T.raised ? bn(T.spent) : '—', T.raised ? 'من ' + bn(T.raised) + ' مرفوعة' : 'يُستورد من ملف المالية', '#6b4fa0') + '</div>' +
+      '<div class="row cbar-tools"><input id="coq" placeholder="ابحث باسم الشركة أو المشروع أو رقم العقد…" value="' + esc(S.coq || '') + '" style="inline-size:340px">' +
+      '<div class="cchips">' + Object.entries(CO.FILTERS).map(([k, [l]]) => '<button class="cchip' + ((S.cof || 'all') === k ? ' on' : '') + '" data-act="coF" data-f="' + k + '">' + l + '</button>').join('') + '</div><span class="sp"></span>' +
+      '<label class="reasons" style="display:flex;align-items:center;gap:6px;white-space:nowrap">الترتيب<select id="cos" style="inline-size:auto">' + sel(Object.fromEntries(Object.entries(CO.SORTS).map(([k, [l]]) => [k, l])), S.cos || 'value') + '</select></label></div>' +
+      (B.list.length ? '<div class="cwrap"><div class="tw cwt"><table class="t ctab"><thead><tr><th class="n">ت</th><th>الشركة</th><th class="n">المشاريع</th><th>القيمة</th><th class="n">منجز</th><th class="n">غير منجز</th><th>توزيع الحالات</th><th>الإنجاز الفعلي</th><th class="n">الصرف</th><th>الموقف</th></tr></thead><tbody>' +
+        (L.map((x, i) => '<tr class="click' + (x.key === S.coSel ? ' sel' : '') + '" data-act="coSel" data-k="' + esc(x.key) + '"><td class="n">' + (i + 1) + '</td><td><b>' + esc(x.name) + '</b>' + (x.blacklisted ? ' <span class="chip" style="background:var(--red)">مدرجة</span>' : '') + '<div class="reasons">' + (x.firstYear ? 'منذ ' + x.firstYear : '') + (x.party ? '' : ' · غير مسجلة في الأطراف') + '</div></td>' +
+          '<td class="n">' + x.n + '</td><td><span class="ib"><span class="m">' + bn(x.value) + '</span>' + pBar(B.list.length ? x.value / Math.max(...B.list.map(y => y.value)) * 100 : 0, 'var(--gold)') + '</span></td>' +
+          '<td class="n" style="color:var(--green);font-weight:700">' + x.cats.done + '</td><td class="n" style="color:var(--blue);font-weight:700">' + x.open + '</td><td style="min-inline-size:130px">' + stBar(x) + '</td>' +
+          '<td>' + (x.act == null ? '<span class="reasons">—</span>' : '<span class="ib"><b style="min-inline-size:38px">' + x.act + '%</b>' + pBar(x.act) + '</span>') + '</td><td class="n">' + (x.spentPct == null ? '—' : x.spentPct + '%') + '</td><td>' + badge(x) + '</td></tr>').join('') || '<tr><td colspan="10" class="empty">لا نتائج</td></tr>') +
+        '</tbody></table></div>' + (g ? coSide(g) : '') + '</div>' + coLegend
+        : '<div class="card empty">لا توجد عقود موقّعة بأسماء شركات بعد. أضف العقود أو استورد سجل العقود، ثم استورد موقف التخطيط وملف المالية لتظهر نسب الإنجاز والصرف.</div>');
+  }
+  function coDonut(g, size) {
+    let a = 0; const COL = { done: '#1f8a4c', run: '#2563a8', lag: '#c27c0e', stop: '#c0392b', pre: '#8a93a3' };
+    const seg = ['done', 'run', 'lag', 'stop', 'pre'].filter(k => g.cats[k]).map(k => { const f = a; a += g.cats[k] / g.n * 100; return COL[k] + ' ' + f + '% ' + a + '%'; }).join(',');
+    return '<div class="cdonut" style="inline-size:' + size + 'px;block-size:' + size + 'px;background:conic-gradient(' + seg + ')"><span><b>' + g.n + '</b>' + (g.n > 10 ? 'مشروعاً' : 'مشاريع') + '</span></div>';
+  }
+  const pair = (l, v) => '<div class="cpair"><span>' + l + '</span><b>' + v + '</b></div>';
+  function coSide(g) {
+    const top = g.contracts.slice().sort((a, b) => ({ lag: 0, stop: 1, run: 2, pre: 3, done: 4 }[a.cat] - { lag: 0, stop: 1, run: 2, pre: 3, done: 4 }[b.cat]) || b.value - a.value).slice(0, 8);
+    return '<aside class="cside"><div class="row">' + coAv(g) + '<div style="flex:1;min-inline-size:0"><div class="cnm">' + esc(g.name) + '</div><div class="reasons">' + g.n + ' مشروعاً' + (g.firstYear ? ' منذ ' + g.firstYear : '') + '</div></div><button class="btn gold sm" data-act="coFile" data-k="' + esc(g.key) + '">ملف الشركة ←</button></div>' +
+      '<div class="row" style="gap:14px;align-items:center">' + coDonut(g, 116) + '<div style="flex:1">' + pair('القيمة الكلية', bn(g.value)) + pair('المنجز (' + g.cats.done + ')', bn(g.doneValue)) + pair('غير المنجز (' + g.open + ')', bn(g.openValue)) +
+      pair('المصروف من المرفوع', g.hasFin ? bn(g.spent) + ' من ' + bn(g.raised) : '—') + pair('متوسط الإنجاز الفعلي', g.act == null ? '—' : g.act + '%') + pair('ضمانات نافذة', g.guar) + '</div></div>' +
+      '<div class="csec">المشاريع' + (g.n > top.length ? ' (أبرز ' + top.length + ' من ' + g.n + ')' : '') + '</div>' +
+      top.map(c => '<div class="cpl click" data-act="coOpenC" data-id="' + c.id + '"><span><b class="m">' + esc(c.contractNo || '—') + '</b> ' + esc(c.title) + '</span>' + pBar(c.cat === 'done' ? 100 : c.act, c.cat === 'lag' ? 'var(--amber)' : c.cat === 'stop' ? 'var(--red)' : c.cat === 'done' ? 'var(--green)' : 'var(--blue)') +
+        '<b class="cpp c-t-' + c.cat + '">' + (c.cat === 'done' ? 'منجز' : c.act == null ? CO.CAT[c.cat] : c.act + '%') + (c.cat === 'lag' || c.cat === 'stop' ? ' ⚠' : '') + '</b></div>').join('') + '</aside>';
+  }
+  function viewCompany() {
+    const B = coBoard(), g = coFind(B, S.coKey);
+    if (!g) { S.view = 'companies'; return viewCompanies(); }
+    const ys = Object.keys(g.years).map(Number).sort(), maxY = Math.max(1, ...ys.map(y => g.years[y].value)), p = g.party || {};
+    const hs = (l, v, sub) => '<div class="hs"><div class="l">' + l + '</div><div class="v">' + v + '</div>' + (sub ? '<div class="l2">' + sub + '</div>' : '') + '</div>';
+    const ST = { done: 'ok', run: 'run', lag: 'warn', stop: 'bad', pre: 'pre' };
+    return '<div class="row noprint"><button class="btn ghost sm" data-act="coBack">→ كل الشركات</button><h1 style="margin:0">ملف الشركة</h1><span class="sp"></span>' + srcLine(B.sources) + (g.id ? '<button class="btn ghost sm" data-act="pForm" data-id="' + g.id + '">بيانات الشركة</button>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة ملف الشركة</button></div>' +
+      '<div class="hero cohero"><div class="hhd">' + coAv(g) + '<div style="flex:1"><div class="ht">' + esc(g.name) + '</div><div class="hco">' + [p.manager ? 'المدير المفوض: ' + esc(p.manager) : '', p.phone ? 'الهاتف: <span class="m">' + esc(p.phone) + '</span>' : '', g.firstYear ? 'أول عقد ' + g.firstYear : '', g.n + ' مشروعاً'].filter(Boolean).join(' · ') + '</div></div>' + badge(g) + (g.blacklisted ? '<span class="chip" style="background:var(--red)">مدرجة في القائمة السوداء</span>' : '') + '</div>' +
+      '<div class="hstats">' + hs('قيمة المشاريع', bn(g.value), g.n + ' مشروعاً') + hs('المنجزة', g.cats.done + ' · ' + bn(g.doneValue)) + hs('غير المنجزة', g.open + ' · ' + bn(g.openValue), g.cats.lag + ' متلكئ · ' + g.cats.stop + ' متوقف') +
+      hs('متوسط الإنجاز الفعلي', g.act == null ? '—' : g.act + '%', 'مرجّح بقيمة المشاريع') + hs('المصروف من المرفوع', g.hasFin ? bn(g.spent) : '—', g.hasFin ? 'من ' + bn(g.raised) + (g.spentPct != null ? ' (<span class="m">' + g.spentPct + '%</span>)' : '') : 'يُستورد من ملف المالية') + '</div></div>' +
+      '<div class="cfile"><div class="card cfl"><h3>توزيع المشاريع</h3><div class="row" style="gap:14px">' + coDonut(g, 130) + '<div class="cleg vert">' + Object.entries(CO.CAT).filter(([k]) => g.cats[k]).map(([k, l]) => '<span><i class="c-' + k + '"></i>' + l + ' <b>' + g.cats[k] + '</b></span>').join('') + '</div></div>' +
+      (ys.length ? '<h3 style="margin-block-start:14px">بحسب السنة</h3>' + ys.map(y => '<div class="cyr"><b>' + y + '</b>' + pBar(g.years[y].value / maxY * 100, 'var(--navy2)') + '<span>' + g.years[y].n + ' · ' + bn(g.years[y].value) + '</span></div>').join('') : '') + '</div>' +
+      '<div class="tw" style="flex:1"><table class="t"><thead><tr><th class="n">ت</th><th>رقم العقد</th><th>المشروع</th><th>المبلغ</th><th>الإنجاز الفعلي من المخطط</th><th class="n">المالي</th><th>الحالة</th></tr></thead><tbody>' +
+      g.contracts.map((c, i) => '<tr class="click" data-act="coOpenC" data-id="' + c.id + '"><td class="n">' + (i + 1) + '</td><td class="m"><b>' + esc(c.contractNo || '—') + '</b></td><td>' + esc(c.title) + (c.fileNo ? '<div class="reasons">اضبارة ' + esc(c.fileNo) + '</div>' : '') + '</td><td class="m">' + bn(c.value) + '</td>' +
+        '<td>' + (c.act == null && c.cat !== 'done' ? '<span class="reasons">—</span>' : '<span class="ib">' + pBar(c.cat === 'done' && c.act == null ? 100 : c.act, c.cat === 'lag' ? 'var(--amber)' : c.cat === 'stop' ? 'var(--red)' : c.cat === 'done' ? 'var(--green)' : 'var(--blue)') + '<b style="min-inline-size:78px;font-size:12px">' + (c.act == null ? '<span class="m">100%</span>' : '<span class="m">' + c.act + '%</span>') + (c.plan != null ? ' من <span class="m">' + c.plan + '%</span>' : '') + '</b></span>') + '</td>' +
+        '<td class="n">' + (c.finPct == null ? '—' : Math.round(c.finPct) + '%') + '</td><td><span class="cbadge ' + ST[c.cat] + '">' + esc(c.cat === 'done' || c.cat === 'pre' ? CO.CAT[c.cat] : C.STATUSES[c.status] && !['active', 'pending'].includes(c.status) ? C.STATUSES[c.status].label : CO.CAT[c.cat]) + '</span></td></tr>').join('') + '</tbody></table></div></div>';
+  }
+  ACT.coSel = d => { S.coSel = d.k; render(); };
+  ACT.coF = d => { S.cof = d.f; render(); };
+  ACT.coFile = d => { S.coKey = d.k; go('company', null); };
+  ACT.coBack = () => go('companies', null);
+  ACT.coOpenC = d => { S.backTo = S.view; ACT.openC({ id: d.id }); };
+  ACT.coOfC = d => { const B = coBoard(), g = B.list.find(x => x.contracts.some(c => c.id === d.id)); if (g) { S.coKey = g.key; S.coSel = g.key; go('company', null); } };
+  document.addEventListener('input', e => { if (e.target.id === 'coq') { S.coq = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#coq'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('change', e => { if (e.target.id === 'cos') { S.cos = e.target.value; render(); } });
+
+  /* ---------------- رأس ملف العقد: بطاقة هوية عريضة ---------------- */
+  function heroHtml(c, h, trans) {
+    const F = CO.figures(c), base = C.num(c.amount), cur = C.currentAmount(c), dAm = cur - base, P = c.progress || {}, Fi = c.finance || {};
+    const end = C.completionDate(c, TODAY), left = end ? Math.round((C.parseD(end) - C.parseD(TODAY)) / 864e5) : null;
+    const perf = (c.guarantees || []).filter(g => g.type === 'performance' && !['released', 'liquidated'].includes(g.status)).sort((a, b) => (b.expiryDate || '').localeCompare(a.expiryDate || ''))[0];
+    const pLeft = perf && perf.expiryDate ? Math.round((C.parseD(perf.expiryDate) - C.parseD(TODAY)) / 864e5) : null;
+    const hs = (l, v, sub, warn) => '<div class="hs"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="l2' + (warn ? ' warn' : '') + '">' + (sub || '&nbsp;') + '</div></div>';
+    const sup = supplierName(c);
+    return '<div class="chtop"><div class="row chbar noprint"><button class="btn ghost sm" data-act="back">→ ' + (S.backTo === 'company' ? 'ملف الشركة' : S.backTo === 'companies' ? 'لوحة الشركات' : 'رجوع') + '</button><span class="sp"></span>' +
+      (trans ? '<div class="trans"><span class="reasons" style="align-self:center">نقل الحالة:</span>' + trans + '</div>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة</button></div>' +
+      '<div class="hero chero"><div class="hhd"><span class="cno">رقم العقد <b>' + esc(c.contractNo || '—') + '</b></span>' + (c.fileNo ? '<span class="cno">الاضبارة <b>' + esc(c.fileNo) + '</b></span>' : '') + '<span class="sp"></span>' +
+      chipC(c) + '<span class="hhealth" title="' + esc(h.reasons.join(' · ')) + '"><span class="dot ' + h.level + '"></span> ' + esc(h.reasons[0] || 'لا ملاحظات') + (h.reasons.length > 1 ? ' (+' + (h.reasons.length - 1) + ')' : '') + '</span></div>' +
+      '<div class="ht">' + esc(c.title || (c.status === 'listed' ? 'مشروع مدرج' : 'عقد جديد')) + '</div>' +
+      '<div class="hco">' + (sup ? '<button class="hlink" data-act="coOfC" data-id="' + c.id + '" title="ملف الشركة">🏢 ' + esc(sup) + '</button>' : '<span>لم تُحدد الشركة بعد</span>') + [C.CONTRACT_TYPES && C.CONTRACT_TYPES[c.type] ? C.CONTRACT_TYPES[c.type] : '', c.framework ? 'تعليمات ' + esc(c.framework) : ''].filter(Boolean).map(x => ' · ' + x).join('') + '</div>' +
+      '<div class="hstats">' +
+      hs('مبلغ العقد الحالي', cur ? bn(cur) : '—', dAm ? 'الأصلي ' + bn(base) + (dAm > 0 ? ' + ' : ' − ') + 'ملاحق ' + bn(Math.abs(dAm)) : cur ? '<span class="m">' + Math.round(cur).toLocaleString('en-US') + '</span> د.ع' : '') +
+      hs('المدة', C.currentDuration(c) ? C.currentDuration(c) + ' يوماً' : '—', end ? (left >= 0 ? 'متبقٍ ' + left + ' يوماً' : 'انتهت منذ ' + (-left) + ' يوماً') : C.startOf(c) ? '' : 'لم تبدأ بعد', end && left < 0 && !['prelim', 'final', 'closed'].includes(c.status)) +
+      hs('الإنجاز الفعلي', F.act == null ? '—' : F.act + '%', F.act == null ? 'يُستورد من موقف التخطيط' : (F.plan != null ? 'المخطط <span class="m">' + F.plan + '%</span> · ' : '') + 'التخطيط ' + C.fmtAr(P.at || ''), F.act != null && F.plan != null && F.plan - F.act >= 20) +
+      hs('المصروف من المرفوع', F.spent == null ? '—' : bn(F.spent), F.spent == null ? 'يُستورد من ملف المالية' : (F.raised != null ? 'من ' + bn(F.raised) + ' · ' : '') + (Fi.at ? 'المالية ' + C.fmtAr(Fi.at) : 'التخطيط')) +
+      hs('الضمان النهائي', perf ? bn(C.num(perf.amount)) : '—', perf ? (pLeft == null ? '' : pLeft < 0 ? 'منتهٍ منذ ' + (-pLeft) + ' يوماً ⚠' : 'ينتهي بعد ' + pLeft + ' يوماً' + (pLeft <= 30 ? ' ⚠' : '')) : 'لم يُسجَّل', perf ? pLeft != null && pLeft <= 30 : false) +
+      '</div></div></div>';
+  }
 
   /* ---------------- أمثلة للتجربة (demo: لا تُزامن مستقبلاً وتُحذف بزر) ---------------- */
   ACT.demo = async () => {

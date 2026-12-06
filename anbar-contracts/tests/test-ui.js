@@ -58,7 +58,7 @@ const shots = process.argv[2] || '';
   await page.fill('[data-k=amount]', '1000000');
   await page.fill('[data-k=duration]', '90');
   await click('[data-act=saveC]');
-  assert.ok(await page.isVisible('.chead >> text=مشروع اختبار'));
+  assert.ok(await page.isVisible('.chtop >> text=مشروع اختبار'));
   // محاولة النفاذ قبل الشروط: الزر معطّل
   await click('[data-act=trans][data-to=active]');
   assert.ok(await page.isVisible('#dlg >> text=رقم العقد مطلوب قبل النفاذ'));
@@ -97,7 +97,7 @@ const shots = process.argv[2] || '';
   await click('[data-act=trans][data-to=active]');
   await page.fill('#tform [data-k=docDate]', '2026-11-25');
   await click('[data-act=doTrans]');
-  assert.ok(await page.isVisible('.chead .chip >> text=نافذ'));
+  assert.ok(await page.isVisible('.chtop .chip >> text=نافذ'));
   // ملحق أمر تغيير يتجاوز 30٪ يُمنع
   await click('[data-act=tab][data-tab=amend]');
   await click('[data-act=aForm]');
@@ -315,7 +315,7 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('.journey .js.on >> text=الإحالة'));
   await shot('8-tender');
   // بين الإحالة والتوقيع: إلغاء المناقصة قبل التوقيع بمبرر يُكتب يدوياً، ثم أمر الإلغاء للطباعة
-  await click('.chead [data-act=trans][data-to=cancelled]');
+  await click('.chtop [data-act=trans][data-to=cancelled]');
   assert.ok(await page.isVisible('#dlg h3 >> text=إلغاء المناقصة قبل التوقيع'));
   await page.selectOption('#tform [data-k=cancelKind]', 'other'); await page.fill('#tform [data-k=reason]', 'قصير');
   await page.fill('#tform [data-k=docNo]', '77'); await click('[data-act=doTrans]');
@@ -541,7 +541,7 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('#rvmsg >> text=تاريخ المباشرة مطلوب'));
   await page.fill('#rvform [data-k=startDate]', '2024-02-01');
   await click('[data-act=reviewDo]');
-  assert.ok(await page.isVisible('.chead .chip >> text=نافذ'));
+  assert.ok(await page.isVisible('.chtop .chip >> text=نافذ'));
   // أساس المباشرة: تسليم الموقع — المباشرة تُقفل وتنتظر التاريخ، ثم تُحسب منه
   await page.selectOption('#cform [data-k=startBasis]', 'site'); await page.waitForTimeout(60);
   assert.ok(await page.isDisabled('#cform [data-k=startDate]'));
@@ -557,7 +557,7 @@ const shots = process.argv[2] || '';
     window.__xlsxFiles = [{ fileName: 'نسب الانجاز (مثال).xlsx', sheets: [{ name: 'Projects', rows: [
       ['حالة المشروع', 'رقم العقد', 'تاريخ العقد', 'اسم المشروع', 'اسم الشركة', 'نسبة الانجار الفني ', 'نسبة الإنجاز المخطط(%)', 'نسبة الانجار المالي ', 'مدة التوقف (يوم)'].map(S),
       [S('مستمر'), N(1), { t: 'd', v: '2024-01-08' }, S('تبليط طريق تجريبي أ'), S('شركة أفق التجربة'), N(0.6), N(0.82), N(0.5)]] }] }]; });
-  await click('.chead [data-act=back]');
+  await click('.chtop [data-act=back]');
   await click('[data-act=planImp]');
   assert.ok(await page.isVisible('#dlg h3 >> text=استيراد ملف التخطيط'));
   assert.ok(await page.isVisible('#planT >> text=تبليط طريق تجريبي أ'));
@@ -574,7 +574,7 @@ const shots = process.argv[2] || '';
     window.__xlsxFiles = [{ fileName: 'الموقف الشامل (مثال).xlsx', sheets: [{ name: 'الموقف الشامل', rows: [
       ['اسم المشروع', 'اسم الشركة', 'رقم العقد', 'مبلغ العقد', 'نسبة الانجاز المالي', 'مجموع المصروف الكلي', 'السلف المرفوعة', 'السلف المصروفة'].map(S),
       [S('تبليط طريق تجريبي أ'), S('شركة أفق التجربة'), N(1), N(1000000), N(0.5), N(500000), N(650000), N(500000)]] }] }]; });
-  await click('.chead [data-act=back]');
+  await click('.chtop [data-act=back]');
   await click('[data-act=finImp]');
   assert.ok(await page.isVisible('#dlg h3 >> text=استيراد ملف المالية'));
   assert.ok(await page.isVisible('#finT >> text=تبليط طريق تجريبي أ') && await page.isVisible('#finT >> text=650,000') && await page.isVisible('#finT >> text=500,000'), 'معاينة المالية');
@@ -584,8 +584,8 @@ const shots = process.argv[2] || '';
   await page.click('tbody tr.click >> text=تبليط طريق تجريبي أ'); await page.waitForTimeout(60);
   assert.ok(await page.isVisible('.finc >> text=الموقف المالي (ملف المالية)') && await page.isVisible('.finc >> text=650,000') && await page.isVisible('.finc >> text=50٪'), 'بطاقة الموقف المالي');
   // بين التنفيذ والاستلام الأولي: سحب العمل للمرة الأولى، إلغاؤه، ثم سحب للمرة الثانية — فرع ظاهر في خط السير
-  assert.ok(await page.isVisible('.chead [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الأولى)'));
-  await click('.chead [data-act=trans][data-to=withdrawn]');
+  assert.ok(await page.isVisible('.chtop [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الأولى)'));
+  await click('.chtop [data-act=trans][data-to=withdrawn]');
   await page.fill('#tform [data-k=docNo]', '55'); await page.fill('#tform [data-k=docDate]', '2024-06-01'); await page.selectOption('#tform [data-k=case]', 'bribe');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
   // أمر سحب العمل يُفتح للطباعة مباشرة بعد الانتقال، بصيغة القسم المعتمدة
@@ -604,7 +604,7 @@ const shots = process.argv[2] || '';
   await click('[data-act=ltFormDo]');
   { const w = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
     assert.ok(w.type === 'order' && w.subject === 'سحب عمل' && w.body.includes('الرشوة') && w.body.includes('سحب العمل للمرة الأولى'), JSON.stringify(w).slice(0, 300)); }
-  await click('.chead [data-act=trans][data-to=active]');
+  await click('.chtop [data-act=trans][data-to=active]');
   assert.strictEqual(await page.inputValue('#tform [data-k=approval]'), 'اللجنة المركزية للمصادقة على الإحالة');
   await page.fill('#tform [data-k=docNo]', '60'); await page.fill('#tform [data-k=docDate]', '2024-06-20');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
@@ -612,9 +612,9 @@ const shots = process.argv[2] || '';
   await click('[data-act=ltFormDo]');
   { const u = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
     assert.ok(u.body.includes('أولاً: إلغاء الأمر الإداري المرقم ٥٥') && u.body.includes('سابعاً:'), JSON.stringify(u).slice(0, 300)); }
-  assert.ok(await page.isVisible('.chead [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الثانية)'));
+  assert.ok(await page.isVisible('.chtop [data-act=trans][data-to=withdrawn] >> text=سحب العمل (المرة الثانية)'));
   assert.ok(await page.isVisible('.journey .jbr >> text=إلغاء سحب العمل (المرة الأولى)'));
-  await click('.chead [data-act=trans][data-to=terminated]');
+  await click('.chtop [data-act=trans][data-to=terminated]');
   await page.selectOption('#tform [data-k=termType]', 'mutual'); await page.fill('#tform [data-k=docNo]', '70'); await page.fill('#tform [data-k=docDate]', '2024-07-01');
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
   assert.ok(await page.isVisible('.journey .chip >> text=منهى: بالتراضي (رضائي)'));
@@ -639,6 +639,31 @@ const shots = process.argv[2] || '';
   await page.selectOption('#yrf', '2024');
   assert.ok(await page.isVisible('.sumline >> text=2 عقداً'));
 
+  // لوحة الشركات وملف الشركة، ورأس ملف العقد (بطاقة الهوية العريضة)
+  await click('nav [data-view=companies]');
+  assert.ok(await page.isVisible('h1:has-text("لوحة الشركات")'));
+  const nCo = await page.locator('.ctab tbody tr.click').count(); assert.ok(nCo >= 2, 'شركات في اللوحة: ' + nCo);
+  assert.ok(await page.isVisible('.cside [data-act=coFile]'), 'اللوحة الجانبية للشركة المختارة');
+  const second = await page.locator('.ctab tbody tr.click').nth(1).locator('b').first().innerText();
+  await page.locator('.ctab tbody tr.click').nth(1).click(); await page.waitForTimeout(80);
+  assert.ok(await page.isVisible('.cside .cnm >> text=' + second), 'اختيار شركة يغيّر اللوحة الجانبية');
+  await page.fill('#coq', second.slice(0, 6)); await page.waitForTimeout(80);
+  assert.ok(await page.locator('.ctab tbody tr.click').count() >= 1 && await page.locator('.ctab tbody tr.click').count() < nCo, 'البحث');
+  assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'coq', 'البحث يبقي المؤشر في الحقل');
+  await page.fill('#coq', ''); await page.waitForTimeout(80);
+  await click('.cchip[data-f=issue]'); assert.ok(await page.locator('.ctab tbody tr.click').count() <= nCo); await click('.cchip[data-f=all]');
+  await page.locator('.ctab tbody tr.click:has-text("' + second + '")').first().click(); await page.waitForTimeout(80);
+  await click('.cside [data-act=coFile]');
+  assert.ok(await page.isVisible('h1:has-text("ملف الشركة")') && await page.isVisible('.cohero .ht >> text=' + second));
+  assert.ok(await page.isVisible('nav [data-view=companies].on'));
+  await click('.cfile tr[data-act=coOpenC]');
+  assert.ok(await page.isVisible('.chero .cno >> text=رقم العقد'), 'رقم العقد أولاً في الرأس');
+  assert.ok(await page.isVisible('.chero .hs >> text=مبلغ العقد الحالي') && await page.isVisible('.chero .hs >> text=الإنجاز الفعلي'));
+  assert.ok(await page.isVisible('.chtop [data-act=back] >> text=ملف الشركة'));
+  await click('.chtop [data-act=back]'); assert.ok(await page.isVisible('h1:has-text("ملف الشركة")'), 'الرجوع إلى ملف الشركة');
+  await click('.cfile tr[data-act=coOpenC]'); await click('.chero [data-act=coOfC]');
+  assert.ok(await page.isVisible('.cohero .ht >> text=' + second), 'من رأس العقد إلى ملف شركته');
+  await shot('10-company');
   // المظهر (الثيمات) والتذييل الزجاجي وصفحة النسخ الاحتياطي
   assert.ok(await page.isVisible('#foot >> text=نظام قسم العقود'), 'التذييل');
   assert.ok(await page.isVisible('#fBk >> text=آخر نسخة احتياطية'));

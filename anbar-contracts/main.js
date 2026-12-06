@@ -103,7 +103,8 @@ ipcMain.handle('ct:saveSettings', (_e, s) => {
 ipcMain.handle('ct:audit', (_e, limit) => store.readAudit(limit));
 ipcMain.handle('ct:openFolder', () => shell.openPath(store.dir));
 /* ---------------- المظهر وفيديو البداية ---------------- */
-function uiPrefs() { const p = prefs(); return { theme: THEMES.includes(p.theme) ? p.theme : 'navy', introOff: !!p.introOff, introHas: fs.existsSync(INTRO), bkDir: p.bkDir || '', bkLast: p.bkLast || 0, bkLastFile: p.bkLastFile || '' }; }
+/* المظهر الافتراضي «الزيتوني والذهبي» (0.35.1): يُطبَّق مرة واحدة على كل حاسبة، ثم يبقى ما يختاره المستخدم */
+function uiPrefs() { let p = prefs(); if (p.themeV !== 2) p = setPrefs({ theme: 'olive', themeV: 2 }); return { theme: THEMES.includes(p.theme) ? p.theme : 'olive', introOff: !!p.introOff, introHas: fs.existsSync(INTRO), bkDir: p.bkDir || '', bkLast: p.bkLast || 0, bkLastFile: p.bkLastFile || '' }; }
 ipcMain.handle('ct:prefs', (_e, o) => {
   if (o && typeof o === 'object') { const v = {}; if (THEMES.includes(o.theme)) v.theme = o.theme; if (typeof o.introOff === 'boolean') v.introOff = o.introOff; if (Object.keys(v).length) setPrefs(v); }
   return uiPrefs();

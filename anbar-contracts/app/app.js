@@ -101,12 +101,72 @@
   function render() {
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts') || (S.view === 'company' && b.dataset.view === 'companies')));
     const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings, backup: viewBackup, companies: viewCompanies, company: viewCompany }[S.view] || viewDeadlines;
+    draftSnapAll();
     $('#main').innerHTML = v();
     const after = AFTER[S.view]; if (after) after();
+    draftApply();
   }
-  const AFTER = {};
+  const AFTER = {}, ACT = {};
+  /* مسودات النماذج: ما يُكتب في «الإدراج والمناقصة» أو «بيانات العقد» قبل «حفظ» لا يضيع عند إعادة رسم الصفحة
+     (إضافة عطاء أو مرفق، تبديل تبويب، الانتقال لعقد آخر، تحديث وصل من حاسبة أخرى، أو إغلاق البرنامج):
+     يُحفظ على هذه الحاسبة ويُعاد إلى الحقول مع تنبيه، حتى يُضغط «حفظ» أو «تجاهل التعديلات». */
+  const DRAFT_FORMS = ['tdform', 'cform'], DRAFT_KEY = 'anbar-contracts-drafts-v1';
+  let DRAFTS = {}; try { DRAFTS = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch (e) { DRAFTS = {}; }
+  const draftStore = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(DRAFTS)); } catch (e) { /* التخزين ممتلئ: تبقى المسودة في الذاكرة */ } };
+  const fval = el => el.type === 'checkbox' ? el.checked : el.value;
+  const draftForms = () => DRAFT_FORMS.map(f => document.getElementById(f)).filter(f => f && f.dataset.dcid);
+  function draftSnap(form) {
+    const id = form.dataset.dcid + ':' + form.id, v = {};
+    form.querySelectorAll('[data-k]').forEach(el => { if ('_orig' in el && !el.disabled && fval(el) !== el._orig) v[el.dataset.k] = fval(el); });
+    const had = !!DRAFTS[id];
+    if (Object.keys(v).length) DRAFTS[id] = { at: had ? DRAFTS[id].at : new Date().toISOString(), v }; else delete DRAFTS[id];
+    if (had || DRAFTS[id]) draftStore();
+    return !!DRAFTS[id];
+  }
+  function draftSnapAll() { draftForms().forEach(draftSnap); }
+  function draftBar(form, on) {
+    let b = form.querySelector(':scope > .draftbar');
+    if (!on) { if (b) b.remove(); return; }
+    const d = DRAFTS[form.dataset.dcid + ':' + form.id], t = d && d.at ? new Date(d.at) : null;
+    if (!b) { b = document.createElement('div'); b.className = 'draftbar'; form.prepend(b); }
+    b.innerHTML = '<b>تعديلات لم تُحفظ بعد</b><span>' + (t ? 'منذ ' + t.toLocaleString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' — ' : '') + 'محفوظة مؤقتاً على هذه الحاسبة، اضغط «حفظ» لاعتمادها</span><span class="sp"></span><button class="btn sm ghost" data-act="draftDrop" data-f="' + form.id + '">تجاهل التعديلات</button>';
+  }
+  function draftApply() {
+    if (S.view !== 'contract' || !S.cid) return;
+    const c = byId(S.cid);
+    DRAFT_FORMS.forEach(f => {
+      const form = document.getElementById(f); if (!form) return;
+      const els = [...form.querySelectorAll('[data-k]')]; if (!els.length || els.every(el => el.disabled)) return;   // عقد مقفل: لا تحرير
+      form.dataset.dcid = S.cid; els.forEach(el => { el._orig = fval(el); });
+      const d = DRAFTS[S.cid + ':' + f]; if (!d) return;
+      let n = 0;
+      for (const [k, v] of Object.entries(d.v || {})) {
+        const el = form.querySelector('[data-k="' + k + '"]'); if (!el || el.disabled) continue;
+        if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+        n++; const det = el.closest('details'); if (det) det.open = true;
+      }
+      if (!n) { delete DRAFTS[S.cid + ':' + f]; draftStore(); return; }
+      const ds = form.querySelector('#distSel'), di = form.querySelector('[data-k="listing.district"]');
+      if (ds && di) { const v = di.value.trim(), known = DISTRICTS.includes(v); ds.value = !v ? '' : known ? v : '__o'; di.hidden = !v || known; }
+      const ls = form.querySelector('#lsSrc'), lo = form.querySelector('#lsOther'); if (ls && lo) lo.hidden = ls.value !== 'other';
+      if (f === 'cform' && c) syncStartUI(form, c);
+      draftBar(form, draftSnap(form));
+    });
+  }
+  function draftClear(f) {
+    const form = document.getElementById(f), cid = (form && form.dataset.dcid) || S.cid;
+    delete DRAFTS[cid + ':' + f]; draftStore();
+    if (form) { form.querySelectorAll('[data-k]').forEach(el => { el._orig = fval(el); }); draftBar(form, false); }
+  }
+  const draftHas = () => draftForms().some(f => DRAFTS[f.dataset.dcid + ':' + f.id]);
+  ['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+    const form = e.target.closest && e.target.closest('#tdform,#cform'); if (!form || !form.dataset.dcid) return;
+    setTimeout(() => draftBar(form, draftSnap(form)), 0);   // بعد معالجات الحقل (مثل اختيار القضاء) حتى تُلتقط القيم التي تضبطها
+  }));
+  ACT.draftDrop = d => { if (!confirm('تجاهل التعديلات غير المحفوظة وإعادة الحقول إلى آخر حفظ؟')) return; draftClear(d.f); render(); toast('أُعيدت الحقول إلى آخر حفظ'); };
+  /* تنظيف: مسودات عقود حُذفت */
+  setTimeout(() => { let ch = false; for (const id of Object.keys(DRAFTS)) { if (!byId(id.split(':')[0])) { delete DRAFTS[id]; ch = true; } } if (ch) draftStore(); }, 3000);
   /* معالجة النقرات بسمة data-act */
-  const ACT = {};
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
@@ -1260,7 +1320,7 @@
     if (!next.supplierId && coDoubt($('#cform'), ['supplierName'], $('#cmsg'))) return;
     Object.assign(c, next); touch(c);
     await persist({ action: 'حفظ بيانات العقد', fileNo: c.fileNo });
-    render(); if (v.warnings.length) $('#cmsg').innerHTML = msgs([], v.warnings); toast('حُفظ');
+    draftClear('cform'); render(); if (v.warnings.length) $('#cmsg').innerHTML = msgs([], v.warnings); toast('حُفظ');
   };
   ACT.delC = async () => {
     const c = byId(S.cid); if (!confirm('حذف ملف العقد «' + (c.title || c.fileNo || '') + '» نهائياً؟')) return;
@@ -1269,7 +1329,16 @@
   };
 
   /* --- معالج نقل الحالة --- */
-  ACT.trans = d => {
+  /* قبل نقل الحالة: تُحفظ أولاً تعديلات النموذج المفتوح غير المحفوظة (كتاب الإدراج مثلاً)، فلا تُطلب مرة ثانية ولا تضيع */
+  async function draftFlush() {
+    for (const [f, fn] of [['tdform', 'saveT'], ['cform', 'saveC']]) {
+      const form = document.getElementById(f); if (!form || !form.dataset.dcid || !draftSnap(form)) continue;
+      await ACT[fn](); if (draftSnap(document.getElementById(f) || form)) { toast('صحّح الحقول المؤشرة ثم احفظ قبل الانتقال'); return true; }
+    }
+    return false;
+  }
+  ACT.trans = async d => {
+    if (await draftFlush()) return;
     const c = byId(S.cid), to = d.to, st = C.STATUSES[to], fields = C.transitionFields(c.status, to);
     const pre = C.checkTransition(c, to, Object.fromEntries(fields.map(f => [f.key, f.type === 'number' ? '1' : f.type === 'textarea' ? 'x'.repeat(12) : f.type === 'select' ? Object.keys(f.options || {})[0] || 'x' : 'x'])), RULES);
     const W = (c.bids || []).filter(b => C.num(b.rank) === 1 && !b.excluded)[0] || {}, T = c.tender || {}, A = c.award || {};
@@ -1540,7 +1609,7 @@
     if (I.bondPct != null && (I.bondPct < r.min || I.bondPct > r.max)) w.push('التأمينات الأولية ' + I.bondPct.toFixed(2) + '٪ من الكلفة التخمينية، خارج ' + r.min + '–' + r.max + '٪ (' + C.refOf(RULES, 'bidBond', next.framework) + ')');
     Object.assign(c, next); if (!c.award.tenderNo && T.no) c.award.tenderNo = T.no; touch(c);
     await persist({ action: 'حفظ بيانات المناقصة', fileNo: c.fileNo, detail: T.no || '' });
-    render(); if (w.length) $('#tmsg').innerHTML = msgs([], w); toast('حُفظ');
+    draftClear('tdform'); render(); if (w.length) $('#tmsg').innerHTML = msgs([], w); toast('حُفظ');
   };
   ACT.bidForm = d => {
     const c = byId(S.cid), b = d.id ? (c.bids || []).find(x => x.id === d.id) : { bondForm: 'lg', bondAmount: (c.tender || {}).bondAmount || '' }, I = C.tenderInfo(c);
@@ -1946,15 +2015,15 @@
 
   /* ---------------- المظهر (الثيمات) وفيديو البداية: إعداد لهذه الحاسبة ---------------- */
   const THEMES = {
-    navy: { label: 'الكحلي الرسمي', note: 'الحالي: كحلي مع لمسة ذهبية', sw: ['#13294b', '#b8913a', '#f3f5f8'] },
+    olive: { label: 'الزيتوني والذهبي', note: 'الافتراضي: أخضر زيتوني رسمي مع ذهبي', sw: ['#3d4a2a', '#c2a14d', '#f4f3ec'] },
+    navy: { label: 'الكحلي الرسمي', note: 'كحلي مع لمسة ذهبية (السابق)', sw: ['#13294b', '#b8913a', '#f3f5f8'] },
     glass: { label: 'الزجاجي الفاتح', note: 'خلفية متدرجة هادئة وبطاقات وشريط زجاجي لامع', sw: ['#1d3a66', '#c9a227', '#e8f0fb'] },
-    olive: { label: 'الزيتوني والذهبي', note: 'أخضر زيتوني رسمي مع ذهبي', sw: ['#3d4a2a', '#c2a14d', '#f4f3ec'] },
     maroon: { label: 'العنابي التراثي', note: 'عنابي داكن مع ذهبي على خلفية عاجية', sw: ['#5a1f2b', '#c49a45', '#f7f2ee'] },
     teal: { label: 'الفيروزي الهادئ', note: 'أزرق بترولي مع ذهبي دافئ', sw: ['#0f4c5c', '#d4a24c', '#eef4f4'] }
   };
   const LSP = 'anbar-contracts-prefs-v1';
-  let PREFS = Object.assign({ theme: 'navy', introOff: false, introHas: false }, boot.prefs || (() => { try { return JSON.parse(localStorage.getItem(LSP)) || {}; } catch (_) { return {}; } })());
-  const applyTheme = t => { document.documentElement.dataset.theme = THEMES[t] ? t : 'navy'; };
+  let PREFS = Object.assign({ theme: 'olive', themeV: 2, introOff: false, introHas: false }, boot.prefs || (() => { try { const p = JSON.parse(localStorage.getItem(LSP)) || {}; return p.themeV === 2 ? p : Object.assign(p, { theme: 'olive', themeV: 2 }); } catch (_) { return {}; } })());
+  const applyTheme = t => { document.documentElement.dataset.theme = THEMES[t] ? t : 'olive'; };
   applyTheme(PREFS.theme);
   async function setPrefs(o) {
     if (host.prefs) PREFS = Object.assign(PREFS, await host.prefs(o)); else { Object.assign(PREFS, o); try { localStorage.setItem(LSP, JSON.stringify(PREFS)); } catch (_) {} }

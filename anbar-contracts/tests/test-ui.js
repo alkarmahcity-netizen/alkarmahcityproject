@@ -550,6 +550,11 @@ const shots = process.argv[2] || '';
   await click('[data-act=doTrans]'); if (await page.isVisible('#dlg [data-act=doTrans]')) await click('[data-act=doTrans]');
   assert.ok(await page.isVisible('.journey .chip >> text=مسحوب العمل (المرة الأولى)'));
   assert.ok(await page.isVisible('.journey .jbr >> text=بين التنفيذ والاستلام الأولي'));
+  await click('.journey .jbr [data-act=ltForm][data-k=withdraw]');
+  assert.strictEqual(await page.inputValue('#lfform [data-k=case]'), 'bribe'); assert.strictEqual(await page.inputValue('#lfform [data-k=nth]'), 'الأولى');
+  await click('[data-act=ltFormDo]');
+  { const w = await page.evaluate(() => window.__ltCalls[window.__ltCalls.length - 1].newFor);
+    assert.ok(w.type === 'order' && w.subject === 'سحب عمل' && w.body.includes('الرشوة') && w.body.includes('سحب العمل للمرة الأولى'), JSON.stringify(w).slice(0, 300)); }
   await click('.chead [data-act=trans][data-to=active]');
   assert.strictEqual(await page.inputValue('#tform [data-k=approval]'), 'اللجنة المركزية للمصادقة على الإحالة');
   await page.fill('#tform [data-k=docNo]', '60'); await page.fill('#tform [data-k=docDate]', '2024-06-20');

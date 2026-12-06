@@ -686,6 +686,7 @@
       else if (h.to === 'terminated') ex.push({ k: 'terminated', label: 'إنهاء العقد ' + (TERM_TYPES[d.termType] || ''), date: hDate(h), note: [TERM_BY[d.termBy] ? 'بطلب ' + TERM_BY[d.termBy] : '', d.reason].filter(Boolean).join(' · '), color: STATUSES.terminated.color });
       else if (h.to === 'completion') ex.push({ k: 'completion', label: 'إكمال الأعمال المتبقية', date: hDate(h), note: d.reason || '', color: STATUSES.completion.color });
     });
+    { const lw = ex.filter(x => x.k === 'withdrawn').pop(); if (lw) lw.last = true; }
     if (ex.length) branches.push({ after: 6, title: 'بين التنفيذ والاستلام الأولي', items: ex });
     let sideLabel = side ? STATUSES[side].label : '';
     if (side === 'withdrawn') sideLabel = 'مسحوب العمل (المرة ' + nthAr(withdrawCount(c)) + ')';

@@ -282,7 +282,7 @@
         '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol>' +
       (J.branches || []).map(b => '<div class="jbr" data-after="' + b.after + '"><span class="jbt">⑂ ' + esc(b.title) + ':</span>' +
         b.items.map(it => '<span class="jbi" style="border-color:' + it.color + '"><b style="color:' + it.color + '">' + esc(it.label) + '</b>' + (it.date ? ' <span class="jd">' + D(it.date) + '</span>' : '') +
-          (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + (it.k === 'cancelled' ? '<button class="btn sm noprint" data-act="ltForm" data-k="cancelSign">🖨 أمر الإلغاء</button>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
+          (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + (it.k === 'cancelled' ? '<button class="btn sm noprint" data-act="ltForm" data-k="cancelSign">🖨 أمر الإلغاء</button>' : it.k === 'withdrawn' && it.last ? '<button class="btn sm noprint" data-act="ltForm" data-k="withdraw">🖨 أمر السحب</button>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
   }
   /* --- بطاقة «ماذا أفعل الآن؟»: لكل مرحلة البيانات الناقصة (مطلوب يمنع الانتقال / مستحسن)، والكتاب الذي يُطبع، والخطوة التالية.
      الحقل الناقص يُبرز في مكانه بالتبويب، والنقر عليه ينقل إليه مباشرة */
@@ -317,10 +317,10 @@
       f: [['award.approvalDate', 'تاريخ قرار اللجنة المركزية', 'tender', 1], ['supplier', '', '', 1], ['contractNo', 'رقم العقد', 'info', 1], ['signDate', 'تاريخ توقيع العقد', 'info', 1], ['perf', '', '', 1], ['framework', 'الإطار الحاكم', 'info', 1],
           ['award.date', 'تاريخ الإحالة', 'info'], ['fCentral'], ['award.notifyDate', 'تاريخ التبلغ بالإحالة', 'info'], ['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']],
       forms: ['referral', 'bidReturn', 'signWarn', 'cancelSign'], doc: 1 },
-    active: { to: 'prelim', next: 'الاستلام الأولي', tip: 'تابع المهل في تبويب «المهل». عند التأخر اطبع كتاب الحث ثم الإنذار.', f: [['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']], forms: ['urge', 'warn'] },
-    lagging: { to: 'active', next: 'معالجة التلكؤ', tip: 'وجّه الحث ثم الإنذار عبر الكاتب العدل قبل أي إجراء آخر.', f: [], forms: ['urge', 'warn', 'terminate'] },
+    active: { to: 'prelim', next: 'الاستلام الأولي', tip: 'تابع المهل في تبويب «المهل». عند التأخر اطبع كتاب الحث ثم الإنذار.', f: [['amount', 'مبلغ العقد', 'info'], ['duration', 'مدة التنفيذ', 'info']], forms: ['urge', 'warn', 'withdraw'] },
+    lagging: { to: 'active', next: 'معالجة التلكؤ', tip: 'وجّه الحث ثم الإنذار عبر الكاتب العدل قبل أي إجراء آخر.', f: [], forms: ['urge', 'warn', 'withdraw', 'terminate'] },
     stopped: { to: 'active', next: 'استئناف العمل', tip: '', f: [], forms: ['urge', 'warn'] },
-    withdrawn: { to: 'completion', next: 'إكمال الأعمال', tip: '', f: [], forms: ['unwithdraw'] },
+    withdrawn: { to: 'completion', next: 'إكمال الأعمال', tip: 'اطبع أمر سحب العمل، ثم تابع مهل الاعتراض والذرعة في تبويب «المهل».', f: [], forms: ['withdraw', 'unwithdraw'] },
     prelim: { to: 'final', next: 'القبول النهائي', tip: 'بعد انتهاء مدة الصيانة تُصدر شهادة القبول النهائي ويُطلق ضمان حسن التنفيذ.', f: [], forms: [] },
     final: { to: 'closed', next: 'إغلاق الملف', tip: '', f: [], forms: [] }
   };

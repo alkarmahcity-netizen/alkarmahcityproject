@@ -77,6 +77,17 @@ assert.ok(L.cc.some(x => x.includes('كتابكم أعلاه')));
 L = D.formLetter('unwithdraw', c, { party: p }, { approvalNo: '251554', amendRef: 'وملحقه رقم 1 في 2018/11/12', pledgeNo: '23148', pledgeDate: '2025-09-29' });
 assert.ok(L.body.includes('مجلس الوزراء / المجلس الوزاري للاقتصاد') && L.body.includes('للمرة الثانية') && L.body.includes('(٤١ في ٢٠٢٦/٣/١٠ وملحقه رقم ١ في ٢٠١٨/١١/١٢)') && L.body.includes('بالعدد ٢٣١٤٨ في ٢٠٢٥/٩/٢٩'));
 assert.strictEqual(L.cc[L.cc.length - 1], 'شعبة الادارة / للحفظ.');
+// أمر سحب العمل: الحالة والمرة من سجل الحالات، والمهل من القواعد
+{ const cw = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'withdrawn', framework: '2025', history: [{ from: 'active', to: 'withdrawn', at: '2026-06-01T00:00:00Z', data: { docNo: '5', docDate: '2026-06-01', case: 'dev40' } }] });
+  assert.deepStrictEqual([D.FORM_DEFAULTS(cw).withdraw.case, D.FORM_DEFAULTS(cw).withdraw.nth], ['dev40', 'الأولى']);
+  assert.deepStrictEqual([D.FORM_DEFAULTS(cw).unwithdraw.withdrawNo, D.FORM_DEFAULTS(cw).unwithdraw.nth, D.FORM_DEFAULTS(cw).unwithdraw.approval], ['5', 'الأولى', 'اللجنة المركزية للمصادقة على الإحالة']);
+  L = D.formLetter('withdraw', cw, { party: p }, { reason: 'توقف العمل في الموقع', warnNo: '300', warnDate: '2026-05-01', deviation: 45 });
+  assert.strictEqual(L.type, 'order'); assert.strictEqual(L.subject, 'سحب عمل');
+  assert.ok(L.body.includes('تجاوز الانحراف عن جدول التقدم 40٪ (بلغ الانحراف ٤٥٪)، توقف العمل في الموقع') && L.body.includes('إنذارنا الموجّه إليكم المرقم ٣٠٠ في ٢٠٢٦/٥/١'));
+  assert.ok(L.body.includes('الضابطة رقم (١٧)') && L.body.includes('١- سحب العمل للمرة الأولى من شركة (النور) للمقاولات') && L.body.includes('الاحتفاظ بخطاب ضمان حسن التنفيذ'));
+  assert.ok(L.body.includes('خلال (٣٠) يوم عمل') && L.body.includes('إيقاف احتساب الغرامات التأخيرية') && L.body.includes('خلال (١٤) يوم عمل') && L.body.includes('٨- ينفذ هذا الأمر'));
+  L = D.formLetter('withdraw', cw, { party: p }, { guarantee: 'liquidate', complete: 'other' });
+  assert.ok(L.body.includes('مصادرة (تسييل) خطاب ضمان') && L.body.includes('عن طريق مقاول آخر')); }
 // أمر إلغاء المناقصة قبل توقيع العقد: النوع والمبرر من سجل الحالات، أو من النموذج
 { const cc = Object.assign(JSON.parse(JSON.stringify(c)), { status: 'cancelled', tender: { no: '17' }, award: { letterNo: '880', date: '2026-02-01' },
     history: [{ from: 'pending', to: 'cancelled', at: '2026-02-20T00:00:00Z', data: { cancelKind: 'other', reason: 'انتفاء الحاجة إلى المشروع بقرار المحافظ', docNo: '9', docDate: '2026-02-20' } }] });

@@ -561,7 +561,7 @@
   ACT.fontDel = async d => { const f = FONTS.added.find(x => x.file === d.f); if (!f || !confirm('حذف الخط المضاف «' + f.family + '» من البرنامج؟')) return; await host.fontDel(d.f); FONTS.added = FONTS.added.filter(x => x !== f); render(); toast('حُذف الخط (يبقى ظاهراً حتى إعادة تشغيل البرنامج)'); };
   /* تنسيق الطباعة: خطوط العنوان والبنود والتواقيع وأحجامها، وتنزيل التواقيع أو تصعيدها على الورقة */
   function fmtFields(F) {
-    const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="الافتراضي" value="' + esc(F[k] || '') + '"><span class="hint fst" data-fst="' + k + '"></span></label>';
+    const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="' + (k === 'signFont' ? CD.SIGN_FONT + ' (الافتراضي)' : 'الافتراضي') + '" value="' + esc(F[k] || '') + '"><span class="hint fst" data-fst="' + k + '"></span></label>';
     const size = (k, l) => inp('doc.fmt.' + k, l, F[k], 'number', { hint: 'فارغ = حجم النموذج' });
     return '<h3>تنسيق الطباعة</h3><datalist id="ctFonts">' + fontOptions().map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>' +
       '<div class="row" style="margin-block-end:6px"><span class="reasons">القائمة من الخطوط المثبتة على هذه الحاسبة والخطوط المضمَّنة في البرنامج وخطوط النظام الموحد. الخط غير المثبت يُطبع بخط بديل.</span><span class="sp"></span><button class="btn sm ghost" data-act="fontsUni" title="ينسخ خطوط النظام الموحد (PT Bold Heading والثلث وSimplified Arabic وغيرها) من مجلده على هذه الحاسبة إلى البرنامج">⤓ خطوط النظام الموحد</button><button class="btn sm ghost" data-act="fontAdd" title="مثل PT Bold Heading: يُحمَّل في البرنامج فيظهر في المعاينة والطباعة وPDF">＋ إضافة خط من ملف</button></div>' +
@@ -692,7 +692,7 @@
       box.appendChild(pg); pages.push(pg); return pg.querySelector('.cd-body'); };
     let body = newPage();
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
-    const F = (r.c.doc || {}).fmt || {}, FS = C.num(F.signShift);
+    const F = Object.assign({}, (r.c.doc || {}).fmt || {}), FS = C.num(F.signShift); if (!String(F.signFont || '').trim()) F.signFont = CD.SIGN_FONT;   // التواقيع بخط PT Bold Heading ما لم يُختر غيره
     const fmtEl = el => {   // تنسيق الطباعة: الخط والحجم (السطر الأكبر بالحجم المختار وبقية الأسطر بالنسبة نفسها) وإزاحة التواقيع
       const k = /cd-title/.test(el.className) ? 'title' : /cd-sign/.test(el.className) ? 'sign' : 'body', font = fontName(F[k + 'Font']), size = C.num(F[k + 'Size']);
       const all = [el, ...el.querySelectorAll('*')];

@@ -143,6 +143,7 @@ const shots = process.argv[2] || '';
     assert.ok(side[0].t === 'الطرف الثاني' && side[side.length - 1].t === 'الطرف الأول' && side[side.length - 1].x < side[0].x, 'الطرف الأول يساراً والثاني يميناً: ' + JSON.stringify(side));
     assert.ok(!/وهب|مصطفى نازك|مدير قسم العقود|مدير شعبة التعاقدات/.test(await page.textContent('#docPrev')));
     await page.evaluate(() => { const s = document.querySelector('.cd-sign26'); s.closest('.cd-page').scrollIntoView({ block: 'start' }); }); await shot('4f-contract-2026-letterhead');
+    assert.ok(/PT Bold Heading/.test(await page.evaluate(() => getComputedStyle(document.querySelector('.cd-sign26 h3')).fontFamily)), 'التواقيع بخط PT Bold Heading افتراضياً');
     // تنسيق الطباعة: خط العنوان والبنود والتواقيع وحجمها، وتنزيل التواقيع وتصعيدها بالأزرار
     const top0 = await page.evaluate(() => { const e = document.querySelector('.cd-sign26'), h = e.querySelector('h3'), p = e.previousElementSibling; return h.getBoundingClientRect().top - p.getBoundingClientRect().bottom; });
     await page.click('[data-act=signMove][data-d="5"]'); await page.click('[data-act=signMove][data-d="5"]'); await page.waitForTimeout(400);

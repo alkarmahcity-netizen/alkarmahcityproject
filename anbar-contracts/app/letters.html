@@ -12696,7 +12696,8 @@ async function loadSavedFonts(collect){if(!DESK||!DESK.fontsList)return 0;
     if(!FONTS[f.family])FONTS[f.family]=`'${f.family.replace(/'/g,'')}','AnbarNaskh',serif`;}catch(_){}}
   for(const k in _fi)delete _fi[k];return n;}
 const PO_DEF={ff:'Simplified Arabic',sgFf:'PT Bold Heading',toFf:'',sjFf:'',orFf:'',sgGap:20,mtFf:'Arial',mtFz:11,fz:15,toFz:16,sjFz:16,sgFz:15,ccFz:10,ccLh:150,ccB:0,orSj:1,toHz:1,wm:1,wmO:8,ccBottom:1,ccGap:5,lh:165,bodyBold:1,signBold:1,hk:100,cg:2,kash:1,digits:1,fit:1,qr:1,sjU:1,toU:0,orU:0};
-const PO=()=>{const o=Object.assign({},PO_DEF,DB.settings.po||{});try{if(LTM&&!(DB.settings.po&&DB.settings.po.hk!=null))o.hk=85;}catch(_){}   /* مطالعات اللجان (طويلة): ترويسة أصغر افتراضياً لتتسع الصفحة — تتغير من «حجم الترويسة» */
+const PO=()=>{try{const q=DB.settings.po;if(q&&q.sgFf&&q.sgFf!=='PT Bold Heading'&&!q.sgMig){q.sgFf='PT Bold Heading';q.sgMig=1;}else if(q&&!q.sgMig)q.sgMig=1;}catch(_){}   /* التواقيع بخط PT Bold Heading بشكل عام (مرة واحدة لمن غيّره سابقاً، ويبقى قابلاً للتغيير) */
+  const o=Object.assign({},PO_DEF,DB.settings.po||{});try{if(LTM&&!(DB.settings.po&&DB.settings.po.hk!=null))o.hk=85;}catch(_){}   /* مطالعات اللجان (طويلة): ترويسة أصغر افتراضياً لتتسع الصفحة — تتغير من «حجم الترويسة» */
   o.cgMm=Math.min(10,Math.max(1,+o.cgMm||10));o.kashP=Math.min(100,Math.max(0,o.kashP!=null&&o.kashP!==''?+o.kashP:(o.kash?100:0)));o.kash=o.kashP>0?1:0;
   o.sgMm=Math.min(50,Math.max(3,+(o.sgMm!=null?o.sgMm:o.sgCm!=null?o.sgCm*10:(+o.sgGap||20))||20));o.sgGap=o.sgMm;   /* المتن/الخاتمة ← التوقيع: 3–50 ملم */
   o.toMm=Math.min(30,Math.max(3,+(o.toMm!=null?o.toMm:5)||5));return o;};   /* «الى /» أو «(أمر إداري)» ← تحت العدد والتاريخ والترويسة: 3–30 ملم */

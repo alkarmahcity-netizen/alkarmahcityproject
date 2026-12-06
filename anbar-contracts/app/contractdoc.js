@@ -893,6 +893,7 @@
   /* خطوط النظام الموحد كلها: التجارية (تُنسخ من مجلده على الحاسبة) والمفتوحة (مضمَّنة في البرنامج) */
   const FMT_FONTS = ['Simplified Arabic', 'Traditional Arabic', 'Arial', 'Times New Roman', 'PT Bold Heading', 'Sakkal Majalla', 'Tahoma', 'Noto Naskh Arabic', 'Amiri', 'Cairo', 'Tajawal',
     'DecoType Thuluth II', 'DecoType Thuluth III', 'Dima thuluth', 'Palestine', '(AH) Manal Black', 'SF Arabic', 'PanoramaNaskh', 'Scheherazade New', 'Lateef', 'Markazi Text', 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', 'Reem Kufi', 'El Messiri', 'Aref Ruqaa', 'Lalezar'];
+  const SIGN_FONT = 'PT Bold Heading';   // خط التواقيع العام في النماذج والمخاطبات
   const fmtKind = t => /^title/.test(t) ? 'title' : /^sign/.test(t) ? 'sign' : 'body';
   let FMT = null;
   function fmtDocx(xml, b) {
@@ -907,7 +908,7 @@
   }
   const bx = b => fmtDocx(blockDocx(b), b);
   function docx(B, opt) {
-    FMT = (opt || {}).fmt || null;
+    FMT = Object.assign({}, (opt || {}).fmt || {}); if (!String(FMT.signFont || '').trim()) FMT.signFont = SIGN_FONT;
     if (B[0] && B[0].t === 'title2') return docxCt(B, opt || {});
     if (B[0] && B[0].t === 'title3') return docxModern(B, opt || {});
     if (B[0] && B[0].t === 'title26') return docx26(B);
@@ -1476,5 +1477,5 @@
   }
   const referralLetter = (c, ctx, f) => formLetter('referral', c, ctx, f);
 
-  return { letterHtml, QUALS, amendBlocks, CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
+  return { SIGN_FONT, letterHtml, QUALS, amendBlocks, CONSULT_TYPES, FMT_FONTS, fmtKind, docStyle, STYLES, centralOrders, centralRef, clauseOutline, applyClauses, CLAUSE_LIB, ORD, manager, phone, DOC_DEFAULT, deepMerge, words, dinars, numAr, AR, blocks, blockHtml, missing, docx, zip, crc32, referralLetter, formLetter, FORMS, FORM_DEFAULTS, STAGE_FORMS, coParen, noYear, BASIS_EVENT };
 });

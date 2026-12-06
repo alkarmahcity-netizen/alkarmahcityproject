@@ -33,6 +33,16 @@ assert.strictEqual(P.proposal(Object.assign({}, c1, { status: 'stopped' }), Obje
 assert.ok(P.proposal(c1, x).note.includes('منهى'));
 assert.strictEqual(P.proposal(Object.assign({}, c1, { legacy: true }), a), null);
 assert.ok(/دون تاريخ إنجاز/.test(P.proposal(c1, Object.assign({}, a, { end: '' })).note));
+// منجز ومسدَّد بالكامل (المصروف = المرفوع = مبلغ العقد): ترحيل تلقائي إلى «مستلم أولياً»، ومنه المستورد غير المراجع، والنهائي والإغلاق للتدقيق
+{ const full = Object.assign({}, a, { amount: 1000000, spent: 1000000, raised: 1000000, hasRaised: true });
+  assert.ok(P.paidFull(full)); assert.ok(!P.paidFull(Object.assign({}, full, { raised: 900000 }))); assert.ok(!P.paidFull(Object.assign({}, full, { spent: 999000 })));
+  assert.ok(P.paidFull(Object.assign({}, full, { raised: null, hasRaised: false })), 'ورقة بلا عمود المرفوع');
+  let q = P.proposal(c1, full, '2026-12-06'); assert.ok(q.auto && !q.unchecked && q.to === 'prelim' && /للتدقيق/.test(q.label));
+  q = P.proposal(Object.assign({}, c1, { legacy: true, status: 'pending' }), Object.assign({}, full, { end: '' }), '2026-12-06'); assert.deepStrictEqual([q.to, q.legacy, q.data.docDate], ['prelim', true, '2026-12-06']);
+  assert.ok(P.proposal(c1, Object.assign({}, full, { spent: 5 }), '2026-12-06').unchecked, 'منجز غير مسدَّد: مقترح غير محدد');
+  const c3 = { id: 'c3', status: 'pending', legacy: true, history: [] }; C.reviewLegacy(c3, 'prelim', q.data, 'م'); c3.planPrelim = { at: '2026-12-06' };
+  const J = C.journey(c3, '2026-12-06'), st = k => J.steps.find(x => x.k === k);
+  assert.strictEqual(c3.prelimDate, '2026-12-06'); assert.strictEqual(st('final').audit, 'يحتاج تدقيق'); assert.strictEqual(st('closed').audit, 'يحتاج تدقيق'); assert.ok(!st('prelim').audit); }
 // النسب الأحدث تُستعمل في الانحراف والإنجاز الفعلي
 c2.progress = Object.assign(P.snapshot(b), { at: '2026-12-06' }); c2.link = { actualPct: 0.9, planPct: 0.95, at: '2026-01-01' };
 assert.strictEqual(C.actualPctOf(c2), 75); assert.strictEqual(C.lastDeviation(c2), 25);

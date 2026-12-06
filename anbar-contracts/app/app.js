@@ -279,7 +279,7 @@
     return '<div class="journey" aria-label="خط سير العقد"><div class="jhead"><b>خط سير العقد</b>' + (J.since ? '<span class="reasons">منذ ' + D(J.since) + ' · ' + J.days + ' يوماً</span>' : '') +
       (J.side ? '<span class="chip" style="background:' + J.sideColor + '">' + esc(J.sideLabel) + '</span>' : '') + '</div><ol class="jsteps">' +
       J.steps.map((x, i) => '<li class="js ' + x.state + ((J.branches || []).some(b => b.after === i) ? ' fork' : '') + '"' + (x.state === 'skip' ? ' title="لم يُسجَّل تاريخ هذه المرحلة"' : '') + '><span class="jn">' + (x.state === 'done' ? '✓' : i + 1) + '</span><span class="jl">' + esc(x.label) + '</span>' +
-        '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + '</li>').join('') + '</ol>' +
+        '<span class="jd">' + (x.date ? D(x.date) : x.state === 'skip' ? 'غير مسجّل' : x.state === 'on' ? (J.side && i === J.cur ? esc(J.sideLabel) : 'الحالية') : '') + '</span>' + (x.ref ? '<span class="jr">' + esc(x.ref) + '</span>' : '') + (x.audit ? '<span class="jr" style="color:var(--amber, #b26a00);font-weight:700">⚑ ' + esc(x.audit) + '</span>' : '') + '</li>').join('') + '</ol>' +
       (J.branches || []).map(b => '<div class="jbr" data-after="' + b.after + '"><span class="jbt">⑂ ' + esc(b.title) + ':</span>' +
         b.items.map(it => '<span class="jbi" style="border-color:' + it.color + '"><b style="color:' + it.color + '">' + esc(it.label) + '</b>' + (it.date ? ' <span class="jd">' + D(it.date) + '</span>' : '') +
           (it.note ? '<span class="jr">' + esc(it.note) + '</span>' : '') + (it.k === 'cancelled' ? '<button class="btn sm noprint" data-act="ltForm" data-k="cancelSign">🖨 أمر الإلغاء</button>' : it.k === 'terminated' ? '<button class="btn sm noprint" data-act="ltForm" data-k="termination">🖨 أمر الإنهاء</button>' : it.k === 'withdrawn' && it.last ? '<button class="btn sm noprint" data-act="ltForm" data-k="withdraw">🖨 أمر السحب</button>' : '') + '</span>').join('<span class="jba">←</span>') + '</div>').join('') + '</div>';
@@ -335,7 +335,7 @@
     const forms = G.forms.filter(k => CD.FORMS[k]);
     const chip = n => '<button class="gchip ' + (n.req ? 'req' : 'rec') + '" data-act="goField" data-tab="' + n.tab + '" data-f="' + esc(n.k) + '"' + (n.special ? ' data-sp="' + n.special + '"' : '') + '>' + (n.req ? '● ' : '○ ') + esc(n.label) + '</button>';
     return '<div class="guide noprint"><div class="gh"><span class="gst">' + esc(C.STATUSES[c.status].label) + '</span><span>الخطوة التالية: <b>' + esc(G.next) + '</b></span></div>' +
-      (G.tip ? '<div class="gtip">' + esc(G.tip) + '</div>' : '') + '<div class="gcols">' +
+      (G.tip ? '<div class="gtip">' + esc(G.tip) + '</div>' : '') + (c.planPrelim && ['prelim', 'final'].includes(c.status) ? '<div class="gtip" style="border-color:var(--amber, #b26a00)">⚑ رُحِّل إلى «مستلم أولياً» من ملف التخطيط (' + esc(c.planPrelim.file || '') + '، ' + D(c.planPrelim.at) + ') لأنه منجز والمصروف الكلي يساوي ' + (c.planPrelim.raised != null ? 'المرفوع الكلي و' : '') + 'مبلغ العقد. <b>القبول النهائي والإغلاق يحتاجان تدقيقاً</b>: تحقق من شهادة الاستلام الأولي ومدة الصيانة وتصفية الحساب قبل نقلهما.</div>' : '') + '<div class="gcols">' +
       '<div class="gc"><div class="gt"><span class="gn">١</span> أكمل البيانات</div>' + (miss.length ? '<div class="gchips">' + miss.map(chip).join('') + '</div>' +
         '<div class="reasons">' + (reqMiss.length ? '<b style="color:var(--red)">● مطلوب</b> قبل الانتقال · ' : '') + '○ مستحسن · انقر على الحقل للذهاب إليه</div>' : '<div class="gok">✓ البيانات المطلوبة لهذه المرحلة مكتملة' + (N.length ? ' (' + N.length + ')' : '') + '</div>') + '</div>' +
       '<div class="gc"><div class="gt"><span class="gn">٢</span> اطبع</div><div class="gchips">' + (forms.map(k => '<button class="btn sm" data-act="ltForm" data-k="' + k + '">' + esc(CD.FORMS[k].label) + '</button>').join('') + (G.doc ? '<button class="btn sm" data-act="tab" data-tab="doc">نموذج العقد</button>' : '')) + (forms.length || G.doc ? '' : '<span class="reasons">لا نماذج لهذه المرحلة · كتاب حر من «المخاطبات»</span>') + '</div></div>' +
@@ -918,8 +918,8 @@
           const p = r.p, ch = o.actualPct !== p.actualPct || o.planPct !== p.planPct;
           return '<tr><td>' + esc(c.contractNo || '') + '</td><td>' + esc(String(c.title || '').slice(0, 60)) + '<div class="reasons">' + esc(r.m.how) + ' · ' + esc(p.sheet) + ' ص' + p.row + '</div></td>' +
             '<td>' + (ch && o.actualPct != null ? '<s class="reasons">' + pc(o.actualPct) + ' / ' + pc(o.planPct) + '</s> ' : '') + '<b>' + pc(p.actualPct) + '</b> / ' + pc(p.planPct) + (p.devPct > 0 ? ' <span class="reasons"' + (p.devPct >= 20 ? ' style="color:var(--red)"' : '') + '>انحراف ' + pc(p.devPct) + '</span>' : '') + '</td>' +
-            '<td>' + esc(p.status || '—') + '</td><td>' + esc(C.STATUSES[c.status].label) + (c.legacy ? ' <span class="reasons">(مستورد غير مراجع)</span>' : '') + '</td><td>' +
-            (r.pr && r.pr.to ? '<label class="chk"><input type="checkbox" data-pto="' + c.id + '" checked><span class="box"></span> ← ' + esc(r.pr.label) + '</label>' : r.pr && r.pr.note ? '<span class="reasons">' + esc(r.pr.note) + '</span>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا تحديث: نسب الإنجاز مطابقة لما سُجّل سابقاً</div>') +
+            '<td>' + esc(p.status || '—') + (PlanXlsx.paidFull(p) ? '<div class="reasons" style="color:var(--green)">مسدَّد بالكامل</div>' : '') + '</td><td>' + esc(C.STATUSES[c.status].label) + (c.legacy ? ' <span class="reasons">(مستورد غير مراجع)</span>' : '') + '</td><td>' +
+            (r.pr && r.pr.to ? '<label class="chk"><input type="checkbox" data-pto="' + c.id + '"' + (r.pr.unchecked ? '' : ' checked') + '><span class="box"></span> ← ' + esc(r.pr.label) + '</label>' : r.pr && r.pr.note ? '<span class="reasons">' + esc(r.pr.note) + '</span>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا تحديث: نسب الإنجاز مطابقة لما سُجّل سابقاً</div>') +
       '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="planImpDo">استيراد وحفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.planImpDo = async () => {
@@ -934,7 +934,10 @@
         c.progress = snap; c.progressLog = log.slice(-60); upd++; touch(c);
       }
       const pr = r.act === 'amb' ? PlanXlsx.proposal(c, p, TODAY) : r.pr;
-      if (pr && pr.to && go.has(c.id) && C.allowedTransitions(c).includes(pr.to)) { C.applyTransition(c, pr.to, Object.assign({ src: 'plan' }, pr.data), boot.user); touch(c); moved++; }
+      if (pr && pr.to && go.has(c.id) && (pr.legacy ? c.legacy : C.allowedTransitions(c).includes(pr.to))) {
+        if (pr.legacy) C.reviewLegacy(c, pr.to, Object.assign({ src: 'plan' }, pr.data), boot.user); else C.applyTransition(c, pr.to, Object.assign({ src: 'plan' }, pr.data), boot.user);
+        if (pr.auto) c.planPrelim = { at: TODAY, file: G.fileName, sheet: p.sheet, row: p.row, spent: p.spent, raised: p.raised, amount: p.amount };   // النهائي والإغلاق يحتاجان تدقيقاً
+        touch(c); moved++; }
     }
     await persist({ action: 'استيراد ملف التخطيط', detail: G.fileName + ' — تحديث نسب ' + upd + '، تغيير حالة ' + moved });
     S.plan = null; closeDlg(); render(); toast('حُدِّثت نسب الإنجاز لـ' + upd + ' عقداً' + (moved ? '، وتغيّرت حالة ' + moved : ''));

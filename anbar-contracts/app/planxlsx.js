@@ -15,7 +15,7 @@
   const COLS = [['contractNo', /^رقم العقد$/], ['contractDate', /^تاريخ العقد$/], ['start', /^تاريخ المباشره$/], ['end', /^تاريخ الانجاز$/], ['status', /^حاله المشروع$/],
     ['name', /^اسم المشروع$/], ['contractor', /^اسم الشركه$/], ['dur', /^مده (التنفيذ|العقد)$/], ['extra', /^(المدد|المده) الاضافيه$/],
     ['amount', /^(الكلفه الكليه|مبلغ العقد)( \(مبلغ العقد\))?$/], ['amountAfter', /^مبلغ العقد بعد/], ['actualPct', /^نسبه الانجا[زر] ?(الفني|المادي|الفعلي)/], ['planPct', /^نسبه الانجاز المخطط/],
-    ['devPct', /^نسبه الانحراف/], ['finPct', /^نسبه الانجا[زر] ?المالي/], ['spent', /^(المصروف التراكمي للعقد|المصروف)$/], ['district', /^القضاء$/], ['committee', /^موقف المادي للجان/],
+    ['devPct', /^نسبه الانحراف/], ['finPct', /^نسبه الانجا[زر] ?المالي/], ['spent', /^(المصروف التراكمي للعقد|المصروف|مجموع المصروف الكلي)$/], ['raised', /^(السلف المرفوعه|المرفوع|مجموع المرفوع|المرفوع الكلي)$/], ['paidAdv', /^السلف المصروفه$/], ['district', /^القضاء$/], ['committee', /^موقف المادي للجان/],
     ['engineer', /^المهندس المقيم$/], ['stopDays', /^مده التوقف/], ['notes', /^(الاجراءات المتخذه|ملاحظات|الملاحظات)/], ['fund', /^(نوع التمويل|اسم الخطه)$/]];
   const colOf = h => { const t = RN(h).replace(/\(%\)|%/g, '').replace(/\s+/g, ' ').trim(); for (const [k, re] of COLS) if (re.test(t)) return k; return null; };
   const val = c => c == null ? '' : c.v;
@@ -78,7 +78,8 @@
           fileNo: tb.sheet + '!' + (r + 1), sheet: tb.sheet, row: r + 1, name, contractor: co, contractNo: no, year: cd.d ? cd.d.slice(0, 4) : (/^\d{4}$/.test(txt(g(row, 'contractDate'))) ? txt(g(row, 'contractDate')) : ''),
           contractDate: cd.d, start: st.d, end: en.d, endNote: en.note || '', status, kind: kindOf(status), dur: numV(g(row, 'dur')), extra: numV(g(row, 'extra')),
           amount: numV(g(row, 'amountAfter')) || numV(g(row, 'amount')), actualPct: a, planPct: pl, devPct: dv != null ? dv : a != null && pl != null ? Math.round((pl - a) * 100) / 100 : null,
-          finPct: pct(g(row, 'finPct')), spent: numV(g(row, 'spent')), district: txt(g(row, 'district')), committee: txt(g(row, 'committee')), engineer: txt(g(row, 'engineer')),
+          finPct: pct(g(row, 'finPct')), spent: numV(g(row, 'spent')) != null ? numV(g(row, 'spent')) : numV(g(row, 'paidAdv')),   // «المصروف» فارغ في ورقة المنافذ: «السلف المصروفة»
+           raised: numV(g(row, 'raised')), hasRaised: M.raised != null, district: txt(g(row, 'district')), committee: txt(g(row, 'committee')), engineer: txt(g(row, 'engineer')),
           stopDays: numV(g(row, 'stopDays')), notes: txt(g(row, 'notes')), fund: txt(g(row, 'fund'))
         });
       }
@@ -88,12 +89,27 @@
 
   /* اقتراح الحالة: من حالة العقد في البرنامج وحالة المشروع في ملف التخطيط.
      النتيجة { to, data, label } لانتقال مسموح، أو { note } لما يحتاج إجراءً يدوياً */
+  /* منجز ومسدَّد بالكامل: المصروف الكلي = المرفوع الكلي = مبلغ العقد (بعد أوامر التغيير إن وُجد). فرق دينار واحد مقبول للتقريب.
+     الورقة التي لا عمود «مرفوع» فيها (Projects) يكفيها المصروف = مبلغ العقد */
+  function paidFull(p) {
+    const A = C.num(p.amount), sp = C.num(p.spent), eq = (x, y) => Math.abs(x - y) <= 1;
+    if (!(A > 0) || !(sp > 0) || !eq(sp, A)) return false;
+    return p.hasRaised ? C.num(p.raised) > 0 && eq(C.num(p.raised), A) : true;
+  }
   function proposal(c, p, today) {
     const st = c.status, k = p.kind, T = today || C.todayISO();
-    if (c.legacy || !k) return null;
+    if (!k) return null;
     const live = ['active', 'stopped', 'lagging'].includes(st);
     const src = 'ملف التخطيط (' + p.sheet + '، الصف ' + p.row + ')';
-    if ((k === 'done') && live) return p.end ? { to: 'prelim', data: { docNo: 'حسب ' + src, docDate: p.end, note: 'الإنجاز في ملف التخطيط: ' + p.status }, label: 'مستلم أولياً بتاريخ الإنجاز ' + p.end } : { note: 'منجز في ملف التخطيط دون تاريخ إنجاز: سجّل الاستلام الأولي يدوياً' };
+    const full = k === 'done' && paidFull(p);
+    /* الترحيل التلقائي إلى «مستلم أولياً»: يبقى القبول النهائي والإغلاق للتدقيق */
+    if (full && (live || c.legacy)) {
+      const d = p.end || T, money = 'المصروف ' + C.num(p.spent).toLocaleString('en') + (p.hasRaised ? ' = المرفوع ' + C.num(p.raised).toLocaleString('en') : '') + ' = مبلغ العقد ' + C.num(p.amount).toLocaleString('en');
+      return { to: 'prelim', auto: true, legacy: !!c.legacy, data: { docNo: 'حسب ' + src, docDate: d, prelimDate: d, note: 'منجز ومسدَّد بالكامل في ملف التخطيط: ' + money + (p.end ? '' : ' — تاريخ الإنجاز غير مذكور، فسُجّل تاريخ الاستيراد') },
+        label: 'مستلم أولياً (منجز ومسدَّد بالكامل' + (p.end ? '، بتاريخ الإنجاز ' + p.end : '، بتاريخ الاستيراد') + ') — النهائي والإغلاق للتدقيق' };
+    }
+    if (c.legacy) return null;
+    if ((k === 'done') && live) return p.end ? { to: 'prelim', unchecked: true, data: { docNo: 'حسب ' + src, docDate: p.end, note: 'الإنجاز في ملف التخطيط: ' + p.status }, label: 'مستلم أولياً بتاريخ الإنجاز ' + p.end + ' (المصروف لا يساوي ' + (p.hasRaised ? 'المرفوع و' : '') + 'مبلغ العقد: تحقق قبل التحديد)' } : { note: 'منجز في ملف التخطيط دون تساوي المصروف ' + (p.hasRaised ? 'والمرفوع ' : '') + 'ومبلغ العقد، ودون تاريخ إنجاز: سجّل الاستلام الأولي يدوياً' };
     if (k === 'stopped' && st === 'active') { const d = p.stopDays > 0 ? C.addDays(T, -Math.round(p.stopDays)) : T; return { to: 'stopped', data: { docNo: 'حسب ' + src, docDate: d, reason: p.notes || 'متوقف في ملف التخطيط' }, label: 'متوقف' + (p.stopDays > 0 ? ' منذ ' + d + ' (' + p.stopDays + ' يوماً)' : '') }; }
     if (k === 'lagging' && st === 'active') return { to: 'lagging', data: { deviation: p.devPct != null ? String(p.devPct) : '', docNo: 'حسب ' + src, docDate: T }, label: 'متلكئ' + (p.devPct != null ? ' (الانحراف ' + p.devPct + '٪)' : '') };
     if (k === 'running' && (st === 'stopped' || st === 'lagging')) return { to: 'active', data: { docNo: 'حسب ' + src, docDate: T, reason: 'مستمر في ملف التخطيط' }, label: 'نافذ (مستمر)' };
@@ -102,8 +118,8 @@
     return null;
   }
   /* ما يُحفظ في العقد من ملف التخطيط */
-  const PKEYS = ['actualPct', 'planPct', 'devPct', 'finPct', 'status', 'kind', 'committee', 'stopDays', 'extra', 'start', 'end', 'endNote', 'spent', 'amount', 'engineer', 'notes', 'district', 'sheet', 'row', 'name', 'contractNo', 'contractor'];
+  const PKEYS = ['actualPct', 'planPct', 'devPct', 'finPct', 'raised', 'status', 'kind', 'committee', 'stopDays', 'extra', 'start', 'end', 'endNote', 'spent', 'amount', 'engineer', 'notes', 'district', 'sheet', 'row', 'name', 'contractNo', 'contractor'];
   function snapshot(p) { const o = {}; PKEYS.forEach(k => { if (p[k] != null && p[k] !== '') o[k] = p[k]; }); return o; }
   const same = (a, b) => { const x = Object.assign({}, a), y = Object.assign({}, b); ['at', 'file', 'how'].forEach(k => { delete x[k]; delete y[k]; }); return JSON.stringify(x) === JSON.stringify(y); };
-  return { parse, tables, proposal, snapshot, same, kindOf, pct, date, KIND_LABEL };
+  return { parse, tables, proposal, paidFull, snapshot, same, kindOf, pct, date, KIND_LABEL };
 });

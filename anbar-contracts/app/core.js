@@ -701,9 +701,37 @@
   }
   function newListing() { const c = newContract(); c.status = 'listed'; c.listing = { source: 'planning' }; c.tender = {}; c.bids = []; return c; }
   function newTender() { const c = newContract(); c.status = 'tender'; c.tender = {}; c.bids = []; return c; }
+  /* تسلسل العقد: «12/2026» (أو «2026/12»، أو «12» وسنته من تاريخ التوقيع أو الإحالة). لا يتكرر في السنة الواحدة */
+  const digEn = v => String(v == null ? '' : v).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776);
+  function contractSeq(c) {
+    const s = digEn(c && c.contractNo).trim(); if (!s) return null;
+    let m = /^(\d{1,5})\s*[\/\\\-]\s*(\d{4})$/.exec(s); if (m) return { n: +m[1], year: m[2] };
+    m = /^(\d{4})\s*[\/\\\-]\s*(\d{1,5})$/.exec(s); if (m && +m[1] >= 1990) return { n: +m[2], year: m[1] };
+    m = /^(\d{1,5})$/.exec(s); const y = String((c.signDate || (c.award || {}).date || '')).slice(0, 4);
+    return m && /^\d{4}$/.test(y) ? { n: +m[1], year: y } : null;
+  }
+  /* فحص التسلسل في سنته: dup = العقود التي تحمل التسلسل نفسه، prev = أكبر تسلسل مسجل قبله، gap = التسلسلات بينهما غير المستعملة، next = التالي المقترح للسنة */
+  function seqCheck(list, c, year) {
+    const q = contractSeq(c), y = q ? q.year : (year || String((c.signDate || (c.award || {}).date || todayISO())).slice(0, 4));
+    const used = (list || []).filter(x => x.id !== c.id).map(x => ({ x, s: contractSeq(x) })).filter(o => o.s && o.s.year === y);
+    const nums = used.map(o => o.s.n), max = nums.length ? Math.max(...nums) : 0, r = { seq: q, year: y, next: max + 1, max, dup: [], prev: 0, gap: [] };
+    if (!q) return r;
+    r.dup = used.filter(o => o.s.n === q.n).map(o => o.x);
+    const before = nums.filter(n => n < q.n); r.prev = before.length ? Math.max(...before) : 0;
+    if (r.prev && q.n - r.prev > 1) for (let n = r.prev + 1; n < q.n && r.gap.length < 50; n++) r.gap.push(n);
+    return r;
+  }
+  function seqMessages(list, c) {
+    const r = seqCheck(list, c), e = [], w = [];
+    if (String(c.contractNo || '').trim() && !r.seq) w.push('رقم العقد «' + c.contractNo + '» ليس بصيغة التسلسل/السنة (مثل ' + r.next + '/' + r.year + ')، فلا يُفحص تكراره');
+    if (r.dup.length) e.push('تسلسل العقد ' + r.seq.n + ' لسنة ' + r.year + ' مستعمل في: ' + r.dup.map(x => x.title || x.fileNo || 'عقد ' + x.contractNo).join('، ') + ' — التسلسل التالي المتاح ' + r.next + '/' + r.year);
+    else if (r.gap.length) w.push('يوجد قبل التسلسل ' + r.seq.n + '/' + r.year + ' تسلسل غير مستعمل: آخر مسجل ' + r.prev + '، والناقص ' + (r.gap.length > 8 ? r.gap.slice(0, 8).join('، ') + '… (' + r.gap.length + ')' : r.gap.join('، ')));
+    return { errors: e, warnings: w, info: r };
+  }
   function newContract() { return { id: uid(), updated: Date.now(), status: 'pending', fileNo: '', title: '', framework: '', conditions: '', type: 'works', method: 'open', startBasis: '', amount: '', duration: '', penaltyPct: '', overheadPct: '', maintenanceMonths: '', award: {}, special: {}, guarantees: [], amendments: [], history: [], deadlines: [], notes: '' }; }
 
   return {
+    contractSeq, seqCheck, seqMessages,
     Law, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, progressSrc, stopLimitOf, legalFacts,
     FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,

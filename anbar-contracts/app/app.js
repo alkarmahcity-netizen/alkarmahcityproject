@@ -110,7 +110,7 @@
     const el = e.target.closest('[data-act]'); if (!el) return;
     const fn = ACT[el.dataset.act]; if (fn) { e.preventDefault(); e.stopPropagation(); fn(el.dataset, el); }
   });
-  document.addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.mf || e.target.dataset.mb) && e.target.type !== 'checkbox') minInput(e.target); if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+  document.addEventListener('input', e => { if (e.target.dataset && (e.target.dataset.mf || e.target.dataset.mb) && e.target.type !== 'checkbox') minInput(e.target); if (e.target.dataset && e.target.dataset.co) coSuggest(e.target); if (e.target.id === 'regFq') { const q = e.target.value.trim(); document.querySelectorAll('#regFresh tr[data-fq]').forEach(tr => { tr.hidden = !!q && !tr.dataset.fq.includes(q); }); return; } if (e.target.closest && e.target.closest('#cform') && /^(contractNo|signDate|award\.date)$/.test(e.target.dataset.k || '')) paintSeq(); if (e.target.closest && e.target.closest('#dform')) { clearTimeout(paintDoc.h); paintDoc.h = setTimeout(paintDoc, 250); return; } const id = e.target.id; if (id === 'q' || id === 'pq' || id === 'lawQ' || id === 'sbdQ') { S[id] = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#' + id); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', e => {
     if (e.target.id === 'stf') { S.st = e.target.value; render(); }
     if (e.target.id === 'bankf') { S.bank = e.target.value; render(); }
@@ -1141,7 +1141,7 @@
       preSignCard(c) + '<div class="card">' +
       '<h2 style="margin-block-start:0">التعريف والتوقيع</h2><div class="form">' +
       inp('title', 'اسم المشروع / موضوع العقد *', c.title) +
-      inp('contractNo', 'رقم العقد', c.contractNo) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
+      inp('contractNo', 'رقم العقد (التسلسل/السنة)', c.contractNo, 'text', { hint: '<span id="seqHint">' + seqHint(c) + '</span>' }) + inp('signDate', 'تاريخ توقيع العقد', c.signDate, 'date') +
       selF('supplierId', 'الشركة / المقاول', partyMap('supplier'), c.supplierId, '— اختر أو اكتب أدناه —') + inp('supplierName', 'اسم الشركة (إن لم تكن في الأطراف)', c.supplierName, 'text', { co: 1 }) +
       inp('buyer', 'جهة التعاقد', c.buyer) + inp('beneficiary', 'الجهة المستفيدة', c.beneficiary) + inp('funding', 'التخصيص (مصدر التمويل)', c.funding) +
       '<label>تشجير<select data-k="afforest"><option value="">لا</option><option value="1"' + (c.afforest ? ' selected' : '') + '>نعم</option></select></label></div>' +
@@ -1173,12 +1173,24 @@
       '<div class="card"><div class="form">' + inp('notes', 'ملاحظات', c.notes, 'textarea', { wide: true }) + '</div>' +
       '<div id="cmsg"></div>' + (locked ? '' : '<div class="row"><button class="btn gold" data-act="saveC">حفظ</button><span class="sp"></span>' + (['listed', 'tender', 'evaluation', 'review', 'pending', 'cancelled'].includes(c.status) ? '<button class="btn danger sm" data-act="delC">حذف الملف</button>' : '') + '</div>') + '</div></div>';
   }
+  /* تسلسل العقد في سنته: التالي المقترح، والتنبيه على التكرار والتسلسل الناقص قبله */
+  function seqHint(c) {
+    const m = C.seqMessages(DB.records, c), r = m.info, use = '<button class="btn sm ghost" data-act="seqUse" data-v="' + r.next + '/' + r.year + '" type="button">استعمل ' + r.next + '/' + r.year + '</button>';
+    if (m.errors.length) return '<span style="color:var(--red)">⛔ ' + esc(m.errors[0]) + '</span> ' + use;
+    if (m.warnings.length) return '<span style="color:var(--amber, #b26a00)">⚠ ' + esc(m.warnings[0]) + '</span>' + (r.seq ? '' : ' ' + use);
+    if (r.seq) return '<span style="color:var(--green)">✓ التسلسل ' + r.seq.n + ' لسنة ' + r.year + ' غير مكرر</span>';
+    return 'التسلسل التالي لسنة ' + r.year + ': <b>' + r.next + '</b> ' + use;
+  }
+  function paintSeq() { const h = $('#seqHint'), f = $('#cform'); if (!h || !f) return; const c = byId(S.cid), v = k => { const i = f.querySelector('[data-k="' + k + '"]'); return i ? i.value : ''; };
+    h.innerHTML = seqHint(Object.assign({}, c, { contractNo: v('contractNo'), signDate: v('signDate'), award: Object.assign({}, c.award, { date: v('award.date') || (c.award || {}).date }) })); }
+  ACT.seqUse = d => { const i = $('#cform [data-k=contractNo]'); if (!i) return; i.value = d.v; paintSeq(); };
   ACT.saveC = async () => {
     const c = byId(S.cid), f = readForm($('#cform'));
     const next = Object.assign(deep(c), f, { award: Object.assign({}, c.award, f.award), special: Object.assign({}, c.special, f.special) });
     next.afforest = !!next.afforest; C.syncStart(next);
     const v = C.validateContract(next, RULES);
     if (next.fileNo && DB.records.some(r => r.id !== c.id && String(r.fileNo).trim() === String(next.fileNo).trim())) v.errors.push('رقم الاضبارة مستعمل في عقد آخر');
+    if (!next.legacy && (String(next.contractNo || '') !== String(c.contractNo || '') || next.signDate !== c.signDate)) { const q = C.seqMessages(DB.records, next); v.errors.push(...q.errors); v.warnings.push(...q.warnings); }
     { const o = c.award || {}, n = next.award || {}; if ((n.letterNo || '') !== (o.letterNo || '') || (n.date || '') !== (o.date || '')) v.errors.push(...awardOrderErrors(next)); }
     if (v.errors.length) { $('#cmsg').innerHTML = msgs(v.errors, v.warnings); if (!String(next.title || '').trim()) { const t = $('#cform [data-k=title]'); t.closest('label').classList.add('need', 'req'); t.scrollIntoView({ block: 'center' }); t.focus(); } return; }
     if (!next.supplierId && next.supplierName) { const p = DB.parties.find(x => x.role === 'supplier' && x.name === next.supplierName.trim()); if (p) { next.supplierId = p.id; next.supplierName = ''; } }   // اسم مطابق لشركة مسجلة: يُربط بسجلها

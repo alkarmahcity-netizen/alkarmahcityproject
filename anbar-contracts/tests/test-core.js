@@ -317,4 +317,17 @@ t('خط سير العقد يبدأ بالإدراج: كتاب الجهة مطل�
   J = C.journey(sample(), '2026-01-10'); assert.strictEqual(J.steps[0].state, 'skip'); assert.strictEqual(J.steps[4].state, 'done'); assert.strictEqual(J.steps[5].state, 'on');
 });
 
+t('تسلسل العقد لا يتكرر في السنة، وينبه على التسلسل الناقص قبله', () => {
+  const L = [{ id: 'a', contractNo: '10/2026', title: 'أ (مثال)' }, { id: 'b', contractNo: '11/2026', title: 'ب (مثال)' }, { id: 'c', contractNo: '11/2025' }, { id: 'd', contractNo: '3', signDate: '2026-02-01' }];
+  let m = C.seqMessages(L, { id: 'x', contractNo: '11/2026' }); assert.strictEqual(m.errors.length, 1); assert.ok(/مستعمل في: ب \(مثال\)/.test(m.errors[0]) && /12\/2026/.test(m.errors[0]));
+  m = C.seqMessages(L, { id: 'b', contractNo: '11/2026' }); assert.strictEqual(m.errors.length, 0, 'العقد نفسه لا يُعد تكراراً');
+  m = C.seqMessages(L, { id: 'x', contractNo: '11/2024' }); assert.strictEqual(m.errors.length + m.warnings.length, 0, 'سنة أخرى');
+  m = C.seqMessages(L, { id: 'x', contractNo: '١٤/٢٠٢٦' }); assert.strictEqual(m.errors.length, 0); assert.ok(/آخر مسجل 11، والناقص 12، 13/.test(m.warnings[0]));
+  m = C.seqMessages(L, { id: 'x', contractNo: '2026/3' }); assert.strictEqual(m.errors.length, 1, 'سنة/تسلسل ورقم مجرد بسنة التوقيع');
+  m = C.seqMessages(L, { id: 'x', contractNo: '12/2026' }); assert.strictEqual(m.errors.length + m.warnings.length, 0);
+  assert.strictEqual(C.seqCheck(L, { id: 'x', signDate: '2026-05-01' }).next, 12);
+  assert.strictEqual(C.seqCheck(L, { id: 'x', signDate: '2027-05-01' }).next, 1);
+  assert.ok(/ليس بصيغة/.test(C.seqMessages(L, { id: 'x', contractNo: 'ع/12' }).warnings[0]));
+});
+
 console.log('\nنجحت ' + n + ' اختبارات');

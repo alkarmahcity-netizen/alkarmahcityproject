@@ -64,8 +64,16 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('#dlg >> text=رقم العقد مطلوب قبل النفاذ'));
   assert.ok(await page.isDisabled('[data-act=doTrans]'));
   await click('#dlg [data-act=close]');
+  assert.ok(/التسلسل التالي لسنة/.test(await page.textContent('#seqHint')), 'التسلسل التالي مقترح');
   await page.fill('[data-k=contractNo]', '99/2026');
   await page.fill('[data-k=signDate]', '2026-11-20');
+  await page.fill('[data-k=contractNo]', '12/2026');   // مستعمل في عقد الأمثلة
+  assert.ok(/مستعمل في/.test(await page.textContent('#seqHint')));
+  await click('[data-act=saveC]'); assert.ok(await page.isVisible('#cmsg .msg.err >> text=/تسلسل العقد 12 لسنة 2026 مستعمل/'), 'التكرار يمنع الحفظ');
+  await shot('05b-contract-seq');
+  await click('#seqHint [data-act=seqUse]'); assert.strictEqual(await page.inputValue('[data-k=contractNo]'), '13/2026', 'التالي المتاح');
+  await page.fill('[data-k=contractNo]', '99/2026');
+  assert.ok(/غير مستعمل: آخر مسجل 12/.test(await page.textContent('#seqHint')), 'فحص التسلسل حياً: ' + await page.textContent('#seqHint'));
   await click('[data-act=saveC]');
   // الضمان
   await click('[data-act=tab][data-tab=guar]');

@@ -27,7 +27,7 @@
     pdf: async () => { window.print(); return null; }, saveBin: async (name, bin) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = name; a.click(); (window.__saved = window.__saved || []).push({ name, size: bin.length }); return name; }, print: async () => window.print(),
     pickXlsx: async () => window.__xlsxFiles || [],   // للتجربة في المتصفح
     attachPick: async () => window.__pdfPick || null, attachOpen: async id => { (window.__opened = window.__opened || []).push(id); return ''; }, attachSave: async (id, name) => name,
-    attachHas: async () => true, attachDel: async () => true,
+    attachHas: async () => true, attachDel: async () => true, fontAdd: async () => window.__fontPick || null, fontList: async () => [], fontDel: async () => true,
     letters: async o => { (window.__ltCalls = window.__ltCalls || []).push(o || {}); return true; }, lettersOf: async () => window.__ltList || [], onLetters: () => {}
   };
   const boot = host.load();
@@ -506,11 +506,48 @@
       '</div><div class="docprev"><div id="docPrev"></div></div></div>';
   }
   /* ---- تحرير البنود: c.doc.cl (انظر contractdoc.js applyClauses) ---- */
+
+  /* ---- الخطوط: المثبتة على الحاسبة (queryLocalFonts) والمضافة من ملف (مجلد البيانات/fonts) ----
+     الاسم المكتوب يُطابَق مع الاسم الفعلي للخط المثبت (دون اعتبار المسافات والحروف الكبيرة)، ويُنبَّه إن لم يوجد فيُطبع بخط بديل */
+  const FONTS = { local: null, added: [] };
+  const fkey = n => String(n || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]/g, '');
+  function ttfFamily(u8) {
+    try { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let base = 0;
+      if (dv.getUint32(0) === 0x74746366) base = dv.getUint32(12);   // ttcf: الخط الأول
+      const n = dv.getUint16(base + 4); let nm = -1;
+      for (let i = 0; i < n; i++) { const r = base + 12 + i * 16; if (dv.getUint32(r) === 0x6e616d65) { nm = dv.getUint32(r + 8); break; } }
+      if (nm < 0) return ''; const cnt = dv.getUint16(nm + 2), so = nm + dv.getUint16(nm + 4), got = {};
+      for (let i = 0; i < cnt; i++) { const r = nm + 6 + i * 12, pid = dv.getUint16(r), lid = dv.getUint16(r + 4), id = dv.getUint16(r + 6), len = dv.getUint16(r + 8), off = so + dv.getUint16(r + 10);
+        if (id !== 1 && id !== 16) continue; let t = '';
+        if (pid === 3 || pid === 0) for (let j = 0; j < len; j += 2) t += String.fromCharCode(dv.getUint16(off + j)); else if (pid === 1) for (let j = 0; j < len; j++) t += String.fromCharCode(dv.getUint8(off + j)); else continue;
+        const sc = (id === 16 ? 2 : 0) + (pid === 3 && lid === 0x409 ? 1 : 0); if (t.trim() && (got.sc == null || sc > got.sc)) Object.assign(got, { sc, t: t.trim() }); }
+      return got.t || ''; } catch (_) { return ''; }
+  }
+  async function loadFonts() {
+    try { if (window.queryLocalFonts && !FONTS.local) FONTS.local = [...new Set((await window.queryLocalFonts()).map(f => f.family))]; } catch (_) { FONTS.local = null; }
+    try { const L = (host.fontList && await host.fontList()) || [];
+      for (const f of L) { if (FONTS.added.some(x => x.file === f.file)) continue; const u8 = Uint8Array.from(atob(f.b64), ch => ch.charCodeAt(0)), family = ttfFamily(u8) || f.file.replace(/\.[^.]+$/, '');
+        try { const ff = new FontFace(family, u8.buffer); await ff.load(); document.fonts.add(ff); FONTS.added.push({ file: f.file, family }); } catch (_) {} } } catch (_) {}
+  }
+  const fontAll = () => (FONTS.local || []).concat(FONTS.added.map(x => x.family));
+  function fontName(n) { n = String(n || '').trim(); if (!n) return ''; const all = fontAll(); if (!all.length || all.includes(n)) return n;
+    const k = fkey(n), hit = all.find(f => fkey(f) === k) || all.find(f => fkey(f).includes(k) || (k.length > 5 && k.includes(fkey(f)) && fkey(f).length > 5)); return hit || n; }
+  function fontState(n) { n = String(n || '').trim(); if (!n) return ''; if (!FONTS.local && !FONTS.added.length) return '';
+    const r = fontName(n), all = fontAll(); if (!all.includes(r)) return '<span style="color:var(--red)">⚠ غير مثبت على هذه الحاسبة: يُطبع بخط بديل. ثبّته في Windows أو أضفه من ملف</span>';
+    return '<span style="color:var(--green)">✓ ' + (r !== n ? 'مثبت باسم «' + esc(r) + '»' : FONTS.added.some(x => x.family === r) ? 'مضاف إلى البرنامج' : 'مثبت') + '</span>'; }
+  const fmtResolved = F => { if (!F) return F; const o = Object.assign({}, F); ['titleFont', 'bodyFont', 'signFont'].forEach(k => { if (o[k]) o[k] = fontName(o[k]); }); return o; };
+  function fontOptions() { const all = fontAll(); if (!all.length) return CD.FMT_FONTS; const pref = CD.FMT_FONTS.map(fontName).filter(f => all.includes(f));
+    return [...new Set(pref.concat(FONTS.added.map(x => x.family), all.slice().sort()))]; }
+  function paintFontStats() { document.querySelectorAll('[data-fst]').forEach(el => { const i = el.parentElement.querySelector('input'); el.innerHTML = fontState(i && i.value); }); }
+  ACT.fontAdd = async () => { const r = await host.fontAdd(); if (!r) return; if (r.error) return toast(r.error); await loadFonts(); const f = FONTS.added.find(x => x.file === r.file); render(); toast(f ? 'أُضيف الخط «' + f.family + '»: اختره من القائمة' : 'تعذّر تحميل الخط'); };
+  ACT.fontDel = async d => { const f = FONTS.added.find(x => x.file === d.f); if (!f || !confirm('حذف الخط المضاف «' + f.family + '» من البرنامج؟')) return; await host.fontDel(d.f); FONTS.added = FONTS.added.filter(x => x !== f); render(); toast('حُذف الخط (يبقى ظاهراً حتى إعادة تشغيل البرنامج)'); };
   /* تنسيق الطباعة: خطوط العنوان والبنود والتواقيع وأحجامها، وتنزيل التواقيع أو تصعيدها على الورقة */
   function fmtFields(F) {
-    const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="الافتراضي" value="' + esc(F[k] || '') + '"></label>';
+    const font = (k, l) => '<label>' + esc(l) + '<input data-k="doc.fmt.' + k + '" list="ctFonts" placeholder="الافتراضي" value="' + esc(F[k] || '') + '"><span class="hint fst" data-fst="' + k + '"></span></label>';
     const size = (k, l) => inp('doc.fmt.' + k, l, F[k], 'number', { hint: 'فارغ = حجم النموذج' });
-    return '<h3>تنسيق الطباعة</h3><datalist id="ctFonts">' + CD.FMT_FONTS.map(f => '<option value="' + esc(f) + '">').join('') + '</datalist><div class="form">' +
+    return '<h3>تنسيق الطباعة</h3><datalist id="ctFonts">' + fontOptions().map(f => '<option value="' + esc(f) + '">').join('') + '</datalist>' +
+      '<div class="row" style="margin-block-end:6px"><span class="reasons">القائمة من الخطوط المثبتة على هذه الحاسبة. الخط غير المثبت يُطبع بخط بديل.</span><span class="sp"></span><button class="btn sm ghost" data-act="fontAdd" title="مثل PT Bold Heading: يُحمَّل في البرنامج فيظهر في المعاينة والطباعة وPDF">＋ إضافة خط من ملف</button></div>' +
+      (FONTS.added.length ? '<div class="reasons" style="margin-block-end:6px">خطوط مضافة: ' + FONTS.added.map(x => '<bdi>' + esc(x.family) + '</bdi> <button class="btn sm ghost" data-act="fontDel" data-f="' + esc(x.file) + '" title="حذف الخط المضاف">✕</button>').join('، ') + '</div>' : '') + '<div class="form">' +
       font('titleFont', 'خط العنوان') + size('titleSize', 'حجم العنوان (نقطة)') + font('bodyFont', 'خط البنود') + size('bodySize', 'حجم البنود (نقطة)') +
       font('signFont', 'خط التواقيع') + size('signSize', 'حجم التواقيع (نقطة)') +
       '<label class="wide">موضع التواقيع على الورقة (مم)<span class="row"><button class="btn ghost sm" data-act="signMove" data-d="-5" title="تصعيد ٥ مم">▲ تصعيد</button><input data-k="doc.fmt.signShift" type="number" class="num" step="1" value="' + esc(F.signShift || '') + '" style="max-width:80px"><button class="btn ghost sm" data-act="signMove" data-d="5" title="تنزيل ٥ مم">▼ تنزيل</button></span><span class="hint">موجب = تنزيل، سالب = تصعيد (حتى إلغاء المسافة فوق التواقيع)</span></label>' +
@@ -618,6 +655,7 @@
     return a ? 'ملحق ' + String(a.no || '').replace(/\//g, '-') + ' عقد ' + n : 'عقد ' + n; }
   function paintDoc() {
     const box = $('#docPrev'); if (!box) return;
+    paintFontStats();
     const r = docDraft(), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
     const B = docBlocks(r, G);
     const miss = CD.missing(r.c, r.party, r.partner);
@@ -638,7 +676,7 @@
     const els = B.map(b => { const t = document.createElement('div'); t.innerHTML = CD.blockHtml(b); return t.firstChild; }).filter(Boolean);
     const F = (r.c.doc || {}).fmt || {}, FS = C.num(F.signShift);
     const fmtEl = el => {   // تنسيق الطباعة: الخط والحجم (السطر الأكبر بالحجم المختار وبقية الأسطر بالنسبة نفسها) وإزاحة التواقيع
-      const k = /cd-title/.test(el.className) ? 'title' : /cd-sign/.test(el.className) ? 'sign' : 'body', font = String(F[k + 'Font'] || '').trim(), size = C.num(F[k + 'Size']);
+      const k = /cd-title/.test(el.className) ? 'title' : /cd-sign/.test(el.className) ? 'sign' : 'body', font = fontName(F[k + 'Font']), size = C.num(F[k + 'Size']);
       const all = [el, ...el.querySelectorAll('*')];
       if (font) all.forEach(x => { x.style.fontFamily = '"' + font.replace(/"/g, '') + '", "Simplified Arabic", Arial, sans-serif'; });
       if (size > 0) { const cs = all.map(x => parseFloat(getComputedStyle(x).fontSize) || 0), m = Math.max(...cs); if (m) all.forEach((x, i) => { x.style.fontSize = (cs[i] * size * 96 / 72 / m) + 'px'; }); }
@@ -737,7 +775,7 @@
   }
   ACT.docWord = async () => {
     const r = docDraft(), c = byId(S.cid), G = r.g ? CD.deepMerge(RULES.contractDoc || {}, r.g) : RULES.contractDoc;
-    const bin = CD.docx(docBlocks(r, G), { lh: window.CtLH ? CtLH.bytes() : null, fmt: (r.c.doc || {}).fmt });
+    const bin = CD.docx(docBlocks(r, G), { lh: window.CtLH ? CtLH.bytes() : null, fmt: fmtResolved((r.c.doc || {}).fmt) });
     const p = await host.saveBin(docName(c) + '.docx', bin); if (p) toast('حُفظ: ' + p);
   };
   ACT.docRef = () => ACT.ltForm({ k: 'referral' });
@@ -1786,5 +1824,6 @@
     await persist({ action: 'حذف الأمثلة التجريبية' }); render();
   };
 
+  loadFonts().then(() => { if (S.view === 'contract' && S.tab === 'doc') render(); });
   if (!boot.error) { render(); if (boot.recovered) toast('كان ملف البيانات تالفاً، واستُرجع آخر حفظ سليم (.bak)'); }
 })();

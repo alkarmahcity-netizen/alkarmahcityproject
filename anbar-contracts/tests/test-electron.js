@@ -10,8 +10,11 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     { fileNo: 501, name: 'تأهيل طريق الرمادي - هيت', contractor: 'شركة الفرات للمقاولات العامة لصاحبها (مثال)', contractNo: '12', year: 2026, actualPct: 0.42, planPct: 0.5, status: 'جاري', district: 'الرمادي' },
     { fileNo: 502, name: 'صيانة جسر حديثة (مثال)', contractor: 'البادية للإنشاءات', contractNo: '77', year: 2026 },
     { fileNo: 503, name: 'مشروع لا علاقة له', contractor: 'شركة أخرى', contractNo: '31', year: 2024 }] }));
+  { // خط غير مثبت: DejaVu Sans Bold بعد تغيير اسمه داخل الملف إلى «TestHd Sans» (الطول نفسه)
+    let b = fs.readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'); const rp = (from, to, enc) => { const f = Buffer.from(from, enc), t = Buffer.from(to, enc); let i; while ((i = b.indexOf(f)) >= 0) t.copy(b, i); };
+    rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000H\u0000d', 'latin1'); rp('DejaVu', 'TestHd', 'latin1'); fs.writeFileSync(path.join(dir, 'TestHd.ttf'), b); }
   fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -144,6 +147,18 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.strictEqual(await win.locator('.cd-qr').count(), 0, 'لا QR بلا رابط');
   await win.fill('[data-k="doc.driveUrl"]', 'https://drive.google.com/file/d/TESTID123/view'); await win.dispatchEvent('[data-k="doc.driveUrl"]', 'change'); await win.waitForTimeout(500);
   assert.ok(await win.isVisible('.cd-page.md .mdh .q svg'), 'QR العقد في الترويسة الجديدة (الافتراضي)'); assert.strictEqual(await win.locator('.cd-qr').count(), 0);
+  // الخطوط: تنبيه الخط غير المثبت، وإضافة خط من ملف فيُطبَّق على العنوان والتواقيع
+  await win.fill('[data-k="doc.fmt.titleFont"]', 'TestHd Sans'); await win.waitForTimeout(500);
+  assert.ok(await win.isVisible('[data-fst=titleFont] >> text=غير مثبت'), 'تنبيه الخط غير المثبت');
+  await win.dispatchEvent('[data-k="doc.fmt.titleFont"]', 'change'); await win.waitForTimeout(300);
+  await win.click('[data-act=fontAdd]'); await win.waitForTimeout(800);
+  assert.ok(await win.isVisible('[data-fst=titleFont] >> text=مضاف إلى البرنامج'), 'الخط المضاف');
+  await win.fill('[data-k="doc.fmt.signFont"]', 'testhd sans'); await win.dispatchEvent('[data-k="doc.fmt.signFont"]', 'change'); await win.waitForTimeout(600);
+  assert.ok(await win.isVisible('[data-fst=signFont] >> text=مثبت باسم'), 'مطابقة الاسم دون اعتبار الحروف');
+  { const ff = await win.evaluate(() => [getComputedStyle(document.querySelector('.cd-title3 .t')).fontFamily, getComputedStyle(document.querySelector('.cd-sign26 h3, .cd-sign .r, .cd-sign26')).fontFamily, document.fonts.check('16px "TestHd Sans"'), [...document.fonts].some(f => f.family.replace(/"/g, '') === 'TestHd Sans' && f.status === 'loaded')]);
+    assert.ok(/TestHd Sans/.test(ff[0]) && /TestHd Sans/.test(ff[1]) && ff[3], 'الخط على العنوان والتواقيع: ' + JSON.stringify(ff)); }
+  assert.ok(fs.existsSync(path.join(dir, 'fonts', 'TestHd.ttf')), 'نسخة الخط في مجلد البيانات');
+  for (const k of ['titleFont', 'signFont']) { await win.fill('[data-k="doc.fmt.' + k + '"]', ''); await win.dispatchEvent('[data-k="doc.fmt.' + k + '"]', 'change'); } await win.waitForTimeout(400);
   const nPages = await win.locator('.cd-page').count();
   await win.click('[data-act=docPdf]'); await win.waitForTimeout(2500);
   const pdfF = fs.readdirSync(dir).find(f => /^عقد .*\.pdf$/.test(f)); assert.ok(pdfF, 'PDF العقد');

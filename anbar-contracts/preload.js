@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('ct', {
   pickXlsx: title => ipcRenderer.invoke('ct:pickXlsx', title),
   /* مرفقات PDF للعقد: الرفع يعيد { id, name, size, date } */
   attachPick: t => ipcRenderer.invoke('ct:attachPick', t), attachOpen: id => ipcRenderer.invoke('ct:attachOpen', id), attachSave: (id, name) => ipcRenderer.invoke('ct:attachSave', id, name),
+  fontAdd: () => ipcRenderer.invoke('ct:fontAdd'), fontList: () => ipcRenderer.invoke('ct:fontList'), fontDel: f => ipcRenderer.invoke('ct:fontDel', f),
   attachHas: id => ipcRenderer.invoke('ct:attachHas', id), attachDel: id => ipcRenderer.invoke('ct:attachDel', id),
   letters: o => ipcRenderer.invoke('ct:letters', o),          // فتح المخاطبات، أو كتاب جديد لعقد { newFor }، أو كتاب محفوظ { open }
   lettersOf: id => ipcRenderer.invoke('ct:lettersOf', id),   // كتب العقد

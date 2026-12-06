@@ -113,6 +113,23 @@ ipcMain.handle('ct:pickXlsx', async (_e, title) => {
 const filesDir = () => { const d = path.join(store.dir, 'files'); fs.mkdirSync(d, { recursive: true }); return d; };
 const fileOf = id => { if (!/^[a-z0-9-]{8,64}$/i.test(String(id || ''))) throw new Error('معرّف مرفق غير صحيح'); return path.join(filesDir(), id + '.pdf'); };
 const MAX_PDF = 40 * 1024 * 1024;
+/* خطوط مضافة من ملف (TTF/OTF) لنموذج العقد: تُنسخ إلى مجلد البيانات وتُحمَّل في البرنامج، فتظهر في المعاينة وPDF ولو لم تُثبَّت في Windows */
+const fontsDir = () => { const d = path.join(store.dir, 'fonts'); fs.mkdirSync(d, { recursive: true }); return d; };
+const FONT_RE = /^[^\\/:*?"<>|]{1,120}\.(ttf|otf|ttc)$/i;
+ipcMain.handle('ct:fontAdd', async () => {
+  const r = process.env.CT_TEST_OPEN_FONT ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_FONT] } : await dialog.showOpenDialog(win, { title: 'اختر ملف الخط (TTF أو OTF)', properties: ['openFile'], filters: [{ name: 'خط', extensions: ['ttf', 'otf', 'ttc'] }] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const src = r.filePaths[0], name = path.basename(src), st = fs.statSync(src);
+  if (!FONT_RE.test(name)) return { error: 'الملف ليس خطاً (TTF أو OTF)' };
+  if (st.size > 30 * 1024 * 1024) return { error: 'حجم ملف الخط أكبر من 30 ميغابايت' };
+  const b = fs.readFileSync(src), m = b.slice(0, 4).toString('latin1');
+  if (!['\x00\x01\x00\x00', 'OTTO', 'true', 'ttcf'].includes(m)) return { error: 'الملف ليس خطاً صالحاً' };
+  fs.writeFileSync(path.join(fontsDir(), name), b);
+  store.audit({ user: user(), device: device(), action: 'إضافة خط', detail: name });
+  return { file: name, b64: b.toString('base64') };
+});
+ipcMain.handle('ct:fontList', () => { try { return fs.readdirSync(fontsDir()).filter(f => FONT_RE.test(f)).map(f => ({ file: f, b64: fs.readFileSync(path.join(fontsDir(), f)).toString('base64') })); } catch (_) { return []; } });
+ipcMain.handle('ct:fontDel', (_e, f) => { if (typeof f !== 'string' || !FONT_RE.test(f) || f !== path.basename(f)) return false; try { fs.unlinkSync(path.join(fontsDir(), f)); store.audit({ user: user(), device: device(), action: 'حذف خط', detail: f }); return true; } catch (_) { return false; } });
 ipcMain.handle('ct:attachPick', async (_e, title) => {
   const r = process.env.CT_TEST_OPEN_PDF ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_PDF] } : await dialog.showOpenDialog(win, { title: typeof title === 'string' && title ? title.slice(0, 80) : 'اختر ملف PDF', properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths.length) return null;

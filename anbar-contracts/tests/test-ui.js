@@ -639,6 +639,25 @@ const shots = process.argv[2] || '';
   await page.selectOption('#yrf', '2024');
   assert.ok(await page.isVisible('.sumline >> text=2 عقداً'));
 
+  // المظهر (الثيمات) والتذييل الزجاجي وصفحة النسخ الاحتياطي
+  assert.ok(await page.isVisible('#foot >> text=نظام قسم العقود'), 'التذييل');
+  assert.ok(await page.isVisible('#fBk >> text=آخر نسخة احتياطية'));
+  await click('nav [data-view=settings]');
+  assert.strictEqual(await page.locator('#themes .thm').count(), 5);
+  assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'navy');
+  await click('#themes [data-t=olive]');
+  assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'olive');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('header.top')).backgroundColor), 'rgb(61, 74, 42)');
+  await page.reload(); await page.waitForTimeout(150);
+  assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'olive', 'المظهر يبقى بعد إعادة التشغيل');
+  await click('nav [data-view=settings]'); await click('#themes [data-t=navy]');
+  await page.locator('label:has(#introOn)').click(); await page.waitForTimeout(60);
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('anbar-contracts-prefs-v1')).introOff), true);
+  await click('#fBk');
+  assert.ok(await page.isVisible('h1:has-text("النسخ الاحتياطي")'));
+  assert.ok(await page.isVisible('nav [data-view=backup].on'));
+  await shot('9-backup');
+
   await browser.close();
   assert.deepStrictEqual(errors, [], 'أخطاء في الصفحة: ' + errors.join(' | '));
   console.log('✓ الواجهة: المهل، القائمة، النفاذ، الضمان، الملحق، المحفظة، الإعدادات، الحفظ');

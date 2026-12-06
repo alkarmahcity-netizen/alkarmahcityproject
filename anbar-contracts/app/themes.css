@@ -1,0 +1,76 @@
+/* المظاهر (الثيمات) والتذييل الزجاجي اللامع لنظام قسم العقود.
+   الثيم يُختار من «الإعدادات ← المظهر وفيديو البداية» ويُحفظ لهذه الحاسبة (html[data-theme]).
+   كل الألوان من متغيرات app.css، فيكفي تبديلها؛ ونموذج العقد والطباعة يبقيان أبيض دائماً. */
+
+/* ---------- الثيمات ---------- */
+html[data-theme="olive"] { --navy: #3d4a2a; --navy2: #526239; --gold: #c2a14d; --gold2: #ece2c0; --bg: #f4f3ec; --blue: #4b6b3a; --line: #dcdccf; }
+html[data-theme="maroon"] { --navy: #5a1f2b; --navy2: #76303e; --gold: #c49a45; --gold2: #f0e2c2; --bg: #f7f2ee; --blue: #7a3443; --line: #e4d9d3; }
+html[data-theme="teal"] { --navy: #0f4c5c; --navy2: #186478; --gold: #d4a24c; --gold2: #f0e4c6; --bg: #eef4f4; --blue: #136f86; --line: #d3e0e2; }
+html[data-theme="glass"] { --navy: #1d3a66; --navy2: #2a4d82; --gold: #c9a227; --gold2: #f1e3b0; --bg: transparent; --card: rgba(255, 255, 255, .80); --line: #d6deea; }
+
+/* الزجاجي الفاتح: خلفية متدرجة ثابتة الرسم (بلا تمويه حي على المساحات الكبيرة: لا يُثقل الحاسبات القديمة) */
+html[data-theme="glass"] {
+  background-color: #eef2f8;
+  background-image:
+    radial-gradient(1100px 520px at 88% -8%, rgba(110, 160, 245, .26), transparent 62%),
+    radial-gradient(900px 480px at -5% 105%, rgba(201, 162, 39, .16), transparent 60%),
+    linear-gradient(160deg, #e9f0fa 0%, #f7f9fc 50%, #eef3f9 100%);
+}
+html[data-theme="glass"] > body { background: transparent; }
+html[data-theme="glass"] .top {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .03) 50%, rgba(0, 0, 0, .06) 51%, rgba(255, 255, 255, .04) 100%), linear-gradient(120deg, #1d3a66, #24497d 55%, #1b3560);
+  border-block-end: 1px solid rgba(201, 162, 39, .9); box-shadow: 0 6px 22px rgba(29, 58, 102, .18);
+}
+html[data-theme="glass"] .card, html[data-theme="glass"] .kpi { box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 8px 24px rgba(29, 58, 102, .07); border-color: rgba(214, 222, 234, .9); }
+html[data-theme="glass"] .col { background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .8); }
+/* لمعة خفيفة على الشريط العلوي في بقية الثيمات */
+html:not([data-theme="glass"]) .top { background-image: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, 0) 55%); }
+
+/* ---------- التذييل الزجاجي اللامع ---------- */
+body { padding-block-end: 34px; }
+.foot {
+  position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 40; block-size: 34px;
+  display: flex; align-items: center; justify-content: center; gap: 10px; padding-inline: 14px;
+  font-size: 12.5px; color: var(--navy); white-space: nowrap; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .55) 46%, rgba(226, 233, 243, .50) 54%, rgba(255, 255, 255, .72) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%);
+  border-block-start: 1px solid rgba(255, 255, 255, .95);
+  box-shadow: 0 -1px 0 rgba(0, 0, 0, .10), 0 -8px 24px rgba(19, 41, 75, .10), inset 0 1px 0 #fff;
+}
+/* الخط الذهبي العلوي واللمعة */
+.foot::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 0; block-size: 2px; background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold2) 50%, var(--gold) 80%, transparent); opacity: .85; }
+.foot::after { content: ""; position: absolute; inset-inline: 8%; inset-block-start: 2px; block-size: 45%; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); pointer-events: none; }
+.foot > * { position: relative; z-index: 1; }
+.foot i { font-style: normal; color: var(--gold); }
+.foot b { color: var(--navy); }
+.foot .fseal { inline-size: 20px; block-size: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--gold2); background: radial-gradient(circle at 35% 30%, var(--navy2), var(--navy)); border: 1px solid var(--gold); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.foot .fbk { font: inherit; font-size: 12px; color: var(--green); background: rgba(255, 255, 255, .6); border: 1px solid rgba(31, 111, 67, .35); border-radius: 12px; padding: 1px 10px; cursor: pointer; }
+.foot .fbk:hover { background: #fff; }
+.foot .fbk.old { color: var(--amber); border-color: rgba(154, 98, 0, .4); }
+.modal { padding-block-end: 34px; }
+@media print { .foot { display: none !important; } body { padding: 0 !important; } }
+
+/* ---------- صفحة النسخ الاحتياطي ---------- */
+.bkgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-block-start: 12px; }
+.bkc h3 { margin: 0 0 8px; color: var(--navy); font-size: 16px; }
+.bkparts { display: grid; gap: 6px; margin-block: 12px; }
+
+/* ---------- اختيار المظهر في الإعدادات ---------- */
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-block-start: 10px; }
+.thm { display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: start; padding: 8px; border: 2px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; color: var(--ink); }
+.thm:hover { border-color: var(--gold); }
+.thm.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(184, 145, 58, .25); }
+.thm .reasons { font-size: 11.5px; }
+.thm-prev { display: flex; flex-direction: column; block-size: 74px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .08); }
+.thm-prev i { display: block; }
+.thm-prev .h { block-size: 16px; border-block-end: 2px solid var(--p-gold); background: var(--p-navy); }
+.thm-prev .b { flex: 1; display: flex; gap: 4px; padding: 6px; background: var(--p-bg); }
+.thm-prev .b em { flex: 1; background: #fff; border-radius: 3px; border-inline-start: 3px solid var(--p-navy); }
+.thm-prev .f { block-size: 9px; background: linear-gradient(180deg, #fff, #e6ebf2); border-block-start: 1px solid var(--p-gold); }
+[data-theme-prev="navy"] { --p-navy: #13294b; --p-gold: #b8913a; --p-bg: #f3f5f8; }
+[data-theme-prev="glass"] { --p-navy: #1d3a66; --p-gold: #c9a227; --p-bg: linear-gradient(160deg, #dfe9f8, #f7f9fc 55%, #f3ecd6); }
+[data-theme-prev="olive"] { --p-navy: #3d4a2a; --p-gold: #c2a14d; --p-bg: #f4f3ec; }
+[data-theme-prev="maroon"] { --p-navy: #5a1f2b; --p-gold: #c49a45; --p-bg: #f7f2ee; }
+[data-theme-prev="teal"] { --p-navy: #0f4c5c; --p-gold: #d4a24c; --p-bg: #eef4f4; }
+.toast { inset-block-end: 50px; }
+.fn { direction: ltr; unicode-bidi: isolate; display: inline-block; }

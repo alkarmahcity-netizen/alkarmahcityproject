@@ -91,15 +91,16 @@
   let SYS = 'ct';
   function setSys(id) { SYS = id === 'lt' ? 'lt' : 'ct'; document.body.classList.toggle('sys-lt', SYS === 'lt'); document.querySelectorAll('#systems button').forEach(b => b.classList.toggle('on', b.dataset.sys === SYS)); }
   const headH = () => Math.ceil($('header.top').getBoundingClientRect().bottom);
-  $('#systems').addEventListener('click', e => { const b = e.target.closest('button[data-sys]'); if (!b) return; if (host.system) host.system(b.dataset.sys, headH()); else setSys(b.dataset.sys); });
+  const footH = () => { const f = $('#foot'); return f ? Math.max(0, Math.ceil(window.innerHeight - f.getBoundingClientRect().top)) : 0; };   // التذييل يبقى ظاهراً تحت المخاطبات
+  $('#systems').addEventListener('click', e => { const b = e.target.closest('button[data-sys]'); if (!b) return; if (host.system) host.system(b.dataset.sys, headH(), footH()); else setSys(b.dataset.sys); });
   if (host.onSystem) host.onSystem(id => { setSys(id); if (id === 'ct' && S.view === 'contract' && S.tab === 'lt') render(); });
-  window.addEventListener('resize', () => { if (SYS === 'lt' && host.system) host.system('lt', headH()); });
+  window.addEventListener('resize', () => { if (SYS === 'lt' && host.system) host.system('lt', headH(), footH()); });
   $('#today').innerHTML = 'اليوم: ' + D(TODAY);
   $('#user').textContent = (boot.user || '') + (boot.device ? ' — ' + boot.device : '');
 
   function render() {
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view || ((S.view === 'contract' || S.view === 'committee') && b.dataset.view === 'contracts')));
-    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings }[S.view] || viewDeadlines;
+    const v = { deadlines: viewDeadlines, contracts: viewContracts, contract: viewContract, committee: viewCommittee, guarantees: viewGuarantees, parties: viewParties, law: viewLaw, settings: viewSettings, backup: viewBackup }[S.view] || viewDeadlines;
     $('#main').innerHTML = v();
     const after = AFTER[S.view]; if (after) after();
   }
@@ -1845,7 +1846,7 @@
       '<label>العطلة الأسبوعية' + [5, 6, 0, 4].map(d => '<span><input type="checkbox" data-wd="' + d + '" style="inline-size:auto"' + ((RULES.weekend || []).includes(d) ? ' checked' : '') + '> ' + ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][d] + '</span>').join(' ') + '</label>' +
       '<label class="wide">العطل الرسمية (تاريخ في كل سطر بصيغة 2026-12-25)<textarea id="hol" rows="5" style="direction:ltr;text-align:end">' + esc((RULES.holidays || []).join('\n')) + '</textarea></label></div>' +
       '<div id="smsg"></div><div class="row"><button class="btn gold" data-act="sSave">حفظ الإعدادات</button><button class="btn ghost" data-act="sReset">استعادة القيم الافتراضية</button></div></div>' +
-      syncCard() +
+      syncCard() + lookCard() +
       '<h2>البيانات</h2><div class="card"><div class="reasons">مجلد البيانات: <span class="dir-ltr">' + esc(boot.dataDir) + '</span> · الإصدار ' + esc(boot.version) + ' · نسخة احتياطية يومية تلقائية (آخر 30 يوماً)</div>' +
       '<div class="row" style="margin-block-start:10px"><button class="btn ghost" data-act="folder">فتح مجلد البيانات</button><button class="btn ghost" data-act="exportJson">تصدير نسخة كاملة (JSON)</button>' + (DB.records.some(r => r.demo) ? '<button class="btn danger sm" data-act="undemo">حذف الأمثلة التجريبية</button>' : '') + '</div></div>' +
       '<h2>سجل التدقيق</h2><div id="audit" class="card reasons">جارٍ التحميل...</div>';
@@ -1943,6 +1944,94 @@
   ACT.sReset = async () => { if (!confirm('استعادة كل القواعد إلى القيم الافتراضية؟ (تبقى العطل الرسمية)')) return; const r = deep(C.RULES_DEFAULT); r.holidays = RULES.holidays; await host.saveSettings(r); RULES = r; render(); };
   ACT.folder = () => host.openFolder();
   ACT.exportJson = async () => { const p = await host.exportFile('نسخة-قسم-العقود_' + TODAY + '.json', JSON.stringify({ exportedAt: new Date().toISOString(), data: DB, settings: RULES }, null, 1)); if (p) toast('صُدّرت: ' + p); };
+
+
+  /* ---------------- المظهر (الثيمات) وفيديو البداية: إعداد لهذه الحاسبة ---------------- */
+  const THEMES = {
+    navy: { label: 'الكحلي الرسمي', note: 'الحالي: كحلي مع لمسة ذهبية', sw: ['#13294b', '#b8913a', '#f3f5f8'] },
+    glass: { label: 'الزجاجي الفاتح', note: 'خلفية متدرجة هادئة وبطاقات وشريط زجاجي لامع', sw: ['#1d3a66', '#c9a227', '#e8f0fb'] },
+    olive: { label: 'الزيتوني والذهبي', note: 'أخضر زيتوني رسمي مع ذهبي', sw: ['#3d4a2a', '#c2a14d', '#f4f3ec'] },
+    maroon: { label: 'العنابي التراثي', note: 'عنابي داكن مع ذهبي على خلفية عاجية', sw: ['#5a1f2b', '#c49a45', '#f7f2ee'] },
+    teal: { label: 'الفيروزي الهادئ', note: 'أزرق بترولي مع ذهبي دافئ', sw: ['#0f4c5c', '#d4a24c', '#eef4f4'] }
+  };
+  const LSP = 'anbar-contracts-prefs-v1';
+  let PREFS = Object.assign({ theme: 'navy', introOff: false, introHas: false }, boot.prefs || (() => { try { return JSON.parse(localStorage.getItem(LSP)) || {}; } catch (_) { return {}; } })());
+  const applyTheme = t => { document.documentElement.dataset.theme = THEMES[t] ? t : 'navy'; };
+  applyTheme(PREFS.theme);
+  async function setPrefs(o) {
+    if (host.prefs) PREFS = Object.assign(PREFS, await host.prefs(o)); else { Object.assign(PREFS, o); try { localStorage.setItem(LSP, JSON.stringify(PREFS)); } catch (_) {} }
+    return PREFS;
+  }
+  function lookCard() {
+    return '<h2>المظهر وفيديو البداية</h2><div class="card"><div class="reasons">يُحفظ لهذه الحاسبة فقط (لا يُزامن). اختر المظهر فيُطبَّق مباشرة:</div><div class="themes" id="themes">' +
+      Object.entries(THEMES).map(([k, t]) => '<button type="button" class="thm' + (PREFS.theme === k ? ' on' : '') + '" data-act="theme" data-t="' + k + '" data-theme-prev="' + k + '"><span class="thm-prev"><i class="h"></i><i class="b"><em></em><em></em><em></em></i><i class="f"></i></span><b>' + esc(t.label) + '</b><span class="reasons">' + esc(t.note) + '</span></button>').join('') + '</div>' +
+      '<label class="chk" style="margin-block-start:12px"><input type="checkbox" id="introOn"' + (PREFS.introOff ? '' : ' checked') + (host.prefs && !PREFS.introHas ? ' disabled' : '') + '><span class="box"></span> عرض فيديو البداية عند تشغيل البرنامج <span class="reasons">(يُتخطى بالضغط عليه أو بـ Esc)</span></label></div>';
+  }
+  ACT.theme = async d => { applyTheme(d.t); await setPrefs({ theme: d.t }); document.querySelectorAll('#themes .thm').forEach(b => b.classList.toggle('on', b.dataset.t === d.t)); toast('المظهر: ' + THEMES[d.t].label); };
+  document.addEventListener('change', e => { if (e.target.id === 'introOn') setPrefs({ introOff: !e.target.checked }).then(() => toast(e.target.checked ? 'سيُعرض فيديو البداية عند التشغيل' : 'لن يُعرض فيديو البداية')); });
+
+  /* ---------------- التذييل الزجاجي ---------------- */
+  const ago = t => { if (!t) return 'لم تُحفظ بعد'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' د' : m < 1440 ? 'قبل ' + Math.round(m / 60) + ' س' : new Date(t).toISOString().slice(0, 10); };
+  function paintFoot() {
+    const v = $('#fVer'); if (v) v.textContent = 'الإصدار ' + (boot.version || '');
+    const b = $('#fBk'); if (b) { b.textContent = 'آخر نسخة احتياطية: ' + ago(PREFS.bkLast); b.classList.toggle('old', !PREFS.bkLast || Date.now() - PREFS.bkLast > 7 * 864e5); }
+  }
+  paintFoot(); setInterval(paintFoot, 60000);
+  ACT.goBackup = () => { if (SYS === 'lt' && host.system) host.system('ct', headH(), footH()); go('backup', null); };
+
+  /* ---------------- النسخ الاحتياطي بملف واحد (كالنظام الموحد) ---------------- */
+  const BK_KIND = { daily: 'يومية تلقائية', before: 'قبل استرجاع', json: 'يومية قديمة (JSON)', ext: 'خارجية «الأحدث»' };
+  function viewBackup() {
+    return '<div class="row"><h1>النسخ الاحتياطي</h1><span class="sp"></span><button class="btn ghost" data-act="bkOpen">فتح مجلد النسخ</button></div>' +
+      '<div class="bkgrid">' +
+      '<div class="card bkc"><h3>⤓ نسخة احتياطية بملف واحد</h3><div class="reasons">ملف ZIP واحد يضم كل بيانات القسم: العقود والأطراف، والقواعد والمهل والعطل، والمخاطبات والمطالعات، وسجل مشاريع القسم الهندسي، ومرفقات العقود (PDF) والخطوط المضافة. إعدادات هذه الحاسبة (المزامنة، Google Drive، المظهر) لا تدخل النسخة.</div>' +
+      '<div class="row" style="margin-block-start:12px"><button class="btn gold" data-act="bkSave" data-full="1">حفظ نسخة كاملة…</button><button class="btn ghost" data-act="bkSave" data-full="0" title="أصغر حجماً: بلا مرفقات PDF ولا خطوط">نسخة بلا مرفقات…</button></div><div id="bkSaved" class="reasons" style="margin-block-start:8px"></div></div>' +
+      '<div class="card bkc"><h3>⟳ النسخة الخارجية التلقائية</h3><div class="reasons">مجلد على قرص آخر أو فلاشة أو مجلد Google Drive على الحاسبة: يُكتب فيه «نسخة-قسم-العقود-الأحدث.zip» عند التشغيل وكل ساعتين، فيبقى فيه دائماً آخر نسخة كاملة.</div><div id="bkExt" class="reasons" style="margin-block:10px">…</div>' +
+      '<div class="row"><button class="btn" data-act="bkDir">اختيار المجلد…</button><button class="btn ghost" data-act="bkNow">نسخ الآن</button><button class="btn ghost" data-act="bkDirClear">إيقاف</button></div></div>' +
+      '</div>' +
+      '<h2>الاسترجاع</h2><div class="card"><div class="row"><div class="reasons" style="flex:1">تُختار النسخة ثم الأجزاء المطلوبة. قبل أي استرجاع تُحفظ تلقائياً نسخة «قبل-الاسترجاع» من الحالة الحالية فيمكن التراجع عنه. تُقرأ أيضاً ملفات «تصدير نسخة كاملة (JSON)» السابقة.</div><button class="btn gold" data-act="bkFromFile">استرجاع من ملف…</button></div>' +
+      '<div id="bkList" style="margin-block-start:10px" class="reasons">جارٍ التحميل…</div></div>';
+  }
+  AFTER.backup = paintBackup;
+  async function paintBackup() {
+    const L = $('#bkList'), X = $('#bkExt'); if (!L) return;
+    if (!host.bkInfo) { L.textContent = 'النسخ الاحتياطي بملف واحد يعمل في البرنامج على Windows. في المتصفح: «تصدير نسخة كاملة (JSON)» من الإعدادات.'; if (X) X.textContent = ''; return; }
+    const I = await host.bkInfo(); if (I.error) { L.textContent = I.error; return; }
+    Object.assign(PREFS, I.prefs); paintFoot();
+    if (X) X.innerHTML = I.prefs.bkDir ? '● المجلد: <span class="fn">' + esc(I.prefs.bkDir) + '</span>' : '<span class="st partial">لم يُحدَّد مجلد خارجي</span> — النسخ اليومية الداخلية فقط (في مجلد البيانات نفسه)';
+    const s = $('#bkSaved'); if (s) s.innerHTML = PREFS.bkLast ? 'آخر نسخة: ' + esc(ago(PREFS.bkLast)) + (PREFS.bkLastFile ? ' — <span class="fn">' + esc(PREFS.bkLastFile) + '</span>' : '') : 'لم تُحفظ نسخة خارجية بعد.';
+    L.outerHTML = I.list.length ? '<div class="tw" id="bkList" style="max-block-size:380px;margin-block-start:10px"><table class="t"><thead><tr><th class="n">ت</th><th>النسخة</th><th>النوع</th><th>التاريخ</th><th class="n">الحجم</th><th></th></tr></thead><tbody>' +
+      I.list.map((b, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + (b.kind === 'json' ? esc(b.name) : '<span class="fn">' + esc(b.name) + '</span>') + '</td><td>' + esc(BK_KIND[b.kind] || '') + '</td><td class="m">' + esc(new Date(b.at).toISOString().replace('T', ' ').slice(0, 16)) + '</td><td class="n">' + kb(b.size) + '</td><td><button class="btn sm ghost" data-act="bkPick" data-src="' + esc(b.id) + '">استرجاع…</button></td></tr>').join('') + '</tbody></table></div>'
+      : '<div id="bkList" class="reasons" style="margin-block-start:10px">لا توجد نسخ داخلية بعد (تُكتب أول نسخة يومية بعد ثوانٍ من التشغيل).</div>';
+  }
+  ACT.bkOpen = () => host.bkOpen && host.bkOpen();
+  ACT.bkSave = async d => {
+    if (!host.bkSave) { ACT.exportJson(); return; }
+    const r = await host.bkSave(d.full === '1'); if (!r) return;
+    PREFS.bkLast = Date.now(); PREFS.bkLastFile = r.file; paintFoot(); toast('حُفظت النسخة (' + kb(r.size) + ')'); paintBackup();
+  };
+  ACT.bkDir = async () => { const r = await host.bkDir(); if (!r) return; Object.assign(PREFS, r); paintFoot(); toast(r.wrote && r.wrote.error ? 'تعذّرت الكتابة في المجلد: ' + r.wrote.error : 'حُدد المجلد وكُتبت فيه آخر نسخة'); paintBackup(); };
+  ACT.bkDirClear = async () => { if (!confirm('إيقاف النسخة الخارجية التلقائية؟ (يبقى الملف الموجود في المجلد)')) return; Object.assign(PREFS, await host.bkDir('clear')); paintBackup(); };
+  ACT.bkNow = async () => { const r = await host.bkNow(); if (!r) { toast('اختر المجلد الخارجي أولاً'); return; } if (r.error) { toast('تعذّر النسخ: ' + r.error); return; } PREFS.bkLast = Date.now(); paintFoot(); toast('كُتبت النسخة الخارجية (' + kb(r.size) + ')'); paintBackup(); };
+  ACT.bkFromFile = async () => { const src = await host.bkPick(); if (src) ACT.bkPick({ src }); };
+  ACT.bkPick = async d => {
+    const R = await host.bkInspect(d.src); if (R.error) { toast(R.error); return; }
+    const M = R.manifest || {}, C2 = R.counts || {};
+    const desc = { data: C2.data && (C2.data.records + ' عقداً · ' + C2.data.parties + ' طرفاً' + (C2.data.demo ? ' (منها ' + C2.data.demo + ' أمثلة)' : '')), settings: C2.settings && 'القواعد والمهل والعطل', letters: C2.letters && C2.letters.records + ' كتاباً', eng: C2.eng && C2.eng.projects + ' مشروعاً', files: C2.files && C2.files.files + ' ملفاً', fonts: C2.fonts && C2.fonts.files + ' خطاً' };
+    const names = { data: 'العقود والأطراف', settings: 'القواعد والإعدادات', letters: 'المخاطبات والمطالعات', eng: 'سجل مشاريع القسم الهندسي', files: 'مرفقات العقود (PDF)', fonts: 'الخطوط المضافة' };
+    const now = { data: DB.records.length + ' عقداً · ' + DB.parties.length + ' طرفاً' };
+    openDlg('<h3>استرجاع نسخة احتياطية</h3><div class="reasons">النسخة: <span class="fn">' + esc(String(d.src).replace(/^(zip|file|day):/, '').split(/[\\/]/).pop()) + '</span>' + (M.at ? ' · ' + esc(String(M.at).replace('T', ' ').slice(0, 16)) : '') + (M.device ? ' · الحاسبة: ' + esc(M.device) : '') + (M.appVersion ? ' · الإصدار ' + esc(M.appVersion) : '') + '</div>' +
+      '<div class="bkparts" id="bkParts">' + R.parts.map(k => '<label class="chk"><input type="checkbox" data-bkp="' + k + '" checked><span class="box"></span> <b>' + esc(names[k]) + '</b> <span class="reasons">' + esc(desc[k] || '') + (now[k] ? ' — الحالي: ' + esc(now[k]) : '') + '</span></label>').join('') + '</div>' +
+      '<div class="msg warn">ملفات البيانات المختارة تُستبدل بما في النسخة (المرفقات والخطوط تُضاف فقط). تُحفظ قبلها تلقائياً نسخة «قبل-الاسترجاع». إن كانت المزامنة مفعّلة فقد تعيد حاسبات القسم الأخرى تعديلاتها الأحدث.</div>' +
+      '<div class="row" style="margin-block-start:10px"><button class="btn danger" data-act="bkDo" data-src="' + esc(d.src) + '">استرجاع المختار</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+  };
+  ACT.bkDo = async d => {
+    const parts = [...document.querySelectorAll('[data-bkp]:checked')].map(x => x.dataset.bkp); if (!parts.length) { toast('اختر جزءاً واحداً على الأقل'); return; }
+    if (!confirm('تأكيد الاسترجاع؟ ستُستبدل البيانات المختارة بما في النسخة.')) return;
+    const r = await host.bkRestore(d.src, parts); closeDlg();
+    if (r.error) { toast('لم يُسترجع: ' + r.error); return; }
+    toast('اكتمل الاسترجاع — حُفظت الحالة السابقة في «' + r.before + '»'); paintBackup();
+  };
 
   /* ---------------- أمثلة للتجربة (demo: لا تُزامن مستقبلاً وتُحذف بزر) ---------------- */
   ACT.demo = async () => {

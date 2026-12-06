@@ -18,7 +18,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000U\u0000n', 'latin1'); rp('DejaVu', 'TestUn', 'latin1');
     fs.mkdirSync(path.join(dir, 'uni', 'خطوط'), { recursive: true }); fs.writeFileSync(path.join(dir, 'uni', 'خطوط', 'TestUn.ttf'), b); }
   fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط'), CT_TEST_OPEN_BK: path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -37,6 +37,32 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     await win.evaluate(id => window.ct.attachDel(id), f.id);
     assert.ok(!fs.existsSync(path.join(dir, 'files', f.id + '.pdf')));
     assert.ok(await win.evaluate(() => window.ct.attachOpen('../../etc/passwd').then(() => false, () => true)), 'معرّف غير صحيح يُرفض'); }
+  await win.click('nav [data-view=settings]'); await win.waitForSelector('#audit table');
+  // المظهر لهذه الحاسبة (prefs.json) والنسخة الاحتياطية بملف واحد واسترجاعها
+  await win.click('#themes [data-t=teal]'); await win.waitForTimeout(200);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'prefs.json'), 'utf8')).theme, 'teal');
+  await win.click('#themes [data-t=navy]'); await win.waitForTimeout(100);
+  await win.click('nav [data-view=backup]'); await win.waitForSelector('#bkList');
+  await win.click('[data-act=bkSave][data-full="1"]'); await win.waitForSelector('#bkSaved >> text=آخر نسخة');
+  { const zf = path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip');
+    assert.ok(fs.existsSync(zf), 'ملف النسخة الواحد');
+    assert.ok(await win.isVisible('#fBk >> text=الآن'), 'التذييل: آخر نسخة');
+    const keep = JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8')).records.length;
+    await win.evaluate(() => window.ct.save({ records: [], parties: [] }, { action: 'اختبار' }));
+    await win.click('[data-act=bkFromFile]'); await win.waitForSelector('#bkParts');
+    assert.ok(await win.isVisible('#bkParts >> text=' + keep + ' عقداً'));
+    await win.click('[data-act=bkDo]'); await win.waitForTimeout(600);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'Contracts-Data.json'), 'utf8')).records.length, keep, 'استُرجعت العقود');
+    assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('قبل-الاسترجاع_')), 'نسخة قبل الاسترجاع');
+    assert.ok(fs.readFileSync(path.join(dir, 'audit.log'), 'utf8').includes('استرجاع نسخة احتياطية'));
+    await win.click('nav [data-view=contracts]'); assert.strictEqual(await win.locator('tbody tr.click').count(), keep, 'الواجهة بعد الاسترجاع');
+    await win.click('nav [data-view=backup]'); await win.waitForSelector('#bkList table');
+    if (process.argv[2]) await win.screenshot({ path: path.join(process.argv[2], 'backup.png') }); }
+  // التذييل يبقى ظاهراً تحت المخاطبات
+  await win.click('#systems [data-sys=lt]'); await win.waitForTimeout(800);
+  { const r = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.getBrowserView()); const b = w.getContentBounds(), v = w.getBrowserView().getBounds(); return { h: b.height, y: v.y, vh: v.height }; });
+    assert.ok(r.h - (r.y + r.vh) >= 30, 'مساحة التذييل تحت المخاطبات: ' + JSON.stringify(r)); }
+  await win.click('#systems [data-sys=ct]'); await win.waitForTimeout(200);
   await win.click('nav [data-view=settings]'); await win.waitForSelector('#audit table');
   await win.click('[data-act=sSave]'); await win.waitForTimeout(200);
   assert.ok(fs.existsSync(path.join(dir, 'Contracts-Settings.json')));
@@ -237,6 +263,22 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Contracts-Data_')), 'نسخة يومية عند الإغلاق');
   assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('Letters-Data_')), 'نسخة يومية للمخاطبات');
   assert.deepStrictEqual(errors, []);
+  assert.ok(fs.readdirSync(path.join(dir, 'backups')).some(f => /^نسخة-قسم-العقود_\d{4}-\d{2}-\d{2}\.zip$/.test(f)), 'النسخة اليومية بملف واحد');
+  // فيديو البداية: يُعرض قبل الواجهة، و«عدم العرض» يُحفظ، ثم تظهر الواجهة
+  { const app2 = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_FORCE_INTRO: '1' }) });
+    let iw = null; for (let i = 0; i < 60 && !iw; i++) { iw = app2.windows().find(w => w.url().includes('intro.html')); if (!iw) await new Promise(r => setTimeout(r, 200)); }
+    assert.ok(iw, 'نافذة فيديو البداية');
+    await iw.waitForSelector('video');
+    const vs = await iw.evaluate(() => new Promise(res => { const v = document.querySelector('video'); const t0 = Date.now(); (function chk() { if (v.readyState >= 2 || v.error || Date.now() - t0 > 6000) res({ ready: v.readyState, err: v.error && v.error.code, dur: v.duration }); else setTimeout(chk, 100); })(); }));
+    assert.ok(vs.ready >= 2 && vs.dur > 9, 'الفيديو يُشغَّل: ' + JSON.stringify(vs));
+    if (process.argv[2]) { await iw.evaluate(() => new Promise(r => { const v = document.querySelector('video'); v.currentTime = 4; v.onseeked = () => r(); setTimeout(r, 1500); })); await iw.screenshot({ path: path.join(process.argv[2], 'intro.png') }); }
+    const visBefore = await app2.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => w.isVisible()).map(w => w.getTitle()));
+    assert.strictEqual(visBefore.length, 1, 'الواجهة مخفية أثناء الفيديو: ' + visBefore.join('|'));
+    await iw.click('#off', { force: true }); await iw.click('#skip');
+    let shown = false; for (let i = 0; i < 40 && !shown; i++) { shown = await app2.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(w => w.isVisible() && /قسم العقود/.test(w.getTitle()) && !w.webContents.getURL().includes('intro'))); if (!shown) await new Promise(r => setTimeout(r, 150)); }
+    assert.ok(shown, 'تظهر الواجهة بعد تخطي الفيديو');
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'prefs.json'), 'utf8')).introOff, true, '«عدم عرض الفيديو» يُحفظ');
+    await app2.close(); }
   if (process.env.KEEP_E2E) console.log("dir:", dir); else   fs.rmSync(dir, { recursive: true, force: true });
   console.log('✓ Electron: المزامنة (خادم وعميل) ومجلد التبادل، ونماذج الطرف الثاني بلا ترويسة، التشغيل، الحفظ على القرص، سجل التدقيق، الإعدادات، النسخة اليومية، المخاطبات داخل النافذة، الربط بالنظام الموحد، نموذج العقد مع QR وPDF وWord');
 })().catch(e => { console.error(e); process.exit(1); });

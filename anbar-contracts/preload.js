@@ -19,8 +19,13 @@ contextBridge.exposeInMainWorld('ct', {
   letters: o => ipcRenderer.invoke('ct:letters', o),          // فتح المخاطبات، أو كتاب جديد لعقد { newFor }، أو كتاب محفوظ { open }
   lettersOf: id => ipcRenderer.invoke('ct:lettersOf', id),   // كتب العقد
   onLetters: cb => ipcRenderer.on('lt:changed', () => cb()),
-  system: (id, top) => ipcRenderer.invoke('ct:system', id, top),   // الانتقال بين نظام العقود ونظام المخاطبات في النافذة نفسها
+  system: (id, top, bot) => ipcRenderer.invoke('ct:system', id, top, bot),   // الانتقال بين نظام العقود ونظام المخاطبات في النافذة نفسها
   onSystem: cb => ipcRenderer.on('ct:sys', (_e, id) => cb(id)),
+  /* المظهر وفيديو البداية (إعدادات هذه الحاسبة)، والنسخة الاحتياطية بملف واحد */
+  prefs: o => ipcRenderer.invoke('ct:prefs', o || null),
+  bkInfo: () => ipcRenderer.invoke('ct:bkInfo'), bkSave: full => ipcRenderer.invoke('ct:bkSave', full), bkPick: () => ipcRenderer.invoke('ct:bkPick'),
+  bkInspect: src => ipcRenderer.invoke('ct:bkInspect', src), bkRestore: (src, parts) => ipcRenderer.invoke('ct:bkRestore', src, parts),
+  bkDir: act => ipcRenderer.invoke('ct:bkDir', act), bkNow: () => ipcRenderer.invoke('ct:bkNow'), bkOpen: () => ipcRenderer.invoke('ct:bkOpen'),
   registry: pick => ipcRenderer.invoke('ct:registry', pick),
   /* المزامنة بين حاسبات القسم، والتبادل مع القسم الهندسي */
   syncGet: () => ipcRenderer.invoke('ct:syncGet'), syncSet: c => ipcRenderer.invoke('ct:syncSet', c), syncNow: () => ipcRenderer.invoke('ct:syncNow'),

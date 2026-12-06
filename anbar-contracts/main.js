@@ -8,9 +8,10 @@ const os = require('os');
 const createStore = require('./store');
 const { readXlsx } = require('./xlsx-read');
 const CtSync = require('./ctsync');
+const createBackup = require('./ctbackup');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
-let win = null, store = null, lview = null, fstore = null, sys = 'ct', topPx = 64, closing = false;
+let win = null, store = null, lview = null, fstore = null, sys = 'ct', topPx = 64, botPx = 0, closing = false, bk = null;
 
 function writable(dir) {
   try { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, '.w' + process.pid); fs.writeFileSync(t, '1'); fs.unlinkSync(t); return true; } catch (_) { return false; }
@@ -27,6 +28,14 @@ function resolveDataDir() {
 const device = () => os.hostname();
 const user = () => { try { return os.userInfo().username; } catch (_) { return ''; } };
 function logError(msg) { try { fs.appendFileSync(path.join(store.dir, 'errors.log'), new Date().toISOString() + ' ' + msg + '\n'); } catch (_) {} }
+/* إعدادات هذه الحاسبة (لا تُزامن ولا تدخل النسخة الاحتياطية): المظهر، وفيديو البداية، ومجلد النسخة الخارجية، ووقت آخر نسخة */
+const prefsFile = () => path.join(store.dir, 'prefs.json');
+function prefs() { try { const p = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); return p && typeof p === 'object' ? p : {}; } catch (_) { return {}; } }
+function setPrefs(o) { const p = Object.assign(prefs(), o); try { const t = prefsFile() + '.tmp'; fs.writeFileSync(t, JSON.stringify(p, null, 1)); fs.renameSync(t, prefsFile()); } catch (e) { logError('prefs: ' + e.message); } return p; }
+const THEMES = ['navy', 'glass', 'olive', 'maroon', 'teal'];
+/* فيديو البداية (كالنظام الموحد): يُعرض قبل الواجهة ما لم يُلغَ من خياره في الفيديو أو من الإعدادات */
+const INTRO = path.join(__dirname, 'app', 'intro', 'intro.mp4');
+const showIntro = () => { if (process.env.CT_FORCE_INTRO) return true; if (process.env.CT_NO_INTRO || process.env.CT_DATA_DIR) return false; try { return !prefs().introOff && fs.existsSync(INTRO); } catch (_) { return false; } };
 
 function createWindow() {
   win = new BrowserWindow({
@@ -39,7 +48,23 @@ function createWindow() {
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.on('console-message', (_e, level, message, line, src) => { if (level >= 3) logError(message + ' (' + String(src).split('/').pop() + ':' + line + ')'); });
   win.webContents.on('render-process-gone', (_e, d) => logError('render-process-gone: ' + d.reason));
-  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  /* الواجهة تُحمَّل خلف فيديو البداية، وتظهر عند انتهائه أو تخطيه */
+  let ready = false, introOver = !showIntro();
+  const reveal = () => { if (ready && introOver && win && !win.isDestroyed() && !win.isVisible()) { win.maximize(); win.show(); } };
+  win.once('ready-to-show', () => { ready = true; reveal(); });
+  if (!introOver) {
+    let B = { x: undefined, y: undefined, width: 1120, height: 630 }; try { const { screen } = require('electron'); B = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds; } catch (_) {}
+    const iw = new BrowserWindow({ x: B.x, y: B.y, width: B.width, height: B.height, fullscreen: true, frame: false, resizable: false, show: false, backgroundColor: '#000000', title: 'نظام قسم العقود — محافظة الأنبار',
+      icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'intro-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' } });
+    global.__introWin = iw;
+    const finish = off => { if (introOver) return; introOver = true; if (off) setPrefs({ introOff: true });
+      try { if (!iw.isDestroyed()) iw.close(); } catch (_) {} reveal(); };
+    ipcMain.once('intro:done', (_e, off) => finish(off));
+    iw.on('closed', () => finish(false));
+    setTimeout(() => finish(false), 15000);   // احتياط: لا يتأخر البرنامج أكثر من 15 ثانية
+    iw.once('ready-to-show', () => iw.show());
+    iw.loadFile(path.join(__dirname, 'app', 'intro', 'intro.html')).catch(() => finish(false));
+  }
   ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, () => setTimeout(layout, 0)));
   /* الإغلاق: حفظ ما لم يُحفظ في المخاطبات (حفظها مؤجَّل لحظات بعد كل تعديل) قبل إغلاق النافذة */
   win.on('close', e => {
@@ -56,7 +81,7 @@ function createWindow() {
 const known = { ct: new Set(), pt: new Set(), lt: new Set() };
 const ids = arr => new Set((arr || []).filter(r => r && r.id != null).map(r => String(r.id)));
 ipcMain.on('ct:load', e => {
-  try { const L = store.load(); known.ct = ids(L.data.records); known.pt = ids(L.data.parties); e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion(), sync: sync ? sync.get().mode : 'off' }); }
+  try { const L = store.load(); known.ct = ids(L.data.records); known.pt = ids(L.data.parties); e.returnValue = Object.assign(L, { dataDir: store.dir, user: user(), device: device(), version: app.getVersion(), sync: sync ? sync.get().mode : 'off', prefs: uiPrefs() }); }
   catch (err) { logError('load: ' + err.message); e.returnValue = { error: err.message }; }
 });
 /* الحفظ: الواجهة ترسل البيانات كاملة؛ لا يُمسح ما وصل من حاسبة أخرى ولا يُستبدل الأحدث بأقدم، والمحذوف يُسجَّل شاهدَ حذف للمزامنة */
@@ -77,6 +102,49 @@ ipcMain.handle('ct:saveSettings', (_e, s) => {
 });
 ipcMain.handle('ct:audit', (_e, limit) => store.readAudit(limit));
 ipcMain.handle('ct:openFolder', () => shell.openPath(store.dir));
+/* ---------------- المظهر وفيديو البداية ---------------- */
+function uiPrefs() { const p = prefs(); return { theme: THEMES.includes(p.theme) ? p.theme : 'navy', introOff: !!p.introOff, introHas: fs.existsSync(INTRO), bkDir: p.bkDir || '', bkLast: p.bkLast || 0, bkLastFile: p.bkLastFile || '' }; }
+ipcMain.handle('ct:prefs', (_e, o) => {
+  if (o && typeof o === 'object') { const v = {}; if (THEMES.includes(o.theme)) v.theme = o.theme; if (typeof o.introOff === 'boolean') v.introOff = o.introOff; if (Object.keys(v).length) setPrefs(v); }
+  return uiPrefs();
+});
+/* ---------------- النسخة الاحتياطية بملف واحد (ctbackup.js) ---------------- */
+const bkName = full => { const d = new Date(), z = n => String(n).padStart(2, '0'); return bk.PREFIX + '_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + (full ? '' : '_بلا-مرفقات'); };
+const bkExtra = () => { const d = prefs().bkDir; return d ? [path.join(d, bk.LATEST)] : []; };
+const bkMark = file => setPrefs({ bkLast: Date.now(), bkLastFile: file });
+async function bkLatest() {
+  const d = prefs().bkDir; if (!d) return null;
+  try { const r = await bk.writeLatest(d); bkMark(r.file); return r; } catch (e) { logError('ext-backup: ' + e.message); return { error: e.message }; }
+}
+ipcMain.handle('ct:bkInfo', () => { try { return { list: bk.list(bkExtra()), parts: Object.fromEntries(Object.entries(bk.PARTS).map(([k, p]) => [k, p.label])), prefs: uiPrefs(), dir: store.dir }; } catch (e) { return { error: e.message }; } });
+ipcMain.handle('ct:bkSave', async (_e, full) => {
+  const f = await savePath(bkName(full !== false), 'zip', 'نسخة احتياطية'); if (!f) return null;
+  const r = await bk.writeTo(f, { full: full !== false }); bkMark(f);
+  store.audit({ user: user(), device: device(), action: 'نسخة احتياطية', detail: path.basename(f) + ' (' + Math.round(r.size / 1024) + ' ك.ب)' });
+  return { file: f, size: r.size };
+});
+ipcMain.handle('ct:bkPick', async () => {
+  const r = process.env.CT_TEST_OPEN_BK ? { canceled: false, filePaths: [process.env.CT_TEST_OPEN_BK] } : await dialog.showOpenDialog(win, { title: 'اختر ملف النسخة الاحتياطية', properties: ['openFile'], filters: [{ name: 'نسخة احتياطية', extensions: ['zip', 'json'] }] });
+  return r.canceled || !r.filePaths.length ? null : 'file:' + r.filePaths[0];
+});
+ipcMain.handle('ct:bkInspect', (_e, src) => { try { return bk.inspect(src); } catch (e) { return { error: e.message }; } });
+ipcMain.handle('ct:bkRestore', async (_e, src, parts) => {
+  try {
+    const r = await bk.restore(src, Array.isArray(parts) ? parts.map(String) : null);
+    store.audit({ user: user(), device: device(), action: 'استرجاع نسخة احتياطية', detail: String(src).replace(/^(zip|file|day):/, '').split(/[\\/]/).pop() + ' ← ' + r.parts.map(k => bk.PARTS[k].label).join('، ') + ' (حُفظت قبله: ' + r.before + ')' });
+    if (r.parts.some(k => ['data', 'settings'].includes(k))) pushData(['ct', 'pt', 'st']);
+    if (r.parts.includes('letters')) reloadLetters();
+    return r;
+  } catch (e) { logError('restore: ' + e.message); return { error: e.message }; }
+});
+ipcMain.handle('ct:bkDir', async (_e, act) => {
+  if (act === 'clear') { setPrefs({ bkDir: '' }); return uiPrefs(); }
+  const d = process.env.CT_TEST_PICK_DIR || (await (async () => { const r = await dialog.showOpenDialog(win, { title: 'مجلد النسخة الاحتياطية الخارجية (قرص آخر، أو مجلد Google Drive)', properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths.length ? null : r.filePaths[0]; })());
+  if (!d) return null;
+  setPrefs({ bkDir: d }); const r = await bkLatest(); return Object.assign(uiPrefs(), { wrote: r });
+});
+ipcMain.handle('ct:bkNow', async () => bkLatest());
+ipcMain.handle('ct:bkOpen', () => shell.openPath(path.join(store.dir, 'backups')));
 ipcMain.handle('ct:export', async (_e, name, text) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), String(name).replace(/[\\/:*?"<>|]+/g, '-')) });
   if (r.canceled || !r.filePath) return null;
@@ -182,13 +250,11 @@ ipcMain.handle('ct:attachSave', async (_e, id, name) => { const f = fileOf(id); 
 ipcMain.handle('ct:attachHas', (_e, id) => { try { return fs.existsSync(fileOf(id)); } catch (_) { return false; } });
 ipcMain.handle('ct:attachDel', (_e, id) => { try { const f = fileOf(id); if (fs.existsSync(f)) fs.unlinkSync(f); return true; } catch (_) { return false; } });
 /* ---------------- المخاطبات والمطالعات (app/letters.html: برنامج مخاطبات النظام الموحد بترويسة قسم العقود) ---------------- */
-const prefsFile = () => path.join(store.dir, 'prefs.json');
-const prefs = () => { try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) { return {}; } };
 /* المخاطبات نظام ثانٍ داخل نافذة البرنامج نفسها (كالنظام الموحد): صفحة مستقلة في BrowserView تحت شريط الأنظمة،
    تُنشأ عند أول فتح وتبقى حيّة عند الانتقال إلى العقود (لا يضيع كتاب مفتوح) */
 function layout() {
   if (!win || win.isDestroyed() || !lview || sys !== 'lt') return;
-  const b = win.getContentBounds(); lview.setBounds({ x: 0, y: topPx, width: b.width, height: Math.max(0, b.height - topPx) });
+  const b = win.getContentBounds(); lview.setBounds({ x: 0, y: topPx, width: b.width, height: Math.max(0, b.height - topPx - botPx) });   // يبقى التذييل ظاهراً تحت المخاطبات
 }
 function ensureLetters() {
   if (lview && !lview.webContents.isDestroyed()) return lview;
@@ -214,16 +280,17 @@ function ensureLetters() {
   wc.loadFile(path.join(__dirname, 'app', 'letters.html'));
   return lview;
 }
-function showSystem(id, top) {
+function showSystem(id, top, bot) {
   if (!win || win.isDestroyed()) return sys;
   if (top > 0 && top < 400) topPx = Math.round(top);
+  if (bot >= 0 && bot < 200) botPx = Math.round(bot);
   sys = id === 'lt' ? 'lt' : 'ct';
   if (sys === 'lt') { const v = ensureLetters(); win.setBrowserView(v); layout(); v.webContents.focus(); }
   else { win.setBrowserView(null); win.webContents.focus(); }
   win.webContents.send('ct:sys', sys);
   return sys;
 }
-ipcMain.handle('ct:system', (_e, id, top) => showSystem(id, +top));
+ipcMain.handle('ct:system', (_e, id, top, bot) => showSystem(id, +top, +bot));
 const sender = () => win;
 ipcMain.handle('ct:letters', async (_e, o) => {
   o = o || {};
@@ -405,8 +472,11 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   store = createStore(resolveDataDir());
   fstore = require('./fontstore')({ ipcMain, dialog, app, dir: () => store.dir, win: () => win });
-  try { store.backup(); } catch (e) { logError('backup: ' + e.message); }
-  setInterval(() => { try { store.backup(); } catch (e) { logError('backup: ' + e.message); } }, 2 * 3600 * 1000);
+  bk = createBackup({ dir: () => store.dir, version: app.getVersion(), device });
+  /* نسخة يومية: ملفات JSON (كما كانت) ونسخة ZIP واحدة بلا المرفقات، والنسخة الخارجية «الأحدث» إن حُدد مجلدها؛ وتتجدد كل ساعتين */
+  const backupAll = () => { try { store.backup(); } catch (e) { logError('backup: ' + e.message); } bk.daily().catch(e => logError('daily-zip: ' + e.message)); bkLatest(); };
+  setTimeout(backupAll, 8000);
+  setInterval(backupAll, 2 * 3600 * 1000);
   createWindow();
   sync = CtSync.createSync({ dir: () => store.dir, version: app.getVersion(), sets: SETS,
     files: { dir: filesDir, wanted: () => store.load().data.records.flatMap(r => Object.values(r.files || {}).map(f => f && f.id).filter(Boolean)) }, applied: syncApplied, exportText, importRegistry, log: m => logError('sync: ' + m) });

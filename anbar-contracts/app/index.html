@@ -7,6 +7,7 @@
 <title>نظام قسم العقود — محافظة الأنبار</title>
 <link rel="stylesheet" href="fonts-embed.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 <header class="top">
@@ -24,11 +25,19 @@
     <button data-view="guarantees">محفظة الضمانات</button>
     <button data-view="parties">الأطراف</button>
     <button data-view="law">المرجع القانوني</button>
+    <button data-view="backup">النسخ الاحتياطي</button>
     <button data-view="settings">الإعدادات</button>
   </nav>
   <div class="who"><span id="today"></span><span id="user"></span><span id="syDot" class="sydot off" title="المزامنة" data-act="goSync">●</span></div>
 </header>
 <main id="main"></main>
+<footer class="foot" id="foot">
+  <span class="fseal" aria-hidden="true">ع</span>
+  <span>نظام قسم العقود — ديوان محافظة الأنبار</span><i>•</i>
+  <span>إعداد المهندس <b>سيف</b></span><i>•</i>
+  <span id="fVer"></span><i>•</i>
+  <button type="button" id="fBk" class="fbk" data-act="goBackup" title="النسخ الاحتياطي">آخر نسخة احتياطية: —</button>
+</footer>
 <div id="modal" class="modal" hidden><div class="dlg" role="dialog" aria-modal="true"><div id="dlg"></div></div></div>
 <div id="toast" class="toast" hidden></div>
 <script src="civil.js"></script>

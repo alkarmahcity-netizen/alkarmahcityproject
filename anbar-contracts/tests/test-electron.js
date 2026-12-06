@@ -164,6 +164,10 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   assert.ok(fs.existsSync(path.join(dir, 'خطوط', 'TestHd.ttf')), 'نسخة الخط في مجلد البيانات');
   // خطوط النظام الموحد: نُسخت عند التشغيل إلى خزانة الخطوط، والمضمَّنة تُعد متاحة
   assert.ok(fs.existsSync(path.join(dir, 'خطوط', 'TestUn.ttf')), 'نُسخ خط النظام الموحد');
+  if (fs.existsSync(path.join(__dirname, '..', 'fonts', 'pt-bold-heading.ttf'))) {   // الخطوط التجارية المضمَّنة في ملف البرنامج (خارج المستودع)
+    assert.ok(fs.existsSync(path.join(dir, 'خطوط', 'pt-bold-heading.ttf')), 'نُسخ PT Bold Heading إلى الخزانة');
+    const fams = await win.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')));
+    for (const f of ['PT Bold Heading', 'Simplified Arabic', 'Traditional Arabic', 'DecoType Thuluth II', 'SF Arabic', 'PanoramaNaskh']) assert.ok(fams.includes(f), 'الخط محمَّل: ' + f + ' ' + JSON.stringify(fams)); }
   assert.ok(await win.evaluate(() => [...document.fonts].some(f => f.family.replace(/"/g, '') === 'TestUn Sans' && f.status === 'loaded')), 'خط النظام الموحد محمَّل');
   await win.fill('[data-k="doc.fmt.titleFont"]', 'Aref Ruqaa'); await win.waitForTimeout(400);
   assert.ok(/مضمَّن في البرنامج/.test(await win.evaluate(() => document.querySelector('[data-k="doc.fmt.titleFont"]').parentElement.textContent)), 'الخط المضمَّن متاح');

@@ -124,7 +124,7 @@ const fontFiles = () => { const out = new Map(); for (const d of [oldFontsDir(),
    حين يكون مفتوحاً (يُفك البرنامج المحمول في مجلد المؤقت). تُنسخ كلها إلى خزانة هذا البرنامج، ويُختار مجلد النظام الموحد يدوياً إن لم يُعثر عليه */
 const UNI_DATA = 'بيانات-النظام-الموحد';
 function uniFontDirs(extra) {
-  const c = [];
+  const c = [path.join(__dirname, 'fonts')];   // خطوط النظام الموحد المضمَّنة في ملف البرنامج نفسه
   if (process.env.CT_UNI_FONTS) c.push(process.env.CT_UNI_FONTS);
   const bases = [process.env.PORTABLE_EXECUTABLE_DIR, app.isPackaged ? path.dirname(app.getPath('exe')) : ''].filter(Boolean);
   bases.forEach(b => { c.push(path.join(b, UNI_DATA, 'خطوط')); try { fs.readdirSync(b).forEach(n => { if (/موحد|unified/i.test(n)) c.push(path.join(b, n, UNI_DATA, 'خطوط'), path.join(b, n, 'خطوط')); }); } catch (_) {} });
@@ -145,7 +145,7 @@ function copyUniFonts(extra) {
 }
 ipcMain.handle('ct:fontsUni', async (_e, pick) => {
   let r = copyUniFonts();
-  if (pick && !r.dirs.length) {
+  if (pick && !r.dirs.filter(d => d !== path.join(__dirname, 'fonts')).length && !r.copied.length) {
     const d = await dialog.showOpenDialog(win, { title: 'اختر مجلد النظام الموحد (الذي فيه برنامجه ومجلد «' + UNI_DATA + '»)، أو مجلد الخطوط', properties: ['openDirectory'] });
     if (!d.canceled && d.filePaths.length) r = copyUniFonts(d.filePaths[0]);
   }

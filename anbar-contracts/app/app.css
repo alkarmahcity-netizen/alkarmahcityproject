@@ -9,7 +9,8 @@ body { font-family: var(--font); color: var(--ink); background: var(--bg); font-
 button, input, select, textarea { font: inherit; }
 .top { display: flex; align-items: center; gap: 24px; background: var(--navy); color: #fff; padding-block: 8px; padding-inline: 18px; border-block-end: 3px solid var(--gold); }
 .brand { display: flex; align-items: center; gap: 10px; }
-.seal { inline-size: 38px; block-size: 38px; border-radius: 50%; border: 2px solid var(--gold); display: grid; place-items: center; font-weight: 700; color: var(--gold2); font-size: 18px; }
+/* شعار محافظة الأنبار بصيغة ذهبية (app/img/logo-gold.png) */
+.seal { block-size: 58px; inline-size: auto; aspect-ratio: 247 / 256; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
 .b1 { font-weight: 700; font-size: 16px; } .b2 { font-size: 12px; color: var(--gold2); }
 nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 nav button { background: transparent; color: #dfe6f1; border: 0; padding-block: 8px; padding-inline: 14px; border-radius: 6px; cursor: pointer; }

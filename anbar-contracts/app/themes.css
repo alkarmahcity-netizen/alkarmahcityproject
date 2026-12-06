@@ -43,7 +43,7 @@ body { padding-block-end: 34px; }
 .foot > * { position: relative; z-index: 1; }
 .foot i { font-style: normal; color: var(--gold); }
 .foot b { color: var(--navy); }
-.foot .fseal { inline-size: 20px; block-size: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--gold2); background: radial-gradient(circle at 35% 30%, var(--navy2), var(--navy)); border: 1px solid var(--gold); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.foot .fseal { block-size: 26px; inline-size: auto; aspect-ratio: 247 / 256; object-fit: contain; filter: brightness(.62) saturate(1.5) contrast(1.15); }
 .foot .fbk { font: inherit; font-size: 12px; color: var(--green); background: rgba(255, 255, 255, .6); border: 1px solid rgba(31, 111, 67, .35); border-radius: 12px; padding: 1px 10px; cursor: pointer; }
 .foot .fbk:hover { background: #fff; }
 .foot .fbk.old { color: var(--amber); border-color: rgba(154, 98, 0, .4); }

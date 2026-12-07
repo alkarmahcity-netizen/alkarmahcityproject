@@ -455,6 +455,23 @@
   });
   document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && el.dataset.co) setTimeout(() => { const box = el.parentElement && el.parentElement.querySelector('.sugg'); if (box) box.hidden = true; }, 120); });
   /* «هل تقصد …؟»: اسم مكتوب يشبه شركة مسجلة ولا يطابقها. يُعرض مرة واحدة، والضغط ثانية يحفظ كما كُتب */
+  /* تأشير الشركة: القائمة السوداء / قائمة المتلكئة في وزارة التخطيط (من الأطراف). المطابقة بالاسم أو الاسم البديل، ثم بالاسم الصريح */
+  function coFlag(name) {
+    const n = String(name || '').trim(); if (!n) return null;
+    const P = DB.parties.filter(p => p.role === 'supplier' && (p.blacklisted || p.mopLag)), k = Importer.companyKey(n);
+    const p = P.find(x => [x.name].concat(x.aliases || []).some(a => a === n || Importer.companyKey(a) === k)) || P.find(x => [x.name].concat(x.aliases || []).some(a => Link.sameCompany(a, n)));
+    return p ? { party: p, black: !!p.blacklisted, lag: !!p.mopLag } : null;
+  }
+  const coFlagChip = name => { const f = coFlag(name); return !f ? '' : (f.black ? ' <span class="chip" style="background:var(--red)" title="' + esc(f.party.name) + '">قائمة سوداء</span>' : '') + (f.lag ? ' <span class="chip" style="background:var(--amber)" title="' + esc(f.party.name) + '">متلكئة (التخطيط)</span>' : ''); };
+  function coFlagWarn(name, what) {
+    const f = coFlag(name); if (!f) return [];
+    const M = f.party.mop || {}, det = (M.entries || []).filter(e => Blacklist.active(e)).map(e => Blacklist.LISTS[e.list].label + ': ' + Blacklist.summary(e)).join(' — ');
+    const who = '«' + String(name).trim() + '»' + (f.party.name !== String(name).trim() ? ' (مطابقة لـ «' + f.party.name + '»)' : '');
+    const out = [];
+    if (f.black) out.push(who + ' مؤشرة مدرجة في القائمة السوداء' + (det ? ': ' + det : '') + '. تحقق من موقفها الحالي في منصة وزارة التخطيط قبل ' + what + '.');
+    if (f.lag) out.push(who + ' في قائمة الشركات المتلكئة لدى وزارة التخطيط' + (det && !f.black ? ': ' + det : '') + '. يُراعى ذلك قبل ' + what + '.');
+    return out;
+  }
   function coDoubt(root, keys, msgEl) {
     if (msgEl.dataset.coAsked) return false;
     const names = coNames(), out = [];
@@ -1366,6 +1383,8 @@
     const c = byId(S.cid), data = readForm($('#tform')), ck = C.checkTransition(c, d.to, data, RULES);
     if (!ck.ok) { $('#tmsg').innerHTML = msgs(ck.block, ck.warn); return; }
     if (coDoubt($('#tform'), ['winner'], $('#tmsg'))) return;
+    if (d.to === 'review' || d.to === 'pending') ck.warn = coFlagWarn(data.winner, d.to === 'review' ? 'رفع التوصية بالإحالة عليها' : 'المصادقة على الإحالة عليها').concat(ck.warn);
+    if (d.to === 'active') ck.warn = coFlagWarn(supplierName(c), 'توقيع العقد معها').concat(ck.warn);
     if (ck.warn.length && !$('#tmsg').dataset.warned) { $('#tmsg').dataset.warned = '1'; $('#tmsg').innerHTML = msgs([], ck.warn, ['اضغط «تنفيذ الانتقال» مرة أخرى للمتابعة رغم التنبيه']); return; }
     const from = c.status; C.applyTransition(c, d.to, data, boot.user); touch(c);
     await persist({ action: 'نقل الحالة', fileNo: c.fileNo, detail: C.STATUSES[from].label + ' ← ' + C.STATUSES[d.to].label + (data.docNo ? ' (' + data.docNo + ')' : '') });
@@ -1477,7 +1496,7 @@
       '<div class="card" id="bidsCard"><div class="row"><h2 style="margin:0">العطاءات المقدمة والتأمينات الأولية</h2><span class="sp"></span>' + (locked ? '' : '<button class="btn gold sm" data-act="bidForm">＋ عطاء</button>') + '</div>' +
       '<div class="tw" style="margin-block-start:8px"><table class="t"><thead><tr><th class="n">ت</th><th>مقدم العطاء</th><th>مبلغ العطاء</th><th>الانحراف عن التخمينية</th><th>التأمينات الأولية</th><th>نافذة لغاية</th><th>الفحص</th><th>النتيجة</th><th>الإعادة</th><th></th></tr></thead><tbody>' +
       (B.map((b, i) => { const iss = C.bidBondIssues(c, b, RULES), dv = est && C.num(b.amount) ? (C.num(b.amount) - est) / est * 100 : null;
-        return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td class="n">' + (dv == null ? '—' : '<span' + (Math.abs(dv) > 20 ? ' style="color:var(--red);font-weight:700"' : '') + '>' + dv.toFixed(1) + '٪</span>') + '</td><td class="m">' + money(b.bondAmount) + '<div class="reasons">' + esc([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')) + '</div></td><td>' + D(b.bondExpiry) + '</td>' +
+        return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(b.company) + coFlagChip(b.company) + '</td><td class="m">' + money(b.amount) + '</td><td class="n">' + (dv == null ? '—' : '<span' + (Math.abs(dv) > 20 ? ' style="color:var(--red);font-weight:700"' : '') + '>' + dv.toFixed(1) + '٪</span>') + '</td><td class="m">' + money(b.bondAmount) + '<div class="reasons">' + esc([C.GUARANTEE_FORMS[b.bondForm] || '', b.bondBank || ''].filter(Boolean).join(' / ')) + '</div></td><td>' + D(b.bondExpiry) + '</td>' +
           '<td>' + (iss.length ? '<span style="color:var(--red)">' + esc(iss.join('؛ ')) + '</span>' : b.bondAmount || b.bondExpiry ? '<span style="color:var(--green)">مطابقة</span>' : '—') + '</td><td>' + esc(BID_RESULT(b)) + (b.note ? '<div class="reasons">' + esc(b.note) + '</div>' : '') + '</td><td>' + (b.returnDate ? D(b.returnDate) : '—') + '</td>' +
           '<td class="n">' + (locked ? '' : '<button class="btn sm ghost" data-act="bidForm" data-id="' + b.id + '">تعديل</button>') + '</td></tr>'; }).join('') ||
        '<tr><td colspan="10" class="empty">لا عطاءات مسجلة. تُسجَّل بعد الفتح، وتُفحص تأميناتها (' + r.min + '–' + r.max + '٪ ونفاذها حتى نهاية نفاذية العطاء).</td></tr>') + '</tbody></table></div>' +
@@ -1884,7 +1903,7 @@
     if (coDoubt($('#bform'), ['company'], $('#bmsg'))) return;
     const b = d.id ? c.bids.find(x => x.id === d.id) : { id: C.uid() };
     const next = Object.assign({}, b, f, { amount: f.amount === '' ? '' : C.num(f.amount), bondAmount: f.bondAmount === '' ? '' : C.num(f.bondAmount), rank: f.rank === '' ? '' : C.num(f.rank), excluded: f.excluded === '1' });
-    const iss = C.bidBondIssues(c, next, RULES);
+    const iss = coFlagWarn(next.company, 'قبول عطائها أو ترشيحها').concat(C.bidBondIssues(c, next, RULES));
     if (iss.length && !$('#bmsg').dataset.warned) { $('#bmsg').dataset.warned = '1'; $('#bmsg').innerHTML = msgs([], iss, ['اضغط «حفظ» مرة أخرى للمتابعة']); return; }
     Object.assign(b, next); if (!d.id) c.bids = (c.bids || []).concat([b]);
     if (C.num(b.rank) === 1 && !b.excluded) { c.tender = Object.assign({}, c.tender, { winner: b.company }); if (!c.supplierId && !c.supplierName) c.supplierName = b.company; if (!c.amount && b.amount) c.amount = b.amount; }

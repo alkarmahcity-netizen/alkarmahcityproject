@@ -442,3 +442,6 @@ details.presign > summary h2 { margin: 0; }
 .draftbar b { color: #7a5600; }
 .draftbar .sp { flex: 1; }
 @media print { .draftbar { display: none !important; } }
+/* خانات الاختيار داخل النماذج (أنواع مسجل الشركات، قوائم وزارة التخطيط) */
+.form label.cbx { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink, inherit); cursor: pointer; }
+.form label.cbx input { inline-size: 16px; block-size: 16px; min-inline-size: 0; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: var(--gold); flex: none; }

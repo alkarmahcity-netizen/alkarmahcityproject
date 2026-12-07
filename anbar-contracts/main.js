@@ -12,6 +12,8 @@ const CMod = require('./app/committee');
 const createBackup = require('./ctbackup');
 const MopFetch = require('./mopfetch');
 const BList = require('./app/blacklist');
+const RegFetch = require('./regfetch');
+const Reg = require('./app/registrar');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
 let win = null, store = null, lview = null, fstore = null, sys = 'ct', topPx = 64, botPx = 0, closing = false, bk = null;
@@ -506,6 +508,21 @@ ipcMain.handle('ct:mopFetch', async (e, keys) => {
     return { lists, at: new Date().toISOString() };
   } catch (err) { return { error: err.message }; } finally { mopBusy = false; }
 });
+/* دائرة تسجيل الشركات: بحث لشركة أو أكثر. jobs: [{ id, term, kinds }]. CT_REG_URLS (للاختبارات): { نوع: رابط } */
+let regBusy = false, regStop = false;
+ipcMain.handle('ct:regSearch', async (e, jobs, opts) => {
+  if (regBusy) return { error: 'بحث آخر جارٍ' };
+  if (!Array.isArray(jobs) || !jobs.length) return { results: [] };
+  regBusy = true; regStop = false;
+  try {
+    const urls = process.env.CT_REG_URLS ? JSON.parse(process.env.CT_REG_URLS) : Object.fromEntries(Object.keys(Reg.KINDS).map(k => [k, Reg.urlOf(k)]));
+    const J = jobs.slice(0, 500).map(j => ({ id: String(j.id || ''), term: String(j.term || '').slice(0, 120), kinds: (Array.isArray(j.kinds) ? j.kinds : Reg.QUICK).filter(k => urls[k]) })).filter(j => j.term.trim().length >= 2);
+    const results = await RegFetch.search(BrowserWindow, J, urls, (id, k, st, n, err) => { try { e.sender.send('ct:regProg', id, k, st, n, err || ''); } catch (_) {} }, { shouldStop: () => regStop, gap: process.env.CT_REG_URLS ? 0 : (opts && opts.gap) });
+    store.audit({ user: user(), device: device(), action: 'استعلام مسجل الشركات', detail: J.length === 1 ? J[0].term : J.length + ' شركة' });
+    return { results, at: new Date().toISOString(), stopped: regStop };
+  } catch (err) { return { error: err.message }; } finally { regBusy = false; }
+});
+ipcMain.handle('ct:regStop', () => { regStop = true; return true; });
 ipcMain.handle('ct:print', () => new Promise(res => win.webContents.print({ printBackground: true }, ok => res(ok))));
 
 app.whenReady().then(() => {

@@ -18,7 +18,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000U\u0000n', 'latin1'); rp('DejaVu', 'TestUn', 'latin1');
     fs.mkdirSync(path.join(dir, 'uni', 'خطوط'), { recursive: true }); fs.writeFileSync(path.join(dir, 'uni', 'خطوط', 'TestUn.ttf'), b); }
   fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_MOP_URLS: JSON.stringify({ lagging: 'file://' + path.join(dir, 'mop-lagging.html') }), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط'), CT_TEST_OPEN_BK: path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_MOP_URLS: JSON.stringify({ lagging: 'file://' + path.join(dir, 'mop-lagging.html') }), CT_REG_URLS: JSON.stringify({ national: 'file://' + path.join(dir, 'reg-national.html'), archive: 'file://' + path.join(dir, 'reg-archive.html') }), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط'), CT_TEST_OPEN_BK: path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -250,6 +250,20 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     await win.click('[data-act=mopApply]'); await win.waitForTimeout(300);
     const after = (await win.evaluate(() => window.ct.load().data.parties)).find(p => p.id === sup.id);
     assert.ok(after.mopLag && after.mop && after.mop.entries[0].list === 'lagging' && !after.blacklisted, 'حُفظت الشركة متلكئة في وزارة التخطيط مع قرار الإدراج'); }
+  // دائرة تسجيل الشركات: صفحة بحث (خانة وزر) تنتقل إلى صفحة النتيجة، ويُختار المرشح ويُحفظ مع الشركة، ثم يظهر التنبيه عند العطاء
+  { const sup = (await win.evaluate(() => window.ct.load().data.parties)).find(p => p.role === 'supplier' && !p.blacklisted && !p.mopLag);
+    const page = (res) => '<!DOCTYPE html><meta charset="utf-8"><form action="' + res + '" method="get"><input id="txt_search" name="q"><button id="btn_search" type="submit">بحث</button></form>';
+    const H = ['عنوان الشركة', 'الصفة القانونية', 'الاسم', 'دمج', 'تصفية', 'شطب', 'حجز شركة', 'القائمة السوداء', 'النشاط', 'رأسمالها', 'تاريخ الشهادة', 'رقم الشهادة', 'اسم الشركة', 'رقم الاضبارة'];
+    const tbl = (h, rows) => '<!DOCTYPE html><meta charset="utf-8"><table><tr>' + h.map(x => '<th>' + x + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table>';
+    fs.writeFileSync(path.join(dir, 'reg-national.html'), page('reg-national-res.html')); fs.writeFileSync(path.join(dir, 'reg-archive.html'), page('reg-archive-res.html'));
+    fs.writeFileSync(path.join(dir, 'reg-national-res.html'), tbl(H, [['بغداد|a', 'المدير المفوض', 'مدير (مثال)', 'NO', 'YES', 'NO', 'NO', 'NO', 'مقاولات', '1000000', '5/14/2019 12:00:00 AM', '77', sup.name, '4242']]));
+    fs.writeFileSync(path.join(dir, 'reg-archive-res.html'), tbl(['اسم الشركة', 'رقم الاضبارة'], []));
+    await win.click('nav [data-view=parties]'); await win.click('#main tr:has-text("' + sup.name + '") [data-act=pForm]'); await win.click('#dlg [data-act=tsOpen]');
+    await win.click('[data-act=tsGo]'); await win.waitForSelector('[data-act=tsLink]', { timeout: 60000 });
+    assert.ok(await win.isVisible('#regP >> text=قيد التصفية'), 'نتيجة المسجل ومؤشر التصفية');
+    await win.click('[data-act=tsLink]'); await win.waitForTimeout(300);
+    const after = (await win.evaluate(() => window.ct.load().data.parties)).find(p => p.id === sup.id);
+    assert.ok(after.reg && after.reg.fileNo === '4242' && after.reg.flags.liquidation && after.reg.certDate === '2019-05-14', 'حُفظت الإضبارة مع الشركة: ' + JSON.stringify(after.reg).slice(0, 200)); }
   // المزامنة: البرنامج «حاسبة الخادم»، وحاسبة أخرى (ctsync في الاختبار) ترسل عقداً جديداً فيظهر في الواجهة دون إعادة تشغيل،
   // ومجلد التبادل: ملخص العقود للقسم الهندسي يُكتب وسجل مشاريعه يُقرأ
   const SY = require('../ctsync'), port = 47800 + Math.floor(Math.random() * 90), xdir = path.join(dir, 'تبادل'); fs.mkdirSync(xdir);

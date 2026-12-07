@@ -456,13 +456,19 @@
   document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && el.dataset.co) setTimeout(() => { const box = el.parentElement && el.parentElement.querySelector('.sugg'); if (box) box.hidden = true; }, 120); });
   /* «هل تقصد …؟»: اسم مكتوب يشبه شركة مسجلة ولا يطابقها. يُعرض مرة واحدة، والضغط ثانية يحفظ كما كُتب */
   /* تأشير الشركة: القائمة السوداء / قائمة المتلكئة في وزارة التخطيط (من الأطراف). المطابقة بالاسم أو الاسم البديل، ثم بالاسم الصريح */
+  /* تأشير الشركة: القائمة السوداء / المتلكئة في وزارة التخطيط، ومؤشرات مسجل الشركات (تصفية، شطب، حجز…). المطابقة بالاسم أو الاسم البديل، ثم بالاسم الصريح */
+  const regBad = p => (p && p.reg ? Registrar.issues(p.reg, p).filter(x => x.level === 'bad') : []);
   function coFlag(name) {
     const n = String(name || '').trim(); if (!n) return null;
-    const P = DB.parties.filter(p => p.role === 'supplier' && (p.blacklisted || p.mopLag)), k = Importer.companyKey(n);
+    const P = DB.parties.filter(p => p.role === 'supplier' && (p.blacklisted || p.mopLag || p.reg)), k = Importer.companyKey(n);
     const p = P.find(x => [x.name].concat(x.aliases || []).some(a => a === n || Importer.companyKey(a) === k)) || P.find(x => [x.name].concat(x.aliases || []).some(a => Link.sameCompany(a, n)));
-    return p ? { party: p, black: !!p.blacklisted, lag: !!p.mopLag } : null;
+    if (!p) return null;
+    const reg = p.reg ? Registrar.issues(p.reg, p) : [];
+    return (p.blacklisted || p.mopLag || reg.length) ? { party: p, black: !!p.blacklisted, lag: !!p.mopLag, reg } : null;
   }
-  const coFlagChip = name => { const f = coFlag(name); return !f ? '' : (f.black ? ' <span class="chip" style="background:var(--red)" title="' + esc(f.party.name) + '">قائمة سوداء</span>' : '') + (f.lag ? ' <span class="chip" style="background:var(--amber)" title="' + esc(f.party.name) + '">متلكئة (التخطيط)</span>' : ''); };
+  const coFlagChip = name => { const f = coFlag(name); if (!f) return ''; const bad = f.reg.filter(x => x.level === 'bad');
+    return (f.black ? ' <span class="chip" style="background:var(--red)" title="' + esc(f.party.name) + '">قائمة سوداء</span>' : '') + (f.lag ? ' <span class="chip" style="background:var(--amber)" title="' + esc(f.party.name) + '">متلكئة (التخطيط)</span>' : '') +
+      (bad.length ? ' <span class="chip" style="background:var(--red)" title="مسجل الشركات">' + esc(bad.map(x => x.text).join('، ')) + '</span>' : ''); };
   function coFlagWarn(name, what) {
     const f = coFlag(name); if (!f) return [];
     const M = f.party.mop || {}, det = (M.entries || []).filter(e => Blacklist.active(e)).map(e => Blacklist.LISTS[e.list].label + ': ' + Blacklist.summary(e)).join(' — ');
@@ -470,6 +476,7 @@
     const out = [];
     if (f.black) out.push(who + ' مؤشرة مدرجة في القائمة السوداء' + (det ? ': ' + det : '') + '. تحقق من موقفها الحالي في منصة وزارة التخطيط قبل ' + what + '.');
     if (f.lag) out.push(who + ' في قائمة الشركات المتلكئة لدى وزارة التخطيط' + (det && !f.black ? ': ' + det : '') + '. يُراعى ذلك قبل ' + what + '.');
+    if (f.reg.length) out.push(who + ' في مسجل الشركات (تحديث ' + C.fmtAr(String(f.party.reg.at || '').slice(0, 10)) + '، إضبارة ' + (f.party.reg.fileNo || '—') + '): ' + f.reg.map(x => x.text).join('؛ ') + '. تحقق منها قبل ' + what + '.');
     return out;
   }
   function coDoubt(root, keys, msgEl) {
@@ -2124,7 +2131,7 @@
     const st = partyStats(), q = Importer.RN(S.pq || '');
     const list = DB.parties.filter(p => (!S.prole || p.role === S.prole) && (!q || Importer.RN([p.name].concat(p.aliases || [], p.manager || '').join(' ')).includes(q)))
       .sort((a, b) => ((st[b.id] || {}).n || 0) - ((st[a.id] || {}).n || 0) || a.name.localeCompare(b.name, 'ar'));
-    return '<div class="row"><h1>الأطراف</h1><span class="sp"></span><input id="pq" placeholder="بحث بالاسم أو المدير المفوض" style="inline-size:260px" value="' + esc(S.pq || '') + '"><select id="prf">' + sel(C.PARTY_ROLES, S.prole, 'كل الصفات') + '</select><button class="btn ghost" data-act="mopImp" title="القائمة السوداء والشركات المتلكئة من منصة وزارة التخطيط">القائمة السوداء (التخطيط)</button><button class="btn" data-act="xlsxCo" title="كل الشركات ومعلوماتها وعقودها وعطاءاتها">تقرير الشركات (Excel)</button><button class="btn gold" data-act="pForm">＋ طرف</button></div>' +
+    return '<div class="row"><h1>الأطراف</h1><span class="sp"></span><input id="pq" placeholder="بحث بالاسم أو المدير المفوض" style="inline-size:260px" value="' + esc(S.pq || '') + '"><select id="prf">' + sel(C.PARTY_ROLES, S.prole, 'كل الصفات') + '</select><button class="btn ghost" data-act="mopImp" title="القائمة السوداء والشركات المتلكئة من منصة وزارة التخطيط">القائمة السوداء (التخطيط)</button><button class="btn ghost" data-act="tsBulk" title="تحقق الشركات من دائرة تسجيل الشركات">مسجل الشركات</button><button class="btn" data-act="xlsxCo" title="كل الشركات ومعلوماتها وعقودها وعطاءاتها">تقرير الشركات (Excel)</button><button class="btn gold" data-act="pForm">＋ طرف</button></div>' +
       '<div class="sumline">' + list.length + ' طرفاً · الترتيب حسب عدد العقود · «دمج» يجمع اسمين لشركة واحدة كُتبت بصيغتين</div>' +
       '<div class="tw"><table class="t"><thead><tr><th class="n">ت</th><th>الاسم</th><th>الصفة</th><th class="n">العقود</th><th>مجموع المبالغ</th><th>السنوات</th><th>المدير المفوض</th><th>الهاتف</th><th></th></tr></thead><tbody>' +
       (list.slice(0, 600).map((p, i) => { const s = st[p.id] || { n: 0, sum: 0, years: new Set(), lag: 0 };
@@ -2144,7 +2151,7 @@
     openDlg('<h3>القائمة السوداء والشركات المتلكئة — منصة وزارة التخطيط</h3>' +
       '<div class="reasons">يفتح البرنامج صفحات «منصة الاستعلام عن الشركات المدرجة في القائمة السوداء والمتلكئة» (blacklist.mop.gov.iq) ويقرأ قوائمها كاملة، ثم يطابقها بشركات البرنامج ويعرض النتيجة قبل الحفظ. ' +
       'تحتاج الحاسبة إلى اتصال بالإنترنت. ' + (last ? 'آخر تحديث: <b>' + D(last.slice(0, 10)) + '</b>.' : 'لم تُحدَّث من قبل.') + '</div>' +
-      '<div class="form" id="mopK" style="margin-block:10px">' + Object.entries(L).map(([k, x]) => '<label class="chk wide"><input type="checkbox" data-mk="' + k + '" checked> ' + esc(x.label) + '</label>').join('') + '</div>' +
+      '<div class="form" id="mopK" style="margin-block:10px">' + Object.entries(L).map(([k, x]) => '<label class="cbx wide"><input type="checkbox" data-mk="' + k + '" checked> ' + esc(x.label) + '</label>').join('') + '</div>' +
       '<div id="mopP"></div><div class="row"><button class="btn gold" data-act="mopGo"' + (host.mopFetch ? '' : ' disabled title="متاح في نسخة Windows"') + '>جلب من المنصة</button><button class="btn ghost" data-act="mopXlsx" title="إن لم تفتح المنصة: انسخ جدولها إلى Excel ثم اختر الملف">من ملف Excel…</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
   };
   ACT.mopGo = async () => {
@@ -2195,12 +2202,102 @@
     await persist({ action: 'تحديث القائمة السوداء من وزارة التخطيط', detail: list.map(d => (party(d.id) || {}).name + (d.black === true ? ' ← مدرجة' : d.black === false ? ' ← مرفوعة' : '') + (d.lag === true ? ' ← متلكئة' : d.lag === false ? ' ← رُفعت من المتلكئة' : '')).join('، ') });
     closeDlg(); render(); toast('حُدّثت ' + n + ' شركة من قوائم وزارة التخطيط');
   };
+  /* ---------------- دائرة تسجيل الشركات (tasjeel.mot.gov.iq) ---------------- */
+  function regLine(p) {
+    const R = p && p.reg; if (!R) return '';
+    const iss = Registrar.issues(R, p), bad = iss.some(x => x.level === 'bad');
+    return '<div class="msg ' + (bad ? 'err' : iss.length ? 'warn' : 'ok') + '" style="margin:6px 0;grid-column:1/-1"><b>مسجل الشركات</b> (تحديث ' + D(String(R.at || '').slice(0, 10)) + '): «' + esc(R.name) + '» — ' + esc(Registrar.summary(R)) +
+      (iss.length ? '<br>' + iss.map(x => esc(x.text)).join(' · ') : '') + ((R.people || []).length ? '<div class="reasons">' + R.people.slice(0, 12).map(x => esc(x.name + (x.role ? ' (' + x.role + ')' : ''))).join('، ') + '</div>' : '') + '</div>';
+  }
+  const regProg = {};
+  function regBind() { if (regBind.ok || !host.onRegProg) return; regBind.ok = true; host.onRegProg((id, k, st, n, err) => { const f = regProg.fn; if (f) f(id, k, st, n, err); }); }
+  ACT.tsOpen = d => {
+    const p = party(d.id); if (!p) return;
+    S.reg = { id: p.id, found: [] };
+    openDlg('<h3>مسجل الشركات: ' + esc(p.name) + '</h3><div class="reasons">يبحث البرنامج في صفحات «الاستعلام عن الشركات» لدائرة تسجيل الشركات (tasjeel.mot.gov.iq) ويعرض الإضبارات المطابقة لتختار الصحيحة. يحتاج اتصالاً بالإنترنت.</div>' + regLine(p) +
+      '<div class="form" style="margin-block:8px"><label class="wide">نص البحث (الاسم الصريح للشركة دون «شركة»، أو رقم الإضبارة)<input id="regQ" value="' + esc(Registrar.term(p)) + '"></label>' +
+      Object.entries(Registrar.KINDS).map(([k, x]) => '<label class="cbx"><input type="checkbox" data-rk="' + k + '"' + (p.reg && p.reg.fileNo ? (k === p.reg.kind ? ' checked' : '') : (k !== 'public' && k !== 'foreign' ? ' checked' : '')) + '> ' + esc(x.label) + '</label>').join('') + '</div>' +
+      '<div id="regP"></div><div class="row"><button class="btn gold" data-act="tsGo" data-id="' + p.id + '"' + (host.regSearch ? '' : ' disabled title="متاح في نسخة Windows"') + '>بحث</button><button class="btn ghost" data-act="close">إغلاق</button></div>');
+  };
+  ACT.tsGo = async d => {
+    const p = party(d.id), q = ($('#regQ').value || '').trim(), kinds = [...document.querySelectorAll('[data-rk]')].filter(x => x.checked).map(x => x.dataset.rk);
+    if (q.length < 2 || !kinds.length) { $('#regP').innerHTML = msgs(['اكتب نص البحث واختر نوعاً واحداً على الأقل']); return; }
+    regBind(); const st = {}; const P = $('#regP');
+    const show = () => { P.innerHTML = '<div class="msg info">' + kinds.map(k => esc(Registrar.KINDS[k].label) + ': ' + (st[k] || 'بالانتظار')).join(' · ') + '</div>'; }; show();
+    regProg.fn = (id, k, s2, n, err) => { st[k] = s2 === 'loading' ? 'جارٍ…' : s2 === 'done' ? n + ' صفاً' : 'تعذّر: ' + err; show(); };
+    document.querySelectorAll('#dlg button').forEach(b => { b.disabled = true; });
+    const r = await host.regSearch([{ id: p.id, term: q, kinds }]); regProg.fn = null;
+    document.querySelectorAll('#dlg button').forEach(b => { b.disabled = false; });
+    if (!r || r.error) { P.innerHTML = '<div class="msg err">' + esc((r && r.error) || 'تعذّر البحث') + '</div>'; return; }
+    const res = r.results[0] ? r.results[0].results : {}, all = [], errs = [], cut = [];
+    for (const [k, v] of Object.entries(res)) { if (v.error) { errs.push(Registrar.KINDS[k].label + ': ' + v.error); continue; } if (v.cut) cut.push(Registrar.KINDS[k].label); all.push(...Registrar.parse(k, v.head, v.rows).companies); }
+    const ranked = Registrar.rank(p, all), seen = new Set(ranked.map(x => x.c)), rest = all.filter(c => !seen.has(c)).slice(0, 40);
+    S.reg = { id: p.id, found: ranked.map(x => x.c).concat(rest), at: r.at };
+    const row = (c, i, x) => { const iss = Registrar.issues(c, p);
+      return '<tr><td><input type="radio" name="regPick" value="' + i + '"' + (i === 0 && x && x.sure ? ' checked' : '') + '></td><td><b>' + esc(c.name) + '</b><div class="reasons">' + esc(c.kindLabel) + (c.fileNo ? ' · إضبارة ' + esc(c.fileNo) : '') + (c.certNo ? ' · شهادة ' + esc(c.certNo) : '') + (c.certDate ? ' · ' + esc(c.certDate) : '') + '</div></td>' +
+        '<td>' + esc(c.activity || '—') + (c.capital != null ? '<div class="reasons">رأس المال ' + money(c.capital) + '</div>' : '') + '</td><td>' + esc((c.people || []).slice(0, 4).map(x => x.name + (x.role ? ' (' + x.role + ')' : '')).join('، ') || '—') + '</td>' +
+        '<td>' + (iss.length ? iss.map(x => '<span class="st ' + (x.level === 'bad' ? 'missed' : 'scheduled') + '">' + esc(x.text) + '</span>').join(' ') : '<span class="st done">لا مؤشرات</span>') + (x ? '<div class="reasons">' + [x.file ? 'الإضبارة المرتبطة' : '', x.full ? 'الاسم الكامل' : x.core ? 'الاسم الصريح' : '', x.mgr ? 'المدير المفوض' : ''].filter(Boolean).join(' + ') + '</div>' : '') + '</td></tr>'; };
+    P.innerHTML = (errs.length ? '<div class="msg err">' + errs.map(esc).join('<br>') + '</div>' : '') + (cut.length ? '<div class="msg warn">نتائج كثيرة في: ' + esc(cut.join('، ')) + '. اكتب الاسم أدق أو ابحث برقم الإضبارة.</div>' : '') +
+      (S.reg.found.length ? '<div class="sumline">' + all.length + ' شركة في النتيجة · ' + ranked.length + ' مطابقة لاسم الشركة أو مديرها' + (rest.length ? ' · وأقرب ' + rest.length + ' غيرها' : '') + '</div><div class="tw" style="max-block-size:50vh"><table class="t"><thead><tr><th></th><th>الشركة في المسجل</th><th>النشاط</th><th>الأشخاص</th><th>المؤشرات</th></tr></thead><tbody>' +
+        ranked.map((x, i) => row(x.c, i, x)).join('') + rest.map((c, j) => row(c, ranked.length + j, null)).join('') + '</tbody></table></div>' +
+        '<div class="row" style="margin-block-start:8px"><button class="btn gold" data-act="tsLink" data-id="' + p.id + '">ربط الإضبارة المختارة وحفظ</button></div>' : '<div class="msg warn">لا نتيجة. جرّب جزءاً أقصر من الاسم، أو أنواعاً أخرى.</div>');
+  };
+  ACT.tsLink = async d => {
+    const p = party(d.id), el = document.querySelector('[name=regPick]:checked'); if (!el) { toast('اختر الإضبارة الصحيحة أولاً'); return; }
+    const c = S.reg.found[+el.value]; p.reg = Registrar.snapshot(c, S.reg.at || new Date().toISOString());
+    if (!p.manager && p.reg.manager) p.manager = p.reg.manager; if (!p.address && p.reg.address) p.address = p.reg.address; p.updated = Date.now();
+    await persist({ action: 'ربط شركة بمسجل الشركات', detail: p.name + ' ← إضبارة ' + (c.fileNo || '—') + ' (' + c.kindLabel + ')' }); closeDlg(); render(); toast('رُبطت «' + p.name + '» بالإضبارة ' + (c.fileNo || ''));
+  };
+  /* التحقق الجماعي: المرتبطة تُحدَّث برقم إضبارتها، وغير المرتبطة يُقترح لها ربط إن طابق اسمها الكامل إضبارة واحدة */
+  ACT.tsBulk = () => {
+    const sup = DB.parties.filter(p => p.role === 'supplier'), used = new Set(DB.records.map(c => c.supplierId).filter(Boolean));
+    openDlg('<h3>التحقق الجماعي من مسجل الشركات</h3><div class="reasons">يبحث البرنامج عن كل شركة في صفحتي «المحدودة» و«المؤرشفة» (والمرتبطة سابقاً في نوع إضبارتها)، بطلب كل ثانية تقريباً حتى لا يُثقل موقع الدائرة. ثم تُعرض النتيجة قبل الحفظ.</div>' +
+      '<div class="form" style="margin-block:8px"><label class="wide">الشركات<select id="regWho"><option value="used">المتعاقدة فقط (' + sup.filter(p => used.has(p.id)).length + ')</option><option value="all">كل الشركات (' + sup.length + ')</option><option value="unlinked">غير المرتبطة بإضبارة (' + sup.filter(p => !p.reg).length + ')</option></select></label></div>' +
+      '<div id="regP"></div><div class="row"><button class="btn gold" data-act="tsBulkGo"' + (host.regSearch ? '' : ' disabled title="متاح في نسخة Windows"') + '>ابدأ</button><button class="btn ghost" data-act="tsBulkStop">إيقاف</button><button class="btn ghost" data-act="close">إغلاق</button></div>');
+  };
+  ACT.tsBulkStop = () => { if (host.regStop) host.regStop(); };
+  ACT.tsBulkGo = async () => {
+    const who = $('#regWho').value, used = new Set(DB.records.map(c => c.supplierId).filter(Boolean));
+    const list = DB.parties.filter(p => p.role === 'supplier' && (who === 'all' || (who === 'used' ? used.has(p.id) : !p.reg)));
+    const jobs = list.map(p => ({ id: p.id, term: Registrar.term(p), kinds: p.reg && p.reg.fileNo ? [p.reg.kind] : Registrar.QUICK })).filter(j => j.term.length >= 2);
+    if (!jobs.length) return;
+    regBind(); let done = 0; const P = $('#regP');
+    regProg.fn = (id, k, st) => { if (st !== 'loading' && k === jobs.find(j => j.id === id).kinds.slice(-1)[0]) done++; P.innerHTML = '<div class="msg info">' + done + ' من ' + jobs.length + ' شركة · ' + esc((party(id) || {}).name || '') + ' — ' + esc(Registrar.KINDS[k].label) + '</div>'; };
+    document.querySelectorAll('#dlg button:not([data-act=tsBulkStop])').forEach(b => { b.disabled = true; });
+    const r = await host.regSearch(jobs, { gap: 900 }); regProg.fn = null;
+    document.querySelectorAll('#dlg button').forEach(b => { b.disabled = false; });
+    if (!r || r.error) { P.innerHTML = '<div class="msg err">' + esc((r && r.error) || 'تعذّر البحث') + '</div>'; return; }
+    const upd = [], link = [], pick = [], none = [], fail = [];
+    for (const x of r.results) {
+      const p = party(x.id); if (!p) continue;
+      const errs = Object.values(x.results).filter(v => v.error); if (errs.length === Object.keys(x.results).length) { fail.push({ p, why: errs[0].error }); continue; }
+      const all = Object.entries(x.results).filter(([, v]) => !v.error).flatMap(([k, v]) => Registrar.parse(k, v.head, v.rows).companies), R = Registrar.rank(p, all);
+      if (p.reg && p.reg.fileNo) { const c = (R.find(y => y.file) || {}).c; if (c) upd.push({ p, c }); else none.push({ p, why: 'لم تظهر إضبارتها ' + p.reg.fileNo }); continue; }
+      const sure = R.filter(y => y.sure && y.full);
+      if (sure.length === 1) link.push({ p, c: sure[0].c }); else if (R.length) pick.push({ p, n: R.length }); else none.push({ p, why: 'لا نتيجة باسمها الصريح' });
+    }
+    S.tsBulk = { at: r.at, items: upd.concat(link) };
+    const tr = (x, i, sec) => { const iss = Registrar.issues(x.c, x.p), old = x.p.reg ? Registrar.issues(x.p.reg, x.p).map(y => y.text).join('،') : null, ch = old != null && old !== iss.map(y => y.text).join('،');
+      return '<tr><td><input type="checkbox" data-rb="' + i + '" checked></td><td><b>' + esc(x.p.name) + '</b></td><td>«' + esc(x.c.name) + '»<div class="reasons">' + esc(Registrar.summary(x.c)) + '</div></td><td>' + (iss.length ? iss.map(y => '<span class="st ' + (y.level === 'bad' ? 'missed' : 'scheduled') + '">' + esc(y.text) + '</span>').join(' ') : '<span class="st done">لا مؤشرات</span>') + (ch ? '<div class="reasons"><b>تغيّر</b> عن التحديث السابق</div>' : '') + '</td></tr>'; };
+    const sec = (t, n) => '<tr><th colspan="4" style="background:var(--bg2,#eee);color:inherit">' + t + ' (' + n + ')</th></tr>';
+    const simple = (t, arr, f) => arr.length ? '<div class="msg ' + (f ? 'warn' : 'info') + '"><b>' + t + ' (' + arr.length + ')</b>: ' + arr.slice(0, 60).map(x => '<a href="#" data-act="tsOpen" data-id="' + x.p.id + '">' + esc(x.p.name) + '</a>' + (x.why ? ' <span class="reasons">(' + esc(x.why) + ')</span>' : '')).join('، ') + '</div>' : '';
+    P.innerHTML = (r.stopped ? '<div class="msg warn">أُوقف التحقق قبل نهايته: النتيجة لما بُحث فقط.</div>' : '') +
+      (S.tsBulk.items.length ? '<div class="tw" style="max-block-size:45vh"><table class="t"><thead><tr><th></th><th>شركة البرنامج</th><th>في مسجل الشركات</th><th>المؤشرات</th></tr></thead><tbody>' +
+        (upd.length ? sec('تحديث المرتبطة', upd.length) + upd.map((x, i) => tr(x, i)).join('') : '') + (link.length ? sec('ربط مقترح: الاسم الكامل يطابق إضبارة واحدة', link.length) + link.map((x, j) => tr(x, upd.length + j)).join('') : '') + '</tbody></table></div>' +
+        '<div class="row" style="margin-block:8px"><button class="btn gold" data-act="tsBulkApply">حفظ المؤشَّر</button></div>' : '') +
+      simple('تحتاج اختيار الإضبارة يدوياً (انقر الاسم)', pick, true) + simple('لم يُعثر عليها', none) + simple('تعذّر البحث', fail, true);
+  };
+  ACT.tsBulkApply = async () => {
+    const B = S.tsBulk; let n = 0;
+    document.querySelectorAll('[data-rb]').forEach(x => { if (!x.checked) return; const it = B.items[+x.dataset.rb]; it.p.reg = Registrar.snapshot(it.c, B.at); if (!it.p.manager && it.p.reg.manager) it.p.manager = it.p.reg.manager; it.p.updated = Date.now(); n++; });
+    if (!n) return; await persist({ action: 'تحديث من مسجل الشركات', detail: n + ' شركة' }); closeDlg(); render(); toast('حُدّثت ' + n + ' شركة من مسجل الشركات');
+  };
   ACT.coContracts = d => { Object.assign(S, { q: '', st: '', year: '', fund: '', ben: '', co: d.id }); go('contracts', null); };
   ACT.pForm = d => {
     const p = d.id ? party(d.id) : { role: 'supplier' };
     openDlg('<h3>' + (d.id ? 'تعديل طرف' : 'طرف جديد') + '</h3><div class="form" id="pform">' + inp('name', 'الاسم', p.name) + selF('role', 'الصفة', C.PARTY_ROLES, p.role) + inp('manager', 'المدير المفوض', p.manager) + inp('phone', 'الهاتف', p.phone) + inp('address', 'العنوان', p.address) +
-      mopLine(p) + '<label>مدرجة في القائمة السوداء<select data-k="blacklisted"><option value="">لا</option><option value="1"' + (p.blacklisted ? ' selected' : '') + '>نعم</option></select></label>' + inp('notes', 'ملاحظات', p.notes, 'textarea', { wide: true }) + '</div>' +
-      '<div id="pmsg"></div><div class="row"><button class="btn gold" data-act="pSave" data-id="' + (d.id || '') + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button></div>');
+      mopLine(p) + regLine(p) + '<label>مدرجة في القائمة السوداء<select data-k="blacklisted"><option value="">لا</option><option value="1"' + (p.blacklisted ? ' selected' : '') + '>نعم</option></select></label>' + inp('notes', 'ملاحظات', p.notes, 'textarea', { wide: true }) + '</div>' +
+      '<div id="pmsg"></div><div class="row"><button class="btn gold" data-act="pSave" data-id="' + (d.id || '') + '">حفظ</button><button class="btn ghost" data-act="close">إلغاء</button>' + (d.id && p.role === 'supplier' ? '<span class="sp"></span><button class="btn ghost sm" data-act="tsOpen" data-id="' + d.id + '">مسجل الشركات</button>' : '') + '</div>');
   };
   ACT.pSave = async d => {
     const f = readForm($('#pform')); if (!f.name) { $('#pmsg').innerHTML = msgs(['الاسم مطلوب']); return; }
@@ -2460,7 +2557,7 @@
     if (!S.coSel || !L.some(g => g.key === S.coSel)) S.coSel = L[0] ? L[0].key : null;
     const g = coFind(B, S.coSel);
     const kpi = (l, v, sub, c) => '<div class="kpi ck" style="--c:' + c + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>';
-    return '<div class="row"><h1>لوحة الشركات</h1>' + srcLine(B.sources) + '<span class="sp"></span><button class="btn ghost sm" data-act="planImp">استيراد موقف التخطيط</button><button class="btn ghost sm" data-act="finImp">استيراد ملف المالية</button><button class="btn ghost sm" data-act="mopImp" title="القائمة السوداء والشركات المتلكئة من منصة وزارة التخطيط">القائمة السوداء (التخطيط)</button><button class="btn ghost sm" data-act="xlsxCo">تصدير Excel</button></div>' +
+    return '<div class="row"><h1>لوحة الشركات</h1>' + srcLine(B.sources) + '<span class="sp"></span><button class="btn ghost sm" data-act="planImp">استيراد موقف التخطيط</button><button class="btn ghost sm" data-act="finImp">استيراد ملف المالية</button><button class="btn ghost sm" data-act="mopImp" title="القائمة السوداء والشركات المتلكئة من منصة وزارة التخطيط">القائمة السوداء (التخطيط)</button><button class="btn ghost sm" data-act="tsBulk" title="تحقق الشركات من دائرة تسجيل الشركات">مسجل الشركات</button><button class="btn ghost sm" data-act="xlsxCo">تصدير Excel</button></div>' +
       '<div class="ckpis">' + kpi('الشركات المتعاقدة', T.companies, T.lagCo + ' منها لديها تلكؤ أو توقف', 'var(--navy)') + kpi('قيمة المشاريع', bn(T.value), T.n + ' مشروعاً', 'var(--gold)') +
       kpi('المنجزة', T.done, 'قيمتها ' + bn(T.doneValue), 'var(--green)') + kpi('غير المنجزة', T.open, 'قيمتها ' + bn(T.openValue), 'var(--blue)') +
       kpi('متلكئة · متوقفة', T.lag + ' · ' + T.stop, 'من حالة العقد وموقف التخطيط', 'var(--amber)') + kpi('المصروف من المرفوع', T.pR ? bn(T.pS) : '—', T.pR ? 'من ' + bn(T.pR) + ' مرفوعة' : 'يُستورد من ملف المالية', '#6b4fa0') + '</div>' +
@@ -2497,7 +2594,7 @@
     const hs = (l, v, sub) => '<div class="hs"><div class="l">' + l + '</div><div class="v">' + v + '</div>' + (sub ? '<div class="l2">' + sub + '</div>' : '') + '</div>';
     const ST = { done: 'ok', run: 'run', lag: 'warn', stop: 'bad', pre: 'pre' };
     return '<div class="row noprint"><button class="btn ghost sm" data-act="coBack">→ كل الشركات</button><h1 style="margin:0">ملف الشركة</h1><span class="sp"></span>' + srcLine(B.sources) + (g.id ? '<button class="btn ghost sm" data-act="pForm" data-id="' + g.id + '">بيانات الشركة</button>' : '') + '<button class="btn ghost sm" data-act="printC">طباعة ملف الشركة</button></div>' +
-      '<div class="hero cohero"><div class="hhd">' + coAv(g) + '<div style="flex:1"><div class="ht">' + esc(g.name) + '</div><div class="hco">' + [p.manager ? 'المدير المفوض: ' + esc(p.manager) : '', p.phone ? 'الهاتف: <span class="m">' + esc(p.phone) + '</span>' : '', g.firstYear ? 'أول عقد ' + g.firstYear : '', g.n + ' مشروعاً'].filter(Boolean).join(' · ') + '</div></div>' + badge(g) + (g.blacklisted ? '<span class="chip" style="background:var(--red)">مدرجة في القائمة السوداء</span>' : '') + (g.mopLag ? '<span class="chip" style="background:var(--amber)">في قائمة المتلكئة — وزارة التخطيط</span>' : '') + '</div>' + mopLine(p) +
+      '<div class="hero cohero"><div class="hhd">' + coAv(g) + '<div style="flex:1"><div class="ht">' + esc(g.name) + '</div><div class="hco">' + [p.manager ? 'المدير المفوض: ' + esc(p.manager) : '', p.phone ? 'الهاتف: <span class="m">' + esc(p.phone) + '</span>' : '', g.firstYear ? 'أول عقد ' + g.firstYear : '', g.n + ' مشروعاً'].filter(Boolean).join(' · ') + '</div></div>' + badge(g) + (g.blacklisted ? '<span class="chip" style="background:var(--red)">مدرجة في القائمة السوداء</span>' : '') + (g.mopLag ? '<span class="chip" style="background:var(--amber)">في قائمة المتلكئة — وزارة التخطيط</span>' : '') + (p.id ? '<button class="btn sm ghost" data-act="tsOpen" data-id="' + p.id + '">مسجل الشركات</button>' : '') + '</div>' + mopLine(p) + regLine(p) +
       '<div class="hstats">' + hs('قيمة المشاريع', bn(g.value), g.n + ' مشروعاً') + hs('المنجزة', g.cats.done + ' · ' + bn(g.doneValue)) + hs('غير المنجزة', g.open + ' · ' + bn(g.openValue), g.cats.lag + ' متلكئ · ' + g.cats.stop + ' متوقف') +
       hs('متوسط الإنجاز الفعلي', g.act == null ? '—' : g.act + '%', 'مرجّح بقيمة المشاريع') + hs('المصروف من المرفوع', g.pR ? bn(g.pS) : '—', g.pR ? 'من ' + bn(g.pR) + (g.spentPct != null ? ' (<span class="m">' + g.spentPct + '%</span>)' : '') : 'يُستورد من ملف المالية') + '</div></div>' +
       '<div class="cfile"><div class="card cfl"><h3>توزيع المشاريع</h3><div class="row" style="gap:14px">' + coDonut(g, 130) + '<div class="cleg vert">' + Object.entries(CO.CAT).filter(([k]) => g.cats[k]).map(([k, l]) => '<span><i class="c-' + k + '"></i>' + l + ' <b>' + g.cats[k] + '</b></span>').join('') + '</div></div>' +

@@ -32,8 +32,11 @@
     const act = has(P.actualPct) ? +P.actualPct : null, plan = has(P.planPct) ? +P.planPct : null;
     const spent = has(F.spent) ? +F.spent : has(F.paidAdv) ? +F.paidAdv : has(P.spent) ? +P.spent : null;
     const raised = has(F.raised) ? +F.raised : has(P.raised) ? +P.raised : null;
+    /* نسبة المصروف من المرفوع: من مصدر واحد فقط (المالية أو التخطيط)، ولا يُقسَم مصروف عقد على مرفوع عقد آخر */
+    const pair = has(F.raised) && (has(F.spent) || has(F.paidAdv)) ? [has(F.spent) ? +F.spent : +F.paidAdv, +F.raised]
+      : has(P.raised) && has(P.spent) ? [+P.spent, +P.raised] : null;
     const finPct = has(P.finPct) ? +P.finPct : has(F.finPct) ? +F.finPct : (spent != null && value ? Math.round(spent / value * 1000) / 10 : null);
-    return { value, act, plan, spent, raised, finPct, planAt: P.at || '', finAt: F.at || '' };
+    return { value, act, plan, spent, raised, pairSpent: pair && pair[1] > 0 ? pair[0] : null, pairRaised: pair && pair[1] > 0 ? pair[1] : null, finPct, planAt: P.at || '', finAt: F.at || '' };
   }
   /* records, parties → { list: [شركة]، totals، sources } */
   function board(records, parties) {
@@ -47,11 +50,12 @@
       if (!nm) continue;
       const id = c.supplierId && P.get(c.supplierId) ? c.supplierId : byName.get(NK(nm)) || null, key = id ? 'p:' + id : 'n:' + NK(nm);
       const p = id ? P.get(id) : null;
-      const g = G.get(key) || { key, id, name: p ? p.name : nm, party: p || null, n: 0, value: 0, cats: { done: 0, run: 0, lag: 0, stop: 0, pre: 0 }, vals: { done: 0, run: 0, lag: 0, stop: 0, pre: 0 }, actW: 0, actV: 0, actN: 0, actS: 0, spent: 0, raised: 0, hasFin: false, years: {}, contracts: [], guar: 0 };
+      const g = G.get(key) || { key, id, name: p ? p.name : nm, party: p || null, n: 0, value: 0, cats: { done: 0, run: 0, lag: 0, stop: 0, pre: 0 }, vals: { done: 0, run: 0, lag: 0, stop: 0, pre: 0 }, actW: 0, actV: 0, actN: 0, actS: 0, spent: 0, raised: 0, pS: 0, pR: 0, hasFin: false, years: {}, contracts: [], guar: 0 };
       const f = figures(c), cat = catOf(c), y = yearOf(c);
       g.n++; g.value += f.value; g.cats[cat]++; g.vals[cat] += f.value;
       if (f.act != null) { g.actN++; g.actS += f.act; if (f.value) { g.actW += f.act * f.value; g.actV += f.value; } }
       if (f.spent != null) { g.spent += f.spent; g.hasFin = true; } if (f.raised != null) { g.raised += f.raised; g.hasFin = true; }
+      if (f.pairRaised != null) { g.pS += f.pairSpent; g.pR += f.pairRaised; }
       if (y) { const Y = g.years[y] = g.years[y] || { n: 0, value: 0 }; Y.n++; Y.value += f.value; }
       g.guar += (c.guarantees || []).filter(x => !['released', 'liquidated'].includes(x.status) && x.expiryDate && x.expiryDate >= C.todayISO()).length;
       g.contracts.push(Object.assign({ id: c.id, title: c.title || '', contractNo: c.contractNo || '', fileNo: c.fileNo || '', status: c.status, cat, year: y, demo: !!c.demo }, f));
@@ -65,10 +69,10 @@
       const flag = g.cats.stop ? (g.cats.stop + ' متوقف') + (g.cats.lag ? ' · ' + g.cats.lag + ' متلكئ' : '') : g.cats.lag ? 'تلكؤ في ' + g.cats.lag : 'منتظمة';
       const ys = Object.keys(g.years).map(Number).sort();
       g.contracts.sort((a, b) => (b.year - a.year) || (b.value - a.value));
-      return Object.assign(g, { open, openValue: g.value - g.vals.done, doneValue: g.vals.done, act, level, flag, firstYear: ys[0] || 0, spentPct: g.raised ? Math.round(g.spent / g.raised * 100) : null, blacklisted: !!(g.party && g.party.blacklisted) });
+      return Object.assign(g, { open, openValue: g.value - g.vals.done, doneValue: g.vals.done, act, level, flag, firstYear: ys[0] || 0, spentPct: g.pR ? Math.round(g.pS / g.pR * 100) : null, blacklisted: !!(g.party && g.party.blacklisted) });
     });
-    const T = { companies: list.length, n: 0, value: 0, done: 0, doneValue: 0, open: 0, openValue: 0, lag: 0, stop: 0, spent: 0, raised: 0, lagCo: 0 };
-    list.forEach(g => { T.n += g.n; T.value += g.value; T.done += g.cats.done; T.doneValue += g.doneValue; T.open += g.open; T.openValue += g.openValue; T.lag += g.cats.lag; T.stop += g.cats.stop; T.spent += g.spent; T.raised += g.raised; if (g.level !== 'ok') T.lagCo++; });
+    const T = { companies: list.length, n: 0, value: 0, done: 0, doneValue: 0, open: 0, openValue: 0, lag: 0, stop: 0, spent: 0, raised: 0, pS: 0, pR: 0, lagCo: 0 };
+    list.forEach(g => { T.n += g.n; T.value += g.value; T.done += g.cats.done; T.doneValue += g.doneValue; T.open += g.open; T.openValue += g.openValue; T.lag += g.cats.lag; T.stop += g.cats.stop; T.spent += g.spent; T.raised += g.raised; T.pS += g.pS; T.pR += g.pR; if (g.level !== 'ok') T.lagCo++; });
     return { list, totals: T, sources: { planAt, finAt } };
   }
   const SORTS = { value: ['الأعلى قيمة', (a, b) => b.value - a.value], n: ['الأكثر مشاريع', (a, b) => b.n - a.n || b.value - a.value], open: ['الأكثر غير منجز', (a, b) => b.open - a.open || b.openValue - a.openValue], lag: ['الأكثر تلكؤاً', (a, b) => (b.cats.lag + b.cats.stop) - (a.cats.lag + a.cats.stop) || b.value - a.value], act: ['الأدنى إنجازاً', (a, b) => (a.act == null ? 101 : a.act) - (b.act == null ? 101 : b.act)], name: ['أبجدياً', (a, b) => a.name.localeCompare(b.name, 'ar')] };

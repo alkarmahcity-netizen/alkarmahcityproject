@@ -22,6 +22,15 @@ ok(F.cats.done === 1 && F.cats.run === 1 && F.cats.lag === 1 && F.open === 2, '�
 ok(F.doneValue === 2000 && F.openValue === 4500, 'قيمة المنجز وغير المنجز');
 ok(F.act === Math.round((80 * 1000 + 40 * 3500) / 4500), 'متوسط الإنجاز مرجّح بالقيمة: ' + F.act);
 ok(F.spent === 700 && F.raised === 800 && F.spentPct === 88, 'المصروف من المرفوع من ملف المالية');
+{ /* خلل لوحظ (621٪): مصروف عقود بلا «مرفوع» كان يُقسم على مرفوع عقود أخرى */
+  const B2 = CO.board([
+    { id: 'm1', status: 'active', supplierName: 'شركة الصرف (مثال)', amount: 1000, finance: { spent: 500, raised: 600 } },
+    { id: 'm2', status: 'active', supplierName: 'شركة الصرف (مثال)', amount: 1000, finance: { spent: 900 } },
+    { id: 'm3', status: 'active', supplierName: 'شركة الصرف (مثال)', amount: 1000, progress: { spent: 800 } },
+    { id: 'm4', status: 'active', supplierName: 'شركة الصرف (مثال)', amount: 1000, finance: { spent: 100 }, progress: { raised: 50 } }
+  ], []).list[0];
+  ok(B2.spentPct === 83 && B2.pS === 500 && B2.pR === 600, 'نسبة الصرف من العقود التي لها مصروف ومرفوع من المصدر نفسه فقط: ' + B2.spentPct + '%');
+  ok(B2.spent === 2300, 'مجموع المصروف الكلي يبقى لكل العقود'); }
 ok(F.level === 'warn' && /تلكؤ/.test(F.flag), 'الموقف: تلكؤ');
 ok(D.cats.stop === 1 && D.cats.done === 2 && D.level === 'bad' && D.blacklisted, 'المسحوب متوقف، والقديم المستلم والمنجز ميدانياً منجزان');
 ok(U && U.cats.pre === 1 && !U.party, 'شركة غير مسجلة في الأطراف تظهر، والعقد غير المباشر «لم يباشر»');

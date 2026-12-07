@@ -18,7 +18,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
     rp('\u0000D\u0000e\u0000j\u0000a\u0000V\u0000u', '\u0000T\u0000e\u0000s\u0000t\u0000U\u0000n', 'latin1'); rp('DejaVu', 'TestUn', 'latin1');
     fs.mkdirSync(path.join(dir, 'uni', 'خطوط'), { recursive: true }); fs.writeFileSync(path.join(dir, 'uni', 'خطوط', 'TestUn.ttf'), b); }
   fs.writeFileSync(path.join(dir, 'قرار لجنة الفتح.pdf'), '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
-  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط'), CT_TEST_OPEN_BK: path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip') }) });
+  const app = await electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { CT_DISC_PORT: String(48100 + Math.floor(Math.random() * 800)), CT_DATA_DIR: dir, CT_TEST_SAVE_DIR: dir, CT_TEST_OPEN_FILE: path.join(dir, 'filled.xlsx'), CT_TEST_OPEN_PDF: path.join(dir, 'قرار لجنة الفتح.pdf'), CT_TEST_OPEN_FONT: path.join(dir, 'TestHd.ttf'), CT_REG_FILE: path.join(dir, 'registry.json'), CT_MOP_URLS: JSON.stringify({ lagging: 'file://' + path.join(dir, 'mop-lagging.html') }), CT_UNI_FONTS: path.join(dir, 'uni', 'خطوط'), CT_TEST_OPEN_BK: path.join(dir, 'نسخة-قسم-العقود_' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) + '.zip') }) });
   const win = await app.firstWindow();
   const errors = []; win.on('pageerror', e => errors.push(e.message));
   win.on('dialog', d => d.accept());
@@ -236,6 +236,20 @@ const fs = require('fs'), os = require('os'), path = require('path'), assert = r
   await win.click('nav [data-view=contracts]'); await win.click('[data-act=planImp]'); await win.waitForSelector('[data-act=planImpDo]');
   assert.ok(await win.isVisible('#dlg >> text=2 عقداً في الملف'), 'قراءة ملف التخطيط');
   await win.click('#dlg [data-act=close]');
+  // قوائم وزارة التخطيط: صفحة بجدول wpDataTables تعرض 2 من 3 صفوف حتى يُختار «الكل»، والمطابقة والحفظ
+  { const sup = (await win.evaluate(() => window.ct.load().data.parties)).find(p => p.role === 'supplier' && !p.blacklisted);
+    const rows = [['1', sup.name, 'مدير (مثال)', 'العراقية', 'جهة (مثال)', '1 في 1/1/2025', '', 'مدرجة', '', 'تلكؤ (مثال)'], ['2', 'شركة مرفوعة (مثال)', '', 'العراقية', '', '', '1/1/2024', 'مرفوعة', '', ''], ['3', 'شركة ثالثة (مثال)', '', 'العراقية', '', '', '', 'مدرجة', '', '']];
+    fs.writeFileSync(path.join(dir, 'mop-lagging.html'), '<!DOCTYPE html><meta charset="utf-8"><div class="dataTables_length"><select><option value="2">2</option><option value="-1">الكل</option></select></div><table class="wpDataTable"><thead><tr>' +
+      ['ت', 'اسم الشركة', 'المدير المفوض', 'الجنسية', 'الجهة طالبة الادراج', 'قرار الادراج', 'تاريخ الرفع', 'وضع الشركة', 'الملاحظات', 'سبب الادراج'].map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody></tbody></table><div class="dataTables_info"></div><script>const R=' + JSON.stringify(rows) +
+      ';function draw(n){document.querySelector("tbody").innerHTML=R.slice(0,n).map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("");document.querySelector(".dataTables_info").textContent="إظهار 1 إلى "+n+" من أصل 3 مُدخل";}draw(2);document.querySelector("select").addEventListener("change",e=>setTimeout(()=>draw(e.target.value==="-1"?3:2),300));</script>');
+    const r = await win.evaluate(() => window.ct.mopFetch(['lagging']));
+    assert.ok(!r.error && r.lists.lagging.rows.length === 3 && r.lists.lagging.total === 3, 'قراءة قائمة المنصة كاملة باختيار «الكل»: ' + JSON.stringify(r).slice(0, 300));
+    await win.click('nav [data-view=parties]'); await win.click('[data-act=mopImp]'); await win.click('[data-act=mopGo]');
+    await win.waitForSelector('[data-act=mopApply]', { timeout: 60000 });
+    assert.ok(await win.isVisible('#dlg >> text=تُؤشَّر متلكئة في وزارة التخطيط'), 'المعاينة: الشركة في قائمة المتلكئة');
+    await win.click('[data-act=mopApply]'); await win.waitForTimeout(300);
+    const after = (await win.evaluate(() => window.ct.load().data.parties)).find(p => p.id === sup.id);
+    assert.ok(after.mopLag && after.mop && after.mop.entries[0].list === 'lagging' && !after.blacklisted, 'حُفظت الشركة متلكئة في وزارة التخطيط مع قرار الإدراج'); }
   // المزامنة: البرنامج «حاسبة الخادم»، وحاسبة أخرى (ctsync في الاختبار) ترسل عقداً جديداً فيظهر في الواجهة دون إعادة تشغيل،
   // ومجلد التبادل: ملخص العقود للقسم الهندسي يُكتب وسجل مشاريعه يُقرأ
   const SY = require('../ctsync'), port = 47800 + Math.floor(Math.random() * 90), xdir = path.join(dir, 'تبادل'); fs.mkdirSync(xdir);

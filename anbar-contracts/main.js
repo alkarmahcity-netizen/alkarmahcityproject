@@ -10,6 +10,8 @@ const { readXlsx } = require('./xlsx-read');
 const CtSync = require('./ctsync');
 const CMod = require('./app/committee');
 const createBackup = require('./ctbackup');
+const MopFetch = require('./mopfetch');
+const BList = require('./app/blacklist');
 
 const DATA_NAME = 'بيانات-قسم-العقود';
 let win = null, store = null, lview = null, fstore = null, sys = 'ct', topPx = 64, botPx = 0, closing = false, bk = null;
@@ -489,6 +491,21 @@ ipcMain.handle('ct:pickFolder', async (_e, title) => {
   return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
 
+/* القائمة السوداء والمتلكئة من منصة وزارة التخطيط: تُفتح صفحات القوائم في نافذة مخفية وتُقرأ جداولها.
+   CT_MOP_URLS (للاختبارات): { مفتاح: رابط } بدل روابط المنصة */
+let mopBusy = false;
+ipcMain.handle('ct:mopFetch', async (e, keys) => {
+  if (mopBusy) return { error: 'الجلب جارٍ بالفعل' };
+  mopBusy = true;
+  try {
+    const all = process.env.CT_MOP_URLS ? JSON.parse(process.env.CT_MOP_URLS) : Object.fromEntries(Object.keys(BList.LISTS).map(k => [k, BList.urlOf(k)]));
+    const want = Array.isArray(keys) && keys.length ? keys.filter(k => all[k]) : Object.keys(all);
+    const urls = Object.fromEntries(want.map(k => [k, all[k]]));
+    const lists = await MopFetch.fetchLists(BrowserWindow, urls, (k, st, r) => { try { e.sender.send('ct:mopProg', k, st, r ? (r.rows || []).length : 0, r ? r.error || '' : ''); } catch (_) {} });
+    store.audit({ user: user(), device: device(), action: 'جلب قوائم وزارة التخطيط', detail: Object.entries(lists).map(([k, v]) => k + ': ' + (v.error ? 'خطأ' : (v.rows || []).length)).join('، ') });
+    return { lists, at: new Date().toISOString() };
+  } catch (err) { return { error: err.message }; } finally { mopBusy = false; }
+});
 ipcMain.handle('ct:print', () => new Promise(res => win.webContents.print({ printBackground: true }, ok => res(ok))));
 
 app.whenReady().then(() => {

@@ -69,14 +69,14 @@
       const flag = g.cats.stop ? (g.cats.stop + ' متوقف') + (g.cats.lag ? ' · ' + g.cats.lag + ' متلكئ' : '') : g.cats.lag ? 'تلكؤ في ' + g.cats.lag : 'منتظمة';
       const ys = Object.keys(g.years).map(Number).sort();
       g.contracts.sort((a, b) => (b.year - a.year) || (b.value - a.value));
-      return Object.assign(g, { open, openValue: g.value - g.vals.done, doneValue: g.vals.done, act, level, flag, firstYear: ys[0] || 0, spentPct: g.pR ? Math.round(g.pS / g.pR * 100) : null, blacklisted: !!(g.party && g.party.blacklisted) });
+      return Object.assign(g, { open, openValue: g.value - g.vals.done, doneValue: g.vals.done, act, level, flag, firstYear: ys[0] || 0, spentPct: g.pR ? Math.round(g.pS / g.pR * 100) : null, blacklisted: !!(g.party && g.party.blacklisted), mopLag: !!(g.party && g.party.mopLag) });
     });
     const T = { companies: list.length, n: 0, value: 0, done: 0, doneValue: 0, open: 0, openValue: 0, lag: 0, stop: 0, spent: 0, raised: 0, pS: 0, pR: 0, lagCo: 0 };
     list.forEach(g => { T.n += g.n; T.value += g.value; T.done += g.cats.done; T.doneValue += g.doneValue; T.open += g.open; T.openValue += g.openValue; T.lag += g.cats.lag; T.stop += g.cats.stop; T.spent += g.spent; T.raised += g.raised; T.pS += g.pS; T.pR += g.pR; if (g.level !== 'ok') T.lagCo++; });
     return { list, totals: T, sources: { planAt, finAt } };
   }
   const SORTS = { value: ['الأعلى قيمة', (a, b) => b.value - a.value], n: ['الأكثر مشاريع', (a, b) => b.n - a.n || b.value - a.value], open: ['الأكثر غير منجز', (a, b) => b.open - a.open || b.openValue - a.openValue], lag: ['الأكثر تلكؤاً', (a, b) => (b.cats.lag + b.cats.stop) - (a.cats.lag + a.cats.stop) || b.value - a.value], act: ['الأدنى إنجازاً', (a, b) => (a.act == null ? 101 : a.act) - (b.act == null ? 101 : b.act)], name: ['أبجدياً', (a, b) => a.name.localeCompare(b.name, 'ar')] };
-  const FILTERS = { all: ['الكل', () => true], issue: ['لديها متلكئ أو متوقف', g => g.level !== 'ok'], ok: ['منتظمة', g => g.level === 'ok'], open: ['لديها غير منجز', g => g.open > 0], black: ['مدرجة في القائمة السوداء', g => g.blacklisted] };
+  const FILTERS = { all: ['الكل', () => true], issue: ['لديها متلكئ أو متوقف', g => g.level !== 'ok'], ok: ['منتظمة', g => g.level === 'ok'], open: ['لديها غير منجز', g => g.open > 0], black: ['مدرجة في القائمة السوداء', g => g.blacklisted], mopLag: ['متلكئة في وزارة التخطيط', g => g.mopLag] };
   function filter(list, o) {
     o = o || {}; const q = NK(o.q || ''), F = (FILTERS[o.f] || FILTERS.all)[1], S = (SORTS[o.sort] || SORTS.value)[1];
     return list.filter(g => F(g) && (!q || NK(g.name).includes(q) || g.contracts.some(c => NK(c.title).includes(q) || String(c.contractNo).includes(o.q.trim()) || NK(c.fileNo).includes(q)))).sort(S);

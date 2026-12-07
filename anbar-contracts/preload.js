@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('ct', {
   saveBin: (name, bin) => ipcRenderer.invoke('ct:saveBin', name, bin),   // ملف Word
   print: () => ipcRenderer.invoke('ct:print'),
   pickXlsx: (title, opt) => ipcRenderer.invoke('ct:pickXlsx', title, opt),
+  /* قوائم منصة وزارة التخطيط (القائمة السوداء والمتلكئة) */
+  mopFetch: keys => ipcRenderer.invoke('ct:mopFetch', keys || null), onMopProg: cb => ipcRenderer.on('ct:mopProg', (_e, k, st, n, err) => cb(k, st, n, err)),
   /* مرفقات PDF للعقد: الرفع يعيد { id, name, size, date } */
   attachPick: t => ipcRenderer.invoke('ct:attachPick', t), attachOpen: id => ipcRenderer.invoke('ct:attachOpen', id), attachSave: (id, name) => ipcRenderer.invoke('ct:attachSave', id, name),
   fontAdd: () => ipcRenderer.invoke('ct:fontAdd'), fontList: () => ipcRenderer.invoke('ct:fontList'), fontDel: f => ipcRenderer.invoke('ct:fontDel', f), fontsUni: pick => ipcRenderer.invoke('ct:fontsUni', !!pick),

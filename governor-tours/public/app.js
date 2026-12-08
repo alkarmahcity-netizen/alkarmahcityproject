@@ -892,7 +892,7 @@ function viewTours(v, id) {
       <button class="btn" data-act="edit">تعديل الجولة</button>
       <button class="btn" data-act="newx">جولة جديدة من Excel</button>
       ${isAdmin() ? '<button class="btn danger" data-act="deltour">حذف الجولة</button>' : ''}`)}
-    <div class="print-title">${esc(tour.name)} ${tour.date ? '— ' + esc(tour.date.replace(/-/g, '/')) : ''}</div>
+    <div class="print-title"><img class="print-logo" src="logo.png" alt=""><div>محافظة الأنبار — مكتب السيد المحافظ</div>${esc(tour.name)} ${tour.date ? '— ' + esc(tour.date.replace(/-/g, '/')) : ''}</div>
     ${sheetHTML(cfg, rows)}`;
   bindSheet(v, cfg, () => render(true));
   bindTourHead(v, tour, cfg);
@@ -997,7 +997,7 @@ function viewMeetings(v, id) {
         <div id="headChips">${chipsHTML(counts(rows))}</div>
       </div>
       ${filterBarHTML(cfg, `<button class="btn green" data-act="bulk">➤ إرسال غير المُرسل</button><button class="btn" data-act="exp">تصدير Excel</button><button class="btn" data-act="print">طباعة</button><button class="btn" data-act="edit">تعديل الاجتماع</button>${isAdmin() ? '<button class="btn danger" data-act="delm">حذف الاجتماع</button>' : ''}`)}
-      <div class="print-title">${esc(mt.title)} ${mt.date ? '— ' + esc(mt.date.replace(/-/g, '/')) : ''}</div>
+      <div class="print-title"><img class="print-logo" src="logo.png" alt=""><div>محافظة الأنبار — مكتب السيد المحافظ</div>${esc(mt.title)} ${mt.date ? '— ' + esc(mt.date.replace(/-/g, '/')) : ''}</div>
       ${sheetHTML(cfg, rows)}`;
     bindSheet(v, cfg, () => render(true));
   }
@@ -1053,7 +1053,7 @@ function viewDirectives(v) {
     <p class="page-sub">تسجيل التوجيهات المباشرة ومتابعتها أولاً بأول مع الجهات المعنية.</p>
     <div id="headChips">${chipsHTML(counts(rows))}</div>
     ${filterBarHTML(cfg, `<button class="btn green" data-act="bulk">➤ إرسال غير المُرسل</button><button class="btn" data-act="exp">تصدير Excel</button><button class="btn" data-act="print">طباعة</button>`)}
-    <div class="print-title">توجيهات السيد محافظ الأنبار الخاصة</div>
+    <div class="print-title"><img class="print-logo" src="logo.png" alt=""><div>محافظة الأنبار — مكتب السيد المحافظ</div>توجيهات السيد محافظ الأنبار الخاصة</div>
     ${sheetHTML(cfg, rows)}`;
   bindSheet(v, cfg, () => render(true));
   v.addEventListener('click', run(async (e) => {

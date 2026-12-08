@@ -10,8 +10,12 @@ const { execFile } = require('child_process');
 const QRCode = require('qrcode');
 const { normalizeIraqPhone } = require('./phone');
 
-function findBrowser() {
-  if (process.env.WA_BROWSER && fs.existsSync(process.env.WA_BROWSER)) return process.env.WA_BROWSER;
+function findBrowser() { return findBrowsers()[0] || null; }
+
+/** كل المتصفحات المتاحة بالترتيب (Edge أولاً ثم Chrome) */
+function findBrowsers() {
+  const out = [];
+  if (process.env.WA_BROWSER && fs.existsSync(process.env.WA_BROWSER)) out.push(process.env.WA_BROWSER);
   const candidates = process.platform === 'win32'
     ? [
         path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
@@ -23,7 +27,27 @@ function findBrowser() {
     : process.platform === 'darwin'
       ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
       : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge', '/opt/pw-browsers/chromium'];
-  return candidates.find((p) => p && fs.existsSync(p)) || null;
+  for (const p of candidates) if (p && fs.existsSync(p) && !out.includes(p)) out.push(p);
+  return out;
+}
+
+/** بيئة نظيفة للمتصفح: متغيرات Electron (مثل CHROME_CRASHPAD_PIPE_NAME) تجعل Edge/Chrome يُغلق فوراً */
+function browserEnv() {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^(ELECTRON_|CHROME_CRASHPAD|NODE_OPTIONS$|NODE_CHANNEL|GOOGLE_API_KEY)/i.test(k)) continue;
+    env[k] = v;
+  }
+  return env;
+}
+
+/** محاولات التشغيل: كل متصفح بوضع خفي، ثم بنافذة خارج الشاشة */
+function launchPlans() {
+  const plans = [];
+  const browsers = findBrowsers();
+  for (const b of browsers) plans.push({ browser: b, headless: true });
+  for (const b of browsers) plans.push({ browser: b, headless: false });
+  return plans;
 }
 
 class WhatsAppManager {
@@ -68,31 +92,41 @@ class WhatsAppManager {
   async start(username) {
     if (['starting', 'qr', 'ready'].includes(this.state)) return this.status();
     if (!this.available()) throw new Error('مكتبة واتساب غير مثبتة. شغّل: npm install whatsapp-web.js');
-    const browser = findBrowser();
-    if (!browser) throw new Error('لم يُعثر على متصفح Edge أو Chrome على الحاسبة. حدد مساره في المتغير WA_BROWSER');
+    const plans = launchPlans();
+    if (!plans.length) throw new Error('لم يُعثر على متصفح Edge أو Chrome على الحاسبة. حدد مساره في المتغير WA_BROWSER');
 
-    const { Client, LocalAuth } = require('whatsapp-web.js');
     this.state = 'starting';
-    // إغلاق أي متصفح يتيم من جلسة سابقة (مثلاً أُغلق البرنامج وواتساب مفتوح) ثم مجلد جديد
-    await killOrphanBrowsers(this.sessionRoot);
-    this._wipeSession();
-    this.sessionDir = path.join(this.sessionRoot, 'run-' + Date.now().toString(36));
     this.error = null;
     this.qrDataUrl = null;
     this.me = null;
     this.openedBy = username;
     this.lastActivity = Date.now();
+    // إغلاق أي متصفح يتيم من جلسة سابقة (مثلاً أُغلق البرنامج وواتساب مفتوح)
+    await killOrphanBrowsers(this.sessionRoot);
+    this._wipeSession();
+    this._launch(plans, 0, []);
+    return this.status();
+  }
 
-    const args = ['--disable-gpu', '--no-first-run', '--disable-extensions'];
+  _launch(plans, i, failures) {
+    const { Client, LocalAuth } = require('whatsapp-web.js');
+    const plan = plans[i];
+    // مجلد جديد لكل محاولة حتى لا يتعارض مع متصفح سابق
+    this.sessionDir = path.join(this.sessionRoot, 'run-' + Date.now().toString(36) + '-' + i);
+    const args = ['--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-gpu',
+      '--disable-features=msEdgeStartupBoost,StartupBoost', '--disable-background-mode'];
+    if (!plan.headless) args.push('--window-position=-32000,-32000', '--window-size=1100,800', '--start-minimized');
     if (process.platform === 'linux' && process.getuid && process.getuid() === 0) args.push('--no-sandbox');
 
     const client = new Client({
       authStrategy: new LocalAuth({ dataPath: this.sessionDir }),
-      puppeteer: { headless: true, executablePath: browser, args },
+      puppeteer: { headless: plan.headless, executablePath: plan.browser, args, env: browserEnv(), timeout: 60e3, protocolTimeout: 120e3 },
       // لا نكتب ذاكرة مؤقتة في مجلد البرنامج (قد يكون للقراءة فقط بعد التثبيت)
       webVersionCache: { type: 'none' },
     });
     this.client = client;
+    this.launchInfo = `${path.basename(plan.browser)} ${plan.headless ? 'headless' : 'window'}`;
+    console.log('واتساب: تشغيل', plan.browser, plan.headless ? '(خفي)' : '(نافذة خارج الشاشة)');
 
     client.on('qr', async (qr) => {
       if (this.client !== client) return;
@@ -112,13 +146,24 @@ class WhatsAppManager {
     client.on('auth_failure', (m) => { if (this.client === client) { this.error = 'فشل التحقق: ' + m; this.stop(); } });
     client.on('disconnected', () => { if (this.client === client && this.state !== 'stopping') this.stop(); });
 
-    client.initialize().catch((e) => {
+    client.initialize().catch(async (e) => {
       if (this.client !== client) return;
-      this.error = 'تعذر تشغيل واتساب: ' + friendlyError(e);
+      const msg = String((e && e.message) || e);
+      console.error('واتساب: فشل', this.launchInfo, msg);
+      failures.push(this.launchInfo + ': ' + msg.split('\n')[0].slice(0, 160));
+      const isLaunch = /Failed to launch|already running|Code: \d|spawn|ENOENT|EACCES|Target closed|Protocol error|timed out after/i.test(msg);
+      try { await withTimeout(client.destroy(), 5e3); } catch {}
+      killClientBrowser(client);
+      if (this.client !== client) return;
+      if (isLaunch && i + 1 < plans.length && this.state === 'starting') {
+        await killOrphanBrowsers(this.sessionRoot);
+        return this._launch(plans, i + 1, failures);
+      }
+      this.error = 'تعذر تشغيل واتساب: ' + friendlyError(e) + (failures.length > 1 ? ' — المحاولات: ' + failures.join(' | ') : '');
       this.state = 'error';
-      this._teardown(client, false);
+      this.client = null;
+      this._teardown(null, false);
     });
-    return this.status();
   }
 
   /** إغلاق الجلسة: تسجيل خروج من واتساب وحذف بيانات الدخول من القرص */
@@ -214,4 +259,4 @@ function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
-module.exports = { WhatsAppManager, findBrowser, hostInfo: () => os.hostname() };
+module.exports = { WhatsAppManager, findBrowser, findBrowsers, browserEnv, hostInfo: () => os.hostname() };

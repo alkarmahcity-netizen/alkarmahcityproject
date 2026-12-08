@@ -47,6 +47,14 @@ jobs:
         run: npx electron-builder --win --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: WhatsApp QR smoke test (packaged app + Edge)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notmatch 'Uninstall' } | Select-Object -First 1
+          $env:WA_SMOKE_OUT = "$env:RUNNER_TEMP\wa-smoke.txt"
+          $p = Start-Process -FilePath $exe.FullName -PassThru -Wait
+          Get-Content $env:WA_SMOKE_OUT
+          if ($p.ExitCode -ne 0) { Write-Error "WhatsApp smoke test failed ($($p.ExitCode))"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: windows

@@ -9,7 +9,29 @@ let srv = null;
 let win = null;
 let quitting = false;
 
-if (!app.requestSingleInstanceLock()) {
+// فحص تقني يُستخدم في البناء الآلي: هل يظهر رمز واتساب من داخل البرنامج المثبت؟
+if (process.env.WA_SMOKE_OUT) {
+  app.whenReady().then(async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const { WhatsAppManager } = require('../lib/whatsapp');
+    const log = (m) => fs.appendFileSync(process.env.WA_SMOKE_OUT, m + '\n');
+    const wa = new WhatsAppManager(fs.mkdtempSync(path.join(os.tmpdir(), 'wa-smoke-')), () => ({ waIdleMinutes: 15 }));
+    let code = 1;
+    try {
+      await wa.start('smoke');
+      for (let i = 0; i < 150; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        if (wa.state === 'qr' && wa.qrDataUrl) { code = 0; break; }
+        if (wa.state === 'error') break;
+      }
+      log(`state=${wa.state} via=${wa.launchInfo} error=${wa.error || ''}`);
+    } catch (e) { log('exception ' + (e && e.stack)); }
+    try { await wa.stop(); } catch {}
+    log('exit ' + code);
+    app.exit(code);
+  });
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {

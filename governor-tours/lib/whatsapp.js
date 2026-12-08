@@ -108,7 +108,7 @@ class WhatsAppManager {
     return this.status();
   }
 
-  _launch(plans, i, failures) {
+  _launch(plans, i, failures, retried) {
     const { Client, LocalAuth } = require('whatsapp-web.js');
     const plan = plans[i];
     // مجلد جديد لكل محاولة حتى لا يتعارض مع متصفح سابق
@@ -123,6 +123,8 @@ class WhatsAppManager {
       puppeteer: { headless: plan.headless, executablePath: plan.browser, args, env: browserEnv(), timeout: 60e3, protocolTimeout: 120e3 },
       // لا نكتب ذاكرة مؤقتة في مجلد البرنامج (قد يكون للقراءة فقط بعد التثبيت)
       webVersionCache: { type: 'none' },
+      // إنترنت بطيء: ننتظر تحميل واتساب ويب حتى دقيقتين بدل 30 ثانية
+      authTimeoutMs: 120e3,
     });
     this.client = client;
     this.launchInfo = `${path.basename(plan.browser)} ${plan.headless ? 'headless' : 'window'}`;
@@ -166,9 +168,11 @@ class WhatsAppManager {
       try { await withTimeout(client.destroy(), 5e3); } catch {}
       killClientBrowser(client);
       if (this.client !== client) return;
-      if (isLaunch && i + 1 < plans.length && this.state === 'starting') {
-        await killOrphanBrowsers(this.sessionRoot);
-        return this._launch(plans, i + 1, failures);
+      const isSlow = /Waiting failed|exceeded|timed? ?out|Navigation timeout|ERR_TIMED_OUT/i.test(msg);
+      if (this.state === 'starting') {
+        // تحميل بطيء: إعادة المحاولة مرة بنفس الطريقة
+        if (isSlow && !retried) { await killOrphanBrowsers(this.sessionRoot); return this._launch(plans, i, failures, true); }
+        if (isLaunch && i + 1 < plans.length) { await killOrphanBrowsers(this.sessionRoot); return this._launch(plans, i + 1, failures); }
       }
       this.error = 'تعذر تشغيل واتساب: ' + friendlyError(e) + (failures.length > 1 ? ' — المحاولات: ' + failures.join(' | ') : '');
       this.state = 'error';

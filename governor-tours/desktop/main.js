@@ -77,3 +77,5 @@ app.on('before-quit', (e) => {
   Promise.race([srv.stop(), new Promise((r) => setTimeout(r, 6000))]).finally(() => app.exit(0));
 });
 app.on('window-all-closed', () => app.quit());
+// احتياط: إذا خرج البرنامج بأي طريقة لا يبقى متصفح واتساب يعمل
+process.on('exit', () => { try { srv && srv.wa && srv.wa.killNow(); } catch {} });

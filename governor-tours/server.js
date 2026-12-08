@@ -250,7 +250,9 @@ async function startServer({ dataDir, port = Number(process.env.PORT) || 3000, h
 
   await listen(host || (ctx.store.db.settings.lanAccess ? '0.0.0.0' : '127.0.0.1'));
   const stop = async () => {
-    try { await ctx.wa.stop(); } catch {}
+    // تسجيل خروج واتساب بمهلة قصيرة، ثم إغلاق المتصفح قسراً حتى لا يبقى يعمل بعد خروج البرنامج
+    try { await Promise.race([ctx.wa.stop(), new Promise((r) => setTimeout(r, 4000))]); } catch {}
+    try { ctx.wa.killNow(); } catch {}
     try { await ctx.store.saveNow(); } catch {}
     if (server) await new Promise((r) => { server.close(r); if (server.closeAllConnections) server.closeAllConnections(); });
   };

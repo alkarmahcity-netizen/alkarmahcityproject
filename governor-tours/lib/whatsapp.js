@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFile } = require('child_process');
 const QRCode = require('qrcode');
 const { normalizeIraqPhone } = require('./phone');
 
@@ -27,7 +28,10 @@ function findBrowser() {
 
 class WhatsAppManager {
   constructor(dataDir, getSettings) {
-    this.sessionDir = path.join(dataDir, 'wa-session');
+    // كل فتح لواتساب يستخدم مجلداً جديداً داخل هذا المجلد، حتى لا يتعارض مع متصفح
+    // بقي يعمل من محاولة سابقة (خطأ «The browser is already running»).
+    this.sessionRoot = path.join(dataDir, 'wa-session');
+    this.sessionDir = null;
     this.getSettings = getSettings;
     this.client = null;
     this.state = 'off'; // off | starting | qr | ready | stopping | error
@@ -69,6 +73,10 @@ class WhatsAppManager {
 
     const { Client, LocalAuth } = require('whatsapp-web.js');
     this.state = 'starting';
+    // إغلاق أي متصفح يتيم من جلسة سابقة (مثلاً أُغلق البرنامج وواتساب مفتوح) ثم مجلد جديد
+    await killOrphanBrowsers(this.sessionRoot);
+    this._wipeSession();
+    this.sessionDir = path.join(this.sessionRoot, 'run-' + Date.now().toString(36));
     this.error = null;
     this.qrDataUrl = null;
     this.me = null;
@@ -106,7 +114,7 @@ class WhatsAppManager {
 
     client.initialize().catch((e) => {
       if (this.client !== client) return;
-      this.error = 'تعذر تشغيل واتساب: ' + e.message;
+      this.error = 'تعذر تشغيل واتساب: ' + friendlyError(e);
       this.state = 'error';
       this._teardown(client, false);
     });
@@ -129,14 +137,26 @@ class WhatsAppManager {
 
   async _teardown(client, logout) {
     if (client) {
-      if (logout) { try { await withTimeout(client.logout(), 15e3); } catch {} }
-      try { await withTimeout(client.destroy(), 10e3); } catch {}
+      if (logout) { try { await withTimeout(client.logout(), 8e3); } catch {} }
+      try { await withTimeout(client.destroy(), 6e3); } catch {}
+      killClientBrowser(client);
     }
+    await killOrphanBrowsers(this.sessionRoot);
+    this._wipeSession();
+  }
+
+  /** إغلاق فوري عند خروج البرنامج: لا يُترك متصفح يعمل في الخلفية */
+  killNow() {
+    const client = this.client;
+    this.client = null;
+    this.state = 'off';
+    if (client) killClientBrowser(client);
     this._wipeSession();
   }
 
   _wipeSession() {
-    try { fs.rmSync(this.sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
+    // المجلد الجذر كاملاً: يحذف أيضاً بقايا الجلسات السابقة
+    try { fs.rmSync(this.sessionRoot, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {}
   }
 
   _checkIdle() {
@@ -158,6 +178,36 @@ class WhatsAppManager {
     this.lastActivity = Date.now();
     return { to: num, messageId: msg && msg.id ? msg.id._serialized : null };
   }
+}
+
+function killClientBrowser(client) {
+  try {
+    const proc = client.pupBrowser && client.pupBrowser.process && client.pupBrowser.process();
+    if (proc && proc.exitCode === null && !proc.killed) proc.kill('SIGKILL');
+  } catch {}
+}
+
+/** يغلق متصفحات Edge/Chrome التي تعمل على مجلد جلسة البرنامج فقط (لا يمس متصفح المستخدم) */
+function killOrphanBrowsers(root) {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      execFile('pkill', ['-9', '-f', '--', root], () => resolve());
+      return;
+    }
+    const like = root.replace(/'/g, "''").replace(/([\[\]])/g, '`$1');
+    const ps = "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | " +
+      "Where-Object { $_.CommandLine -like '*" + like + "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true, timeout: 15e3 }, () => setTimeout(resolve, 500));
+  });
+}
+
+function friendlyError(e) {
+  const m = String((e && e.message) || e);
+  if (/already running for/i.test(m)) return 'متصفح واتساب من محاولة سابقة ما زال يعمل. اضغط «فتح واتساب وعرض الرمز» مرة أخرى، وإن تكرر أعد تشغيل البرنامج.';
+  if (/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|net::/i.test(m)) return 'لا يوجد اتصال بالإنترنت أو موقع واتساب ويب محجوب على هذه الحاسبة.';
+  if (/timeout/i.test(m)) return 'انتهت المهلة قبل تحميل واتساب ويب. تأكد من الإنترنت وحاول مرة أخرى.';
+  return m;
 }
 
 function withTimeout(p, ms) {

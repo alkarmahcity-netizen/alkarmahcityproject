@@ -1,0 +1,141 @@
+# يبني برنامج «جولات المحافظ» لويندوز (EXE) وأندرويد (APK) وينشرهما في صفحة Releases
+name: governor-tours apps (Windows + Android)
+
+on:
+  push:
+    paths:
+      - 'governor-tours/**'
+      - '.github/workflows/governor-tours.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: governor-tours-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: governor-tours
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: governor-tours/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: governor-tours/package-lock.json
+      - run: npm ci
+      - name: Build installer and portable EXE
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: governor-tours/dist/*.exe
+          if-no-files-found: error
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: governor-tours/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Prepare Android project
+        run: |
+          npm run mobile:www
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+      - name: Set version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); a*10000+b*100+c")
+          sed -i "s/versionCode [0-9]*/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
+      - name: Build APK
+        working-directory: governor-tours/android
+        run: |
+          chmod +x gradlew
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+      - name: Sign APK
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p out
+          if [ -n "$KS_B64" ]; then
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            echo "$KS_B64" | base64 -d > release.jks
+            UNSIGNED=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+            "$BT/zipalign" -f -p 4 "$UNSIGNED" aligned.apk
+            "$BT/apksigner" sign --ks release.jks --ks-key-alias governortours --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "out/GovernorTours-$VERSION.apk" aligned.apk
+            "$BT/apksigner" verify "out/GovernorTours-$VERSION.apk"
+            rm -f release.jks
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is missing: building a TEST-signed APK. Later updates signed differently will need uninstalling first."
+            cp android/app/build/outputs/apk/debug/app-debug.apk "out/GovernorTours-$VERSION-test.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: governor-tours/out/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Read version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: governor-tours-v${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: جولات المحافظ ${{ steps.v.outputs.version }}
+          body: |
+            برنامج جولات ومفكرة السيد محافظ الأنبار.
+            - ويندوز: GovernorTours-Setup (تثبيت) أو GovernorTours-Portable (تشغيل مباشر دون تثبيت).
+            - أندرويد: ملف APK.
+            الفرع: ${{ github.ref_name }} — ${{ github.sha }}
+          files: |
+            artifacts/windows/*.exe
+            artifacts/android/*.apk
+          overwrite_files: true

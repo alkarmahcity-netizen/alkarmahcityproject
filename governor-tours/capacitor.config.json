@@ -1,0 +1,12 @@
+{
+  "appId": "iq.gov.anbar.governortours",
+  "appName": "جولات المحافظ",
+  "webDir": "mobile-www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

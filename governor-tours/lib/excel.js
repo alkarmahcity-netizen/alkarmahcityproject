@@ -1,8 +1,11 @@
-'use strict';
 // استيراد وتصدير ملفات Excel بتنسيق مشابه لكشوف الجولات الورقية.
-
-const ExcelJS = require('exceljs');
-const { displayPhone } = require('./phone');
+// ملف مشترك بين الخادم وتطبيق الهاتف.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('exceljs'), require('./phone'));
+  else root.GT_excel = factory(root.ExcelJS, root.GT_phone);
+})(typeof self !== 'undefined' ? self : this, function (ExcelJS, phone) {
+'use strict';
+const { displayPhone } = phone;
 
 const STATUS = {
   done: { label: 'منجز', fill: 'FFC6EFCE', font: 'FF006100' },
@@ -178,4 +181,5 @@ async function exportSheet({ title, sheetName, columns, rows }) {
   return wb.xlsx.writeBuffer();
 }
 
-module.exports = { importRows, exportSheet, mapHeader, parseStatus, STATUS };
+return { importRows, exportSheet, mapHeader, parseStatus, STATUS };
+});

@@ -24,21 +24,47 @@ const fmtDate = (d) => (d ? `<span class="ltr">${esc(String(d).slice(0, 10).repl
 const fmtDateTime = (d) => { if (!d) return ''; const x = new Date(d); return `${x.getFullYear()}/${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
 const isAdmin = () => S.user && S.user.role === 'admin';
 
-/* ── الاتصال بالخادم ───────────────────────────── */
-async function api(method, url, body, raw) {
+/* ── المنصة ووضع التشغيل ───────────────────────
+   server: الصفحة مفتوحة من برنامج الحاسبة (ويندوز أو المتصفح)
+   remote: تطبيق الهاتف متصل بحاسبة المكتب عبر الشبكة
+   local : تطبيق الهاتف يعمل وحده ببيانات على الهاتف */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const IS_APP = NATIVE || new URLSearchParams(location.search).has('app'); // ?app لتجربة واجهة الهاتف في المتصفح
+const LS = {
+  get: (k) => { try { return localStorage.getItem('gt.' + k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { if (v) localStorage.setItem('gt.' + k, v); else localStorage.removeItem('gt.' + k); } catch {} },
+};
+S.mode = IS_APP ? LS.get('mode') : 'server';
+S.remote = LS.get('remote');
+S.token = LS.get('token');
+if (NATIVE) document.body.classList.add('native');
+
+const CONN_ERR = () => (S.mode === 'remote' ? 'تعذر الوصول إلى حاسبة المكتب. تأكد أن البرنامج يعمل عليها وأن «الاتصال من الهاتف» مفعّل وأن الهاتف على شبكة المكتب.' : 'تعذر الاتصال بالبرنامج. تأكد أن نافذة البرنامج مفتوحة.');
+
+/** طلب عام: يعيد JSON، أو { __file, blob, name } للملفات */
+async function apiCall(method, url, body, raw) {
+  if (S.mode === 'local') return self.GT_local.request(method, url, body, raw);
   const opt = { method, headers: {} };
+  if (S.mode === 'remote' && S.token) opt.headers.Authorization = 'Bearer ' + S.token;
   if (raw) { opt.body = raw; opt.headers['Content-Type'] = 'application/octet-stream'; }
   else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
   let res;
-  try { res = await fetch(url, opt); } catch { throw new Error('تعذر الاتصال بالبرنامج. تأكد أن نافذة الخادم مفتوحة.'); }
+  try { res = await fetch((S.mode === 'remote' ? S.remote : '') + url, opt); } catch { throw new Error(CONN_ERR()); }
   const v = Number(res.headers.get('X-Data-Version'));
   if (v && method !== 'GET') S.knownVersion = v;
-  if (res.status === 401 && !url.startsWith('/api/login')) { showAuth(false); throw new Error('انتهت الجلسة، سجّل الدخول مجدداً'); }
+  if (res.status === 401 && !/^\/api\/(login|me)/.test(url)) { showAuth(false); throw new Error('انتهت الجلسة، سجّل الدخول مجدداً'); }
   const ct = res.headers.get('Content-Type') || '';
-  const data = ct.includes('json') ? await res.json() : await res.blob();
-  if (!res.ok) throw new Error((data && data.error) || 'خطأ ' + res.status);
-  return data;
+  if (!res.ok) {
+    let msg = 'خطأ ' + res.status;
+    try { msg = (await res.json()).error || msg; } catch {}
+    const err = new Error(msg); err.status = res.status; throw err;
+  }
+  if (ct.includes('json') && !/attachment/.test(res.headers.get('Content-Disposition') || '')) return res.json();
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+  return { __file: true, blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'file' };
 }
+const api = apiCall;
 
 function toast(msg, kind = '') {
   const t = document.createElement('div');
@@ -121,12 +147,27 @@ function pickFile(accept) {
 }
 
 async function download(url, fallbackName) {
-  const res = await fetch(url);
-  if (!res.ok) { let m = 'تعذر التصدير'; try { m = (await res.json()).error; } catch {} throw new Error(m); }
-  const blob = await res.blob();
-  const cd = res.headers.get('Content-Disposition') || '';
-  const m = cd.match(/filename\*=UTF-8''([^;]+)/);
-  const name = m ? decodeURIComponent(m[1]) : fallbackName;
+  const f = await apiCall('GET', url);
+  if (!f || !f.__file) throw new Error('تعذر التصدير');
+  await saveFile(f.blob, f.name || fallbackName);
+}
+
+/** حفظ ملف: في الحاسبة تنزيل عادي، وفي تطبيق الهاتف نافذة المشاركة (واتساب، الملفات، البريد...) */
+async function saveFile(blob, name) {
+  if (NATIVE) {
+    const P = window.Capacitor.Plugins || {};
+    if (!P.Filesystem || !P.Share) throw new Error('حفظ الملفات غير متاح في هذا الإصدار');
+    const data = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1]);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+    const safe = name.replace(/[\\/:*?"<>|]/g, '-');
+    const w = await P.Filesystem.writeFile({ path: safe, data, directory: 'CACHE' });
+    await P.Share.share({ title: safe, dialogTitle: 'حفظ أو مشاركة: ' + safe, files: [w.uri] });
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -134,6 +175,76 @@ async function download(url, fallbackName) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/** فتح محادثة واتساب: في الهاتف يفتح تطبيق واتساب، وفي الحاسبة واتساب ويب أو تطبيق واتساب للحاسبة */
+function openExternal(url) {
+  if (NATIVE) location.href = url; // التطبيق يحوّل الروابط الخارجية إلى التطبيق المناسب
+  else window.open(url, '_blank', 'noopener');
+}
+
+/* ── اختيار وضع التشغيل (تطبيق الهاتف) ────────── */
+function showModeScreen(msg) {
+  $('#app').hidden = true;
+  $('#auth').hidden = true;
+  $('#modeScreen').hidden = false;
+  $('#remoteForm').hidden = true;
+  $('.mode-cards').hidden = false;
+  $('#modeErr').textContent = msg || '';
+  if (S.remote) $('#remoteAddr').value = S.remote.replace(/^https?:\/\//, '');
+}
+function changeMode() {
+  LS.set('mode', '');
+  LS.set('token', '');
+  location.hash = '';
+  location.reload();
+}
+$('#modeRemote').onclick = () => { $('.mode-cards').hidden = true; $('#remoteForm').hidden = false; $('#modeErr').textContent = ''; $('#remoteAddr').focus(); };
+$('#remoteBack').onclick = () => showModeScreen();
+$('#modeLocal').onclick = run(async () => {
+  await loadLocalEngine();
+  S.mode = 'local';
+  LS.set('mode', 'local');
+  $('#modeScreen').hidden = true;
+  await boot();
+});
+$('#remoteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  let addr = $('#remoteAddr').value.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//.test(addr)) addr = 'http://' + addr;
+  if (!/:\d+$/.test(addr.replace(/^https?:\/\//, ''))) addr += ':3000';
+  $('#modeErr').textContent = 'جارٍ الاتصال...';
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(addr + '/api/setup-needed', { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    if (j.app !== 'governor-tours') throw new Error();
+  } catch {
+    $('#modeErr').textContent = 'تعذر الوصول إلى ' + addr + '. تأكد أن البرنامج يعمل على الحاسبة، وأن «الاتصال من الهاتف» مفعّل في الإعدادات، وأن الهاتف على شبكة المكتب نفسها.';
+    return;
+  }
+  S.mode = 'remote';
+  S.remote = addr;
+  LS.set('mode', 'remote');
+  LS.set('remote', addr);
+  $('#modeScreen').hidden = true;
+  await boot();
+});
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error('تعذر تحميل ' + src));
+    document.head.append(el);
+  });
+}
+async function loadLocalEngine() {
+  if (self.GT_local) return;
+  for (const f of ['vendor/exceljs.min.js', 'lib/phone.js', 'lib/store.js', 'lib/excel.js', 'lib/api.js', 'local-backend.js']) await loadScript(f);
 }
 
 /* ── الدخول ─────────────────────────────────────── */
@@ -146,7 +257,9 @@ function showAuth(setup) {
   $('#authBtn').textContent = setup ? 'إنشاء حساب الأدمن' : 'دخول';
   $('#authHint').textContent = setup ? 'الإعداد الأول: أنشئ حساب الأدمن (مدير النظام). يمكنه لاحقاً إضافة 3 مستخدمين.' : '';
   $('#authForm').password.autocomplete = setup ? 'new-password' : 'current-password';
+  $('#authChangeMode').hidden = !IS_APP;
 }
+$('#authChangeMode').onclick = changeMode;
 
 $('#authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -156,26 +269,35 @@ $('#authForm').addEventListener('submit', async (e) => {
     const body = { username: f.username.value.trim(), password: f.password.value, fullName: f.fullName.value.trim() };
     const r = await api('POST', setupMode ? '/api/setup' : '/api/login', body);
     S.user = r.user;
+    if (S.mode === 'remote' && r.token) { S.token = r.token; LS.set('token', r.token); }
     f.password.value = '';
     await startApp();
   } catch (err) { $('#authErr').textContent = err.message; }
 });
 
 $('#logoutBtn').onclick = run(async () => {
-  await api('POST', '/api/logout');
+  try { await api('POST', '/api/logout'); } catch {}
+  LS.set('token', '');
   location.hash = '';
   location.reload();
 });
 
 async function boot() {
+  if (IS_APP && !S.mode) return showModeScreen();
   try {
+    if (S.mode === 'local') {
+      await loadLocalEngine();
+      S.user = self.GT_local.user;
+      return await startApp();
+    }
     const s = await api('GET', '/api/setup-needed');
     if (s.needed) return showAuth(true);
-    const me = await fetch('/api/me');
-    if (!me.ok) return showAuth(false);
-    S.user = (await me.json()).user;
+    try { S.user = (await api('GET', '/api/me')).user; } catch (e) { if (e.status === 401) return showAuth(false); throw e; }
     await startApp();
-  } catch (e) { showAuth(false); $('#authErr').textContent = e.message; }
+  } catch (e) {
+    if (S.mode === 'remote') return showModeScreen(e.message);
+    showAuth(false); $('#authErr').textContent = e.message;
+  }
 }
 
 async function loadData() {
@@ -188,13 +310,14 @@ async function startApp() {
   await loadData();
   $('#auth').hidden = true;
   $('#app').hidden = false;
-  $('#userBox').textContent = `${S.user.fullName || S.user.username}${isAdmin() ? ' (أدمن)' : ''}`;
+  $('#userBox').textContent = S.mode === 'local' ? 'على الهاتف فقط' : `${S.user.fullName || S.user.username}${isAdmin() ? ' (أدمن)' : ''}`;
+  $('#logoutBtn').hidden = S.mode === 'local';
+  $('#waPill').hidden = !S.data.features.whatsapp;
   $('#orgName').textContent = S.data.settings.orgName.split(' - ')[0] || 'محافظة الأنبار';
   if (!location.hash) location.hash = '#/dashboard';
   render();
-  pollWa();
-  setInterval(pollWa, 10e3);
-  setInterval(syncCheck, 8e3);
+  if (S.data.features.whatsapp) { pollWa(); setInterval(pollWa, 10e3); }
+  if (S.mode !== 'local') setInterval(syncCheck, 8e3);
 }
 
 /* ── المزامنة بين المستخدمين ───────────────────── */
@@ -495,7 +618,9 @@ function openSendModal(col, rec, after) {
   const e = entityById(rec.entityId);
   const msg = buildMessage(col, [rec]);
   const sentInfo = rec.sent ? `<div class="notice ok">تم الإرسال إلى <span class="ltr">${esc(rec.sentTo)}</span> بتاريخ <span class="ltr">${esc(fmtDateTime(rec.sentAt))}</span> بواسطة ${esc(rec.sentBy)}. يمكنك الإرسال مجدداً للتذكير.</div>` : '';
-  const waNote = !waReady()
+  const waNote = !D().features.whatsapp
+    ? `<div class="notice info">اضغط «فتح في واتساب» لإرسال التوجيه من واتساب ${NATIVE ? 'هذا الهاتف' : 'الحاسبة'}، ثم أكّد الإرسال عند الرجوع للبرنامج.</div>`
+    : !waReady()
     ? `<div class="notice warn">واتساب البرنامج غير متصل${isAdmin() ? ' — يمكنك فتحه من زر «واتساب» في الأعلى' : ' — اطلب من الأدمن فتح الجلسة'}. يمكنك بدلاً من ذلك فتح الرسالة في واتساب الحاسبة/الهاتف عبر الرابط.</div>`
     : !maySend() ? `<div class="notice warn">الإرسال المباشر مسموح للأدمن فقط.</div>` : `<div class="notice ok">واتساب متصل (${esc(S.wa.me?.number || '')}). سيُرسل التوجيه مباشرة.</div>`;
   const m = modal({
@@ -507,7 +632,7 @@ function openSendModal(col, rec, after) {
       </div>
       <label class="field">نص الرسالة (يمكن تعديله قبل الإرسال)<textarea id="sMsg" class="msg">${esc(msg)}</textarea></label>
       ${waNote}`,
-    footer: `<button class="btn green" id="sWa" ${waReady() && maySend() ? '' : 'disabled'}>➤ إرسال عبر واتساب</button>
+    footer: `<button class="btn green" id="sWa" ${waReady() && maySend() ? '' : 'disabled'} ${D().features.whatsapp ? '' : 'hidden'}>➤ إرسال عبر واتساب</button>
       <button class="btn" id="sLink">فتح في واتساب (رابط)</button>
       <button class="btn" id="sManual">تأشير كمُرسل</button>
       ${rec.sent ? '<button class="btn danger" id="sUnmark">إلغاء التأشير</button>' : ''}
@@ -555,7 +680,7 @@ function openSendModal(col, rec, after) {
     need();
     await ensureEntity();
     await savePhoneToDirectory();
-    window.open(waLink(phone.value.trim(), text.value), '_blank', 'noopener');
+    openExternal(waLink(phone.value.trim(), text.value));
     if (await confirmBox('هل أرسلت الرسالة من واتساب؟ سيتم تأشير التوجيه كمُرسل.', 'نعم، تم الإرسال', false)) {
       const r = await api('POST', '/api/mark-sent', { col, id: rec.id, phone: phone.value.trim(), via: 'link' });
       applyUpdated(col, r.records);
@@ -649,7 +774,7 @@ function openBulkSend(col, rows, title, after) {
           step.onclick = (ev) => {
             const b = ev.target.closest('[data-s]');
             if (!b) return;
-            if (b.dataset.s === 'open') return window.open(waLink(e.phone, $('textarea', step).value), '_blank', 'noopener');
+            if (b.dataset.s === 'open') return openExternal(waLink(e.phone, $('textarea', step).value));
             resolve(b.dataset.s);
           };
           const stopBtn = $('#bStop', m.el);
@@ -1037,36 +1162,49 @@ function openWaPanel() {
    ══════════════════════════════════════════════════ */
 async function viewSettings(v) {
   const s = D().settings;
-  v.innerHTML = `<h2 class="page">الإعدادات</h2><p class="page-sub">الحساب${isAdmin() ? '، المستخدمون، واتساب، قالب الرسالة والنسخ الاحتياطي' : ''}.</p>
+  const F = D().features;
+  const modeLabel = { remote: 'متصل بحاسبة المكتب: ' + S.remote, local: 'العمل على الهاتف فقط (البيانات على هذا الهاتف)' }[S.mode] || '';
+  const showAccount = S.mode !== 'local';
+  v.innerHTML = `<h2 class="page">الإعدادات</h2><p class="page-sub">${S.mode === 'local' ? 'إعدادات التطبيق على هذا الهاتف.' : 'الحساب' + (isAdmin() ? '، المستخدمون، واتساب، قالب الرسالة والنسخ الاحتياطي' : '') + '.'}</p>
     <div class="dash-cols">
-      <div class="card"><h3>حسابي</h3>
+      ${IS_APP ? `<div class="card"><h3>طريقة العمل</h3><p class="small"><span dir="auto">${esc(modeLabel)}</span></p>
+        ${S.mode === 'local' ? '<p class="small muted">لنقل بيانات الهاتف إلى الحاسبة: «النسخ الاحتياطي ← مشاركة نسخة» ثم في برنامج الحاسبة «دمج نسخة». بيانات الهاتف تبقى محفوظة حتى لو غيّرت طريقة العمل.</p>' : ''}
+        <div class="toolbar"><button class="btn" id="chMode">تغيير طريقة العمل</button></div></div>` : ''}
+      ${showAccount ? `<div class="card"><h3>حسابي</h3>
         <p class="small">${esc(S.user.fullName)} — <span class="ltr">${esc(S.user.username)}</span> — ${isAdmin() ? 'أدمن' : 'مستخدم'}</p>
         <form id="pwForm" class="grid-form">
           <label class="field">كلمة المرور الحالية<input type="password" name="old" required autocomplete="current-password"></label>
           <label class="field">كلمة المرور الجديدة<input type="password" name="nw" required minlength="6" autocomplete="new-password"></label>
         </form><div class="toolbar"><button class="btn primary" id="pwBtn">تغيير كلمة المرور</button></div>
-      </div>
-      ${isAdmin() ? `<div class="card"><h3>المستخدمون <span class="muted small">(أدمن + 3 مستخدمين كحد أقصى)</span></h3><div id="usersBox">جارٍ التحميل...</div></div>
-      <div class="card"><h3>واتساب والإرسال</h3>
+      </div>` : ''}
+      ${isAdmin() && F.network ? `<div class="card"><h3>الاتصال من الهاتف والحاسبات الأخرى</h3><div id="netBox">جارٍ التحميل...</div></div>` : ''}
+      ${isAdmin() && F.multiUser ? `<div class="card"><h3>المستخدمون <span class="muted small">(أدمن + 3 مستخدمين كحد أقصى)</span></h3><div id="usersBox">جارٍ التحميل...</div></div>` : ''}
+      ${isAdmin() ? `<div class="card"><h3>${F.whatsapp ? 'واتساب والإرسال' : 'الإرسال'}</h3>
         <div class="grid-form">
-          <label class="field">إغلاق الجلسة تلقائياً بعد خمول (دقيقة)<input type="number" id="setIdle" min="2" max="120" value="${esc(s.waIdleMinutes)}"></label>
-          <label class="field">فاصل بين الرسائل في الإرسال الجماعي (ثانية)<input type="number" id="setDelay" min="2" max="60" value="${esc(s.sendDelaySeconds)}"></label>
+          ${F.whatsapp ? `<label class="field">إغلاق الجلسة تلقائياً بعد خمول (دقيقة)<input type="number" id="setIdle" min="2" max="120" value="${esc(s.waIdleMinutes)}"></label>
+          <label class="field">فاصل بين الرسائل في الإرسال الجماعي (ثانية)<input type="number" id="setDelay" min="2" max="60" value="${esc(s.sendDelaySeconds)}"></label>` : ''}
           <label class="field">اسم الجهة المرسلة (يظهر أسفل الرسالة)<input id="setOrg" value="${esc(s.orgName)}"></label>
-          <label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>
-        </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button><button class="btn" id="openWa">فتح لوحة واتساب</button></div>
+          ${F.multiUser ? `<label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>` : ''}
+        </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button>${F.whatsapp ? '<button class="btn" id="openWa">فتح لوحة واتساب</button>' : ''}</div>
       </div>
       <div class="card"><h3>قالب رسالة التوجيه</h3>
         <p class="small muted">المتغيرات: {المصدر} {الجهة} {الاسم} {الهاتف} {نوع_الطلب} {التوجيه} {الموعد} {الملاحظات} {التاريخ} {الجهة_المرسلة}. الأسطر الفارغة تُحذف تلقائياً.</p>
         <textarea id="setTpl" class="msg" style="width:100%;min-height:220px">${esc(s.messageTemplate)}</textarea>
         <div class="toolbar"><button class="btn primary" id="saveTpl">حفظ القالب</button><button class="btn" id="resetTpl">استعادة القالب الافتراضي</button></div>
       </div>
-      <div class="card"><h3>النسخ الاحتياطي</h3>
-        <p class="small muted">يحفظ البرنامج نسخة يومية تلقائياً في مجلد data/backups (آخر 30 يوماً). يمكنك أيضاً تنزيل نسخة يدوية أو استعادتها.</p>
-        <div class="toolbar"><button class="btn primary" id="bkDown">تنزيل نسخة احتياطية</button><button class="btn danger" id="bkUp">استعادة من ملف</button></div>
+      <div class="card"><h3>النسخ الاحتياطي ونقل البيانات</h3>
+        <p class="small muted">${S.mode === 'local' ? 'البيانات محفوظة داخل التطبيق على هذا الهاتف. شارك نسخة دورياً (مثلاً إلى واتساب المكتب) حتى لا تضيع إذا حُذف التطبيق.' : 'يحفظ البرنامج نسخة يومية تلقائياً (آخر 30 يوماً).'}
+        «دمج نسخة» يضيف ما في الملف (مثل بيانات هاتف) دون حذف الموجود، و«استبدال» يمسح الحالي ويضع النسخة مكانه.</p>
+        <div class="toolbar"><button class="btn primary" id="bkDown">${NATIVE ? 'مشاركة نسخة احتياطية' : 'تنزيل نسخة احتياطية'}</button><button class="btn" id="bkMerge">دمج نسخة</button><button class="btn danger" id="bkUp">استبدال من نسخة</button></div>
       </div>
-      <div class="card"><h3>سجل العمليات</h3><div id="logBox" style="max-height:320px;overflow:auto">جارٍ التحميل...</div></div>` : ''}
+      ${F.multiUser ? `<div class="card"><h3>سجل العمليات</h3><div id="logBox" style="max-height:320px;overflow:auto">جارٍ التحميل...</div></div>` : ''}` : ''}
     </div>`;
 
+  if ($('#chMode', v)) $('#chMode', v).onclick = run(async () => {
+    if (!(await confirmBox('تغيير طريقة العمل؟ ' + (S.mode === 'local' ? 'تبقى بيانات الهاتف محفوظة ويمكنك الرجوع لها لاحقاً.' : 'ستحتاج لتسجيل الدخول مجدداً.'), 'تغيير', false))) return;
+    changeMode();
+  });
+  if (!showAccount) return adminSettings(v, s, F);
   $('#pwBtn', v).onclick = run(async () => {
     const f = $('#pwForm', v);
     if (!f.reportValidity()) return;
@@ -1074,8 +1212,13 @@ async function viewSettings(v) {
     f.reset();
     toast('تم تغيير كلمة المرور', 'ok');
   });
+  adminSettings(v, s, F);
+}
+
+function adminSettings(v, s, F) {
   if (!isAdmin()) return;
 
+  if (F.network) drawNetwork(v);
   const drawUsers = run(async () => {
     const { users, max } = await api('GET', '/api/users');
     const normal = users.filter((u) => u.role !== 'admin');
@@ -1109,29 +1252,59 @@ async function viewSettings(v) {
       drawUsers();
     });
   });
-  drawUsers();
+  if (F.multiUser) drawUsers();
 
   const saveSettings = async (patch) => { D().settings = await api('PUT', '/api/settings', patch); toast('تم الحفظ', 'ok'); };
-  $('#saveWa', v).onclick = run(() => saveSettings({ waIdleMinutes: $('#setIdle', v).value, sendDelaySeconds: $('#setDelay', v).value, orgName: $('#setOrg', v).value, usersMaySend: $('#setUsersSend', v).value === '1' }));
-  $('#openWa', v).onclick = () => openWaPanel();
+  $('#saveWa', v).onclick = run(() => {
+    const patch = { orgName: $('#setOrg', v).value };
+    if (F.whatsapp) Object.assign(patch, { waIdleMinutes: $('#setIdle', v).value, sendDelaySeconds: $('#setDelay', v).value });
+    if (F.multiUser) patch.usersMaySend = $('#setUsersSend', v).value === '1';
+    return saveSettings(patch);
+  });
+  if ($('#openWa', v)) $('#openWa', v).onclick = () => openWaPanel();
   $('#saveTpl', v).onclick = run(() => saveSettings({ messageTemplate: $('#setTpl', v).value }));
   $('#resetTpl', v).onclick = run(async () => { await saveSettings({ resetTemplate: true }); $('#setTpl', v).value = D().settings.messageTemplate; });
   $('#bkDown', v).onclick = run(() => download('/api/backup', 'backup.json'));
-  $('#bkUp', v).onclick = run(async () => {
-    const file = await pickFile('.json');
+  const restore = (mode) => run(async () => {
+    const file = await pickFile('.json,application/json');
     if (!file) return;
     let data;
     try { data = JSON.parse(await file.text()); } catch { throw new Error('الملف ليس نسخة احتياطية صالحة'); }
-    if (!(await confirmBox('ستُستبدل كل البيانات الحالية بمحتوى النسخة (تُحفظ نسخة من الوضع الحالي قبل الاستبدال). متابعة؟', 'استعادة'))) return;
-    await api('POST', '/api/restore', data);
+    if (mode === 'replace' && !(await confirmBox('ستُستبدل كل البيانات الحالية بمحتوى النسخة (تُحفظ نسخة من الوضع الحالي قبل الاستبدال). متابعة؟', 'استبدال'))) return;
+    const r = await api('POST', '/api/restore' + (mode === 'merge' ? '?mode=merge' : ''), data);
     await loadData();
-    toast('تمت الاستعادة', 'ok');
+    toast(mode === 'merge' ? `تم الدمج: ${r.added} جديد، ${r.updated} محدّث` : 'تمت الاستعادة', 'ok');
     render();
   });
+  $('#bkUp', v).onclick = restore('replace');
+  $('#bkMerge', v).onclick = restore('merge');
+  if (!F.multiUser) return;
   run(async () => {
     const { log } = await api('GET', '/api/log');
     $('#logBox', v).innerHTML = log.length ? `<table class="simple"><tbody>${log.slice(0, 150).map((l) => `<tr><td class="small"><span class="ltr">${esc(fmtDateTime(l.at))}</span></td><td class="small">${esc(l.user)}</td><td class="small">${esc(l.action)}</td><td class="small">${esc(l.details)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">لا يوجد</div>';
   })();
+}
+
+async function drawNetwork(v) {
+  const box = $('#netBox', v);
+  const draw = (n) => {
+    box.innerHTML = `
+      <p class="small muted">فعّل هذا الخيار ليتمكن تطبيق الأندرويد والحاسبات الأخرى في شبكة المكتب (الواي فاي نفسه) من الاتصال بهذا البرنامج. عند الإيقاف لا يصل إليه إلا هذه الحاسبة.</p>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="lanToggle" ${n.lan ? 'checked' : ''} ${n.fixedByEnv ? 'disabled' : ''}> السماح بالاتصال من الشبكة المحلية</label>
+      ${n.lan ? (n.urls.length ? `<div class="net-qr">${n.qr ? `<img src="${n.qr}" alt="رمز عنوان الاتصال">` : ''}<div>
+          <div class="small muted">في تطبيق الهاتف اختر «الاتصال بحاسبة المكتب» واكتب:</div>
+          ${n.urls.map((u) => `<div class="net-url">${esc(u.replace('http://', ''))}</div>`).join('')}
+          <div class="small muted">أو امسح الرمز بكاميرا أي هاتف لفتح البرنامج في متصفحه.</div>
+          <div class="small muted">إذا طلب ويندوز السماح عبر جدار الحماية اختر «الشبكات الخاصة».</div></div></div>`
+        : '<div class="notice warn">الحاسبة غير متصلة بشبكة الآن.</div>') : ''}`;
+    $('#lanToggle', box).onchange = run(async (e) => {
+      e.target.disabled = true;
+      const r = await api('PUT', '/api/network', { lan: e.target.checked });
+      D().settings.lanAccess = r.lan;
+      setTimeout(() => api('GET', '/api/network').then(draw).catch(() => draw(r)), 600);
+    });
+  };
+  try { draw(await api('GET', '/api/network')); } catch (e) { box.textContent = e.message; }
 }
 
 boot();

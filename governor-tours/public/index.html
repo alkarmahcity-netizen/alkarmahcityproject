@@ -7,6 +7,32 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<!-- تطبيق الهاتف: اختيار وضع التشغيل -->
+<section id="modeScreen" class="auth" hidden>
+  <div class="auth-card wide">
+    <div class="seal" aria-hidden="true">م.أ</div>
+    <h1>محافظة الأنبار</h1>
+    <p class="sub">نظام جولات ومفكرة السيد المحافظ — اختر طريقة العمل</p>
+    <div class="mode-cards">
+      <button class="mode-card" id="modeRemote" type="button">
+        <strong>الاتصال بحاسبة المكتب</strong>
+        <span>نفس بيانات المكتب مباشرة، مع بقية المستخدمين. يحتاج أن يكون الهاتف على شبكة المكتب.</span>
+      </button>
+      <button class="mode-card" id="modeLocal" type="button">
+        <strong>العمل على الهاتف فقط</strong>
+        <span>بيانات مستقلة على هذا الهاتف تعمل في أي مكان دون إنترنت، والإرسال عبر واتساب الهاتف. تُنقل للحاسبة بملف نسخة.</span>
+      </button>
+    </div>
+    <form id="remoteForm" hidden>
+      <label class="field">عنوان حاسبة المكتب (يظهر في الحاسبة: الإعدادات ← الاتصال من الهاتف)
+        <input id="remoteAddr" dir="ltr" inputmode="url" placeholder="192.168.1.10:3000" required></label>
+      <button class="btn primary block">اتصال</button>
+      <button class="btn block" type="button" id="remoteBack">رجوع</button>
+    </form>
+    <p id="modeErr" class="err" role="alert"></p>
+  </div>
+</section>
+
 <!-- شاشة الدخول / الإعداد الأول -->
 <section id="auth" class="auth" hidden>
   <form id="authForm" class="auth-card" autocomplete="on">
@@ -19,6 +45,7 @@
     <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
     <button class="btn primary block" id="authBtn">دخول</button>
     <p id="authErr" class="err" role="alert"></p>
+    <button class="btn ghost-dark block" type="button" id="authChangeMode" hidden>تغيير طريقة العمل</button>
   </form>
 </section>
 

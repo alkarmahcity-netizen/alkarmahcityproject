@@ -81,6 +81,8 @@ class WhatsAppManager {
     const client = new Client({
       authStrategy: new LocalAuth({ dataPath: this.sessionDir }),
       puppeteer: { headless: true, executablePath: browser, args },
+      // لا نكتب ذاكرة مؤقتة في مجلد البرنامج (قد يكون للقراءة فقط بعد التثبيت)
+      webVersionCache: { type: 'none' },
     });
     this.client = client;
 
@@ -135,8 +137,6 @@ class WhatsAppManager {
 
   _wipeSession() {
     try { fs.rmSync(this.sessionDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {}
-    // ذاكرة مؤقتة لواجهة واتساب ويب
-    try { fs.rmSync(path.join(process.cwd(), '.wwebjs_cache'), { recursive: true, force: true }); } catch {}
   }
 
   _checkIdle() {

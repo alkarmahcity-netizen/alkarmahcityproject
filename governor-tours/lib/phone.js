@@ -1,6 +1,10 @@
-'use strict';
 // توحيد أرقام الهواتف العراقية إلى الصيغة الدولية 9647XXXXXXXXX
-
+// ملف مشترك: يعمل في الخادم (Node) وداخل تطبيق الهاتف (المتصفح)
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.GT_phone = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
 const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
   '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9' };
 
@@ -32,4 +36,5 @@ function displayPhone(input) {
   return n || toLatinDigits(input).trim();
 }
 
-module.exports = { normalizeIraqPhone, displayPhone, toLatinDigits };
+  return { normalizeIraqPhone, displayPhone, toLatinDigits };
+});

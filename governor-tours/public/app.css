@@ -43,6 +43,22 @@ a { color: var(--navy-2); }
 .seal { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: var(--navy); color: var(--gold); border: 2px solid var(--gold); font-weight: 700; }
 .seal.sm { width: 40px; height: 40px; font-size: 13px; margin: 0; }
 
+/* ── اختيار الوضع (تطبيق الهاتف) ── */
+.auth-card.wide { width: min(460px, 100%); }
+.mode-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.mode-card { text-align: start; border: 2px solid var(--line); border-radius: 10px; background: #fff; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.mode-card strong { color: var(--navy); font-size: 16px; }
+.mode-card span { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.mode-card:hover, .mode-card:focus { border-color: var(--gold); outline: none; background: var(--gold-soft); }
+#remoteForm { text-align: start; margin-top: 12px; }
+#remoteForm input { width: 100%; }
+.btn.ghost-dark { background: transparent; border-color: var(--line); color: var(--muted); }
+.mode-badge { font-size: 12px; border: 1px solid rgb(255 255 255 / .35); border-radius: 12px; padding: 2px 10px; color: #dbe5ee; }
+.net-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.net-qr img { width: 170px; height: 170px; border: 1px solid var(--line); border-radius: 8px; }
+.net-url { font-size: 20px; font-weight: 700; color: var(--navy); direction: ltr; unicode-bidi: isolate; }
+body.native [data-act=print] { display: none; }
+
 /* ── التخطيط ── */
 .app { display: grid; grid-template-columns: var(--nav-w) 1fr; grid-template-rows: var(--top-h) 1fr; height: 100vh; }
 .topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 16px; background: var(--navy); color: #fff; border-bottom: 3px solid var(--gold); }

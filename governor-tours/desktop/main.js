@@ -1,0 +1,79 @@
+'use strict';
+// برنامج ويندوز: يشغّل الخادم داخلياً ويعرض الواجهة في نافذة مستقلة.
+const path = require('path');
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { startServer } = require('../server');
+
+const APP_TITLE = 'جولات ومفكرة السيد محافظ الأنبار';
+let srv = null;
+let win = null;
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  });
+  app.whenReady().then(start).catch((e) => {
+    dialog.showErrorBox(APP_TITLE, 'تعذر تشغيل البرنامج:\n' + (e && e.message));
+    app.exit(1);
+  });
+}
+
+async function start() {
+  // البيانات في مجلد المستخدم (يبقى بعد تحديث البرنامج أو إعادة تثبيته)
+  const dataDir = path.join(app.getPath('userData'), 'data');
+  srv = await startServer({ dataDir, port: 3000 });
+  const base = srv.url();
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: 'البرنامج',
+      submenu: [
+        { label: 'فتح مجلد البيانات والنسخ الاحتياطية', click: () => shell.openPath(dataDir) },
+        { label: 'فتح في المتصفح', click: () => shell.openExternal(base) },
+        { type: 'separator' },
+        { label: 'إعادة تحميل', role: 'reload' },
+        { label: 'تكبير', role: 'zoomIn' },
+        { label: 'تصغير', role: 'zoomOut' },
+        { label: 'الحجم الطبيعي', role: 'resetZoom' },
+        { type: 'separator' },
+        { label: 'خروج', role: 'quit' },
+      ],
+    },
+  ]));
+
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    title: APP_TITLE,
+    icon: path.join(__dirname, 'icon.png'),
+    autoHideMenuBar: true,
+    backgroundColor: '#12304d',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.maximize();
+
+  // روابط واتساب وغيرها تفتح في المتصفح الافتراضي أو تطبيق واتساب للحاسبة
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url) && !url.startsWith(base)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(base)) { e.preventDefault(); shell.openExternal(url); }
+  });
+  win.on('page-title-updated', (e) => e.preventDefault());
+  await win.loadURL(base);
+}
+
+// عند الإغلاق: فصل واتساب وحذف جلسته وحفظ البيانات قبل الخروج
+app.on('before-quit', (e) => {
+  if (quitting || !srv) return;
+  e.preventDefault();
+  quitting = true;
+  Promise.race([srv.stop(), new Promise((r) => setTimeout(r, 6000))]).finally(() => app.exit(0));
+});
+app.on('window-all-closed', () => app.quit());

@@ -275,13 +275,10 @@
       return { ok: true, records: updated, record: updated[0], to: r.to };
     });
 
-    // سحب ردود الجهات من واتساب: تُقرأ رسائل الجهات التي أُرسل لها، وتُعتمد الحالة من رمز المتابعة
-    on('POST', '/api/wa/pull-replies', async ({ body, user }) => {
-      if (!wa) fail(400, 'سحب الردود متاح في برنامج الحاسبة فقط');
-      if (user.role !== 'admin' && !store.db.settings.usersMaySend) fail(403, 'سحب الردود للأدمن فقط');
-      const days = Math.min(Math.max(Number(body && body.days) || 60, 1), 365);
+    // ── ردود الجهات ─────────────────────────
+    // الصفوف المرسلة مجمّعة حسب رقم الجهة الذي أُرسلت إليه
+    function sentGroups(days) {
       const from = new Date(Date.now() - days * 864e5).toISOString();
-      // الصفوف المرسلة مجمّعة حسب رقم الجهة الذي أُرسلت إليه
       const groups = new Map();
       for (const col of ACTIONABLE) for (const r of store.db[col]) {
         if (!r.sent || !r.sentAt || r.sentAt < from) continue;
@@ -292,34 +289,59 @@
         g.items.push({ col, rec: r });
         if (r.sentAt < g.since) g.since = r.sentAt;
       }
-      if (!groups.size) return { checked: 0, chats: 0, applied: [], noted: [], unmatched: [] };
-      let fetched;
-      try { fetched = await wa.fetchReplies([...groups.values()].map((g) => ({ phone: g.phone, since: g.since }))); } catch (e) { fail(400, e.message); }
+      return groups;
+    }
+
+    function applyReplies(g, messages, out) {
       const seen = new Set(store.db.replySeen || []);
-      const out = { checked: 0, chats: groups.size, applied: [], noted: [], unmatched: [], errors: fetched.errors || [] };
-      for (const chat of fetched.chats) {
-        const g = groups.get(chat.phone);
-        if (!g) continue;
-        const msgs = chat.messages.filter((m) => !seen.has(m.id)).sort((a, b) => a.at.localeCompare(b.at));
-        for (const m of msgs) {
-          out.checked++;
-          seen.add(m.id);
-          // الرد يخص فقط ما أُرسل قبله
-          const cands = g.items.filter((it) => it.rec.sentAt <= m.at);
-          const res = parseReply(m.body, m.quoted, cands.map((it) => it.rec));
-          const entity = (g.items[0].rec.entityName) || displayPhone(chat.phone);
-          if (!res.targets.length) { out.unmatched.push({ entity, phone: displayPhone(chat.phone), text: m.body, at: m.at, reason: res.reason }); continue; }
-          for (const t of res.targets) {
-            const it = cands.find((x) => x.rec === t.rec);
-            const patch = { replyText: String(m.body).slice(0, 1000), replyAt: m.at, replyFrom: displayPhone(chat.phone) };
-            if (t.status && t.status !== it.rec.status) Object.assign(patch, { status: t.status, statusAt: m.at, statusBy: 'رد الجهة' });
-            store.update(it.col, it.rec.id, patch);
-            (t.status ? out.applied : out.noted).push({ col: it.col, id: it.rec.id, ref: it.rec.ref, entity, status: t.status || '', text: m.body, at: m.at });
-          }
+      const entity = (g.items[0].rec.entityName) || displayPhone(g.phone);
+      const msgs = messages.filter((m) => m.id && !seen.has(m.id)).sort((a, b) => a.at.localeCompare(b.at));
+      for (const m of msgs) {
+        out.checked++;
+        seen.add(m.id);
+        const cands = g.items.filter((it) => it.rec.sentAt <= m.at);
+        const res = parseReply(m.body, m.quoted, cands.map((it) => it.rec));
+        if (!res.targets.length) { out.unmatched.push({ entity, phone: displayPhone(g.phone), text: m.body, at: m.at, reason: res.reason }); continue; }
+        for (const t of res.targets) {
+          const it = cands.find((x) => x.rec === t.rec);
+          const patch = { replyText: String(m.body).slice(0, 1000), replyAt: m.at, replyFrom: displayPhone(g.phone) };
+          if (t.status && t.status !== it.rec.status) Object.assign(patch, { status: t.status, statusAt: m.at, statusBy: 'رد الجهة' });
+          store.update(it.col, it.rec.id, patch);
+          (t.status ? out.applied : out.noted).push({ col: it.col, id: it.rec.id, ref: it.rec.ref, entity, status: t.status || '', text: m.body, at: m.at });
         }
       }
       store.db.replySeen = [...seen].slice(-5000);
       store.touch();
+    }
+
+    /** رد وصل والجلسة مفتوحة (يستدعيه مدير واتساب) */
+    async function ingestReply(phoneNum, message) {
+      const num = normalizeIraqPhone(phoneNum);
+      const g = num && sentGroups(365).get(num);
+      if (!g) return null;
+      const out = { checked: 0, applied: [], noted: [], unmatched: [] };
+      applyReplies(g, [message], out);
+      if (out.applied.length || out.noted.length) store.log('واتساب', 'رد جهة', `${g.items[0].rec.entityName || displayPhone(num)}: ${String(message.body).slice(0, 80)}`);
+      return out;
+    }
+
+    // سحب ردود الجهات من واتساب: تُقرأ رسائل الجهات التي أُرسل لها، وتُعتمد الحالة من رمز المتابعة
+    on('POST', '/api/wa/pull-replies', async ({ body, user }) => {
+      if (!wa) fail(400, 'سحب الردود متاح في برنامج الحاسبة فقط');
+      if (user.role !== 'admin' && !store.db.settings.usersMaySend) fail(403, 'سحب الردود للأدمن فقط');
+      const days = Math.min(Math.max(Number(body && body.days) || 60, 1), 365);
+      const groups = sentGroups(days);
+      const out = { checked: 0, chats: groups.size, applied: [], noted: [], unmatched: [], perEntity: [], errors: [] };
+      if (!groups.size) return out;
+      let fetched;
+      try { fetched = await wa.fetchReplies([...groups.values()].map((g) => ({ phone: g.phone, since: g.since }))); } catch (e) { fail(400, e.message); }
+      out.errors = fetched.errors || [];
+      for (const chat of fetched.chats) {
+        const g = groups.get(chat.phone);
+        if (!g) continue;
+        out.perEntity.push({ entity: g.items[0].rec.entityName || displayPhone(chat.phone), phone: displayPhone(chat.phone), chatFound: chat.chatFound !== false, incoming: chat.messages.length, since: g.since });
+        applyReplies(g, chat.messages, out);
+      }
       store.log(user.username, 'سحب الردود', `${out.applied.length} حالة محدّثة، ${out.noted.length} ملاحظة، ${out.unmatched.length} غير مطابق`);
       return out;
     });
@@ -429,7 +451,7 @@
       return { status: 404, json: { error: 'غير موجود' } };
     }
 
-    return { handle, FIELDS, ACTIONABLE };
+    return { handle, FIELDS, ACTIONABLE, ingestReply };
   }
 
   // ── قراءة رد الجهة ────────────────────────

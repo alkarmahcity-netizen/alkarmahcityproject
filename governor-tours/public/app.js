@@ -1193,7 +1193,10 @@ function openWaPanel() {
 function showPullResult(r) {
   const st = (k) => STATUS[k] ? `<span class="chip ${k}">${STATUS[k].label}</span>` : '';
   const item = (x) => `<div class="list-item"><strong dir="ltr">#${esc(x.ref)}</strong> ${esc(x.entity)} ${st(x.status)}<div class="small">↩ ${esc(x.text.slice(0, 200))}</div><div class="small muted">${esc(fmtDateTime(x.at))}</div></div>`;
-  const body = `<p class="small muted">فُحصت محادثات ${r.chats} جهة، ووُجدت ${r.checked} رسالة جديدة.</p>
+  const per = (r.perEntity || []).map((x) => `<tr><td>${esc(x.entity)}</td><td class="ltr">${esc(x.phone)}</td><td>${x.chatFound ? x.incoming : '<span style="color:var(--none)">لم تُعثر على المحادثة</span>'}</td><td>${esc(fmtDateTime(x.since).slice(0, 16))}</td></tr>`).join('');
+  const body = `<p class="small muted">فُحصت محادثات ${r.chats} جهة، ووُجدت ${r.checked} رسالة جديدة لم تُقرأ من قبل.</p>
+    ${per ? `<details><summary class="small">تفاصيل الفحص لكل جهة</summary><table class="simple"><thead><tr><th>الجهة</th><th>الرقم</th><th>رسائل واردة بعد الإرسال</th><th>أُرسل منذ</th></tr></thead><tbody>${per}</tbody></table>
+      <p class="small muted">إذا كانت «رسائل واردة» صفراً والجهة ردّت فعلاً: تأكد أن الرد وصل لرقم المكتب المرتبط، وأن رقم الجهة في الدليل هو نفسه الذي ردّ منه.</p></details>` : ''}
     <h3>حالات حُدّثت من الردود (${r.applied.length})</h3>${r.applied.length ? r.applied.map(item).join('') : '<div class="empty">لا يوجد</div>'}
     ${r.noted.length ? `<h3>ردود سُجّلت كملاحظة دون تغيير الحالة (${r.noted.length})</h3>${r.noted.map(item).join('')}` : ''}
     ${r.unmatched.length ? `<h3>ردود لم تُطابق توجيهاً (${r.unmatched.length})</h3><p class="small muted">راجعها وحدّث الحالة يدوياً.</p>${r.unmatched.map((x) => `<div class="list-item">${esc(x.entity)} <span class="ltr small">${esc(x.phone)}</span><div class="small">↩ ${esc(x.text.slice(0, 200))}</div><div class="small muted">${esc(fmtDateTime(x.at))} — ${esc(x.reason)}</div></div>`).join('')}` : ''}

@@ -143,6 +143,17 @@ class WhatsAppManager {
       const w = client.info && client.info.wid;
       this.me = { number: w ? w.user : '', name: (client.info && client.info.pushname) || '' };
     });
+    // الردود التي تصل والجلسة مفتوحة تُسجَّل فوراً
+    client.on('message', async (m) => {
+      if (this.client !== client || !this.onIncoming) return;
+      try {
+        if (String(m.from || '').endsWith('@g.us')) return;
+        const x = await this._toReply(m, 0);
+        if (!x) return;
+        const phone = await this._senderPhone(m);
+        if (phone) await this.onIncoming(phone, x);
+      } catch (e) { console.error('واتساب: رد وارد', e.message); }
+    });
     client.on('auth_failure', (m) => { if (this.client === client) { this.error = 'فشل التحقق: ' + m; this.stop(); } });
     client.on('disconnected', () => { if (this.client === client && this.state !== 'stopping') this.stop(); });
 
@@ -221,35 +232,76 @@ class WhatsAppManager {
     const client = this.client;
     const chats = [];
     const errors = [];
+    // كل المحادثات مرة واحدة: بعض الجهات محفوظة بمعرّف داخلي (LID) بدل الرقم
+    let all = [];
+    try { all = await withTimeout(client.getChats(), 60e3); } catch (e) { errors.push('قائمة المحادثات: ' + e.message); }
+    const minSince = Math.min(...targets.map((t) => Date.parse(t.since) || Date.now()));
+    const recent = all.filter((c) => !c.isGroup && (!c.timestamp || c.timestamp * 1000 >= minSince - 864e5));
+    const phoneOf = new Map(); // chatId → 964...
+    const lids = [];
+    for (const c of recent) {
+      const id = c.id || {};
+      if (id.server === 'c.us') phoneOf.set(id._serialized, id.user);
+      else if (id.server === 'lid') lids.push(id._serialized);
+    }
+    if (lids.length && client.getContactLidAndPhone) {
+      try {
+        const res = await withTimeout(client.getContactLidAndPhone(lids), 30e3);
+        for (const r of res || []) if (r && r.lid && r.pn) phoneOf.set(r.lid, String(r.pn).split('@')[0]);
+      } catch (e) { errors.push('معرّفات LID: ' + e.message); }
+    }
     for (const t of targets) {
       this.lastActivity = Date.now();
       const num = normalizeIraqPhone(t.phone);
       if (!num) continue;
+      const sinceMs = Date.parse(t.since) - 60e3;
+      const found = new Map();
       try {
-        const id = await withTimeout(client.getNumberId(num), 20e3);
-        if (!id) continue;
-        const chat = await withTimeout(client.getChatById(id._serialized), 20e3);
-        let msgs = await withTimeout(chat.fetchMessages({ limit: 80 }), 30e3);
-        // بعد ربط جديد قد لا تكون الرسائل القديمة قد وصلت بعد: نطلب مزامنتها مرة
-        if (!msgs.some((m) => !m.fromMe) && chat.syncHistory) {
-          try { await withTimeout(chat.syncHistory(), 20e3); msgs = await withTimeout(chat.fetchMessages({ limit: 80 }), 30e3); } catch {}
+        let matches = recent.filter((c) => phoneOf.get(c.id._serialized) === num);
+        if (!matches.length) {
+          // محادثة غير محمّلة في القائمة: نجربها بالرقم مباشرة
+          const id = await withTimeout(client.getNumberId(num), 20e3);
+          const ch = id && await withTimeout(client.getChatById(id._serialized), 20e3).catch(() => null);
+          if (ch) matches = [ch];
         }
-        const sinceMs = Date.parse(t.since) - 60e3;
-        const out = [];
-        for (const m of msgs) {
-          if (m.fromMe || !m.body || m.type === 'revoked') continue;
-          if (m.timestamp * 1000 < sinceMs) continue;
-          let quoted = '';
-          if (m.hasQuotedMsg) { try { const q = await withTimeout(m.getQuotedMessage(), 10e3); quoted = (q && q.body) || ''; } catch {} }
-          out.push({ id: m.id && m.id._serialized, body: m.body, at: new Date(m.timestamp * 1000).toISOString(), quoted });
+        for (const chat of matches) {
+          let msgs = await withTimeout(chat.fetchMessages({ limit: 100 }), 40e3);
+          if (!msgs.some((m) => !m.fromMe && m.timestamp * 1000 >= sinceMs) && chat.syncHistory) {
+            try { await withTimeout(chat.syncHistory(), 20e3); msgs = await withTimeout(chat.fetchMessages({ limit: 100 }), 40e3); } catch {}
+          }
+          for (const m of msgs) {
+            const x = await this._toReply(m, sinceMs);
+            if (x) found.set(x.id, x);
+          }
         }
-        chats.push({ phone: num, messages: out });
+        chats.push({ phone: num, messages: [...found.values()], chatFound: matches.length > 0 });
       } catch (e) {
         errors.push(`${t.phone}: ${e.message}`);
       }
     }
     this.lastActivity = Date.now();
     return { chats, errors };
+  }
+
+  async _toReply(m, sinceMs) {
+    if (!m || m.fromMe || m.type === 'revoked' || m.isStatus) return null;
+    const body = m.body || m.caption || '';
+    if (!body) return null;
+    if (m.timestamp * 1000 < sinceMs) return null;
+    let quoted = '';
+    if (m.hasQuotedMsg) { try { const q = await withTimeout(m.getQuotedMessage(), 10e3); quoted = (q && q.body) || ''; } catch {} }
+    return { id: m.id && m.id._serialized, body, at: new Date(m.timestamp * 1000).toISOString(), quoted };
+  }
+
+  /** رقم المرسل لرسالة واردة (يدعم معرّفات LID) */
+  async _senderPhone(m) {
+    const from = String(m.from || '');
+    if (from.endsWith('@c.us')) return from.split('@')[0];
+    if (from.endsWith('@lid') && this.client && this.client.getContactLidAndPhone) {
+      try { const [r] = await withTimeout(this.client.getContactLidAndPhone([from]), 15e3); if (r && r.pn) return String(r.pn).split('@')[0]; } catch {}
+    }
+    try { const c = await m.getContact(); if (c && c.number) return c.number; } catch {}
+    return '';
   }
 
   async send(phone, text) {

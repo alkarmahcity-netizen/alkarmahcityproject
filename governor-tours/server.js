@@ -183,6 +183,8 @@ function createApp({ dataDir = path.join(__dirname, 'data'), network } = {}) {
     network,
     backupUsers: true,
   });
+  // رد يصل والجلسة مفتوحة: يُسجَّل في الصف مباشرة
+  wa.onIncoming = (phone, message) => api.ingestReply(phone, message);
   const raw = express.raw({ type: () => true, limit: '20mb' });
   app.use('/api', auth, (req, res, next) => {
     const isImport = req.method === 'POST' && req.path.startsWith('/import/');

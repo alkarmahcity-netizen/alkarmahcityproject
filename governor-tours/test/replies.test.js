@@ -60,3 +60,16 @@ test('كل صف قابل للإرسال يأخذ رمز متابعة فريدا�
   for (const r of refs) assert.match(r, /^[A-Z0-9]{3,4}$/);
   assert.strictEqual(store.insert('entities', { title: 'ج' }).ref, undefined);
 });
+
+test('رد يصل والجلسة مفتوحة يُسجَّل فوراً', async () => {
+  const store = new Store(null);
+  const ent = store.insert('entities', { title: 'مدير ماء الأنبار', phone: '07800000014' });
+  const d = store.insert('directives', { text: 'خط ماء', entityId: ent.id, entityName: ent.title, status: 'none', sent: true, sentTo: '07800000014', sentAt: new Date(Date.now() - 60e3).toISOString() });
+  const api = createApi(store, { wa: {} });
+  const out = await api.ingestReply('9647800000014', { id: 'live1', body: '2 تم تحريك الآلية', at: new Date().toISOString(), quoted: '' });
+  assert.strictEqual(out.applied.length, 1);
+  assert.strictEqual(store.get('directives', d.id).status, 'progress');
+  assert.strictEqual(await api.ingestReply('9647800000099', { id: 'x', body: '1', at: new Date().toISOString() }), null, 'رقم لم يُرسل له شيء');
+  const again = await api.ingestReply('9647800000014', { id: 'live1', body: '2', at: new Date().toISOString() });
+  assert.strictEqual(again.checked, 0);
+});

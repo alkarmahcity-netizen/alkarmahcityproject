@@ -275,6 +275,55 @@
       return { ok: true, records: updated, record: updated[0], to: r.to };
     });
 
+    // سحب ردود الجهات من واتساب: تُقرأ رسائل الجهات التي أُرسل لها، وتُعتمد الحالة من رمز المتابعة
+    on('POST', '/api/wa/pull-replies', async ({ body, user }) => {
+      if (!wa) fail(400, 'سحب الردود متاح في برنامج الحاسبة فقط');
+      if (user.role !== 'admin' && !store.db.settings.usersMaySend) fail(403, 'سحب الردود للأدمن فقط');
+      const days = Math.min(Math.max(Number(body && body.days) || 60, 1), 365);
+      const from = new Date(Date.now() - days * 864e5).toISOString();
+      // الصفوف المرسلة مجمّعة حسب رقم الجهة الذي أُرسلت إليه
+      const groups = new Map();
+      for (const col of ACTIONABLE) for (const r of store.db[col]) {
+        if (!r.sent || !r.sentAt || r.sentAt < from) continue;
+        const num = normalizeIraqPhone(r.sentTo || entityPhone(r));
+        if (!num) continue;
+        if (!groups.has(num)) groups.set(num, { phone: num, since: r.sentAt, items: [] });
+        const g = groups.get(num);
+        g.items.push({ col, rec: r });
+        if (r.sentAt < g.since) g.since = r.sentAt;
+      }
+      if (!groups.size) return { checked: 0, chats: 0, applied: [], noted: [], unmatched: [] };
+      let fetched;
+      try { fetched = await wa.fetchReplies([...groups.values()].map((g) => ({ phone: g.phone, since: g.since }))); } catch (e) { fail(400, e.message); }
+      const seen = new Set(store.db.replySeen || []);
+      const out = { checked: 0, chats: groups.size, applied: [], noted: [], unmatched: [], errors: fetched.errors || [] };
+      for (const chat of fetched.chats) {
+        const g = groups.get(chat.phone);
+        if (!g) continue;
+        const msgs = chat.messages.filter((m) => !seen.has(m.id)).sort((a, b) => a.at.localeCompare(b.at));
+        for (const m of msgs) {
+          out.checked++;
+          seen.add(m.id);
+          // الرد يخص فقط ما أُرسل قبله
+          const cands = g.items.filter((it) => it.rec.sentAt <= m.at);
+          const res = parseReply(m.body, m.quoted, cands.map((it) => it.rec));
+          const entity = (g.items[0].rec.entityName) || displayPhone(chat.phone);
+          if (!res.targets.length) { out.unmatched.push({ entity, phone: displayPhone(chat.phone), text: m.body, at: m.at, reason: res.reason }); continue; }
+          for (const t of res.targets) {
+            const it = cands.find((x) => x.rec === t.rec);
+            const patch = { replyText: String(m.body).slice(0, 1000), replyAt: m.at, replyFrom: displayPhone(chat.phone) };
+            if (t.status && t.status !== it.rec.status) Object.assign(patch, { status: t.status, statusAt: m.at, statusBy: 'رد الجهة' });
+            store.update(it.col, it.rec.id, patch);
+            (t.status ? out.applied : out.noted).push({ col: it.col, id: it.rec.id, ref: it.rec.ref, entity, status: t.status || '', text: m.body, at: m.at });
+          }
+        }
+      }
+      store.db.replySeen = [...seen].slice(-5000);
+      store.touch();
+      store.log(user.username, 'سحب الردود', `${out.applied.length} حالة محدّثة، ${out.noted.length} ملاحظة، ${out.unmatched.length} غير مطابق`);
+      return out;
+    });
+
     // تأكيد الإرسال اليدوي (رابط واتساب أو مكالمة أو كتاب رسمي)
     on('POST', '/api/mark-sent', ({ body, user }) => {
       const col = body && body.col;
@@ -295,6 +344,7 @@
       if (b.sendDelaySeconds !== undefined) s.sendDelaySeconds = Math.min(60, Math.max(2, Number(b.sendDelaySeconds) || 4));
       if (b.usersMaySend !== undefined) s.usersMaySend = !!b.usersMaySend;
       if (b.resetTemplate) s.messageTemplate = defaultSettings().messageTemplate;
+      if (typeof b.replyCodes === 'boolean') s.replyCodes = b.replyCodes;
       store.touch();
       return s;
     });
@@ -330,6 +380,12 @@
         for (const c of COLLECTIONS) if (Array.isArray(b[c])) store.db[c] = b[c];
         if (b.settings) store.db.settings = Object.assign(defaultSettings(), b.settings, { lanAccess: store.db.settings.lanAccess });
       }
+      // رموز المتابعة: إصلاح المكرر أو المفقود بعد الدمج
+      const usedRefs = new Set();
+      for (const c of ACTIONABLE) for (const r of store.db[c]) {
+        if (!r.ref || usedRefs.has(r.ref)) r.ref = storeLib.newRef(usedRefs); else usedRefs.add(r.ref);
+      }
+      if (!Array.isArray(store.db.replySeen)) store.db.replySeen = [];
       // حسابات المستخدمين الحالية تبقى كما هي حتى لا يُقفل الأدمن خارج النظام
       store.db.version++;
       await store.saveNow();
@@ -376,5 +432,51 @@
     return { handle, FIELDS, ACTIONABLE };
   }
 
-  return { createApi, FIELDS, ACTIONABLE };
+  // ── قراءة رد الجهة ────────────────────────
+  const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9' };
+  const normText = (t) => String(t || '').replace(/[٠-٩۰-۹]/g, (d) => AR_DIGITS[d]).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '');
+  const NUM_STATUS = { 1: 'done', 2: 'progress', 3: 'none' };
+  const WORD_STATUS = [
+    [/(^|[^\p{L}])(لم يتم|لم ينجز|بدون اجراء|لا يوجد اجراء)/u, 'none'],
+    [/(^|[^\p{L}])(منجز|انجز|انجزت|تم الانجاز|تم التنفيذ|اكتمل|مكتمل)/u, 'done'],
+    [/(^|[^\p{L}])(مستمر|قيد العمل|قيد التنفيذ|جاري|جار العمل)/u, 'progress'],
+  ];
+  function statusIn(seg) {
+    const m = seg.match(/^\s*[-:.,،)\]]*\s*([123])(?!\d)/);
+    if (m) return NUM_STATUS[m[1]];
+    for (const [re, st] of WORD_STATUS) if (re.test(seg)) return st;
+    return '';
+  }
+  /**
+   * text: نص الرد، quoted: نص الرسالة التي رُدّ عليها (إن وُجد)، recs: الصفوف المرسلة لهذه الجهة.
+   * يعيد { targets: [{ rec, status }], reason }
+   */
+  function parseReply(text, quoted, recs) {
+    const t = normText(text);
+    const up = t.toUpperCase();
+    const byRef = new Map(recs.filter((r) => r.ref).map((r) => [r.ref.toUpperCase(), r]));
+    const codeRe = /(?:^|[^A-Z0-9])#?([A-Z0-9]{3,4})(?![A-Z0-9])/g;
+    // ١) رموز مكتوبة في الرد: «K7M 2 ملاحظة» أو عدة رموز في رد واحد
+    const hits = [];
+    let m;
+    while ((m = codeRe.exec(up))) if (byRef.has(m[1])) hits.push({ ref: m[1], end: m.index + m[0].length });
+    if (hits.length) {
+      return {
+        targets: hits.map((h, i) => ({ rec: byRef.get(h.ref), status: statusIn(t.slice(h.end, i + 1 < hits.length ? hits[i + 1].end - hits[i + 1].ref.length : undefined)) })),
+        reason: '',
+      };
+    }
+    const status = statusIn(t);
+    // ٢) رد على رسالة التوجيه نفسها: الرموز الموجودة في الرسالة المقتبسة
+    const q = normText(quoted).toUpperCase();
+    const qRefs = [];
+    while ((m = codeRe.exec(q))) if (byRef.has(m[1]) && !qRefs.includes(m[1])) qRefs.push(m[1]);
+    if (qRefs.length) return { targets: qRefs.map((r) => ({ rec: byRef.get(r), status })), reason: '' };
+    // ٣) جهة لها توجيه واحد مفتوح فقط
+    const open = recs.filter((r) => r.status !== 'done');
+    if (open.length === 1 && (status || t.trim())) return { targets: [{ rec: open[0], status }], reason: '' };
+    return { targets: [], reason: recs.length ? 'لم يُذكر رمز المتابعة وللجهة أكثر من توجيه' : 'لا توجد توجيهات مرسلة لهذه الجهة' };
+  }
+
+  return { createApi, FIELDS, ACTIONABLE, parseReply };
 });

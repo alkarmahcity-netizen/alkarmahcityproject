@@ -401,7 +401,7 @@ function cellHTML(c, r) {
     }
     case 'status': {
       const s = STATUS[r.status] ? r.status : 'none';
-      return `<td class="status"><select class="cell st st-${s}" data-f="status">${Object.entries(STATUS).map(([k, x]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${x.label}</option>`).join('')}</select></td>`;
+      return `<td class="status"><select class="cell st st-${s}" data-f="status">${Object.entries(STATUS).map(([k, x]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${x.label}</option>`).join('')}</select>${replyNoteHTML(r)}</td>`;
     }
     case 'send': return `<td class="sendcell">${sendCellHTML(r)}</td>`;
     case 'list': return `<td><input class="cell" data-f="${c.key}" value="${esc(v)}" list="dl-${c.key}"></td>`;
@@ -410,12 +410,18 @@ function cellHTML(c, r) {
   }
 }
 
+function replyNoteHTML(r) {
+  if (!r.replyText) return '';
+  return `<div class="reply-note" title="رد الجهة ${esc(r.replyFrom || '')} — ${esc(fmtDateTime(r.replyAt))}">↩ ${esc(r.replyText.slice(0, 140))}<small>${esc(fmtDateTime(r.replyAt).slice(0, 16))}${r.statusBy === 'رد الجهة' ? ' · الحالة من رد الجهة' : ''}</small></div>`;
+}
+
 function sendCellHTML(r) {
+  const ref = r.ref ? `<span class="ref" title="رمز المتابعة: تكتبه الجهة في ردها">#${esc(r.ref)}</span>` : '';
   if (r.sent) {
     const via = { whatsapp: 'واتساب', link: 'رابط واتساب', manual: 'يدوي' }[r.sentVia] || '';
-    return `<button class="sent-badge" data-act="send" title="أُرسل إلى ${esc(r.sentTo || '')} بواسطة ${esc(r.sentBy || '')} (${via})">✓ تم الإرسال<small>${esc(fmtDateTime(r.sentAt).slice(0, 10))}</small></button>`;
+    return `<button class="sent-badge" data-act="send" title="أُرسل إلى ${esc(r.sentTo || '')} بواسطة ${esc(r.sentBy || '')} (${via})">✓ تم الإرسال<small>${esc(fmtDateTime(r.sentAt).slice(0, 10))}</small></button>${ref}`;
   }
-  return `<button class="send-btn" data-act="send" title="إرسال التوجيه للجهة">➤ إرسال</button><span class="unsent-flag">لم يُرسل</span>`;
+  return `<button class="send-btn" data-act="send" title="إرسال التوجيه للجهة">➤ إرسال</button><span class="unsent-flag">لم يُرسل</span>${ref}`;
 }
 
 function rowHTML(cfg, r, i) {
@@ -547,7 +553,11 @@ function refreshRowDecor(tr, cfg, rec) {
   const dl = $('input[data-f="deadline"]', tr);
   if (dl) dl.classList.toggle('st-none', isOverdue(rec));
   const st = $('select[data-f="status"]', tr);
-  if (st) { st.value = rec.status || 'none'; st.className = `cell st st-${rec.status || 'none'}`; }
+  if (st) {
+    st.value = rec.status || 'none'; st.className = `cell st st-${rec.status || 'none'}`;
+    st.parentElement.querySelector('.reply-note')?.remove();
+    st.insertAdjacentHTML('afterend', replyNoteHTML(rec));
+  }
 }
 
 /* ══════════════════════════════════════════════════
@@ -573,8 +583,14 @@ function vars(col, r) {
     'الملاحظات': r.notes || '',
     'التاريخ': today().replace(/-/g, '/'),
     'الجهة_المرسلة': D().settings.orgName,
+    'الرمز': replyOn() && r.ref ? '#' + r.ref : '',
+    'طريقة_الرد': replyOn() ? REPLY_HINT_ONE : '',
   };
 }
+
+const replyOn = () => D().settings.replyCodes !== false;
+const REPLY_HINT_ONE = 'للرد: اكتب 1 إذا تم الإنجاز، أو 2 إذا كان العمل مستمراً، أو 3 إذا لم يُتخذ إجراء، مع ملاحظتك (يُفضّل الرد على هذه الرسالة).';
+const replyHintMany = (ref) => `للرد: اكتب رمز كل حالة ثم رقم وضعها: 1 منجز، 2 مستمر، 3 لم يُتخذ إجراء، مع ملاحظتك.\nمثال: ${ref || 'K7M'} 2 بانتظار التخصيص`;
 
 function fillTemplate(tpl, v) {
   const out = tpl.replace(/\{([^{}]+)\}/g, (m, k) => (k in v ? String(v[k] || '') : m));
@@ -586,18 +602,21 @@ function buildMessage(col, rows) {
   if (rows.length === 1) {
     let msg = fillTemplate(D().settings.messageTemplate, vars(col, rows[0]));
     if (rows[0].deadline && !D().settings.messageTemplate.includes('{الموعد}')) msg = msg.replace(/(\n─+\n)(?![\s\S]*\n─+\n)/, `\nالموعد النهائي: ${rows[0].deadline.replace(/-/g, '/')}$1`);
+    // قالب قديم بلا رمز: يُضاف الرمز وطريقة الرد تلقائياً
+    if (replyOn() && rows[0].ref && !D().settings.messageTemplate.includes('{الرمز}')) msg += `\nرمز المتابعة: #${rows[0].ref}`;
+    if (replyOn() && !D().settings.messageTemplate.includes('{طريقة_الرد}')) msg += '\n' + REPLY_HINT_ONE;
     return msg;
   }
   const v = vars(col, rows[0]);
   const items = rows.map((r, i) => {
     const x = vars(col, r);
-    const lines = [`${i + 1}) ${[x['الاسم'], x['الهاتف']].filter(Boolean).join(' – ') || x['التوجيه']}`];
+    const lines = [`${i + 1}) ${replyOn() && r.ref ? '[' + r.ref + '] ' : ''}${[x['الاسم'], x['الهاتف']].filter(Boolean).join(' – ') || x['التوجيه']}`];
     if (x['نوع_الطلب']) lines.push(`   الطلب: ${x['نوع_الطلب']}`);
     if (x['الاسم'] && x['التوجيه']) lines.push(`   التوجيه: ${x['التوجيه']}`);
     if (x['الموعد']) lines.push(`   الموعد النهائي: ${x['الموعد']}`);
     return lines.join('\n');
   }).join('\n\n');
-  return `توجيه السيد محافظ الأنبار المحترم\n${v['المصدر']}\nإلى: ${v['الجهة']}\n──────────\n${items}\n──────────\nيرجى اتخاذ الإجراء اللازم وإعلامنا بالنتيجة.\n${v['الجهة_المرسلة']}`;
+  return `توجيه السيد محافظ الأنبار المحترم\n${v['المصدر']}\nإلى: ${v['الجهة']}\n──────────\n${items}\n──────────\nيرجى اتخاذ الإجراء اللازم وإعلامنا بالنتيجة.${replyOn() ? '\n' + replyHintMany(rows[0].ref) : ''}\n${v['الجهة_المرسلة']}`;
 }
 
 const waReady = () => S.wa.state === 'ready';
@@ -814,6 +833,7 @@ function viewDashboard(v) {
   }
   const ents = [...perEnt.entries()].map(([id, rows]) => ({ e: entityById(id), c: counts(rows) })).filter((x) => x.e).sort((a, b) => b.c.none - a.c.none || b.c.total - a.c.total).slice(0, 12);
   const noAction = all.filter(([, r]) => r.sent && (r.status || 'none') === 'none').sort((a, b) => String(a[1].sentAt).localeCompare(String(b[1].sentAt))).slice(0, 10);
+  const replies = all.filter(([, r]) => r.replyText && r.replyAt).sort((a, b) => String(b[1].replyAt).localeCompare(String(a[1].replyAt))).slice(0, 8);
   const link = (col, r) => col === 'tourRows' ? `#/tours/${r.tourId}` : col === 'meetingItems' ? `#/meetings/${r.meetingId}` : '#/directives';
   const label = (col, r) => col === 'tourRows' ? `${r.name || '—'}: ${r.requestType || ''}` : r.text || r.subject || '—';
 
@@ -838,6 +858,9 @@ function viewDashboard(v) {
       </div>
       <div class="card"><h3>أُرسلت ولم يُتخذ إجراء (الأقدم أولاً)</h3>
         ${noAction.length ? noAction.map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 90))}</a><div class="small muted">${esc(r.entityName || '')} — أُرسل ${fmtDate(r.sentAt)}</div></div>`).join('') : '<div class="empty">لا يوجد</div>'}
+      </div>
+      <div class="card"><h3>آخر ردود الجهات</h3>
+        ${replies.length ? replies.map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 80))}</a> ${STATUS[r.status] ? `<span class="chip ${r.status}">${STATUS[r.status].label}</span>` : ''}<div class="small">↩ ${esc(r.replyText.slice(0, 120))}</div><div class="small muted">${esc(r.entityName || '')} — ${esc(fmtDateTime(r.replyAt).slice(0, 16))}</div></div>`).join('') : '<div class="empty">لا توجد ردود بعد. افتح واتساب ثم «سحب الردود».</div>'}
       </div>
       <div class="card"><h3>متأخر عن الموعد النهائي</h3>
         ${overdue.length ? overdue.slice(0, 10).map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 90))}</a><div class="small muted">${esc(r.entityName || '')} — الموعد ${fmtDate(r.deadline)}</div></div>`).join('') : '<div class="empty">لا يوجد</div>'}
@@ -1140,21 +1163,42 @@ function openWaPanel() {
       html += `<div class="qr-box">${w.qr ? `<img src="${w.qr}" alt="رمز QR لربط واتساب">` : '<p class="muted">جارٍ تجهيز الرمز...</p>'}</div><p class="small muted" style="text-align:center;margin:0">واتساب ← الأجهزة المرتبطة ← ربط جهاز، ثم امسح الرمز. يتجدد الرمز تلقائياً.</p>`;
     } else if (w.state === 'ready') {
       html += `<div class="notice ok">متصل بالرقم <span class="ltr">${esc(w.me?.number ? '+' + w.me.number : '')}</span> ${w.me?.name ? '(' + esc(w.me.name) + ')' : ''}<br>فتحه: ${esc(w.openedBy || '')} — يُغلق تلقائياً عند الخمول في <span class="ltr">${esc(fmtDateTime(w.closesAt).slice(11))}</span></div>
-        <p class="small muted">يمكنك الآن الإرسال من أي جدول. بعد الانتهاء أغلق الجلسة حتى لا يبقى الحساب مفتوحاً على الحاسبة.</p>`;
+        <p class="small muted">يمكنك الآن الإرسال من أي جدول، أو «سحب الردود» لقراءة ردود الجهات وتحديث الحالات. بعد الانتهاء أغلق الجلسة حتى لا يبقى الحساب مفتوحاً على الحاسبة.</p>`;
     } else if (w.state === 'stopping') {
       html += '<div class="notice warn">جارٍ تسجيل الخروج وحذف الجلسة...</div>';
     }
     body.innerHTML = html;
-    if (!isAdmin()) { btns.innerHTML = '<span class="small muted">فتح وإغلاق واتساب من صلاحية الأدمن فقط.</span>'; return; }
-    btns.innerHTML = ['off', 'error'].includes(w.state)
+    const pullBtn = w.state === 'ready' && maySend() ? '<button class="btn primary" id="waPull">↩ سحب الردود</button>' : '';
+    if (!isAdmin()) { btns.innerHTML = pullBtn + '<span class="small muted">فتح وإغلاق واتساب من صلاحية الأدمن فقط.</span>'; bindPull(); return; }
+    btns.innerHTML = pullBtn + (['off', 'error'].includes(w.state)
       ? `<button class="btn green" id="waStart" ${w.installed ? '' : 'disabled'}>فتح واتساب وعرض الرمز</button>`
-      : w.state === 'stopping' ? '' : '<button class="btn danger solid" id="waStop">إغلاق وفصل واتساب</button>';
+      : w.state === 'stopping' ? '' : '<button class="btn danger solid" id="waStop">إغلاق وفصل واتساب</button>');
+    bindPull();
     const st = $('#waStart', m.el), sp = $('#waStop', m.el);
     if (st) st.onclick = run(async () => { st.disabled = true; S.wa = await api('POST', '/api/wa/start'); draw(); });
     if (sp) sp.onclick = run(async () => { sp.disabled = true; S.wa.state = 'stopping'; draw(); S.wa = await api('POST', '/api/wa/stop'); toast('تم فصل واتساب وحذف الجلسة من الحاسبة', 'ok'); draw(); pollWa(); });
   };
+  function bindPull() {
+    const pb = $('#waPull', m.el);
+    if (pb) pb.onclick = run(async () => {
+      pb.disabled = true; pb.textContent = 'جارٍ قراءة الردود...';
+      try { const r = await api('POST', '/api/wa/pull-replies', {}); await loadData(); render(true); showPullResult(r); }
+      finally { pb.disabled = false; pb.textContent = '↩ سحب الردود'; }
+    });
+  }
   draw();
-  timer = setInterval(async () => { await pollWa(); draw(); }, 2000);
+  timer = setInterval(async () => { if (!$('#waPull', m.el)?.disabled) { await pollWa(); draw(); } }, 2000);
+}
+
+function showPullResult(r) {
+  const st = (k) => STATUS[k] ? `<span class="chip ${k}">${STATUS[k].label}</span>` : '';
+  const item = (x) => `<div class="list-item"><strong dir="ltr">#${esc(x.ref)}</strong> ${esc(x.entity)} ${st(x.status)}<div class="small">↩ ${esc(x.text.slice(0, 200))}</div><div class="small muted">${esc(fmtDateTime(x.at))}</div></div>`;
+  const body = `<p class="small muted">فُحصت محادثات ${r.chats} جهة، ووُجدت ${r.checked} رسالة جديدة.</p>
+    <h3>حالات حُدّثت من الردود (${r.applied.length})</h3>${r.applied.length ? r.applied.map(item).join('') : '<div class="empty">لا يوجد</div>'}
+    ${r.noted.length ? `<h3>ردود سُجّلت كملاحظة دون تغيير الحالة (${r.noted.length})</h3>${r.noted.map(item).join('')}` : ''}
+    ${r.unmatched.length ? `<h3>ردود لم تُطابق توجيهاً (${r.unmatched.length})</h3><p class="small muted">راجعها وحدّث الحالة يدوياً.</p>${r.unmatched.map((x) => `<div class="list-item">${esc(x.entity)} <span class="ltr small">${esc(x.phone)}</span><div class="small">↩ ${esc(x.text.slice(0, 200))}</div><div class="small muted">${esc(fmtDateTime(x.at))} — ${esc(x.reason)}</div></div>`).join('')}` : ''}
+    ${r.errors && r.errors.length ? `<div class="notice warn small">تعذرت قراءة بعض المحادثات: ${esc(r.errors.join(' | ').slice(0, 400))}</div>` : ''}`;
+  modal({ title: 'نتيجة سحب الردود', body, footer: '<button class="btn primary" data-close>تم</button>' });
 }
 
 /* ══════════════════════════════════════════════════
@@ -1185,10 +1229,11 @@ async function viewSettings(v) {
           <label class="field">فاصل بين الرسائل في الإرسال الجماعي (ثانية)<input type="number" id="setDelay" min="2" max="60" value="${esc(s.sendDelaySeconds)}"></label>` : ''}
           <label class="field">اسم الجهة المرسلة (يظهر أسفل الرسالة)<input id="setOrg" value="${esc(s.orgName)}"></label>
           ${F.multiUser ? `<label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>` : ''}
+          <label class="field">ردود الجهات<select id="setReply"><option value="1" ${s.replyCodes !== false ? 'selected' : ''}>إضافة رمز المتابعة وطريقة الرد (1 منجز، 2 مستمر، 3 بدون إجراء) للرسائل</option><option value="0" ${s.replyCodes === false ? 'selected' : ''}>بدون رمز متابعة</option></select></label>
         </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button>${F.whatsapp ? '<button class="btn" id="openWa">فتح لوحة واتساب</button>' : ''}</div>
       </div>
       <div class="card"><h3>قالب رسالة التوجيه</h3>
-        <p class="small muted">المتغيرات: {المصدر} {الجهة} {الاسم} {الهاتف} {نوع_الطلب} {التوجيه} {الموعد} {الملاحظات} {التاريخ} {الجهة_المرسلة}. الأسطر الفارغة تُحذف تلقائياً.</p>
+        <p class="small muted">المتغيرات: {المصدر} {الجهة} {الاسم} {الهاتف} {نوع_الطلب} {التوجيه} {الموعد} {الملاحظات} {التاريخ} {الجهة_المرسلة} {الرمز} {طريقة_الرد}. الأسطر الفارغة تُحذف تلقائياً.</p>
         <textarea id="setTpl" class="msg" style="width:100%;min-height:220px">${esc(s.messageTemplate)}</textarea>
         <div class="toolbar"><button class="btn primary" id="saveTpl">حفظ القالب</button><button class="btn" id="resetTpl">استعادة القالب الافتراضي</button></div>
       </div>
@@ -1259,6 +1304,7 @@ function adminSettings(v, s, F) {
     const patch = { orgName: $('#setOrg', v).value };
     if (F.whatsapp) Object.assign(patch, { waIdleMinutes: $('#setIdle', v).value, sendDelaySeconds: $('#setDelay', v).value });
     if (F.multiUser) patch.usersMaySend = $('#setUsersSend', v).value === '1';
+    if ($('#setReply', v)) patch.replyCodes = $('#setReply', v).value === '1';
     return saveSettings(patch);
   });
   if ($('#openWa', v)) $('#openWa', v).onclick = () => openWaPanel();

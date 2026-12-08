@@ -212,6 +212,46 @@ class WhatsAppManager {
     }
   }
 
+  /**
+   * يقرأ رسائل الجهات الواردة بعد تاريخ الإرسال.
+   * targets: [{ phone, since }] → { chats: [{ phone, messages: [{ id, body, at, quoted }] }], errors }
+   */
+  async fetchReplies(targets) {
+    if (this.state !== 'ready' || !this.client) throw new Error('واتساب غير متصل. افتح واتساب بالرمز أولاً ثم اسحب الردود.');
+    const client = this.client;
+    const chats = [];
+    const errors = [];
+    for (const t of targets) {
+      this.lastActivity = Date.now();
+      const num = normalizeIraqPhone(t.phone);
+      if (!num) continue;
+      try {
+        const id = await withTimeout(client.getNumberId(num), 20e3);
+        if (!id) continue;
+        const chat = await withTimeout(client.getChatById(id._serialized), 20e3);
+        let msgs = await withTimeout(chat.fetchMessages({ limit: 80 }), 30e3);
+        // بعد ربط جديد قد لا تكون الرسائل القديمة قد وصلت بعد: نطلب مزامنتها مرة
+        if (!msgs.some((m) => !m.fromMe) && chat.syncHistory) {
+          try { await withTimeout(chat.syncHistory(), 20e3); msgs = await withTimeout(chat.fetchMessages({ limit: 80 }), 30e3); } catch {}
+        }
+        const sinceMs = Date.parse(t.since) - 60e3;
+        const out = [];
+        for (const m of msgs) {
+          if (m.fromMe || !m.body || m.type === 'revoked') continue;
+          if (m.timestamp * 1000 < sinceMs) continue;
+          let quoted = '';
+          if (m.hasQuotedMsg) { try { const q = await withTimeout(m.getQuotedMessage(), 10e3); quoted = (q && q.body) || ''; } catch {} }
+          out.push({ id: m.id && m.id._serialized, body: m.body, at: new Date(m.timestamp * 1000).toISOString(), quoted });
+        }
+        chats.push({ phone: num, messages: out });
+      } catch (e) {
+        errors.push(`${t.phone}: ${e.message}`);
+      }
+    }
+    this.lastActivity = Date.now();
+    return { chats, errors };
+  }
+
   async send(phone, text) {
     if (this.state !== 'ready' || !this.client) throw new Error('واتساب غير متصل. اطلب من الأدمن فتح الجلسة.');
     const num = normalizeIraqPhone(phone);

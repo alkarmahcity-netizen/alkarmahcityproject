@@ -242,3 +242,9 @@ table.simple th { background: #f3f6f9; color: var(--muted); font-size: 13px; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .print-title { display: none; }
+
+/* ── ردود الجهات ورمز المتابعة ── */
+.ref { display: block; margin-top: 4px; font: 600 11px/1.2 Consolas, monospace; color: var(--muted, #5a6b80); direction: ltr; text-align: center; letter-spacing: .5px; }
+.reply-note { margin-top: 5px; padding: 5px 7px; border-radius: 6px; background: #eef4fb; border: 1px solid #d5e2f0; font-size: 12px; line-height: 1.45; color: #1d3550; white-space: normal; max-width: 220px; }
+.reply-note small { display: block; color: #6b7d92; font-size: 11px; margin-top: 2px; }
+@media print { .ref, .reply-note small { display: none; } .reply-note { border: none; background: none; padding: 0; } }

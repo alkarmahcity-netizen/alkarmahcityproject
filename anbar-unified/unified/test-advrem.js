@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await pg.evaluate(() => window.desktop.go('sit')); await sleep(1500);
   await pg.evaluate(() => window.SitReport.reportDlg()); await sleep(500);
   const lbl = await pg.evaluate(() => { const L = [...document.querySelectorAll('label.rc input[data-col]')].map(x => x.parentElement.textContent.trim()); const i = L.findIndex(t => /السلف المصروفة/.test(t)); return [L[i], L[i + 1], L.length]; });
-  ok('the column option appears right after «السلف المصروفة»', /المصروف المتبقي/.test(lbl[1]) && lbl[2] === 35, JSON.stringify(lbl));
+  ok('the column option appears right after «السلف المصروفة»', /المصروف المتبقي/.test(lbl[1]) && lbl[2] === 37, JSON.stringify(lbl));
   await pg.evaluate(() => { document.querySelector('[name=repDim][value=district]').click(); document.getElementById('repEach').checked = true; document.querySelector('[data-cols="fin"]').click(); }); await sleep(200);
   await pg.evaluate(() => document.querySelector('[data-r="go"]').click()); await sleep(2500);
   const f = fs.readdirSync(SV).find(x => x.endsWith('.xlsx'));

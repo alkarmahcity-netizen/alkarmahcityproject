@@ -31,6 +31,21 @@
     a.innerHTML = '<i>RA</i><b>الاستلام (واقع حال)</b><span>محضر وشهادة ذرعة واقع حال للمشروع — بنموذج الاستلام الأولي.</span>'; pa.after(a); } } catch (_) {}
   window.addEventListener('beforeunload', () => { push(); pushRecs(); });
 
+  /* ---------- 1ب) خانات المصادقة في المحاضر المطبوعة (2.20.6، بطلب القسم) ----------
+     «ممثل لجنة المتابعة» ← «تأييد ممثل لجنة المتابعة»، و«مصادقة الجهة المستفيدة من المشروع» ← مع «(الاسم والتوقيع والختم)».
+     يُستبدل في نص HTML قبل وضعه في الصفحة (القياس والتقسيم إلى صفحات ثم الصفحات نفسها) فيُحسب الطول بالنص الجديد.
+     العنوان المطبوع فقط — خانات الإدخال والبيانات المحفوظة ورمز QR والعدّاد كما هي. */
+  const SIG_FIX = s => s.indexOf('<b>ممثل لجنة المتابعة') < 0 && s.indexOf('<b>مصادقة الجهة المستفيدة من المشروع') < 0 ? s
+    : s.replace(/<b>ممثل لجنة المتابعة<\/b>/g, '<b>تأييد ممثل لجنة المتابعة</b>')
+      .replace(/<b>مصادقة الجهة المستفيدة من المشروع(?: <small([^>]*)>\([^)<]*\)<\/small>)?<\/b>/g, (_, st) => '<b>مصادقة الجهة المستفيدة من المشروع <small' + (st || ' style="font-weight:400;color:#333"') + '>(الاسم والتوقيع والختم)</small></b>');
+  try { const P = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    if (P && P.set && !Element.prototype.__acSig) { Object.defineProperty(Element.prototype, '__acSig', { value: 1 });
+      Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: P.enumerable, get: P.get, set(v) { P.set.call(this, typeof v === 'string' ? SIG_FIX(v) : v); } }); }
+    if ([...document.querySelectorAll('.appr')].some(e => SIG_FIX(e.innerHTML) !== e.innerHTML)) { try { if (typeof render === 'function') render(); } catch (_) {}   // ما رُسم قبل الحقن: يُعاد الرسم فيُعاد التقسيم
+      document.querySelectorAll('.appr').forEach(e => { const h = e.innerHTML, n = SIG_FIX(h); if (n !== h) e.innerHTML = n; }); }
+  } catch (_) {}
+  window.__acSigFix = SIG_FIX;
+
   /* ---------- 2) رمز QR مقابل المطبوع ---------- */
   const T = (() => { try { return typeof KEY !== 'undefined' ? Object.keys(TYPES).find(t => TYPES[t] === KEY) : null; } catch (_) { return null; } })();   // KEY: مفتاح سجلات الصفحة
   if (!T || typeof collect !== 'function') return;

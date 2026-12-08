@@ -4545,6 +4545,10 @@ function pageCentral(c){
   <div class="bottom">${zSigs()}</div>${gbar}</div>`;
 }
 
+/* 2.20.8: الأمر الإداري عند عدم مصادقة المركزية (صفر يوم): يُطبع بختم «لا يصدر الأمر» إلا إذا اختير «يصدر الأمر الإداري».
+   المشروع المنجز (حسب الموقف الشهري) يصدر أمره افتراضياً — بقرار القسم. oIssue: true/false صريح، وإلا الافتراضي */
+const doneOnly=()=>{const a=accOf(S.p);return !!a&&a.rank===0;};
+const ordIssue=e=>e&&(e.oIssue===true||(e.oIssue!==false&&doneOnly()));
 function letterText(c){
   const e=c.cur,k=c.kind,P=S.p;
   const fin=c.needCentral?c.zDays:c.g;              // what is finally granted
@@ -4552,7 +4556,7 @@ function letterText(c){
   const from=c.pFrom,to=c.needCentral&&k!=='fine'&&!e.to&&c.curEnd&&fin?addDays(c.curEnd,fin):c.pTo;
   const decT=(e.decs||[]).map(d=>(d.t||'').trim().replace(/^(في حالة سريان|او بموجب|أو بموجب|حسب)\s*/,'')).filter(Boolean);
   const art=S.L.article?esc(S.L.article):(k==='fine'?(decT.length?ar(esc(decT.join(' او بموجب '))):ar(esc(FINE_DECISION.replace('قرارا','قراري').replace('والمتضمنان','المتضمنين')))):'أحكام '+ar(REG[c.reg]));
-  const subj=k==='custom'?(esc(e.cTitle)||'قرار خاص'):{ext:'منح مدة إضافية',stop:'منح فترة توقف',partial:'منح فترة توقف جزئي',fine:'إعفاء من الغرامات التأخيرية'}[k];
+  const subj=String(e.oSubj||'').trim()?esc(String(e.oSubj).trim()):k==='custom'?(esc(e.cTitle)||'قرار خاص'):{ext:'منح مدة إضافية',stop:'منح فترة توقف',partial:'منح فترة توقف جزئي',fine:'إعفاء من الغرامات التأخيرية'}[k];   /* oSubj: موضوع الأمر يدوياً (مثل «أمر إداري») */
   const reLetter=`كتاب دائرة المهندس المقيم ذي العدد ( ${ar(dots(e.reNo,6))} ) في ${dt(e.reDate)}`;
   const committee=`وتوصية لجنة المدد الإضافية بموجب مطالعتها${e.formNo?' ذات الاستمارة المرقمة ( '+ar(esc(e.formNo))+' )':''} في ${dt(e.date)}`;
   const central=c.needCentral?` وقرار اللجنة المركزية للمراجعة والمصادقة${e.z.formNo?' ذي العدد ( '+ar(esc(e.z.formNo))+' )':''} في ${dt(e.z.date)}`:'';
@@ -4593,11 +4597,11 @@ function pageOrder(c){
   const date=e.ordDate?dt(e.ordDate):`<span dir="ltr">${blankDate()}</span>`;
   const clauses=String(L.clauses||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>`<p class="clause">- ${esc(x)}</p>`).join('');
   const atts=String(L.attachments||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  const blocked=c.needCentral&&T.fin<=0;
+  const blocked=c.needCentral&&T.fin<=0&&!ordIssue(e);
   if(c.kind==='fine')return pageOrderFine(c,T,no,date,atts,blocked);
   return `<div class="page pd" data-p="o">${blocked?'<div class="stamp">لا يصدر الأمر</div>':''}${head().replace('class="hd lhd"','class="hd lhd hd5"')}
   <div class="dtop"><div class="dmeta">العدد / <b>${no}</b><br>التاريخ / <b>${date}</b></div>${qrBlock('qrO',e.qr?'رابط القرار':'بيانات الأمر')}</div>
-  <div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>
+  <div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)&&!String(e.oSubj||'').trim()?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>
   <p class="dp">استناداً الى الصلاحيات المخولة لنا و${T.art}، واشارة الى العقد المبرم مع شركة ( <b>${dots(P.contractor,16)}</b> )${P.cNo?' المرقم ( '+ar(esc(P.cNo))+' ) لسنة ( '+ar(esc(P.cYear))+' )':''} ولضرورة انجاز مشروع :</p>
   <div class="dproj">( ${dots(P.name,40)} )</div>
   <p class="dp">واشارة الى ${T.reLetter} ${T.committee}${T.central}، تقرر ما يلي :</p>
@@ -4652,6 +4656,16 @@ function drawLetter(){
   const box=$('ordSec');if(!box)return;box.innerHTML='';const e=S.exts[S.cur],L=S.L;if(!e)return;
   const h=document.createElement('p');h.className='hint';h.textContent='عدد وتاريخ الأمر للطلب الحالي (يُتركان فارغين ليُكتبا باليد).';box.append(h);
   box.append(fld('عدد الأمر الإداري',e.ordNo,v=>e.ordNo=v),fld('تاريخه',e.ordDate,v=>e.ordDate=v,'date'));
+  { const c0=calc(),T0=letterText(c0),auto=letterText(Object.assign({},c0,{cur:Object.assign({},e,{oSubj:''})})).subj;
+    const l=document.createElement('label');l.className='full';l.textContent='موضوع الأمر (م / …)';const i=document.createElement('input');i.id='oSubj';i.value=e.oSubj||'';i.placeholder=auto.replace(/&[a-z]+;/g,'')+' (تلقائي)';i.setAttribute('list','oSubjL');
+    const dl=document.createElement('datalist');dl.id='oSubjL';dl.innerHTML='<option value="أمر إداري">';i.oninput=()=>{e.oSubj=i.value;upd()};
+    const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='أمر إداري';b.title='استبدال الموضوع بـ«أمر إداري»';b.onclick=()=>{e.oSubj='أمر إداري';i.value=e.oSubj;upd()};
+    const b2=document.createElement('button');b2.type='button';b2.className='btn sm';b2.textContent='تلقائي';b2.title='إرجاع الموضوع التلقائي';b2.onclick=()=>{e.oSubj='';i.value='';upd()};
+    const rw=document.createElement('span');rw.style.cssText='display:flex;gap:6px;align-items:center';rw.append(i,b,b2);l.append(rw,dl);box.append(l);
+    if(c0.needCentral&&T0.fin<=0){const q=document.createElement('label');q.className='full';q.style.cssText='display:flex;gap:8px;align-items:center;font-weight:600';
+      const x=document.createElement('input');x.type='checkbox';x.id='oIssue';x.checked=ordIssue(e);x.style.width='auto';x.onchange=()=>{e.oIssue=x.checked;upd()};
+      q.append(x,document.createTextNode('يصدر الأمر الإداري رغم عدم مصادقة اللجنة المركزية (بدون ختم «لا يصدر الأمر»)'+(doneOnly()?' — المشروع منجز: مفعّل افتراضياً':'')));box.append(q);}
+  }
   { const w=document.createElement('div');w.className='recbar full';w.style.gridColumn='1/-1';w.innerHTML='<b>قرار الأمر الإداري (بعد «تقرر ما يلي»)</b><p class="hint" id="ordHint"></p>';
     const cur=()=>e.ordItems&&e.ordItems.length?e.ordItems.slice():autoOrdItems(calc());
     const mk=(t,f,id,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(id)b.id=id;if(cls)b.className=cls;b.onmousedown=ev=>{if(t==='غامق')ev.preventDefault()};b.onclick=f;w.append(b);return b};
@@ -4713,7 +4727,7 @@ function qrs(c){
   set('qrC',a);set('qrPanel',a||'<span style="font-size:11px;color:#900">تعذر توليد الرمز</span>');
   if(c.needCentral)set('qrZ',qrSvg(c.cur.z&&c.cur.z.qr?String(c.cur.z.qr).trim():qrText(c,true)));   /* قرار المركزية: رابطه الخاص (يصدره مقرر اللجنة) */
   if(document.getElementById('qrO')){const T=letterText(c),e=c.cur;
-    set('qrO',qrSvg(e.qr?e.qr.trim():['أمر إداري: '+T.subj,'العدد: '+(e.ordNo||'-'),'المشروع: '+(S.p.name||'-'),'الشركة: '+(S.p.contractor||'-'),'المدة: '+T.fin+' يوم',c.pFrom?'من '+c.pFrom+' لغاية '+(c.pTo||'-'):'','تاريخ الانجاز: '+(T.end||'-'),'الموقع: '+S.L.signerName].filter(Boolean).join('\n')))}
+    set('qrO',qrSvg(e.qr?e.qr.trim():[(/^أمر إداري$/.test(String(e.oSubj||'').trim())?'أمر إداري':'أمر إداري: '+T.subj),'العدد: '+(e.ordNo||'-'),'المشروع: '+(S.p.name||'-'),'الشركة: '+(S.p.contractor||'-'),'المدة: '+T.fin+' يوم',c.pFrom?'من '+c.pFrom+' لغاية '+(c.pTo||'-'):'','تاريخ الانجاز: '+(T.end||'-'),'الموقع: '+S.L.signerName].filter(Boolean).join('\n')))}
   $('qrMode').textContent=c.cur.qr?'الرمز يفتح رابط Google Drive الذي أدخلته في طلب المدة الحالي.':'لا يوجد رابط: الرمز يحمل بيانات القرار. الصق رابط Google Drive في حقل «رابط Google Drive للـ QR» داخل الطلب ليصبح الرمز رابطاً.';
 }
 function applyType(){
@@ -4837,7 +4851,7 @@ function syncArcBadge(){
   const r=DB.recs.find(x=>x.id===S.rid),sm=r?recSummary(r):null;
   const days=DB.lastBackup?Math.floor((Date.now()-DB.lastBackup)/864e5):null;
   const warn=n&&(days===null||days>=7)?`<span class="bk">${days===null?'لم تُعمل نسخة احتياطية بعد':'آخر نسخة احتياطية قبل '+days+' يوم'} — <button type="button" id="bkNow">نسخة احتياطية الآن</button></span>`:'';
-  {const ac=accOf(S.p);$('curFile').innerHTML=(sm?`<b>الملف المفتوح:</b> ${esc(sm.co)} — ${esc(sm.pr)} <span class="muted">(${sm.n} إجراء، حُفظ ${fmtStamp(r.updated)})</span>${warn}`:'')+(ac?`<div class="accbar">${esc(accWarn(ac))}.</div>`:'');}
+  {const ac=accOf(S.p);$('curFile').innerHTML=(sm?`<b>الملف المفتوح:</b> ${esc(sm.co)} — ${esc(sm.pr)} <span class="muted">(${sm.n} إجراء، حُفظ ${fmtStamp(r.updated)})</span>${warn}`:'')+(ac?(ac.rank===0?`<div class="accbar" style="background:#eef6ee;color:#1f5f36;border-color:#9cc8a6">ℹ المشروع منجز في الموقف الشهري — تُصدر أوامره الإدارية (تجاوز فقرة المنجز بقرار القسم).</div>`:`<div class="accbar">${esc(accWarn(ac))}.</div>`):'');}
   const b=document.getElementById('bkNow');if(b)b.onclick=doBackup;
   const hm=document.getElementById('home');if(hm&&!hm.hidden)renderHome();
 }
@@ -5308,7 +5322,7 @@ function accOf(p){try{if(!p||!window.AnbarReg)return null;const fn=p.fileNo;let 
     const rp=AnbarReg.find(fn);if(!best&&rp){const st=String(rp.status||'');if((/منجز|مكتمل|مستلم/.test(st)&&!/غير منجز/.test(st))||(rp.actualPct!==''&&rp.actualPct!=null&&+rp.actualPct>=100))best={rank:0,lbl:'منجز في الموقف الشهري',full:true};}}
   return best;}catch(_){return null;}}
 const accWarn=a=>`⛔ المشروع ${a.lbl} — التعليمات لا تجيز منح مدد إضافية أو فترات توقف بعد الاستلام الأولي أو النهائي`;
-function accConfirm(){const a=accOf(S.p);return !a||confirm(accWarn(a)+'.\nهل تريد الإضافة رغم ذلك؟');}
+function accConfirm(){const a=accOf(S.p);return !a||a.rank===0||confirm(accWarn(a)+'.\nهل تريد الإضافة رغم ذلك؟');}   /* 2.20.8: المنجز في الموقف الشهري (بلا محضر استلام) يُتجاوز بلا سؤال — بقرار القسم */
 function renderHome(){
   const q=($('hQ').value||'').trim().toLowerCase();
   const rows=DB.recs.map(r=>({r,st:stats(r.data||{}),p:(r.data&&r.data.p)||{}}));

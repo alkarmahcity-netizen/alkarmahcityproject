@@ -804,12 +804,14 @@ const REP_COLS=[['الاضبارة',10,'t',p=>p.fileNo],['اسم المشروع'
   ['الكلفة الأصلية',16,'n',p=>p.orig],['كلفة أوامر التغيير',15,'n',p=>p.changeCost],['الكلفة الكلية',16,'n',(p,r)=>r.total],['تاريخ المباشرة',12,'t',p=>DMY(p.start)],['مدة العقد',9,'n',p=>p.dur],['المدة الإضافية',9,'n',p=>p.extra],['المدة الكلية',9,'n',p=>p.totalDays],['تاريخ الإنجاز المخطط',12,'t',p=>p.planEnd],
   ['الإنجاز المخطط %',10,'p',p=>p.planPct],['الإنجاز الفعلي %',10,'p',p=>p.actualPct],['الانحراف',9,'d',(p,r)=>r.dev],['الحالة',14,'w',p=>p.status],['الإجراءات القانونية',18,'w',p=>p.legal],['السلف المرفوعة',15,'n',p=>p.advRaised],['السلف المصروفة',15,'n',p=>p.advPaid],['المهندس المقيم',18,'w',p=>p.resident],['الدائرة',14,'w',p=>p.residentOffice],['الهاتف',13,'t',p=>p.phone],['الملاحظات',30,'w',p=>p.notes],['تدقيق الموقف مقابل الأنظمة',46,'w',(p,r)=>(r.iss||[]).map(x=>'⚠ '+x[1]).join('\n')],
   ['الأيام منذ الإنجاز المخطط (سالب = متبقٍّ)',16,'n',p=>{const n=planDays(p);return n==null?'':n;}],['تاريخ الإنجاز الفعلي',12,'t',p=>{const a=aeOf(p);return a?DMY(aeIso(a)||a):'';}],['الكلفة المصادقة',16,'n',p=>{const a=apOf(p);return a?a.v:'';}],
-  ['المصروف المتبقي (المرفوعة − المصروفة)',16,'n',p=>advRem(p)]];
+  ['المصروف المتبقي (المرفوعة − المصروفة)',16,'n',p=>advRem(p)],
+  /* 2.20.7: من «الشركات» في الموقف العام (coOf: قائمة الشركات، وإلا عمود الموقف) */['المدير المفوض',22,'w',p=>repCo(p).manager],['هاتف الشركة',15,'t',p=>repCo(p).phone]];
 /* المصروف المتبقي = السلف المرفوعة − السلف المصروفة (للتقرير فقط، لا يُحفظ). بلا «مرفوعة» تبقى الخانة فارغة، والمصروفة الفارغة صفر، والسالب يظهر بالأحمر */
 function advRem(p){if(!has(p.advRaised))return '';return num(p.advRaised)-(has(p.advPaid)?num(p.advPaid):0);}
-const REP_REM=34;
+const REP_REM=34,REP_COM=35,REP_COP=36;
+function repCo(p){try{return AnbarReg.coOf?AnbarReg.coOf(p):{};}catch(_){return {};}}
 /* ترتيب العرض: «المصروف المتبقي» بعد «السلف المصروفة» */
-const REP_ORD=(()=>{const a=REP_COLS.map((_,i)=>i).filter(i=>i!==REP_REM);a.splice(a.indexOf(25)+1,0,REP_REM);return a;})();
+const REP_ORD=(()=>{const a=REP_COLS.map((_,i)=>i).filter(i=>i!==REP_REM&&i!==REP_COM&&i!==REP_COP);a.splice(a.indexOf(25)+1,0,REP_REM);a.splice(a.indexOf(2)+1,0,REP_COM,REP_COP);return a;})();
 const repOrd=i=>REP_ORD.indexOf(i);
 function repCell(c,p,r){const X=XLW.S,v=c[3](p,r);if(c[2]==='c'){const t=String(v==null?'':v).trim(),n=parseFloat(t.replace(/[^\d.\-]/g,''));return t&&isFinite(n)?{v:n,s:X.txt}:{v:t,s:X.txt};}if(c[2]==='n'){if(!has(v))return {v:'',s:X.txt};const n=num(v);return /[\d]/.test(String(v))?{v:n,s:X.int}:{v:String(v),s:X.txt};}
   if(c[2]==='p')return has(v)?{v:Math.round(num(v)*10)/10,s:X.pct}:{v:'',s:X.txt};if(c[2]==='d')return v==null?{v:'',s:X.txt}:{v:Math.round(v*10)/10,s:X.dev};

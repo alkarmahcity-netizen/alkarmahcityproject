@@ -153,7 +153,7 @@ async function unseal(key,b){if(!b||b.length<31||b[0]!==MAGIC[0]||b[1]!==MAGIC[1
   return gunzip(plain);}
 
 /* ---------- الحالة ---------- */
-let C=null,PKG=null,view='sit',F={q:'',d:'',k:'',f:'',sort:'name'},shown=60,plQ='';
+let C=null,PKG=null,view='sit',F={q:'',d:'',k:'',f:'',z:'',sort:'name'},shown=60,plQ='';
 const LS={get:k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(_){return false;}},del:k=>{try{localStorage.removeItem(k);}catch(_){}}};
 const P0=()=>(PKG&&PKG.R&&Array.isArray(PKG.R.projects)?PKG.R.projects:[]);
 /* كما في «الموقف العام» في البرنامج (عرض فقط): ما اعتمده القسم من نظام المدد (الحالة / المدد الإضافية / تاريخ الإنجاز)
@@ -221,7 +221,10 @@ function fundProg(v){const raw=String(v||'').trim();if(!raw||raw==='0')return '�
   {const w=FRN(raw);if(/جدول/.test(w)&&/اقاليم/.test(w))return 'تنمية الأقاليم — جدول هـ';if(/اقاليم/.test(w)&&/غذائي/.test(w)&&!/منافذ|استقرار|بترو/.test(w))return 'تنمية الأقاليم — أمن غذائي';}
   const parts=raw.split(/\s[-+]\s|\s*\+\s*/).filter(x=>x.trim()),L=[...new Set(parts.map(one))];return L.length>1?L.join(' + '):L[0];}
 window.__fundProg=fundProg;window.__coMerge=(N)=>coMerge(N.map((n,i)=>({k:CK(n)+'_'+i,name:n,w:1})));
-function filtered(){const q=F.q.trim();return P().filter(p=>(!F.d||normD(p.district)===F.d)&&(!F.f||fundProg(p.fund)===F.f)&&(!F.k||(F.k==='stop'?!!stOpen(p):F.k==='tlk'?tlkOn(p):stKind(p.status)===F.k))&&(!q||[p.name,p.fileNo,p.contractor,p.contractNo,p.district,p.sub,p.resident].some(v=>String(v||'').includes(q))||(()=>{const r=RN(q),c=coOf(p);return !!r&&[p.contractor,c.manager,c.phone].some(v=>RN(v).includes(r));})()))
+/* القطاعات كما في الموقف العام (فلتر «كل القطاعات» في البرنامج: من عمود الجهة المستفيدة) */
+const SIT_SECTORS=[['التربية',/تربي|تعليم|مدارس|مدرس/],['الصحة',/صح[هي]|مستشف|مركز صحي/],['الطرق والجسور',/طرق|جسور|جسر/],['المجاري',/مجاري|صرف صحي/],['الموارد المائية',/موارد مائي|(^|\s)الري(\s|$)|سدود/],['الماء',/^ال?ماء|مديريه ماء|ماء الانبار|مشاريع الماء|اسالة/],['البلديات',/بلدي/],['الكهرباء',/كهرب/],['الشباب والرياضة',/رياض|شباب/],['الزراعة',/زراع/],['الجامعات',/جامعه|كليه/],['الإدارة المحلية',/اداره?\s*(ال)?محلي|مجلس|قائممقام|ديوان|محافظ/],['المنافذ الحدودية',/منافذ/],['الداخلية',/داخليه|شرط|دفاع مدني|احوال مدنيه|جوازات/],['المالية',/ماليه|ضريب|تقاعد/],['الثقافة',/ثقاف/],['المخابرات',/مخابرات/],['الدفاع',/دفاع/],['العمل والشؤون الاجتماعية',/وزاره العمل|رعايه اجتماعيه|شؤون اجتماعيه/]];
+function sitSec(p){const t=String(p&&p.sector||'').trim();if(!t)return 'غير محدد';const r=FRN(t).replace(/\s+/g,' ').trim();for(const [n,re] of SIT_SECTORS)if(re.test(r))return n;return t;}
+function filtered(){const q=F.q.trim();return P().filter(p=>(!F.d||normD(p.district)===F.d)&&(!F.z||sitSec(p)===F.z)&&(!F.f||fundProg(p.fund)===F.f)&&(!F.k||(F.k==='stop'?!!stOpen(p):F.k==='tlk'?tlkOn(p):stKind(p.status)===F.k))&&(!q||[p.name,p.fileNo,p.contractor,p.contractNo,p.district,p.sub,p.resident].some(v=>String(v||'').includes(q))||(()=>{const r=RN(q),c=coOf(p);return !!r&&[p.contractor,c.manager,c.phone].some(v=>RN(v).includes(r));})()))
   .sort((a,b)=>F.sort==='act'?num(a.actualPct)-num(b.actualPct):F.sort==='late'?(num(b.planPct)-num(b.actualPct))-(num(a.planPct)-num(a.actualPct)):F.sort==='cost'?num(b.total||b.orig)-num(a.total||a.orig):String(a.name||'').localeCompare(String(b.name||''),'ar'));}
 /* بطاقات «الموقف» كما في الموقف العام في البرنامج: عدد المشاريع وتوزيعها، مبالغ أوامر التغيير، إجمالي كلفة العقود، متوسط الإنجاز، السلف المرفوعة والمصروفة والمتبقي */
 function kpis(L,X){X=X||[];const n=L.length,nx=X.length,N=n+nx,xs=X.filter(x=>x.s2).length,sum=f=>L.reduce((s,p)=>s+num(f(p)),0),tot=p=>has(p.total)?num(p.total):num(p.orig)+num(p.changeCost);
@@ -239,16 +242,18 @@ function kpis(L,X){X=X||[];const n=L.length,nx=X.length,N=n+nx,xs=X.filter(x=>x.
    ${K('👛','السلف المصروفة (دينار)',compact(pd),r?`${pc(pd/r*100)}% من المرفوعة`:'','#2f8a45')}
    ${K('⏳','المبلغ المتبقي للصرف (دينار)',compact(r-pd),`${r?pc((r-pd)/r*100)+'% من المرفوعة — ':''}${L.filter(p=>num(p.advRaised)-num(p.advPaid)>0).length} مشروع لم تُصرف سلفه كاملة`)}</div>`;}
 function sit(){const all=P(),L=filtered(),dists=[...new Set(all.map(p=>normD(p.district)))].sort((a,b)=>a.localeCompare(b,'ar')),fc=new Map();all.forEach(p=>{const k=fundProg(p.fund);fc.set(k,(fc.get(k)||0)+1);});
-  const funds=[...fc.entries()].sort((a,b)=>(a[0]==='غير محدد')-(b[0]==='غير محدد')||b[1]-a[1]),FL=F.d||F.k||F.q||F.f;
+  const funds=[...fc.entries()].sort((a,b)=>(a[0]==='غير محدد')-(b[0]==='غير محدد')||b[1]-a[1]),FL=F.d||F.k||F.q||F.f||F.z;
+  const zc=new Map();all.forEach(p=>{const z=sitSec(p);if(z!=='غير محدد')zc.set(z,(zc.get(z)||0)+1);});const secs=[...zc.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar'));
   $('main').innerHTML=kpis(FL?L:all,FL?plXf():plX())+`<div class="flt"><input id="fq" type="search" placeholder="🔍 بحث: مشروع، اضبارة، شركة أو مديرها، مقيم" value="${esc(F.q)}">
    <div class="row2"><select id="fd"><option value="">كل الأقضية</option>${dists.map(d=>`<option${d===F.d?' selected':''}>${esc(d)}</option>`).join('')}</select>
    <select id="fk"><option value="">كل الحالات</option>${KN.map(([k,l])=>`<option value="${k}"${k===F.k?' selected':''}>${l}</option>`).join('')}<option value="tlk"${F.k==='tlk'?' selected':''}>⚠ المتلكئة (حسب الضوابط)</option><option value="stop"${F.k==='stop'?' selected':''}>⏸ متوقف حالياً (سجل التوقفات)</option></select></div>
    <div class="row2"><select id="ff"><option value="">كل برامج التمويل</option>${funds.map(([k,n])=>`<option value="${esc(k)}"${k===F.f?' selected':''}>${esc(k)} (${n})</option>`).join('')}</select>
-   <select id="fs"><option value="name"${F.sort==='name'?' selected':''}>الترتيب: الاسم</option><option value="late"${F.sort==='late'?' selected':''}>الأكثر تأخراً عن المخطط</option><option value="act"${F.sort==='act'?' selected':''}>الأقل إنجازاً</option><option value="cost"${F.sort==='cost'?' selected':''}>الأعلى كلفة</option></select></div></div>
+   <select id="fs"><option value="name"${F.sort==='name'?' selected':''}>الترتيب: الاسم</option><option value="late"${F.sort==='late'?' selected':''}>الأكثر تأخراً عن المخطط</option><option value="act"${F.sort==='act'?' selected':''}>الأقل إنجازاً</option><option value="cost"${F.sort==='cost'?' selected':''}>الأعلى كلفة</option></select></div>
+   ${secs.length?`<div class="row2"><select id="fz"><option value="">كل القطاعات</option>${secs.map(([k,n])=>`<option value="${esc(k)}"${k===F.z?' selected':''}>${esc(k)} (${n})</option>`).join('')}</select></div>`:''}</div>
    <div class="cnt">${L.length} مشروع${PKG&&PKG.pl?' في الموقف':''}</div><div id="lst"></div>`;
   list(L);
   $('fq').oninput=e=>{F.q=e.target.value;shown=60;clearTimeout(sit.t);sit.t=setTimeout(()=>{const L2=filtered();document.querySelector('.cnt').textContent=L2.length+' مشروع'+(PKG&&PKG.pl?' في الموقف':'');list(L2);},200);};
-  $('fd').onchange=e=>{F.d=e.target.value;shown=60;sit();};$('ff').onchange=e=>{F.f=e.target.value;shown=60;sit();};$('fk').onchange=e=>{F.k=e.target.value;shown=60;sit();};$('fs').onchange=e=>{F.sort=e.target.value;shown=60;sit();};}
+  $('fd').onchange=e=>{F.d=e.target.value;shown=60;sit();};if($('fz'))$('fz').onchange=e=>{F.z=e.target.value;shown=60;sit();};$('ff').onchange=e=>{F.f=e.target.value;shown=60;sit();};$('fk').onchange=e=>{F.k=e.target.value;shown=60;sit();};$('fs').onchange=e=>{F.sort=e.target.value;shown=60;sit();};}
 function list(L){$('lst').innerHTML=(L.length?L.slice(0,shown).map(p=>`<button class="it" type="button" data-fn="${esc(p.fileNo)}"><div class="t">${esc(p.name)}</div>
    ${has(p.contractor)?`<div class="co">🏢 ${esc(p.contractor)}</div>`:''}<div class="s">${esc([p.fileNo&&'اضبارة '+p.fileNo,[p.district,p.sub].filter(Boolean).join(' / ')].filter(Boolean).join(' — '))}</div>
    <div class="m">${chip(p.status)}${stopChip(p)}${tlkChip(p)}${bar(p.actualPct,p.planPct,KC[stKind(p.status)])}<b>${pc(p.actualPct)}%</b></div></button>`).join(''):'<div class="empty">لا توجد مشاريع مطابقة</div>')
@@ -286,7 +291,7 @@ function plDup(m,mm){const S=P0().map(p=>({ln:!!mm.byFn[String(p.fileNo)],fn:Str
   return out;}
 function plX(){const m=PKG&&PKG.pl;/* key/pct/cost/contractNo: لعرض مشاريع الشركة */if(!m||!Array.isArray(m.comps))return [];if(PKG._px)return PKG._px;const mm=plMatch(),dup=plDup(m,mm);PKG._pxDup=dup.size;
   return PKG._px=m.comps.filter(c=>c&&!mm.byComp[c.key]&&!dup.has(c.key)&&plStK(c.status)!=='split').map(c=>({name:c.name,contractor:c.company,district:c.district,status:c.status,k:PLXK[plStK(c.status)]||'none',s2:c.kind==='s2'||isS2(c.fund),fund:c.kind==='s2'&&!has(c.fund)?'المنافذ الحدودية':c.fund,key:c.key,contractNo:c.contractNo,pct:has(c.actPct)?pctOf(c.actPct):null,cost:num(c.contractAfter)||num(c.contract)}));}
-function plXf(){const q=F.q.trim();if(F.k==='tlk'||F.k==='stop')return [];return plX().filter(x=>(!F.d||normD(x.district)===F.d)&&(!F.f||fundProg(x.fund)===F.f)&&(!F.k||x.k===F.k)&&(!q||[x.name,x.contractor,x.district].some(v=>String(v||'').includes(q))));}
+function plXf(){const q=F.q.trim();if(F.k==='tlk'||F.k==='stop'||F.z)return [];   /* القطاع من عمود الموقف فقط */return plX().filter(x=>(!F.d||normD(x.district)===F.d)&&(!F.f||fundProg(x.fund)===F.f)&&(!F.k||x.k===F.k)&&(!q||[x.name,x.contractor,x.district].some(v=>String(v||'').includes(q))));}
 
 /* ربط مكوّنات ملف التخطيط بمشاريع الموقف — القواعد نفسها في البرنامج (رقم العقد + الاسم 90% + الشركة، ثم رقم العقد مع الشركة أو الاسم، ثم الاسم) */
 function plMatch(){const m=PKG&&PKG.pl;if(!m||!Array.isArray(m.comps))return {byFn:{},byComp:{}};if(PKG._mm)return PKG._mm;

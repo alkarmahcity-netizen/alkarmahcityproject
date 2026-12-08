@@ -1,6 +1,6 @@
 {
   "name": "governor-tours",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "نظام جولات ومفكرة السيد محافظ الأنبار",
   "main": "desktop/main.js",
   "private": true,

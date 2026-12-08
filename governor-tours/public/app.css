@@ -254,3 +254,10 @@ table.simple th { background: #f3f6f9; color: var(--muted); font-size: 13px; }
 .nav-credit { margin-top: auto; padding: 14px 8px 4px; }
 @media print { .credit { display: none; } }
 @media (max-width: 860px) { .nav-credit { display: none; } }
+
+/* ── صورة السيد المحافظ أسفل القائمة ── */
+.nav-photo { margin: 18px 4px 0; text-align: center; }
+.nav-photo img { display: block; width: 100%; max-width: 210px; height: auto; margin: 0 auto; border-radius: 10px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+@media (max-width: 860px) { .nav-photo { display: none; } }
+@media print { .nav-photo { display: none; } }

@@ -1,0 +1,1137 @@
+'use strict';
+/* نظام جولات ومفكرة السيد محافظ الأنبار — الواجهة */
+
+const S = {
+  user: null,
+  data: null,
+  knownVersion: 0,
+  wa: { state: 'off', installed: true },
+  filters: {},
+  bulkRunning: false,
+};
+const STATUS = {
+  none: { label: 'بدون إجراء', cls: 'none' },
+  progress: { label: 'مستمر', cls: 'progress' },
+  done: { label: 'منجز', cls: 'done' },
+};
+const AREAS = ['الرمادي', 'الفلوجة', 'هيت', 'حديثة', 'عنه', 'راوة', 'القائم', 'الرطبة', 'البغدادي', 'الخالدية', 'الحبانية', 'الكرمة', 'الصقلاوية', 'العامرية', 'كبيسة', 'الرحالية', 'النخيب', 'الوفاء', 'العبيدي', 'الكرابلة', 'بروانة', 'الحقلانية', 'آلوس', 'الفرات', 'الصقور'];
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+const fmtDate = (d) => (d ? `<span class="ltr">${esc(String(d).slice(0, 10).replace(/-/g, '/'))}</span>` : '');
+const fmtDateTime = (d) => { if (!d) return ''; const x = new Date(d); return `${x.getFullYear()}/${String(x.getMonth() + 1).padStart(2, '0')}/${String(x.getDate()).padStart(2, '0')} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+const isAdmin = () => S.user && S.user.role === 'admin';
+
+/* ── الاتصال بالخادم ───────────────────────────── */
+async function api(method, url, body, raw) {
+  const opt = { method, headers: {} };
+  if (raw) { opt.body = raw; opt.headers['Content-Type'] = 'application/octet-stream'; }
+  else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  let res;
+  try { res = await fetch(url, opt); } catch { throw new Error('تعذر الاتصال بالبرنامج. تأكد أن نافذة الخادم مفتوحة.'); }
+  const v = Number(res.headers.get('X-Data-Version'));
+  if (v && method !== 'GET') S.knownVersion = v;
+  if (res.status === 401 && !url.startsWith('/api/login')) { showAuth(false); throw new Error('انتهت الجلسة، سجّل الدخول مجدداً'); }
+  const ct = res.headers.get('Content-Type') || '';
+  const data = ct.includes('json') ? await res.json() : await res.blob();
+  if (!res.ok) throw new Error((data && data.error) || 'خطأ ' + res.status);
+  return data;
+}
+
+function toast(msg, kind = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.textContent = msg;
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'bad' ? 6000 : 3500);
+}
+const run = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, 'bad'); } };
+
+/* ── النوافذ ────────────────────────────────────── */
+function modal({ title, body, footer = '', wide = false, onClose }) {
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="إغلاق">✕</button></header>
+    <div class="body">${body}</div>${footer ? `<footer>${footer}</footer>` : ''}</div>`;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); onClose && onClose(); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  bg.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', onKey);
+  $('#modalRoot').append(bg);
+  setTimeout(() => { const f = $('input:not([type=hidden]),textarea,select', bg); f && f.focus(); }, 30);
+  return { el: bg, close };
+}
+
+function confirmBox(msg, okLabel = 'تأكيد', danger = true) {
+  return new Promise((resolve) => {
+    let done = false;
+    const m = modal({
+      title: 'تأكيد',
+      body: `<p style="margin:0">${esc(msg)}</p>`,
+      footer: `<button class="btn ${danger ? 'danger solid' : 'primary'}" data-ok>${esc(okLabel)}</button><button class="btn" data-close>إلغاء</button>`,
+      onClose: () => { if (!done) resolve(false); },
+    });
+    $('[data-ok]', m.el).onclick = () => { done = true; m.close(); resolve(true); };
+  });
+}
+
+function formModal({ title, fields, values = {}, submit = 'حفظ' }) {
+  return new Promise((resolve) => {
+    let done = false;
+    const html = fields.map((f) => {
+      const v = values[f.name] ?? f.value ?? '';
+      const list = f.list ? `<datalist id="dl-${f.name}">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : '';
+      if (f.type === 'textarea') return `<label class="field">${esc(f.label)}<textarea name="${f.name}" rows="${f.rows || 3}">${esc(v)}</textarea></label>`;
+      if (f.type === 'select') return `<label class="field">${esc(f.label)}<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o.value)}" ${o.value === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+      return `<label class="field">${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.required ? 'required' : ''} ${f.list ? `list="dl-${f.name}"` : ''} ${f.dir ? `dir="${f.dir}"` : ''} ${f.accept ? `accept="${f.accept}"` : ''}>${list}</label>`;
+    }).join('');
+    const m = modal({
+      title,
+      body: `<form class="grid-form" id="mf">${html}</form>`,
+      footer: `<button class="btn primary" data-ok>${esc(submit)}</button><button class="btn" data-close>إلغاء</button>`,
+      onClose: () => { if (!done) resolve(null); },
+    });
+    const form = $('#mf', m.el);
+    const go = () => {
+      if (!form.reportValidity()) return;
+      const out = {};
+      for (const f of fields) {
+        const el = form.elements[f.name];
+        out[f.name] = f.type === 'file' ? el.files[0] || null : el.value.trim();
+      }
+      done = true; m.close(); resolve(out);
+    };
+    $('[data-ok]', m.el).onclick = go;
+    form.addEventListener('submit', (e) => { e.preventDefault(); go(); });
+  });
+}
+
+function pickFile(accept) {
+  return new Promise((resolve) => {
+    const inp = $('#filePick');
+    inp.value = '';
+    inp.accept = accept;
+    inp.onchange = () => resolve(inp.files[0] || null);
+    inp.click();
+  });
+}
+
+async function download(url, fallbackName) {
+  const res = await fetch(url);
+  if (!res.ok) { let m = 'تعذر التصدير'; try { m = (await res.json()).error; } catch {} throw new Error(m); }
+  const blob = await res.blob();
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+  const name = m ? decodeURIComponent(m[1]) : fallbackName;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ── الدخول ─────────────────────────────────────── */
+let setupMode = false;
+function showAuth(setup) {
+  setupMode = setup;
+  $('#app').hidden = true;
+  $('#auth').hidden = false;
+  $('#fullNameWrap').hidden = !setup;
+  $('#authBtn').textContent = setup ? 'إنشاء حساب الأدمن' : 'دخول';
+  $('#authHint').textContent = setup ? 'الإعداد الأول: أنشئ حساب الأدمن (مدير النظام). يمكنه لاحقاً إضافة 3 مستخدمين.' : '';
+  $('#authForm').password.autocomplete = setup ? 'new-password' : 'current-password';
+}
+
+$('#authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  $('#authErr').textContent = '';
+  try {
+    const body = { username: f.username.value.trim(), password: f.password.value, fullName: f.fullName.value.trim() };
+    const r = await api('POST', setupMode ? '/api/setup' : '/api/login', body);
+    S.user = r.user;
+    f.password.value = '';
+    await startApp();
+  } catch (err) { $('#authErr').textContent = err.message; }
+});
+
+$('#logoutBtn').onclick = run(async () => {
+  await api('POST', '/api/logout');
+  location.hash = '';
+  location.reload();
+});
+
+async function boot() {
+  try {
+    const s = await api('GET', '/api/setup-needed');
+    if (s.needed) return showAuth(true);
+    const me = await fetch('/api/me');
+    if (!me.ok) return showAuth(false);
+    S.user = (await me.json()).user;
+    await startApp();
+  } catch (e) { showAuth(false); $('#authErr').textContent = e.message; }
+}
+
+async function loadData() {
+  S.data = await api('GET', '/api/data');
+  S.knownVersion = S.data.version;
+  S.user = S.data.user;
+}
+
+async function startApp() {
+  await loadData();
+  $('#auth').hidden = true;
+  $('#app').hidden = false;
+  $('#userBox').textContent = `${S.user.fullName || S.user.username}${isAdmin() ? ' (أدمن)' : ''}`;
+  $('#orgName').textContent = S.data.settings.orgName.split(' - ')[0] || 'محافظة الأنبار';
+  if (!location.hash) location.hash = '#/dashboard';
+  render();
+  pollWa();
+  setInterval(pollWa, 10e3);
+  setInterval(syncCheck, 8e3);
+}
+
+/* ── المزامنة بين المستخدمين ───────────────────── */
+async function syncCheck() {
+  if (document.hidden || $('#modalRoot').children.length) return;
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('cell')) return;
+  try {
+    const { version } = await api('GET', '/api/version');
+    if (version !== S.knownVersion) { await loadData(); render(true); }
+  } catch {}
+}
+
+/* ── التوجيه بين الصفحات ───────────────────────── */
+window.addEventListener('hashchange', () => render());
+function route() {
+  const [, view = 'dashboard', id = ''] = location.hash.split('/');
+  return { view, id: decodeURIComponent(id) };
+}
+
+function render(keepScroll) {
+  if (!S.data) return;
+  const { view, id } = route();
+  $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
+  const v = $('#view');
+  const wrap = $('.sheet-wrap', v);
+  const scroll = keepScroll ? { v: v.scrollTop, s: wrap ? wrap.scrollTop : 0 } : null;
+  const views = { dashboard: viewDashboard, tours: viewTours, meetings: viewMeetings, directives: viewDirectives, entities: viewEntities, settings: viewSettings };
+  // عنصر جديد في كل عرض حتى لا تتراكم مستمعات الأحداث
+  const fresh = v.cloneNode(false);
+  v.replaceWith(fresh);
+  (views[view] || viewDashboard)(fresh, id);
+  if (scroll) { fresh.scrollTop = scroll.v; const w = $('.sheet-wrap', fresh); if (w) w.scrollTop = scroll.s; }
+}
+
+/* ── أدوات البيانات ────────────────────────────── */
+const D = () => S.data;
+const entityById = (id) => D().entities.find((e) => e.id === id);
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.createdAt).localeCompare(String(b.createdAt));
+const rowsOf = (col, key, id) => D()[col].filter((r) => r[key] === id).sort(byOrder);
+function counts(rows) {
+  const c = { total: rows.length, done: 0, progress: 0, none: 0, unsent: 0 };
+  for (const r of rows) { c[r.status || 'none'] = (c[r.status || 'none'] || 0) + 1; if (!r.sent) c.unsent++; }
+  return c;
+}
+const isOverdue = (r) => r.deadline && r.status !== 'done' && r.deadline < today();
+
+function chipsHTML(c) {
+  return `<div class="chips">
+    <span class="chip done">منجز ${c.done}</span>
+    <span class="chip progress">مستمر ${c.progress}</span>
+    <span class="chip none">بدون إجراء ${c.none}</span>
+    <span class="chip unsent">غير مُرسل ${c.unsent}</span></div>`;
+}
+function stackHTML(c) {
+  const t = c.total || 1;
+  return `<div class="stack" title="منجز ${c.done} / مستمر ${c.progress} / بدون إجراء ${c.none}"><b class="d" style="width:${(c.done / t) * 100}%"></b><b class="p" style="width:${(c.progress / t) * 100}%"></b><b class="x" style="width:${(c.none / t) * 100}%"></b></div>`;
+}
+
+/* ══════════════════════════════════════════════════
+   الجدول الشبيه بالإكسل (مشترك لكل الأقسام)
+   ══════════════════════════════════════════════════ */
+function entityOptions(selectedId, fallbackName) {
+  const ents = D().entities.filter((e) => e.title || e.id === selectedId).sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ar'));
+  let html = `<option value="">— اختر الجهة —</option>`;
+  if (!selectedId && fallbackName) html = `<option value="" selected>${esc(fallbackName)} (غير مسجلة في الدليل)</option>` + html.replace('selected', '');
+  html += ents.map((e) => `<option value="${esc(e.id)}" ${e.id === selectedId ? 'selected' : ''}>${esc(e.title || '(بدون اسم)')}${e.person ? ' — ' + esc(e.person) : ''}</option>`).join('');
+  return html;
+}
+
+function cellHTML(c, r) {
+  const v = r[c.key] ?? '';
+  switch (c.type) {
+    case 'long': return `<td><textarea class="cell" rows="1" data-f="${c.key}" placeholder="${esc(c.ph || '')}">${esc(v)}</textarea></td>`;
+    case 'phone': return `<td><input class="cell phone" data-f="${c.key}" value="${esc(v)}" inputmode="tel" placeholder="07xxxxxxxxx"></td>`;
+    case 'date': return `<td><input class="cell ${c.key === 'deadline' && isOverdue(r) ? 'st-none' : ''}" type="date" data-f="${c.key}" value="${esc(v)}" title="${isOverdue(r) && c.key === 'deadline' ? 'متأخر عن الموعد' : ''}"></td>`;
+    case 'entity': {
+      const e = entityById(r.entityId);
+      const ph = e ? (e.phone ? `<span class="ent-phone">${esc(e.phone)}</span>` : `<span class="ent-phone missing">لا يوجد رقم في الدليل</span>`) : '';
+      return `<td class="ent"><select class="cell" data-f="entityId">${entityOptions(r.entityId, r.entityName)}</select>${ph}</td>`;
+    }
+    case 'status': {
+      const s = STATUS[r.status] ? r.status : 'none';
+      return `<td class="status"><select class="cell st st-${s}" data-f="status">${Object.entries(STATUS).map(([k, x]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${x.label}</option>`).join('')}</select></td>`;
+    }
+    case 'send': return `<td class="sendcell">${sendCellHTML(r)}</td>`;
+    case 'list': return `<td><input class="cell" data-f="${c.key}" value="${esc(v)}" list="dl-${c.key}"></td>`;
+    case 'html': return `<td style="padding:8px">${c.html(r)}</td>`;
+    default: return `<td><input class="cell" data-f="${c.key}" value="${esc(v)}" placeholder="${esc(c.ph || '')}"></td>`;
+  }
+}
+
+function sendCellHTML(r) {
+  if (r.sent) {
+    const via = { whatsapp: 'واتساب', link: 'رابط واتساب', manual: 'يدوي' }[r.sentVia] || '';
+    return `<button class="sent-badge" data-act="send" title="أُرسل إلى ${esc(r.sentTo || '')} بواسطة ${esc(r.sentBy || '')} (${via})">✓ تم الإرسال<small>${esc(fmtDateTime(r.sentAt).slice(0, 10))}</small></button>`;
+  }
+  return `<button class="send-btn" data-act="send" title="إرسال التوجيه للجهة">➤ إرسال</button><span class="unsent-flag">لم يُرسل</span>`;
+}
+
+function rowHTML(cfg, r, i) {
+  return `<tr data-id="${esc(r.id)}"><td class="seq">${i + 1}</td>${cfg.columns.map((c) => cellHTML(c, r)).join('')}<td class="del"><button class="icon-btn" data-act="del" title="حذف الصف" aria-label="حذف">🗑</button></td></tr>`;
+}
+
+function filterRows(cfg, rows) {
+  const f = S.filters[cfg.fkey] || {};
+  const q = (f.q || '').trim();
+  return rows.filter((r) => {
+    if (f.status && (r.status || 'none') !== f.status) return false;
+    if (f.sent === 'no' && r.sent) return false;
+    if (f.sent === 'yes' && !r.sent) return false;
+    if (f.overdue && !isOverdue(r)) return false;
+    if (q && !cfg.columns.some((c) => String(r[c.key] ?? '').includes(q)) && !String(r.entityName || '').includes(q)) return false;
+    return true;
+  });
+}
+
+function filterBarHTML(cfg, extra = '') {
+  const f = S.filters[cfg.fkey] || {};
+  const actionable = cfg.columns.some((c) => c.type === 'status');
+  return `<div class="toolbar" data-fbar="${cfg.fkey}">
+    <input type="search" data-flt="q" placeholder="بحث في الجدول..." value="${esc(f.q || '')}">
+    ${actionable ? `<select data-flt="status"><option value="">كل الحالات</option>${Object.entries(STATUS).map(([k, x]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
+    <select data-flt="sent"><option value="">الإرسال: الكل</option><option value="no" ${f.sent === 'no' ? 'selected' : ''}>لم يُرسل</option><option value="yes" ${f.sent === 'yes' ? 'selected' : ''}>تم الإرسال</option></select>` : ''}
+    <span class="grow"></span>${extra}</div>`;
+}
+
+function sheetHTML(cfg, allRows) {
+  const rows = filterRows(cfg, allRows);
+  const lists = cfg.columns.filter((c) => c.type === 'list').map((c) => `<datalist id="dl-${c.key}">${[...new Set(D()[cfg.col].map((r) => r[c.key]).filter(Boolean))].map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`).join('');
+  return `<div class="sheet-wrap ${cfg.standalone ? 'standalone' : ''}" data-sheet="${cfg.col}">
+    <table class="sheet"><thead><tr><th>ت</th>${cfg.columns.map((c) => `<th style="${c.w ? `min-width:${c.w}` : ''}">${esc(c.label)}</th>`).join('')}<th class="del"></th></tr></thead>
+    <tbody>${rows.map((r, i) => rowHTML(cfg, r, i)).join('')}</tbody></table>
+    ${rows.length ? '' : `<div class="empty">${allRows.length ? 'لا توجد نتائج مطابقة للتصفية' : esc(cfg.emptyText || 'لا توجد بيانات بعد')}</div>`}
+    <div class="add-row"><button class="btn primary sm" data-act="add">+ إضافة صف</button><span class="muted small">Enter للانتقال للأسفل، Shift+Enter لسطر جديد</span></div>
+  </div>${lists}`;
+}
+
+function autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+/** ربط أحداث الجدول. cfg.parent = {key, id} للصفوف التابعة لجولة/اجتماع */
+function bindSheet(root, cfg, rerender) {
+  const wrap = $(`.sheet-wrap[data-sheet="${cfg.col}"]`, root);
+  $$('textarea.cell', wrap).forEach(autosize);
+  const find = (tr) => D()[cfg.col].find((r) => r.id === tr.dataset.id);
+
+  const bar = $(`[data-fbar="${cfg.fkey}"]`, root);
+  if (bar) {
+    bar.addEventListener('input', (e) => {
+      const k = e.target.dataset.flt;
+      if (!k) return;
+      S.filters[cfg.fkey] = { ...(S.filters[cfg.fkey] || {}), [k]: e.target.value };
+      const pos = e.target.selectionStart;
+      rerender();
+      const again = $(`#view [data-fbar="${cfg.fkey}"] [data-flt="${k}"]`);
+      if (again && k === 'q') { again.focus(); again.setSelectionRange(pos, pos); }
+    });
+  }
+
+  wrap.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') autosize(e.target); });
+
+  wrap.addEventListener('change', run(async (e) => {
+    const el = e.target;
+    const f = el.dataset.f;
+    const tr = el.closest('tr');
+    if (!f || !tr) return;
+    const rec = find(tr);
+    if (!rec) return;
+    const val = el.value;
+    if (f === 'status') el.className = `cell st st-${val}`;
+    const updated = await api('PUT', `/api/c/${cfg.col}/${rec.id}`, { [f]: val });
+    Object.assign(rec, updated);
+    if (f === 'phone' && el.value !== updated.phone) el.value = updated.phone;
+    if (f === 'entityId' || f === 'status' || f === 'deadline') refreshRowDecor(tr, cfg, rec);
+    if (cfg.onChange) cfg.onChange();
+  }));
+
+  wrap.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (!el.classList.contains('cell') || e.key !== 'Enter' || e.shiftKey || el.tagName === 'SELECT') return;
+    e.preventDefault();
+    const tr = el.closest('tr');
+    const next = tr.nextElementSibling && $(`[data-f="${el.dataset.f}"]`, tr.nextElementSibling);
+    if (next) next.focus(); else el.blur();
+  });
+
+  wrap.addEventListener('click', run(async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'add') {
+      const rows = cfg.parent ? rowsOf(cfg.col, cfg.parent.key, cfg.parent.id) : D()[cfg.col];
+      const body = { ...(cfg.defaults ? cfg.defaults() : {}), order: rows.length };
+      if (cfg.parent) body[cfg.parent.key] = cfg.parent.id;
+      const rec = await api('POST', `/api/c/${cfg.col}`, body);
+      D()[cfg.col].push(rec);
+      S.filters[cfg.fkey] = {};
+      rerender();
+      const tr = $(`#view .sheet-wrap[data-sheet="${cfg.col}"] tr[data-id="${rec.id}"]`);
+      if (tr) { tr.scrollIntoView({ block: 'nearest' }); const first = $('.cell', tr); first && first.focus(); }
+      return;
+    }
+    const tr = btn.closest('tr');
+    const rec = tr && find(tr);
+    if (!rec) return;
+    if (act === 'del') {
+      const label = rec.name || rec.title || rec.text || rec.subject || 'هذا الصف';
+      if (!(await confirmBox(`حذف «${String(label).slice(0, 60)}»؟`, 'حذف'))) return;
+      await api('DELETE', `/api/c/${cfg.col}/${rec.id}`);
+      D()[cfg.col] = D()[cfg.col].filter((r) => r.id !== rec.id);
+      rerender();
+      if (cfg.onChange) cfg.onChange();
+    }
+    if (act === 'send') openSendModal(cfg.col, rec, () => { refreshRowDecor(tr, cfg, rec); cfg.onChange && cfg.onChange(); });
+  }));
+}
+
+function refreshRowDecor(tr, cfg, rec) {
+  const sc = $('.sendcell', tr);
+  if (sc) sc.innerHTML = sendCellHTML(rec);
+  const ent = $('td.ent', tr);
+  if (ent) {
+    const e = entityById(rec.entityId);
+    $('.ent-phone', ent)?.remove();
+    if (e) ent.insertAdjacentHTML('beforeend', e.phone ? `<span class="ent-phone">${esc(e.phone)}</span>` : `<span class="ent-phone missing">لا يوجد رقم في الدليل</span>`);
+  }
+  const dl = $('input[data-f="deadline"]', tr);
+  if (dl) dl.classList.toggle('st-none', isOverdue(rec));
+  const st = $('select[data-f="status"]', tr);
+  if (st) { st.value = rec.status || 'none'; st.className = `cell st st-${rec.status || 'none'}`; }
+}
+
+/* ══════════════════════════════════════════════════
+   الإرسال
+   ══════════════════════════════════════════════════ */
+function sourceLabel(col, r) {
+  if (col === 'tourRows') { const t = D().tours.find((x) => x.id === r.tourId); return t ? `${t.name}${t.date ? ' بتاريخ ' + t.date.replace(/-/g, '/') : ''}` : 'جولة السيد المحافظ'; }
+  if (col === 'meetingItems') { const m = D().meetings.find((x) => x.id === r.meetingId); return m ? `مخرجات اجتماع: ${m.title}${m.date ? ' بتاريخ ' + m.date.replace(/-/g, '/') : ''}` : 'مخرجات اجتماع'; }
+  return `توجيه خاص${r.date ? ' بتاريخ ' + r.date.replace(/-/g, '/') : ''}`;
+}
+
+function vars(col, r) {
+  const e = entityById(r.entityId);
+  const isTour = col === 'tourRows';
+  return {
+    'المصدر': sourceLabel(col, r),
+    'الجهة': e ? e.title + (e.person ? ' / ' + e.person : '') : r.entityName || '',
+    'الاسم': isTour ? r.name : '',
+    'الهاتف': isTour ? r.phone : '',
+    'نوع_الطلب': isTour ? r.requestType : col === 'directives' ? r.subject : '',
+    'التوجيه': isTour ? r.directive : r.text,
+    'الموعد': r.deadline ? r.deadline.replace(/-/g, '/') : '',
+    'الملاحظات': r.notes || '',
+    'التاريخ': today().replace(/-/g, '/'),
+    'الجهة_المرسلة': D().settings.orgName,
+  };
+}
+
+function fillTemplate(tpl, v) {
+  const out = tpl.replace(/\{([^{}]+)\}/g, (m, k) => (k in v ? String(v[k] || '') : m));
+  // حذف الأسطر التي بقيت عنواناً بلا قيمة مثل «الاسم: »
+  return out.split('\n').filter((line) => !/^[^:\n]{1,25}:\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function buildMessage(col, rows) {
+  if (rows.length === 1) {
+    let msg = fillTemplate(D().settings.messageTemplate, vars(col, rows[0]));
+    if (rows[0].deadline && !D().settings.messageTemplate.includes('{الموعد}')) msg = msg.replace(/(\n─+\n)(?![\s\S]*\n─+\n)/, `\nالموعد النهائي: ${rows[0].deadline.replace(/-/g, '/')}$1`);
+    return msg;
+  }
+  const v = vars(col, rows[0]);
+  const items = rows.map((r, i) => {
+    const x = vars(col, r);
+    const lines = [`${i + 1}) ${[x['الاسم'], x['الهاتف']].filter(Boolean).join(' – ') || x['التوجيه']}`];
+    if (x['نوع_الطلب']) lines.push(`   الطلب: ${x['نوع_الطلب']}`);
+    if (x['الاسم'] && x['التوجيه']) lines.push(`   التوجيه: ${x['التوجيه']}`);
+    if (x['الموعد']) lines.push(`   الموعد النهائي: ${x['الموعد']}`);
+    return lines.join('\n');
+  }).join('\n\n');
+  return `توجيه السيد محافظ الأنبار المحترم\n${v['المصدر']}\nإلى: ${v['الجهة']}\n──────────\n${items}\n──────────\nيرجى اتخاذ الإجراء اللازم وإعلامنا بالنتيجة.\n${v['الجهة_المرسلة']}`;
+}
+
+const waReady = () => S.wa.state === 'ready';
+const maySend = () => isAdmin() || D().settings.usersMaySend;
+function waLink(phone, text) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '964' + d.slice(1);
+  else if (/^7\d{9}$/.test(d)) d = '964' + d;
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+}
+
+function applyUpdated(col, recs) {
+  for (const u of recs) { const r = D()[col].find((x) => x.id === u.id); if (r) Object.assign(r, u); }
+}
+
+function openSendModal(col, rec, after) {
+  const e = entityById(rec.entityId);
+  const msg = buildMessage(col, [rec]);
+  const sentInfo = rec.sent ? `<div class="notice ok">تم الإرسال إلى <span class="ltr">${esc(rec.sentTo)}</span> بتاريخ <span class="ltr">${esc(fmtDateTime(rec.sentAt))}</span> بواسطة ${esc(rec.sentBy)}. يمكنك الإرسال مجدداً للتذكير.</div>` : '';
+  const waNote = !waReady()
+    ? `<div class="notice warn">واتساب البرنامج غير متصل${isAdmin() ? ' — يمكنك فتحه من زر «واتساب» في الأعلى' : ' — اطلب من الأدمن فتح الجلسة'}. يمكنك بدلاً من ذلك فتح الرسالة في واتساب الحاسبة/الهاتف عبر الرابط.</div>`
+    : !maySend() ? `<div class="notice warn">الإرسال المباشر مسموح للأدمن فقط.</div>` : `<div class="notice ok">واتساب متصل (${esc(S.wa.me?.number || '')}). سيُرسل التوجيه مباشرة.</div>`;
+  const m = modal({
+    title: 'إرسال التوجيه للجهة المعنية',
+    body: `${sentInfo}
+      <div class="grid-form">
+        <label class="field">الجهة المعنية<select id="sEnt">${entityOptions(rec.entityId, rec.entityName)}</select></label>
+        <label class="field">رقم الجهة (ينزل تلقائياً من الدليل)<input id="sPhone" dir="ltr" inputmode="tel" value="${esc(e ? e.phone : '')}" placeholder="07xxxxxxxxx"></label>
+      </div>
+      <label class="field">نص الرسالة (يمكن تعديله قبل الإرسال)<textarea id="sMsg" class="msg">${esc(msg)}</textarea></label>
+      ${waNote}`,
+    footer: `<button class="btn green" id="sWa" ${waReady() && maySend() ? '' : 'disabled'}>➤ إرسال عبر واتساب</button>
+      <button class="btn" id="sLink">فتح في واتساب (رابط)</button>
+      <button class="btn" id="sManual">تأشير كمُرسل</button>
+      ${rec.sent ? '<button class="btn danger" id="sUnmark">إلغاء التأشير</button>' : ''}
+      <button class="btn" data-close>إغلاق</button>`,
+  });
+  const ent = $('#sEnt', m.el), phone = $('#sPhone', m.el), text = $('#sMsg', m.el);
+  const ensureEntity = async () => {
+    if (ent.value !== (rec.entityId || '')) {
+      const u = await api('PUT', `/api/c/${col}/${rec.id}`, { entityId: ent.value });
+      Object.assign(rec, u);
+    }
+  };
+  ent.onchange = run(async () => {
+    await ensureEntity();
+    const en = entityById(ent.value);
+    phone.value = en ? en.phone : '';
+    text.value = buildMessage(col, [rec]);
+    if (en && !en.phone) toast('هذه الجهة بلا رقم في الدليل. اكتب الرقم أو أضفه في دليل الجهات.', 'bad');
+    after && after();
+  });
+  const savePhoneToDirectory = async () => {
+    const en = entityById(ent.value);
+    if (en && phone.value.trim() && !en.phone) {
+      const u = await api('PUT', `/api/c/entities/${en.id}`, { phone: phone.value.trim() });
+      Object.assign(en, u);
+    }
+  };
+  const need = () => {
+    if (!ent.value && !phone.value.trim()) throw new Error('اختر الجهة المعنية أولاً');
+    if (!phone.value.trim()) throw new Error('لا يوجد رقم للجهة');
+  };
+  $('#sWa', m.el).onclick = run(async (ev) => {
+    need();
+    ev.target.disabled = true;
+    try {
+      await ensureEntity();
+      await savePhoneToDirectory();
+      const r = await api('POST', '/api/wa/send', { col, id: rec.id, phone: phone.value.trim(), text: text.value });
+      applyUpdated(col, r.records);
+      toast('تم إرسال التوجيه بنجاح', 'ok');
+      m.close(); after && after();
+    } finally { ev.target.disabled = false; }
+  });
+  $('#sLink', m.el).onclick = run(async () => {
+    need();
+    await ensureEntity();
+    await savePhoneToDirectory();
+    window.open(waLink(phone.value.trim(), text.value), '_blank', 'noopener');
+    if (await confirmBox('هل أرسلت الرسالة من واتساب؟ سيتم تأشير التوجيه كمُرسل.', 'نعم، تم الإرسال', false)) {
+      const r = await api('POST', '/api/mark-sent', { col, id: rec.id, phone: phone.value.trim(), via: 'link' });
+      applyUpdated(col, r.records);
+      m.close(); after && after();
+    }
+  });
+  $('#sManual', m.el).onclick = run(async () => {
+    await ensureEntity();
+    const r = await api('POST', '/api/mark-sent', { col, id: rec.id, phone: phone.value.trim(), via: 'manual' });
+    applyUpdated(col, r.records);
+    toast('تم التأشير كمُرسل', 'ok');
+    m.close(); after && after();
+  });
+  const un = $('#sUnmark', m.el);
+  if (un) un.onclick = run(async () => {
+    const u = await api('PUT', `/api/c/${col}/${rec.id}`, { sent: false });
+    Object.assign(rec, u);
+    m.close(); after && after();
+  });
+}
+
+/** إرسال كل غير المُرسل في قائمة: رسالة لكل جهة (مجمّعة) أو رسالة لكل صف */
+function openBulkSend(col, rows, title, after) {
+  const pending = rows.filter((r) => !r.sent);
+  const noEntity = pending.filter((r) => !entityById(r.entityId));
+  const noPhone = pending.filter((r) => { const e = entityById(r.entityId); return e && !e.phone; });
+  const ok = pending.filter((r) => { const e = entityById(r.entityId); return e && e.phone; });
+  const groupsOf = (mode) => {
+    if (mode === 'row') return ok.map((r) => [r]);
+    const g = new Map();
+    for (const r of ok) { if (!g.has(r.entityId)) g.set(r.entityId, []); g.get(r.entityId).push(r); }
+    return [...g.values()];
+  };
+  const m = modal({
+    title: `إرسال التوجيهات غير المُرسلة — ${title}`,
+    wide: true,
+    body: `
+      <div class="chips"><span class="chip unsent">غير مُرسل ${pending.length}</span><span class="chip done">جاهز للإرسال ${ok.length}</span>
+      ${noEntity.length ? `<span class="chip none">بلا جهة ${noEntity.length}</span>` : ''}${noPhone.length ? `<span class="chip none">جهة بلا رقم ${noPhone.length}</span>` : ''}</div>
+      <div class="grid-form">
+        <label class="field">طريقة الإرسال<select id="bMode"><option value="group">رسالة واحدة لكل جهة (تجميع الحالات)</option><option value="row">رسالة منفصلة لكل صف</option></select></label>
+        <label class="field">وسيلة الإرسال<select id="bVia">
+          <option value="wa" ${waReady() && maySend() ? '' : 'disabled'}>واتساب البرنامج (تلقائي)${waReady() ? '' : ' — غير متصل'}</option>
+          <option value="link" ${waReady() && maySend() ? '' : 'selected'}>يدوياً عبر رابط واتساب (واحدة تلو الأخرى)</option></select></label>
+      </div>
+      <div id="bPreview" class="small"></div>
+      <div id="bProg" hidden><div class="pbar"><b style="width:0"></b></div><p class="small muted" id="bStat"></p></div>
+      <div id="bStep"></div>`,
+    footer: `<button class="btn green" id="bGo" ${ok.length ? '' : 'disabled'}>بدء الإرسال</button><button class="btn" id="bStop" hidden>إيقاف</button><button class="btn" data-close>إغلاق</button>`,
+    onClose: () => { S.bulkRunning = false; after && after(); },
+  });
+  const preview = () => {
+    const gs = groupsOf($('#bMode', m.el).value);
+    $('#bPreview', m.el).innerHTML = gs.length
+      ? `<table class="simple"><thead><tr><th>ت</th><th>الجهة</th><th>الرقم</th><th>عدد الحالات</th></tr></thead><tbody>${gs.map((g, i) => { const e = entityById(g[0].entityId); return `<tr><td>${i + 1}</td><td>${esc(e.title)}</td><td><span class="ltr">${esc(e.phone)}</span></td><td>${g.length}</td></tr>`; }).join('')}</tbody></table>`
+      : '<div class="notice warn">لا توجد صفوف جاهزة: اختر الجهة لكل صف وتأكد من وجود رقمها في الدليل.</div>';
+  };
+  $('#bMode', m.el).onchange = preview;
+  preview();
+
+  $('#bGo', m.el).onclick = run(async () => {
+    const groups = groupsOf($('#bMode', m.el).value);
+    const via = $('#bVia', m.el).value;
+    if (!groups.length) return;
+    S.bulkRunning = true;
+    $('#bGo', m.el).hidden = true; $('#bStop', m.el).hidden = false;
+    $('#bMode', m.el).disabled = $('#bVia', m.el).disabled = true;
+    $('#bProg', m.el).hidden = false;
+    $('#bStop', m.el).onclick = () => { S.bulkRunning = false; };
+    let sent = 0, failed = 0;
+    const prog = (i) => { $(".pbar b", m.el).style.width = (i / groups.length) * 100 + '%'; $('#bStat', m.el).textContent = `تم ${sent} من ${groups.length}${failed ? ` — فشل ${failed}` : ''}`; };
+    prog(0);
+    for (let i = 0; i < groups.length && S.bulkRunning; i++) {
+      const g = groups[i];
+      const e = entityById(g[0].entityId);
+      const text = buildMessage(col, g);
+      const ids = g.map((r) => r.id);
+      if (via === 'wa') {
+        try {
+          const r = await api('POST', '/api/wa/send', { col, ids, phone: e.phone, text });
+          applyUpdated(col, r.records); sent++;
+        } catch (err) { failed++; toast(`${e.title}: ${err.message}`, 'bad'); if (!waReady()) break; }
+        prog(i + 1);
+        if (i < groups.length - 1) await new Promise((res) => setTimeout(res, (Number(D().settings.sendDelaySeconds) || 4) * 1000));
+      } else {
+        const step = $('#bStep', m.el);
+        const res = await new Promise((resolve) => {
+          step.innerHTML = `<div class="card"><strong>${i + 1}/${groups.length}: ${esc(e.title)}</strong> <span class="ltr">${esc(e.phone)}</span>
+            <textarea class="msg" style="width:100%;min-height:150px;margin-top:8px">${esc(text)}</textarea>
+            <div class="toolbar"><button class="btn green" data-s="open">فتح في واتساب</button><button class="btn primary" data-s="done">تم الإرسال، التالي</button><button class="btn" data-s="skip">تخطي</button></div></div>`;
+          step.onclick = (ev) => {
+            const b = ev.target.closest('[data-s]');
+            if (!b) return;
+            if (b.dataset.s === 'open') return window.open(waLink(e.phone, $('textarea', step).value), '_blank', 'noopener');
+            resolve(b.dataset.s);
+          };
+          const stopBtn = $('#bStop', m.el);
+          stopBtn.onclick = () => { S.bulkRunning = false; resolve('stop'); };
+        });
+        if (res === 'done') { const r = await api('POST', '/api/mark-sent', { col, ids, phone: e.phone, via: 'link' }); applyUpdated(col, r.records); sent++; }
+        prog(i + 1);
+      }
+    }
+    $('#bStep', m.el).innerHTML = '';
+    S.bulkRunning = false;
+    $('#bStop', m.el).hidden = true;
+    $('#bStat', m.el).textContent = `انتهى: أُرسل ${sent} من ${groups.length}${failed ? ` — فشل ${failed}` : ''}`;
+    toast(`تم إرسال ${sent} رسالة`, sent ? 'ok' : '');
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   لوحة المتابعة
+   ══════════════════════════════════════════════════ */
+function viewDashboard(v) {
+  const all = [...D().tourRows.map((r) => ['tourRows', r]), ...D().meetingItems.map((r) => ['meetingItems', r]), ...D().directives.map((r) => ['directives', r])];
+  const c = counts(all.map((x) => x[1]));
+  const overdue = all.filter(([, r]) => isOverdue(r));
+  const sections = [
+    ...D().tours.map((t) => ({ label: t.name, sub: t.date, href: `#/tours/${t.id}`, rows: rowsOf('tourRows', 'tourId', t.id) })),
+    ...D().meetings.map((mt) => ({ label: 'اجتماع: ' + mt.title, sub: mt.date, href: `#/meetings/${mt.id}`, rows: rowsOf('meetingItems', 'meetingId', mt.id) })),
+    { label: 'توجيهات السيد المحافظ الخاصة', sub: '', href: '#/directives', rows: D().directives },
+  ].filter((s) => s.rows.length);
+  // أداء الجهات
+  const perEnt = new Map();
+  for (const [, r] of all) {
+    const key = r.entityId || '';
+    if (!key) continue;
+    if (!perEnt.has(key)) perEnt.set(key, []);
+    perEnt.get(key).push(r);
+  }
+  const ents = [...perEnt.entries()].map(([id, rows]) => ({ e: entityById(id), c: counts(rows) })).filter((x) => x.e).sort((a, b) => b.c.none - a.c.none || b.c.total - a.c.total).slice(0, 12);
+  const noAction = all.filter(([, r]) => r.sent && (r.status || 'none') === 'none').sort((a, b) => String(a[1].sentAt).localeCompare(String(b[1].sentAt))).slice(0, 10);
+  const link = (col, r) => col === 'tourRows' ? `#/tours/${r.tourId}` : col === 'meetingItems' ? `#/meetings/${r.meetingId}` : '#/directives';
+  const label = (col, r) => col === 'tourRows' ? `${r.name || '—'}: ${r.requestType || ''}` : r.text || r.subject || '—';
+
+  v.innerHTML = `
+    <h2 class="page">لوحة المتابعة</h2>
+    <p class="page-sub">ملخص حالة التوجيهات في الجولات والاجتماعات والتوجيهات الخاصة.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">${c.total}</div><div class="l">مجموع الحالات والتوجيهات</div></div>
+      <div class="stat done"><div class="n">${c.done}</div><div class="l">منجز</div></div>
+      <div class="stat progress"><div class="n">${c.progress}</div><div class="l">مستمر / قيد العمل</div></div>
+      <div class="stat none"><div class="n">${c.none}</div><div class="l">بدون إجراء</div></div>
+      <div class="stat unsent"><div class="n">${c.unsent}</div><div class="l">لم يُرسل للجهة بعد</div></div>
+      <div class="stat none"><div class="n">${overdue.length}</div><div class="l">متأخر عن الموعد النهائي</div></div>
+    </div>
+    <div class="dash-cols">
+      <div class="card"><h3>حسب الجولة / الاجتماع</h3>
+        ${sections.length ? sections.map((s) => { const k = counts(s.rows); return `<div class="section-row"><div><a href="${s.href}"><strong>${esc(s.label)}</strong></a> <span class="muted small">${fmtDate(s.sub)}</span>${stackHTML(k)}</div><div class="small muted">${k.done}/${k.total} منجز</div></div>`; }).join('') : '<div class="empty">لا توجد بيانات بعد. ابدأ بإضافة جولة.</div>'}
+      </div>
+      <div class="card"><h3>متابعة الجهات</h3>
+        ${ents.length ? `<table class="simple"><thead><tr><th>الجهة</th><th>المجموع</th><th style="color:var(--done)">منجز</th><th style="color:var(--prog)">مستمر</th><th style="color:var(--none)">بدون إجراء</th></tr></thead><tbody>
+          ${ents.map((x) => `<tr><td>${esc(x.e.title)}</td><td>${x.c.total}</td><td>${x.c.done}</td><td>${x.c.progress}</td><td><strong style="color:var(--none)">${x.c.none}</strong></td></tr>`).join('')}</tbody></table>` : '<div class="empty">لم تُربط أي حالة بجهة بعد</div>'}
+      </div>
+      <div class="card"><h3>أُرسلت ولم يُتخذ إجراء (الأقدم أولاً)</h3>
+        ${noAction.length ? noAction.map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 90))}</a><div class="small muted">${esc(r.entityName || '')} — أُرسل ${fmtDate(r.sentAt)}</div></div>`).join('') : '<div class="empty">لا يوجد</div>'}
+      </div>
+      <div class="card"><h3>متأخر عن الموعد النهائي</h3>
+        ${overdue.length ? overdue.slice(0, 10).map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 90))}</a><div class="small muted">${esc(r.entityName || '')} — الموعد ${fmtDate(r.deadline)}</div></div>`).join('') : '<div class="empty">لا يوجد</div>'}
+      </div>
+    </div>`;
+}
+
+/* ══════════════════════════════════════════════════
+   الجولات
+   ══════════════════════════════════════════════════ */
+const TOUR_COLUMNS = [
+  { key: 'name', label: 'الاسم الثلاثي', w: '170px' },
+  { key: 'phone', label: 'الهاتف', type: 'phone', w: '130px' },
+  { key: 'requestType', label: 'نوع الطلب', type: 'long', w: '220px' },
+  { key: 'directive', label: 'التوجيه', type: 'long', w: '220px', ph: 'توجيه السيد المحافظ' },
+  { key: 'entityId', label: 'الجهة المعنية', type: 'entity' },
+  { key: 'sent', label: 'الإرسال', type: 'send' },
+  { key: 'status', label: 'حالة الإنجاز', type: 'status' },
+  { key: 'notes', label: 'الملاحظات', type: 'long', w: '180px' },
+];
+
+function tabsHTML(items, activeId, base, addLabel) {
+  return `<div class="tabs" role="tablist">${items.map((it) => {
+    const c = counts(it.rows);
+    const t = c.total || 1;
+    return `<a class="tab ${it.id === activeId ? 'active' : ''}" role="tab" href="${base}/${it.id}" title="${esc(it.title)}">${esc(it.label)}<span class="count">${c.total}</span><span class="bar"><b style="width:${(c.done / t) * 100}%;background:#34a853"></b><b style="width:${(c.progress / t) * 100}%;background:#f2c230"></b></span></a>`;
+  }).join('')}<button class="tab add" data-act="new">+ ${esc(addLabel)}</button></div>`;
+}
+
+function viewTours(v, id) {
+  const tours = [...D().tours].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  const tour = tours.find((t) => t.id === id) || tours[0];
+  const head = `<h2 class="page">الجولات الميدانية</h2><p class="page-sub">كل جولة في تبويب مستقل. اضغط على الجولة لفتح جدولها.</p>`;
+  const tabs = tabsHTML(tours.map((t) => ({ id: t.id, label: t.name, title: `${t.area || ''} ${t.date || ''}`, rows: rowsOf('tourRows', 'tourId', t.id) })), tour && tour.id, '#/tours', 'جولة جديدة');
+  if (!tour) {
+    v.innerHTML = `${head}${tabs}<div class="card empty" style="border-top:none;border-radius:0 0 8px 8px">لا توجد جولات بعد.<br><br><button class="btn primary" data-act="new">+ جولة جديدة</button> <button class="btn" data-act="newx">استيراد جولة من Excel</button></div>`;
+    bindTourHead(v, null);
+    return;
+  }
+  const rows = rowsOf('tourRows', 'tourId', tour.id);
+  const cfg = { col: 'tourRows', fkey: 'tour-' + tour.id, columns: TOUR_COLUMNS, parent: { key: 'tourId', id: tour.id }, emptyText: 'الجولة فارغة. أضف صفاً أو استورد ملف Excel.', onChange: () => { $('#headChips', v).innerHTML = chipsHTML(counts(rowsOf('tourRows', 'tourId', tour.id))); } };
+  v.innerHTML = `${head}${tabs}
+    <div class="tour-head">
+      <div><h3>${esc(tour.name)}</h3><div class="muted small">${tour.area ? esc(tour.area) + ' — ' : ''}${fmtDate(tour.date)}${tour.notes ? ' — ' + esc(tour.notes) : ''}</div></div>
+      <div id="headChips">${chipsHTML(counts(rows))}</div>
+    </div>
+    ${filterBarHTML(cfg, `
+      <button class="btn green" data-act="bulk">➤ إرسال غير المُرسل</button>
+      <button class="btn" data-act="imp">استيراد Excel</button>
+      <button class="btn" data-act="exp">تصدير Excel</button>
+      <button class="btn" data-act="print">طباعة</button>
+      <button class="btn" data-act="edit">تعديل الجولة</button>
+      <button class="btn" data-act="newx">جولة جديدة من Excel</button>
+      ${isAdmin() ? '<button class="btn danger" data-act="deltour">حذف الجولة</button>' : ''}`)}
+    <div class="print-title">${esc(tour.name)} ${tour.date ? '— ' + esc(tour.date.replace(/-/g, '/')) : ''}</div>
+    ${sheetHTML(cfg, rows)}`;
+  bindSheet(v, cfg, () => render(true));
+  bindTourHead(v, tour, cfg);
+}
+
+async function importTourFile(file, tourId, meta = {}) {
+  const buf = await file.arrayBuffer();
+  const qs = new URLSearchParams(meta).toString();
+  const r = await api('POST', `/api/import/tour/${tourId}${qs ? '?' + qs : ''}`, undefined, buf);
+  toast(`تم استيراد ${r.count} صف`, 'ok');
+  await loadData();
+  return r;
+}
+
+function bindTourHead(v, tour, cfg) {
+  v.addEventListener('click', run(async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.closest('.sheet-wrap')) return;
+    const act = b.dataset.act;
+    if (act === 'new' || act === 'newx') {
+      const fields = [
+        { name: 'name', label: 'اسم الجولة', required: act === 'new', value: act === 'new' ? 'جولة ' : '' },
+        { name: 'area', label: 'المنطقة / القضاء', list: AREAS },
+        { name: 'date', label: 'التاريخ', type: 'date', value: today() },
+        { name: 'file', label: act === 'newx' ? 'ملف Excel (مطلوب)' : 'ملف Excel (اختياري)', type: 'file', accept: '.xlsx' },
+      ];
+      if (act === 'new') fields.push({ name: 'notes', label: 'ملاحظات', type: 'textarea', rows: 2 });
+      const f = await formModal({ title: act === 'new' ? 'جولة جديدة' : 'جولة جديدة من ملف Excel', fields, submit: 'إنشاء' });
+      if (!f) return;
+      if (f.file) {
+        const r = await importTourFile(f.file, 'new', { name: f.name || '', area: f.area, date: f.date });
+        location.hash = `#/tours/${r.tour.id}`;
+        render();
+      } else {
+        if (act === 'newx') throw new Error('اختر ملف Excel');
+        const t = await api('POST', '/api/c/tours', { name: f.name, area: f.area, date: f.date, notes: f.notes });
+        D().tours.push(t);
+        location.hash = `#/tours/${t.id}`;
+      }
+      return;
+    }
+    if (!tour) return;
+    if (act === 'imp') {
+      const file = await pickFile('.xlsx');
+      if (!file) return;
+      await importTourFile(file, tour.id);
+      render();
+    }
+    if (act === 'exp') await download(`/api/export/tour/${tour.id}`, tour.name + '.xlsx');
+    if (act === 'print') window.print();
+    if (act === 'bulk') openBulkSend('tourRows', rowsOf('tourRows', 'tourId', tour.id), tour.name, () => render(true));
+    if (act === 'edit') {
+      const f = await formModal({ title: 'تعديل الجولة', values: tour, fields: [
+        { name: 'name', label: 'اسم الجولة', required: true }, { name: 'area', label: 'المنطقة / القضاء', list: AREAS },
+        { name: 'date', label: 'التاريخ', type: 'date' }, { name: 'notes', label: 'ملاحظات', type: 'textarea', rows: 2 }] });
+      if (!f) return;
+      Object.assign(tour, await api('PUT', `/api/c/tours/${tour.id}`, f));
+      render();
+    }
+    if (act === 'deltour') {
+      const n = rowsOf('tourRows', 'tourId', tour.id).length;
+      if (!(await confirmBox(`حذف «${tour.name}» مع ${n} صف؟ لا يمكن التراجع (توجد نسخة احتياطية يومية).`, 'حذف الجولة'))) return;
+      await api('DELETE', `/api/c/tours/${tour.id}`);
+      await loadData();
+      location.hash = '#/tours';
+      render();
+    }
+  }));
+}
+
+/* ══════════════════════════════════════════════════
+   الاجتماعات
+   ══════════════════════════════════════════════════ */
+const MEETING_COLUMNS = [
+  { key: 'text', label: 'المخرج / القرار', type: 'long', w: '320px' },
+  { key: 'entityId', label: 'الجهة المكلفة', type: 'entity' },
+  { key: 'deadline', label: 'الموعد النهائي', type: 'date', w: '140px' },
+  { key: 'sent', label: 'الإرسال', type: 'send' },
+  { key: 'status', label: 'حالة الإنجاز', type: 'status' },
+  { key: 'notes', label: 'الملاحظات', type: 'long', w: '200px' },
+];
+
+function viewMeetings(v, id) {
+  const list = [...D().meetings].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  const mt = list.find((x) => x.id === id) || list[0];
+  const head = `<h2 class="page">الاجتماعات</h2><p class="page-sub">متابعة مخرجات الاجتماعات والجهات المكلفة بتنفيذها.</p>`;
+  const tabs = tabsHTML(list.map((x) => ({ id: x.id, label: x.title, title: x.date, rows: rowsOf('meetingItems', 'meetingId', x.id) })), mt && mt.id, '#/meetings', 'اجتماع جديد');
+  const meetingFields = [
+    { name: 'title', label: 'عنوان الاجتماع', required: true }, { name: 'date', label: 'التاريخ', type: 'date', value: today() },
+    { name: 'place', label: 'المكان' }, { name: 'chair', label: 'برئاسة', value: 'السيد المحافظ' },
+    { name: 'attendees', label: 'الحاضرون', type: 'textarea', rows: 2 }, { name: 'notes', label: 'ملاحظات', type: 'textarea', rows: 2 },
+  ];
+  if (!mt) {
+    v.innerHTML = `${head}${tabs}<div class="card empty" style="border-top:none;border-radius:0 0 8px 8px">لا توجد اجتماعات بعد.<br><br><button class="btn primary" data-act="new">+ اجتماع جديد</button></div>`;
+  } else {
+    const rows = rowsOf('meetingItems', 'meetingId', mt.id);
+    const cfg = { col: 'meetingItems', fkey: 'mt-' + mt.id, columns: MEETING_COLUMNS, parent: { key: 'meetingId', id: mt.id }, emptyText: 'أضف مخرجات الاجتماع والجهات المكلفة.', onChange: () => { $('#headChips', v).innerHTML = chipsHTML(counts(rowsOf('meetingItems', 'meetingId', mt.id))); } };
+    v.innerHTML = `${head}${tabs}
+      <div class="tour-head">
+        <div><h3>${esc(mt.title)}</h3><div class="muted small">${fmtDate(mt.date)}${mt.place ? ' — ' + esc(mt.place) : ''}${mt.chair ? ' — برئاسة ' + esc(mt.chair) : ''}</div>
+        ${mt.attendees ? `<div class="small" style="margin-top:4px"><strong>الحاضرون:</strong> ${esc(mt.attendees)}</div>` : ''}</div>
+        <div id="headChips">${chipsHTML(counts(rows))}</div>
+      </div>
+      ${filterBarHTML(cfg, `<button class="btn green" data-act="bulk">➤ إرسال غير المُرسل</button><button class="btn" data-act="exp">تصدير Excel</button><button class="btn" data-act="print">طباعة</button><button class="btn" data-act="edit">تعديل الاجتماع</button>${isAdmin() ? '<button class="btn danger" data-act="delm">حذف الاجتماع</button>' : ''}`)}
+      <div class="print-title">${esc(mt.title)} ${mt.date ? '— ' + esc(mt.date.replace(/-/g, '/')) : ''}</div>
+      ${sheetHTML(cfg, rows)}`;
+    bindSheet(v, cfg, () => render(true));
+  }
+  v.addEventListener('click', run(async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.closest('.sheet-wrap')) return;
+    const act = b.dataset.act;
+    if (act === 'new') {
+      const f = await formModal({ title: 'اجتماع جديد', fields: meetingFields, submit: 'إنشاء' });
+      if (!f) return;
+      const x = await api('POST', '/api/c/meetings', f);
+      D().meetings.push(x);
+      location.hash = `#/meetings/${x.id}`;
+    }
+    if (!mt) return;
+    if (act === 'edit') {
+      const f = await formModal({ title: 'تعديل الاجتماع', fields: meetingFields, values: mt });
+      if (!f) return;
+      Object.assign(mt, await api('PUT', `/api/c/meetings/${mt.id}`, f));
+      render();
+    }
+    if (act === 'exp') await download(`/api/export/meeting/${mt.id}`, mt.title + '.xlsx');
+    if (act === 'print') window.print();
+    if (act === 'bulk') openBulkSend('meetingItems', rowsOf('meetingItems', 'meetingId', mt.id), mt.title, () => render(true));
+    if (act === 'delm') {
+      if (!(await confirmBox(`حذف الاجتماع «${mt.title}» وكل مخرجاته؟`, 'حذف'))) return;
+      await api('DELETE', `/api/c/meetings/${mt.id}`);
+      await loadData();
+      location.hash = '#/meetings';
+      render();
+    }
+  }));
+}
+
+/* ══════════════════════════════════════════════════
+   توجيهات السيد المحافظ الخاصة
+   ══════════════════════════════════════════════════ */
+const DIRECTIVE_COLUMNS = [
+  { key: 'date', label: 'التاريخ', type: 'date', w: '140px' },
+  { key: 'subject', label: 'الموضوع', w: '160px' },
+  { key: 'text', label: 'نص التوجيه', type: 'long', w: '320px' },
+  { key: 'entityId', label: 'الجهة المعنية', type: 'entity' },
+  { key: 'deadline', label: 'الموعد النهائي', type: 'date', w: '140px' },
+  { key: 'sent', label: 'الإرسال', type: 'send' },
+  { key: 'status', label: 'حالة الإنجاز', type: 'status' },
+  { key: 'notes', label: 'الملاحظات', type: 'long', w: '180px' },
+];
+
+function viewDirectives(v) {
+  const rows = [...D().directives].sort(byOrder);
+  const cfg = { col: 'directives', fkey: 'directives', columns: DIRECTIVE_COLUMNS, standalone: true, defaults: () => ({ date: today() }), emptyText: 'لا توجد توجيهات بعد. اضغط «إضافة صف».', onChange: () => { $('#headChips', v).innerHTML = chipsHTML(counts(D().directives)); } };
+  v.innerHTML = `<h2 class="page">توجيهات السيد المحافظ الخاصة</h2>
+    <p class="page-sub">تسجيل التوجيهات المباشرة ومتابعتها أولاً بأول مع الجهات المعنية.</p>
+    <div id="headChips">${chipsHTML(counts(rows))}</div>
+    ${filterBarHTML(cfg, `<button class="btn green" data-act="bulk">➤ إرسال غير المُرسل</button><button class="btn" data-act="exp">تصدير Excel</button><button class="btn" data-act="print">طباعة</button>`)}
+    <div class="print-title">توجيهات السيد محافظ الأنبار الخاصة</div>
+    ${sheetHTML(cfg, rows)}`;
+  bindSheet(v, cfg, () => render(true));
+  v.addEventListener('click', run(async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.closest('.sheet-wrap')) return;
+    if (b.dataset.act === 'exp') await download('/api/export/directives', 'توجيهات السيد المحافظ.xlsx');
+    if (b.dataset.act === 'print') window.print();
+    if (b.dataset.act === 'bulk') openBulkSend('directives', D().directives, 'التوجيهات الخاصة', () => render(true));
+  }));
+}
+
+/* ══════════════════════════════════════════════════
+   دليل أرقام الجهات والمدراء
+   ══════════════════════════════════════════════════ */
+function viewEntities(v) {
+  const usage = new Map();
+  for (const r of [...D().tourRows, ...D().meetingItems, ...D().directives]) {
+    if (!r.entityId) continue;
+    const u = usage.get(r.entityId) || { total: 0, done: 0 };
+    u.total++; if (r.status === 'done') u.done++;
+    usage.set(r.entityId, u);
+  }
+  const cols = [
+    { key: 'title', label: 'الجهة / المنصب', w: '220px', ph: 'مثال: مدير تربية الأنبار' },
+    { key: 'person', label: 'اسم المسؤول', w: '200px' },
+    { key: 'phone', label: 'الهاتف (واتساب)', type: 'phone', w: '150px' },
+    { key: 'category', label: 'التصنيف', type: 'list', w: '150px', ph: 'خدمي، صحي، تربوي...' },
+    { key: 'notes', label: 'الملاحظات', type: 'long', w: '200px' },
+    { key: 'usage', label: 'التوجيهات', type: 'html', html: (r) => { const u = usage.get(r.id); return u ? `<span class="small">${u.done}/${u.total} منجز</span>` : '<span class="muted small">—</span>'; } },
+  ];
+  const rows = [...D().entities].sort(byOrder);
+  const cfg = { col: 'entities', fkey: 'entities', columns: cols, standalone: true, emptyText: 'أضف أرقام المدراء والجهات ليتم سحبها تلقائياً عند الإرسال.' };
+  v.innerHTML = `<h2 class="page">دليل أرقام الجهات والمدراء</h2>
+    <p class="page-sub">عند اختيار الجهة في أي جدول ينزل رقمها تلقائياً للإرسال. اكتب الرقم بصيغة 07xxxxxxxxx.</p>
+    ${filterBarHTML(cfg, `<button class="btn" data-act="imp">استيراد Excel</button><button class="btn" data-act="exp">تصدير Excel</button>`)}
+    ${sheetHTML(cfg, rows)}`;
+  bindSheet(v, cfg, () => render(true));
+  v.addEventListener('click', run(async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.closest('.sheet-wrap')) return;
+    if (b.dataset.act === 'exp') await download('/api/export/entities', 'دليل الجهات.xlsx');
+    if (b.dataset.act === 'imp') {
+      const file = await pickFile('.xlsx');
+      if (!file) return;
+      const r = await api('POST', '/api/import/entities', undefined, await file.arrayBuffer());
+      toast(`أُضيف ${r.added} وحُدّث ${r.updated}`, 'ok');
+      await loadData();
+      render();
+    }
+  }));
+}
+
+/* ══════════════════════════════════════════════════
+   واتساب (QR مؤقت)
+   ══════════════════════════════════════════════════ */
+const WA_TEXT = { off: 'واتساب غير متصل', starting: 'جارٍ التشغيل...', qr: 'بانتظار مسح الرمز', ready: 'واتساب متصل', stopping: 'جارٍ الإغلاق...', error: 'خطأ في واتساب' };
+async function pollWa() {
+  try {
+    S.wa = await api('GET', '/api/wa/status');
+    const p = $('#waPill');
+    p.className = 'wa-pill ' + S.wa.state;
+    $('#waText').textContent = WA_TEXT[S.wa.state] || S.wa.state;
+  } catch {}
+}
+$('#waPill').addEventListener('click', () => openWaPanel());
+
+function openWaPanel() {
+  let timer;
+  const m = modal({ title: 'ربط واتساب المؤقت', body: '<div id="waBody"></div>', footer: '<span id="waBtns"></span><button class="btn" data-close>إغلاق النافذة</button>', onClose: () => clearInterval(timer) });
+  const draw = () => {
+    const w = S.wa;
+    const body = $('#waBody', m.el);
+    const btns = $('#waBtns', m.el);
+    if (!body) return;
+    let html = '';
+    if (!w.installed) html += '<div class="notice bad">مكتبة واتساب غير مثبتة على هذه الحاسبة. شغّل ملف التثبيت أولاً (راجع دليل التشغيل).</div>';
+    if (w.error) html += `<div class="notice bad">${esc(w.error)}</div>`;
+    if (w.state === 'off' || w.state === 'error') {
+      html += `<div class="notice info">الجلسة مغلقة. لا توجد بيانات دخول واتساب محفوظة على الحاسبة.</div>
+        <ol class="wa-steps"><li>اضغط «فتح واتساب وعرض الرمز».</li><li>على هاتف المكتب: واتساب ← الأجهزة المرتبطة ← ربط جهاز.</li><li>امسح الرمز الذي يظهر هنا.</li><li>بعد الانتهاء من الإرسال اضغط «إغلاق وفصل واتساب» لحذف الجلسة.</li></ol>`;
+    } else if (w.state === 'starting') {
+      html += '<div class="qr-box"><p class="muted">جارٍ تشغيل واتساب وتجهيز الرمز... (قد يستغرق حتى دقيقة)</p></div>';
+    } else if (w.state === 'qr') {
+      html += `<div class="qr-box">${w.qr ? `<img src="${w.qr}" alt="رمز QR لربط واتساب">` : '<p class="muted">جارٍ تجهيز الرمز...</p>'}</div><p class="small muted" style="text-align:center;margin:0">واتساب ← الأجهزة المرتبطة ← ربط جهاز، ثم امسح الرمز. يتجدد الرمز تلقائياً.</p>`;
+    } else if (w.state === 'ready') {
+      html += `<div class="notice ok">متصل بالرقم <span class="ltr">${esc(w.me?.number ? '+' + w.me.number : '')}</span> ${w.me?.name ? '(' + esc(w.me.name) + ')' : ''}<br>فتحه: ${esc(w.openedBy || '')} — يُغلق تلقائياً عند الخمول في <span class="ltr">${esc(fmtDateTime(w.closesAt).slice(11))}</span></div>
+        <p class="small muted">يمكنك الآن الإرسال من أي جدول. بعد الانتهاء أغلق الجلسة حتى لا يبقى الحساب مفتوحاً على الحاسبة.</p>`;
+    } else if (w.state === 'stopping') {
+      html += '<div class="notice warn">جارٍ تسجيل الخروج وحذف الجلسة...</div>';
+    }
+    body.innerHTML = html;
+    if (!isAdmin()) { btns.innerHTML = '<span class="small muted">فتح وإغلاق واتساب من صلاحية الأدمن فقط.</span>'; return; }
+    btns.innerHTML = ['off', 'error'].includes(w.state)
+      ? `<button class="btn green" id="waStart" ${w.installed ? '' : 'disabled'}>فتح واتساب وعرض الرمز</button>`
+      : w.state === 'stopping' ? '' : '<button class="btn danger solid" id="waStop">إغلاق وفصل واتساب</button>';
+    const st = $('#waStart', m.el), sp = $('#waStop', m.el);
+    if (st) st.onclick = run(async () => { st.disabled = true; S.wa = await api('POST', '/api/wa/start'); draw(); });
+    if (sp) sp.onclick = run(async () => { sp.disabled = true; S.wa.state = 'stopping'; draw(); S.wa = await api('POST', '/api/wa/stop'); toast('تم فصل واتساب وحذف الجلسة من الحاسبة', 'ok'); draw(); pollWa(); });
+  };
+  draw();
+  timer = setInterval(async () => { await pollWa(); draw(); }, 2000);
+}
+
+/* ══════════════════════════════════════════════════
+   الإعدادات
+   ══════════════════════════════════════════════════ */
+async function viewSettings(v) {
+  const s = D().settings;
+  v.innerHTML = `<h2 class="page">الإعدادات</h2><p class="page-sub">الحساب${isAdmin() ? '، المستخدمون، واتساب، قالب الرسالة والنسخ الاحتياطي' : ''}.</p>
+    <div class="dash-cols">
+      <div class="card"><h3>حسابي</h3>
+        <p class="small">${esc(S.user.fullName)} — <span class="ltr">${esc(S.user.username)}</span> — ${isAdmin() ? 'أدمن' : 'مستخدم'}</p>
+        <form id="pwForm" class="grid-form">
+          <label class="field">كلمة المرور الحالية<input type="password" name="old" required autocomplete="current-password"></label>
+          <label class="field">كلمة المرور الجديدة<input type="password" name="nw" required minlength="6" autocomplete="new-password"></label>
+        </form><div class="toolbar"><button class="btn primary" id="pwBtn">تغيير كلمة المرور</button></div>
+      </div>
+      ${isAdmin() ? `<div class="card"><h3>المستخدمون <span class="muted small">(أدمن + 3 مستخدمين كحد أقصى)</span></h3><div id="usersBox">جارٍ التحميل...</div></div>
+      <div class="card"><h3>واتساب والإرسال</h3>
+        <div class="grid-form">
+          <label class="field">إغلاق الجلسة تلقائياً بعد خمول (دقيقة)<input type="number" id="setIdle" min="2" max="120" value="${esc(s.waIdleMinutes)}"></label>
+          <label class="field">فاصل بين الرسائل في الإرسال الجماعي (ثانية)<input type="number" id="setDelay" min="2" max="60" value="${esc(s.sendDelaySeconds)}"></label>
+          <label class="field">اسم الجهة المرسلة (يظهر أسفل الرسالة)<input id="setOrg" value="${esc(s.orgName)}"></label>
+          <label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>
+        </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button><button class="btn" id="openWa">فتح لوحة واتساب</button></div>
+      </div>
+      <div class="card"><h3>قالب رسالة التوجيه</h3>
+        <p class="small muted">المتغيرات: {المصدر} {الجهة} {الاسم} {الهاتف} {نوع_الطلب} {التوجيه} {الموعد} {الملاحظات} {التاريخ} {الجهة_المرسلة}. الأسطر الفارغة تُحذف تلقائياً.</p>
+        <textarea id="setTpl" class="msg" style="width:100%;min-height:220px">${esc(s.messageTemplate)}</textarea>
+        <div class="toolbar"><button class="btn primary" id="saveTpl">حفظ القالب</button><button class="btn" id="resetTpl">استعادة القالب الافتراضي</button></div>
+      </div>
+      <div class="card"><h3>النسخ الاحتياطي</h3>
+        <p class="small muted">يحفظ البرنامج نسخة يومية تلقائياً في مجلد data/backups (آخر 30 يوماً). يمكنك أيضاً تنزيل نسخة يدوية أو استعادتها.</p>
+        <div class="toolbar"><button class="btn primary" id="bkDown">تنزيل نسخة احتياطية</button><button class="btn danger" id="bkUp">استعادة من ملف</button></div>
+      </div>
+      <div class="card"><h3>سجل العمليات</h3><div id="logBox" style="max-height:320px;overflow:auto">جارٍ التحميل...</div></div>` : ''}
+    </div>`;
+
+  $('#pwBtn', v).onclick = run(async () => {
+    const f = $('#pwForm', v);
+    if (!f.reportValidity()) return;
+    await api('PUT', '/api/me/password', { oldPassword: f.old.value, newPassword: f.nw.value });
+    f.reset();
+    toast('تم تغيير كلمة المرور', 'ok');
+  });
+  if (!isAdmin()) return;
+
+  const drawUsers = run(async () => {
+    const { users, max } = await api('GET', '/api/users');
+    const normal = users.filter((u) => u.role !== 'admin');
+    $('#usersBox', v).innerHTML = `<table class="simple"><thead><tr><th>الاسم</th><th>المستخدم</th><th>الصلاحية</th><th>الحالة</th><th></th></tr></thead><tbody>
+      ${users.map((u) => `<tr data-u="${esc(u.id)}"><td>${esc(u.fullName)}</td><td><span class="ltr">${esc(u.username)}</span></td><td>${u.role === 'admin' ? 'أدمن' : 'مستخدم'}</td><td>${u.active ? '<span class="chip done">فعّال</span>' : '<span class="chip none">موقوف</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-u-act="pw">كلمة مرور</button>${u.role !== 'admin' ? ` <button class="btn sm" data-u-act="toggle">${u.active ? 'إيقاف' : 'تفعيل'}</button> <button class="btn sm danger" data-u-act="del">حذف</button>` : ''}</td></tr>`).join('')}</tbody></table>
+      <div class="toolbar"><button class="btn primary" id="addUser" ${normal.length >= max ? 'disabled' : ''}>+ إضافة مستخدم (${normal.length}/${max})</button></div>`;
+    $('#addUser', v).onclick = run(async () => {
+      const f = await formModal({ title: 'مستخدم جديد', fields: [{ name: 'fullName', label: 'الاسم الكامل', required: true }, { name: 'username', label: 'اسم المستخدم', required: true, dir: 'ltr' }, { name: 'password', label: 'كلمة المرور (6 أحرف على الأقل)', type: 'password', required: true }], submit: 'إضافة' });
+      if (!f) return;
+      await api('POST', '/api/users', f);
+      toast('تمت إضافة المستخدم', 'ok');
+      drawUsers();
+    });
+    $('#usersBox', v).onclick = run(async (e) => {
+      const b = e.target.closest('[data-u-act]');
+      if (!b) return;
+      const id = b.closest('tr').dataset.u;
+      const u = users.find((x) => x.id === id);
+      if (b.dataset.uAct === 'pw') {
+        const f = await formModal({ title: 'تعيين كلمة مرور: ' + u.fullName, fields: [{ name: 'password', label: 'كلمة المرور الجديدة', type: 'password', required: true }] });
+        if (!f) return;
+        await api('PUT', `/api/users/${id}`, { password: f.password });
+        toast('تم تغيير كلمة المرور', 'ok');
+      }
+      if (b.dataset.uAct === 'toggle') await api('PUT', `/api/users/${id}`, { active: !u.active });
+      if (b.dataset.uAct === 'del') {
+        if (!(await confirmBox(`حذف المستخدم ${u.fullName}؟`, 'حذف'))) return;
+        await api('DELETE', `/api/users/${id}`);
+      }
+      drawUsers();
+    });
+  });
+  drawUsers();
+
+  const saveSettings = async (patch) => { D().settings = await api('PUT', '/api/settings', patch); toast('تم الحفظ', 'ok'); };
+  $('#saveWa', v).onclick = run(() => saveSettings({ waIdleMinutes: $('#setIdle', v).value, sendDelaySeconds: $('#setDelay', v).value, orgName: $('#setOrg', v).value, usersMaySend: $('#setUsersSend', v).value === '1' }));
+  $('#openWa', v).onclick = () => openWaPanel();
+  $('#saveTpl', v).onclick = run(() => saveSettings({ messageTemplate: $('#setTpl', v).value }));
+  $('#resetTpl', v).onclick = run(async () => { await saveSettings({ resetTemplate: true }); $('#setTpl', v).value = D().settings.messageTemplate; });
+  $('#bkDown', v).onclick = run(() => download('/api/backup', 'backup.json'));
+  $('#bkUp', v).onclick = run(async () => {
+    const file = await pickFile('.json');
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { throw new Error('الملف ليس نسخة احتياطية صالحة'); }
+    if (!(await confirmBox('ستُستبدل كل البيانات الحالية بمحتوى النسخة (تُحفظ نسخة من الوضع الحالي قبل الاستبدال). متابعة؟', 'استعادة'))) return;
+    await api('POST', '/api/restore', data);
+    await loadData();
+    toast('تمت الاستعادة', 'ok');
+    render();
+  });
+  run(async () => {
+    const { log } = await api('GET', '/api/log');
+    $('#logBox', v).innerHTML = log.length ? `<table class="simple"><tbody>${log.slice(0, 150).map((l) => `<tr><td class="small"><span class="ltr">${esc(fmtDateTime(l.at))}</span></td><td class="small">${esc(l.user)}</td><td class="small">${esc(l.action)}</td><td class="small">${esc(l.details)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">لا يوجد</div>';
+  })();
+}
+
+boot();

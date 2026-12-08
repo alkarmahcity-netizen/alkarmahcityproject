@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جولات ومفكرة السيد محافظ الأنبار</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- شاشة الدخول / الإعداد الأول -->
+<section id="auth" class="auth" hidden>
+  <form id="authForm" class="auth-card" autocomplete="on">
+    <div class="seal" aria-hidden="true">م.أ</div>
+    <h1>محافظة الأنبار</h1>
+    <p class="sub">نظام جولات ومفكرة السيد المحافظ</p>
+    <p id="authHint" class="hint"></p>
+    <label id="fullNameWrap" hidden>الاسم الكامل<input name="fullName" autocomplete="name"></label>
+    <label>اسم المستخدم<input name="username" required autocomplete="username" dir="auto"></label>
+    <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn primary block" id="authBtn">دخول</button>
+    <p id="authErr" class="err" role="alert"></p>
+  </form>
+</section>
+
+<!-- التطبيق -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal sm" aria-hidden="true">م.أ</div>
+      <div>
+        <strong id="orgName">محافظة الأنبار</strong>
+        <small>جولات ومفكرة السيد المحافظ</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="waPill" class="wa-pill off" title="حالة ربط واتساب"><span class="dot"></span><span id="waText">واتساب غير متصل</span></button>
+      <span id="userBox" class="user-box"></span>
+      <button id="logoutBtn" class="btn ghost sm">خروج</button>
+    </div>
+  </header>
+
+  <nav class="sidenav" id="nav">
+    <a href="#/dashboard" data-view="dashboard"><i>◧</i><span>لوحة المتابعة</span></a>
+    <a href="#/tours" data-view="tours"><i>⌖</i><span>الجولات</span></a>
+    <a href="#/meetings" data-view="meetings"><i>▤</i><span>الاجتماعات</span></a>
+    <a href="#/directives" data-view="directives"><i>✎</i><span>توجيهات المحافظ</span></a>
+    <a href="#/entities" data-view="entities"><i>☎</i><span>دليل الجهات</span></a>
+    <a href="#/settings" data-view="settings"><i>⚙</i><span>الإعدادات</span></a>
+  </nav>
+
+  <main id="view" class="view" tabindex="-1"></main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<input type="file" id="filePick" hidden>
+<script src="app.js"></script>
+</body>
+</html>

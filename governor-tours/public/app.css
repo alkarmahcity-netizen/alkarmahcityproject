@@ -248,3 +248,9 @@ table.simple th { background: #f3f6f9; color: var(--muted); font-size: 13px; }
 .reply-note { margin-top: 5px; padding: 5px 7px; border-radius: 6px; background: #eef4fb; border: 1px solid #d5e2f0; font-size: 12px; line-height: 1.45; color: #1d3550; white-space: normal; max-width: 220px; }
 .reply-note small { display: block; color: #6b7d92; font-size: 11px; margin-top: 2px; }
 @media print { .ref, .reply-note small { display: none; } .reply-note { border: none; background: none; padding: 0; } }
+
+/* ── اسم المُعِدّ ── */
+.credit { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.nav-credit { margin-top: auto; padding: 14px 8px 4px; }
+@media print { .credit { display: none; } }
+@media (max-width: 860px) { .nav-credit { display: none; } }

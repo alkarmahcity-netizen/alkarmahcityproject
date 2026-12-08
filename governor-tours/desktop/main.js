@@ -61,6 +61,7 @@ async function start() {
         { label: 'تصغير', role: 'zoomOut' },
         { label: 'الحجم الطبيعي', role: 'resetZoom' },
         { type: 'separator' },
+        { label: 'حول البرنامج', click: () => dialog.showMessageBox(win, { type: 'info', title: 'حول البرنامج', message: APP_TITLE, detail: `الإصدار ${app.getVersion()}\nإعداد: سيف خالد` }) },
         { label: 'خروج', role: 'quit' },
       ],
     },

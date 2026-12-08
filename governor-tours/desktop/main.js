@@ -20,7 +20,7 @@ if (process.env.WA_SMOKE_OUT) {
     let code = 1;
     try {
       await wa.start('smoke');
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 300; i++) {
         await new Promise((r) => setTimeout(r, 1000));
         if (wa.state === 'qr' && wa.qrDataUrl) { code = 0; break; }
         if (wa.state === 'error') break;

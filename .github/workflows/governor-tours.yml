@@ -1,4 +1,4 @@
-# يبني برنامج «جولات المحافظ» ونسخة «جولات الرئيس» (brands/president) لويندوز (EXE) وأندرويد (APK)
+# يبني برنامج «جولات المحافظ» ونسختي «جولات الرئيس» و«جولات الشؤون الهندسية» (brands/) لويندوز (EXE) وأندرويد (APK)
 # وينشر كل نسخة في صفحة Releases خاصة بها
 name: governor-tours apps (Windows + Android)
 
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        brand: [governor, president]
+        brand: [governor, president, engineering]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        brand: [governor, president]
+        brand: [governor, president, engineering]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -153,6 +153,10 @@ jobs:
             title: جولات الرئيس
             about: برنامج جولات وتوجيهات السيد الرئيس محمد ريكان الحلبوسي.
             prefix: PresidentTours
+          - brand: engineering
+            title: جولات الشؤون الهندسية
+            about: برنامج جولات وتوجيهات مدير قسم الشؤون الهندسية قاسم محمد رشيد.
+            prefix: EngineeringTours
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4

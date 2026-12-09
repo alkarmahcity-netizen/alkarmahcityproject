@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>جداول تقدم العمل</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top" class="noprint">
+  <div class="brand">📅 جداول تقدم العمل <span id="fname"></span></div>
+  <div class="tools">
+    <button data-act="new" title="Ctrl+N">🗋 جديد</button>
+    <button data-act="open" title="Ctrl+O">📂 فتح</button>
+    <div class="dd"><button data-act="recent" title="الملفات الأخيرة">▾</button><div id="recentMenu" class="menu"></div></div>
+    <button data-act="save" title="Ctrl+S">💾 حفظ</button>
+    <button data-act="saveAs">حفظ باسم</button>
+    <span class="sep"></span>
+    <button data-act="undo" title="Ctrl+Z">↶</button>
+    <button data-act="redo" title="Ctrl+Y">↷</button>
+    <span class="sep"></span>
+    <button data-act="importXlsx">📥 استيراد Excel</button>
+    <button data-act="exportXlsx">📊 تصدير Excel</button>
+    <button data-act="pdf" class="primary">📄 تصدير PDF</button>
+    <button data-act="print" title="Ctrl+P">🖨 طباعة</button>
+  </div>
+</header>
+<nav id="tabs" class="noprint">
+  <button data-tab="info">بيانات المشروع</button>
+  <button data-tab="tasks" class="on">الفقرات والمخطط الزمني</button>
+  <button data-tab="stops">فترات التوقف <b id="nStops"></b></button>
+  <button data-tab="ext">المدد الإضافية <b id="nExt"></b></button>
+  <button data-tab="actual">الإنجاز الفعلي</button>
+  <button data-tab="curve">المنحني S</button>
+  <button data-tab="report">التقرير للطباعة</button>
+</nav>
+
+<main>
+  <!-- بيانات المشروع -->
+  <section id="tab-info" class="tab noprint">
+    <div class="form">
+      <fieldset><legend>ترويسة التقرير</legend>
+        <label>السطر 1 <input data-f="org1" placeholder="محافظة ..."></label>
+        <label>السطر 2 <input data-f="org2" placeholder="مكتب ..."></label>
+        <label>السطر 3 <input data-f="org3" placeholder="دائرة المهندس المقيم"></label>
+        <label>عنوان الجدول <input data-f="title" placeholder="جدول تقدم العمل المخطط"></label>
+      </fieldset>
+      <fieldset><legend>المشروع</legend>
+        <label class="wide">اسم المشروع <input data-f="name"></label>
+        <label class="wide">الشركة المنفذة <input data-f="company"></label>
+        <label>المهندس المقيم <input data-f="engineer"></label>
+        <label>ممثل الشركة المنفذة <input data-f="companyRep"></label>
+        <label>رئيس لجنة المتابعة <input data-f="committeeHead"></label>
+        <label>رقم العقد / تاريخه <input data-f="contractNo"></label>
+      </fieldset>
+      <fieldset><legend>المدة والكلفة</legend>
+        <label>تاريخ المباشرة <input type="date" data-f="startDate"></label>
+        <label>مدة العقد الأصلية (يوم) <input type="number" min="0" data-f="duration"></label>
+        <label class="chk"><input type="checkbox" data-f="countStartDay"> يوم المباشرة محسوب ضمن المدة (الانتهاء = المباشرة + المدة − 1)</label>
+        <label>مبلغ العقد الأصلي (د.ع) <input data-f="contractAmount" class="money"></label>
+        <label>الكلفة بعد التغيير (د.ع) <input data-f="revisedAmount" class="money"></label>
+        <label>وصف الكلفة المعدلة <input data-f="revisedLabel" placeholder="كلفة المشروع بعد أمر التغيير رقم (1)"></label>
+        <label>تاريخ الموقف <input type="date" data-f="statusDate"></label>
+        <label>أساس الأوزان
+          <select data-f="weightBase"><option value="items">مجموع مبالغ الفقرات (المنحني يصل 100%)</option><option value="contract">مبلغ العقد / الكلفة المعدلة</option></select>
+        </label>
+      </fieldset>
+      <fieldset class="full"><legend>ملاحظات تُطبع أسفل المنحني (كل سطر ملاحظة)</legend>
+        <textarea data-f="notes" rows="5"></textarea>
+      </fieldset>
+      <div id="infoSummary" class="summary full"></div>
+    </div>
+  </section>
+
+  <!-- الفقرات والمخطط -->
+  <section id="tab-tasks" class="tab on noprint">
+    <div class="bar">
+      <button data-act="addTask" title="Insert">＋ فقرة</button>
+      <button data-act="addGroup">＋ مجموعة رئيسية</button>
+      <button data-act="indent" title="Alt+←">⇤ فقرة فرعية</button>
+      <button data-act="outdent" title="Alt+→">⇥ رفع مستوى</button>
+      <button data-act="up" title="Alt+↑">▲</button>
+      <button data-act="down" title="Alt+↓">▼</button>
+      <button data-act="dup">⧉ تكرار</button>
+      <button data-act="del" class="danger">🗑 حذف</button>
+      <span class="sep"></span>
+      <label>المقياس <select id="zoom"><option value="6">يومي</option><option value="2.5">أسبوعي</option><option value="1.2" selected>شهري</option><option value="0.6">ربعي</option></select></label>
+      <label class="chk"><input type="checkbox" id="showBase" checked> إظهار الموقع الأصلي للفقرات المرحّلة</label>
+      <span class="grow"></span>
+      <span id="warnBtn" class="warn hidden"></span>
+    </div>
+    <div class="split">
+      <div id="gridPane" class="pane">
+        <table id="grid">
+          <thead><tr>
+            <th class="c-code">ت</th><th class="c-name">الفقرة</th><th class="c-unit">الوحدة</th><th class="c-qty">الكمية</th>
+            <th class="c-amt">المبلغ (د.ع)</th><th class="c-w">الوزن</th><th class="c-date">البداية</th><th class="c-dur">المدة</th>
+            <th class="c-date">النهاية</th><th class="c-act">المنجز %</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="splitter" title="اسحب لتغيير العرض"></div>
+      <div id="ganttPane" class="pane"><div id="gantt"></div></div>
+    </div>
+    <div class="hint">البداية والمدة تُدخل حسب الجدول الأصلي؛ البرنامج يطبّق التوقفات تلقائياً (يظهر ↶ عند الترحيل). المدة بالأيام التقويمية شاملة يوم البداية، والمدة 0 = حدث رئيسي. تعديل «النهاية» يغيّر المدة.</div>
+  </section>
+
+  <!-- التوقفات -->
+  <section id="tab-stops" class="tab noprint">
+    <div class="bar"><button data-act="addStop">＋ إضافة فترة توقف</button></div>
+    <table class="list" id="stopsTbl">
+      <thead><tr><th>#</th><th>من تاريخ</th><th>الى تاريخ</th><th>الأيام</th><th>السبب</th><th>رقم الكتاب وتاريخه</th><th title="الفقرات التي تبدأ بعد بداية التوقف تتأخر بعدد أيامه">ترحيل الفقرات اللاحقة</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="hint">التوقف قاطع: لا يُحسب فيه عمل. الفقرة التي تعبر فترة التوقف تتمدد بعدد أيامه، والتي تقع بدايتها داخله تبدأ بعد انتهائه.
+      عند تفعيل «ترحيل الفقرات اللاحقة» تتأخر كل فقرة تبدأ بعده بعدد أيامه (اترك تواريخ الفقرات كما في الجدول الأصلي). أيام التوقف تُضاف الى مدة العقد.</div>
+    <div id="stopsSummary" class="summary"></div>
+  </section>
+
+  <!-- المدد الإضافية -->
+  <section id="tab-ext" class="tab noprint">
+    <div class="bar"><button data-act="addExt">＋ إضافة مدة إضافية</button></div>
+    <table class="list" id="extTbl">
+      <thead><tr><th>#</th><th>الرمز في الجدول</th><th>النوع / السبب</th><th>المدة (يوم)</th><th>رقم الكتاب وتاريخه</th><th>تاريخ الانتهاء بعدها</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="hint">الرمز يظهر في سطر مدة العقد بالتقرير، مثل: 360 + 43 (أ.ت 1) + 85 (أ.ت 2) = 488 يوماً.</div>
+    <div id="extSummary" class="summary"></div>
+  </section>
+
+  <!-- الإنجاز الفعلي -->
+  <section id="tab-actual" class="tab noprint">
+    <div class="summary" id="actSummary"></div>
+    <div class="bar"><button data-act="addLog">＋ تسجيل موقف</button><button data-act="logNow">⤓ تسجيل الإنجاز المحسوب من الفقرات بتاريخ الموقف</button></div>
+    <table class="list" id="logTbl">
+      <thead><tr><th>#</th><th>التاريخ</th><th>الإنجاز الفعلي التراكمي %</th><th>المخطط في التاريخ نفسه %</th><th>الفرق</th><th>ملاحظة</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="hint">سجل المواقف يرسم خط الإنجاز الفعلي على المنحني S. نسبة المنجز لكل فقرة تُدخل في عمود «المنجز %» بجدول الفقرات.</div>
+  </section>
+
+  <!-- المنحني -->
+  <section id="tab-curve" class="tab noprint"><div id="curveBox"></div></section>
+
+  <!-- التقرير -->
+  <section id="tab-report" class="tab">
+    <div class="bar noprint">
+      <label>حجم الورق <select id="paper"><option value="A3">A3 أفقي</option><option value="A4">A4 أفقي</option></select></label>
+      <label class="chk"><input type="checkbox" id="repAmounts" checked> عمود المبلغ والوزن</label>
+      <label class="chk"><input type="checkbox" id="repActual"> عمود المنجز %</label>
+      <label class="chk"><input type="checkbox" id="repCurve" checked> صفحة المنحني S</label>
+      <label class="chk"><input type="checkbox" id="repFont"> خط أصغر</label>
+    </div>
+    <div id="report"></div>
+  </section>
+</main>
+
+<footer id="status" class="noprint"></footer>
+<div id="toast" class="noprint"></div>
+<script src="schedule.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

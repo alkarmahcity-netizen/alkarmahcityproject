@@ -1,4 +1,5 @@
-# يبني برنامج «جولات المحافظ» لويندوز (EXE) وأندرويد (APK) وينشرهما في صفحة Releases
+# يبني برنامج «جولات المحافظ» ونسخة «جولات الرئيس» (brands/president) لويندوز (EXE) وأندرويد (APK)
+# وينشر كل نسخة في صفحة Releases خاصة بها
 name: governor-tours apps (Windows + Android)
 
 on:
@@ -35,6 +36,10 @@ jobs:
   windows:
     needs: test
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: [governor, president]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -43,6 +48,9 @@ jobs:
           cache: npm
           cache-dependency-path: governor-tours/package-lock.json
       - run: npm ci
+      - name: Apply brand
+        if: matrix.brand != 'governor'
+        run: node scripts/brand.js ${{ matrix.brand }}
       - name: Build installer and portable EXE
         run: npx electron-builder --win --x64 --publish never
         env:
@@ -57,13 +65,17 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "WhatsApp smoke test failed ($($p.ExitCode))"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: windows-${{ matrix.brand }}
           path: governor-tours/dist/*.exe
           if-no-files-found: error
 
   android:
     needs: test
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: [governor, president]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -78,6 +90,9 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: npm ci
+      - name: Apply brand
+        if: matrix.brand != 'governor'
+        run: node scripts/brand.js ${{ matrix.brand }}
       - name: Prepare Android project
         run: |
           npm run mobile:www
@@ -104,28 +119,40 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          PREFIX=$(node -p "try { require('./brands/${{ matrix.brand }}/brand.json').artifactPrefix } catch { 'GovernorTours' }")
           mkdir -p out
           if [ -n "$KS_B64" ]; then
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
             echo "$KS_B64" | base64 -d > release.jks
             UNSIGNED=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
             "$BT/zipalign" -f -p 4 "$UNSIGNED" aligned.apk
-            "$BT/apksigner" sign --ks release.jks --ks-key-alias governortours --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "out/GovernorTours-$VERSION.apk" aligned.apk
-            "$BT/apksigner" verify "out/GovernorTours-$VERSION.apk"
+            "$BT/apksigner" sign --ks release.jks --ks-key-alias governortours --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "out/$PREFIX-$VERSION.apk" aligned.apk
+            "$BT/apksigner" verify "out/$PREFIX-$VERSION.apk"
             rm -f release.jks
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 secret is missing: building a TEST-signed APK. Later updates signed differently will need uninstalling first."
-            cp android/app/build/outputs/apk/debug/app-debug.apk "out/GovernorTours-$VERSION-test.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "out/$PREFIX-$VERSION-test.apk"
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: android
+          name: android-${{ matrix.brand }}
           path: governor-tours/out/*.apk
           if-no-files-found: error
 
   release:
     needs: [windows, android]
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - brand: governor
+            title: جولات المحافظ
+            about: برنامج جولات ومفكرة السيد محافظ الأنبار.
+            prefix: GovernorTours
+          - brand: president
+            title: جولات الرئيس
+            about: برنامج جولات وتوجيهات السيد الرئيس محمد ريكان الحلبوسي.
+            prefix: PresidentTours
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -136,15 +163,15 @@ jobs:
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: governor-tours-v${{ steps.v.outputs.version }}
+          tag_name: ${{ matrix.brand }}-tours-v${{ steps.v.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: جولات المحافظ ${{ steps.v.outputs.version }}
+          name: ${{ matrix.title }} ${{ steps.v.outputs.version }}
           body: |
-            برنامج جولات ومفكرة السيد محافظ الأنبار.
-            - ويندوز: GovernorTours-Setup (تثبيت) أو GovernorTours-Portable (تشغيل مباشر دون تثبيت).
+            ${{ matrix.about }}
+            - ويندوز: ${{ matrix.prefix }}-Setup (تثبيت) أو ${{ matrix.prefix }}-Portable (تشغيل مباشر دون تثبيت).
             - أندرويد: ملف APK.
             الفرع: ${{ github.ref_name }} — ${{ github.sha }}
           files: |
-            artifacts/windows/*.exe
-            artifacts/android/*.apk
+            artifacts/windows-${{ matrix.brand }}/*.exe
+            artifacts/android-${{ matrix.brand }}/*.apk
           overwrite_files: true

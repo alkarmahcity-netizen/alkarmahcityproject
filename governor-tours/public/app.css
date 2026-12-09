@@ -261,3 +261,12 @@ table.simple th { background: #f3f6f9; color: var(--muted); font-size: 13px; }
   -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
 @media (max-width: 860px) { .nav-photo { display: none; } }
 @media print { .nav-photo { display: none; } }
+
+/* نافذة استرداد جهات الاتصال */
+.cp-list { max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.cp-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.cp-row:last-child { border-bottom: 0; }
+.cp-row:hover { background: #f6f8fb; }
+.cp-row.dup { opacity: .55; cursor: default; }
+.cp-row .cp-name { flex: 1; font-weight: 600; }
+.cp-row .cp-phone { color: #44566c; }

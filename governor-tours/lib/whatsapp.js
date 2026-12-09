@@ -308,6 +308,35 @@ class WhatsAppManager {
     return '';
   }
 
+  /** جهات الاتصال المحفوظة في هاتف واتساب المربوط: [{ name, phone }] بالصيغة الدولية */
+  async contacts() {
+    if (this.state !== 'ready' || !this.client) throw new Error('واتساب غير متصل. افتح واتساب بالرمز أولاً.');
+    this.lastActivity = Date.now();
+    const all = await withTimeout(this.client.getContacts(), 60e3);
+    const out = new Map();
+    const lids = [];
+    for (const c of all || []) {
+      if (!c || c.isGroup || !c.isMyContact || c.isMe) continue;
+      const name = String(c.name || c.pushname || c.shortName || '').trim();
+      const ser = c.id && c.id._serialized ? c.id._serialized : '';
+      if (ser.endsWith('@c.us')) { const n = normalizeIraqPhone(c.number || ser.split('@')[0]); if (n && !out.has(n)) out.set(n, name); }
+      else if (ser.endsWith('@lid')) lids.push({ ser, name, number: c.number });
+    }
+    // جهات بمعرّف LID: يُطلب رقمها الحقيقي من واتساب على دفعات
+    for (let i = 0; i < lids.length && this.client.getContactLidAndPhone; i += 100) {
+      const part = lids.slice(i, i + 100);
+      let res = [];
+      try { res = await withTimeout(this.client.getContactLidAndPhone(part.map((x) => x.ser)), 20e3); } catch {}
+      part.forEach((x, k) => {
+        const pn = res && res[k] && res[k].pn ? String(res[k].pn).split('@')[0] : x.number;
+        const n = normalizeIraqPhone(pn);
+        if (n && !out.has(n)) out.set(n, x.name);
+      });
+    }
+    this.lastActivity = Date.now();
+    return [...out].map(([phone, name]) => ({ phone, name }));
+  }
+
   /** يرسل نصاً، أو «بطاقة توجيه» مصوّرة مع تعليق إن أُعطيت opts.card (ويعود للنص عند تعذر التصوير) */
   async send(phone, text, opts = {}) {
     if (this.state !== 'ready' || !this.client) throw new Error('واتساب غير متصل. اطلب من الأدمن فتح الجلسة.');

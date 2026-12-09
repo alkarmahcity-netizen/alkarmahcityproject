@@ -1135,13 +1135,27 @@ function viewEntities(v) {
   const cfg = { col: 'entities', fkey: 'entities', columns: cols, standalone: true, emptyText: 'أضف أرقام المدراء والجهات ليتم سحبها تلقائياً عند الإرسال.' };
   v.innerHTML = `<h2 class="page">دليل أرقام الجهات والمدراء</h2>
     <p class="page-sub">عند اختيار الجهة في أي جدول ينزل رقمها تلقائياً للإرسال. اكتب الرقم بصيغة 07xxxxxxxxx.</p>
-    ${filterBarHTML(cfg, `<button class="btn" data-act="imp">استيراد Excel</button><button class="btn" data-act="exp">تصدير Excel</button>`)}
+    ${filterBarHTML(cfg, `<button class="btn" data-act="imp">استيراد Excel</button><button class="btn" data-act="exp">تصدير Excel</button>${S.mode !== 'local' ? '<button class="btn" data-act="waContacts">📇 جهات واتساب</button>' : ''}<button class="btn" data-act="vcf">📇 ملف جهات اتصال (VCF)</button>`)}
     ${sheetHTML(cfg, rows)}`;
   bindSheet(v, cfg, () => render(true));
   v.addEventListener('click', run(async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.closest('.sheet-wrap')) return;
     if (b.dataset.act === 'exp') await download('/api/export/entities', 'دليل الجهات.xlsx');
+    if (b.dataset.act === 'waContacts') {
+      if (!waReady()) throw new Error(isAdmin() ? 'افتح واتساب بالرمز أولاً من زر «واتساب» في الأعلى، ثم أعد المحاولة.' : 'واتساب غير متصل. اطلب من الأدمن فتح الجلسة.');
+      b.disabled = true;
+      let r;
+      try { r = await api('GET', '/api/wa/contacts'); } finally { b.disabled = false; }
+      contactsPicker('جهات اتصال واتساب', r.contacts, () => render(true));
+    }
+    if (b.dataset.act === 'vcf') {
+      const file = await pickFile('.vcf,text/vcard,text/x-vcard');
+      if (!file) return;
+      const list = parseVcf(await file.text());
+      if (!list.length) throw new Error('لم يُعثر على أرقام في الملف. صدّر جهات الاتصال من الهاتف بصيغة vCard (.vcf).');
+      contactsPicker('جهات الاتصال من الملف', list, () => render(true));
+    }
     if (b.dataset.act === 'imp') {
       const file = await pickFile('.xlsx');
       if (!file) return;
@@ -1151,6 +1165,76 @@ function viewEntities(v) {
       render();
     }
   }));
+}
+
+/* ── استرداد جهات الاتصال (واتساب أو ملف VCF) إلى دليل الجهات ── */
+const toLatin = (x) => String(x || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+/** مفتاح موحّد للرقم (7xxxxxxxxx للعراقي) لمقارنة الأرقام المكررة */
+function phoneKey(p) {
+  let d = toLatin(p).replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('964')) d = d.slice(3);
+  if (d.startsWith('0')) d = d.slice(1);
+  return d.length >= 7 ? d : '';
+}
+const localPhone = (p) => { const k = phoneKey(p); return /^7\d{9}$/.test(k) ? '0' + k : toLatin(p).trim(); };
+
+/** يقرأ ملف vCard (يدعم الأسطر المطوية وترميز QUOTED-PRINTABLE الذي تصدّره هواتف أندرويد) */
+function parseVcf(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const un = [];
+  for (const l of lines) {
+    const last = un[un.length - 1];
+    // سطر QUOTED-PRINTABLE ينتهي بـ = يكمل في السطر التالي؛ وسطر يبدأ بمسافة تكملة للسابق
+    if (last != null && /ENCODING=QUOTED-PRINTABLE/i.test(last.split(':')[0]) && /=$/.test(last)) un[un.length - 1] = last.slice(0, -1) + l;
+    else if (/^[ \t]/.test(l) && last != null) un[un.length - 1] += l.slice(1);
+    else un.push(l);
+  }
+  const qp = (v) => { try { const bytes = []; v.replace(/=([0-9A-F]{2})|([\s\S])/gi, (m, h, c) => { if (h) bytes.push(parseInt(h, 16)); else for (const b of new TextEncoder().encode(c)) bytes.push(b); return ''; }); return new TextDecoder().decode(new Uint8Array(bytes)); } catch { return v; } };
+  const val = (line) => { const i = line.indexOf(':'); const head = line.slice(0, i); let v = line.slice(i + 1); if (/ENCODING=QUOTED-PRINTABLE/i.test(head)) v = qp(v); return v.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').trim(); };
+  const out = []; let cur = null;
+  for (const l of un) {
+    if (/^BEGIN:VCARD/i.test(l)) cur = { fn: '', n: '', org: '', tels: [] };
+    else if (/^END:VCARD/i.test(l)) { if (cur) { const name = cur.fn || cur.n.split(';').filter(Boolean).reverse().join(' ') || cur.org; for (const t of cur.tels) out.push({ name, phone: localPhone(t) }); } cur = null; }
+    else if (cur) {
+      const key = l.split(/[:;]/)[0].replace(/^item\d+\./i, '').toUpperCase();
+      if (key === 'FN') cur.fn = val(l); else if (key === 'N') cur.n = val(l); else if (key === 'ORG') cur.org = val(l).replace(/;/g, ' ').trim();
+      else if (key === 'TEL') { const t = val(l).replace(/^tel:/i, ''); if (phoneKey(t)) cur.tels.push(t); }
+    }
+  }
+  const seen = new Set();
+  return out.filter((c) => { const k = phoneKey(c.phone); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+}
+
+/** نافذة اختيار جهات الاتصال لإضافتها إلى الدليل (الأرقام الموجودة مسبقاً تُعلَّم ولا تُكرر) */
+function contactsPicker(title, list, after) {
+  const have = new Set(D().entities.map((e) => phoneKey(e.phone)).filter(Boolean));
+  const items = list.map((c, i) => ({ i, name: c.name || '', phone: localPhone(c.phone), dup: have.has(phoneKey(c.phone)) }));
+  const fresh = items.filter((x) => !x.dup).length;
+  const m = modal({
+    title, wide: true,
+    body: `<p class="small muted" style="margin:0">وُجد ${items.length} رقم، منها ${items.length - fresh} موجود في الدليل مسبقاً. اختر ما تريد إضافته؛ يُحفظ الاسم في «الجهة / المنصب» ويمكنك تعديله لاحقاً.</p>
+      <div class="toolbar"><input id="cpQ" type="search" placeholder="بحث بالاسم أو الرقم" style="flex:1;min-width:180px"><label class="small"><input type="checkbox" id="cpAll"> تحديد الكل الظاهر</label><span id="cpN" class="small muted"></span></div>
+      <div class="cp-list" id="cpList">${items.map((x) => `<label class="cp-row${x.dup ? ' dup' : ''}" data-i="${x.i}" data-s="${esc((x.name + ' ' + x.phone).toLowerCase())}"><input type="checkbox" ${x.dup ? 'disabled' : ''}><span class="cp-name">${esc(x.name || '—')}</span><span class="ltr cp-phone">${esc(x.phone)}</span>${x.dup ? '<span class="small muted">في الدليل</span>' : ''}</label>`).join('') || '<p class="muted">لا توجد أرقام.</p>'}</div>`,
+    footer: `<button class="btn primary" id="cpAdd">إضافة المحدد إلى الدليل</button><button class="btn" data-close>إلغاء</button>`,
+  });
+  const boxes = () => [...m.el.querySelectorAll('.cp-row:not([hidden]) input:not(:disabled)')];
+  const count = () => { $('#cpN', m.el).textContent = `المحدد: ${m.el.querySelectorAll('.cp-row input:checked').length}`; };
+  $('#cpQ', m.el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); const qk = phoneKey(q); m.el.querySelectorAll('.cp-row').forEach((r) => { r.hidden = !!q && !r.dataset.s.includes(q) && !(qk && r.dataset.s.includes(qk)); }); };
+  $('#cpAll', m.el).onchange = (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); };
+  $('#cpList', m.el).addEventListener('change', count);
+  count();
+  $('#cpAdd', m.el).onclick = run(async (ev) => {
+    const pick = [...m.el.querySelectorAll('.cp-row input:checked')].map((b) => items[+b.closest('.cp-row').dataset.i]);
+    if (!pick.length) throw new Error('حدّد رقماً واحداً على الأقل');
+    ev.target.disabled = true;
+    try {
+      const r = await api('POST', '/api/c/entities/bulk', { items: pick.map((x) => ({ title: x.name || x.phone, phone: x.phone })) });
+      D().entities.push(...r.items);
+      toast(`أُضيف ${r.items.length} رقم إلى دليل الجهات`, 'ok');
+      m.close(); after && after();
+    } finally { ev.target.disabled = false; }
+  });
 }
 
 /* ══════════════════════════════════════════════════

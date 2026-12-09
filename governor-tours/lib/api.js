@@ -258,6 +258,16 @@
       return s;
     });
 
+    // جهات اتصال هاتف واتساب المربوط، لإضافتها إلى دليل الجهات
+    on('GET', '/api/wa/contacts', async ({ user }) => {
+      if (!wa) fail(400, 'جلب جهات واتساب متاح في برنامج الحاسبة فقط');
+      if (user.role !== 'admin' && !store.db.settings.usersMaySend) fail(403, 'متاح للأدمن فقط');
+      let list;
+      try { list = await wa.contacts(); } catch (e) { fail(400, e.message); }
+      store.log(user.username, 'جلب جهات واتساب', String(list.length));
+      return { contacts: list.map((c) => ({ name: c.name, phone: displayPhone(c.phone) })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar')) };
+    });
+
     // يقبل id واحداً أو ids لعدة صفوف تُرسل في رسالة مجمّعة واحدة للجهة نفسها
     on('POST', '/api/wa/send', async ({ body, user }) => {
       if (!wa) fail(400, 'ربط واتساب متاح في برنامج الحاسبة فقط');

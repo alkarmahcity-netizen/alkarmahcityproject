@@ -33,6 +33,7 @@
       usersMaySend: true,
       lanAccess: false,
       replyCodes: true,
+      sendAsCard: true,
     };
   }
 

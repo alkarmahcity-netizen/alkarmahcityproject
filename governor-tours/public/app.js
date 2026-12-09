@@ -589,6 +589,26 @@ function vars(col, r) {
 }
 
 const replyOn = () => D().settings.replyCodes !== false;
+const cardOn = () => D().settings.sendAsCard !== false;
+
+/** بيانات «بطاقة التوجيه» المصوّرة التي تُرسل عبر واتساب بشعار المحافظة */
+function cardOf(col, rows) {
+  if (!cardOn()) return null;
+  const v = vars(col, rows[0]);
+  return {
+    source: v['المصدر'], entity: v['الجهة'], date: today(), replyHint: replyOn(),
+    items: rows.map((r) => { const x = vars(col, r); return { ref: replyOn() ? r.ref || '' : '', name: x['الاسم'], phone: x['الهاتف'], requestType: x['نوع_الطلب'], directive: x['التوجيه'], deadline: r.deadline || '', notes: x['الملاحظات'] }; }),
+  };
+}
+
+/** تعليق قصير تحت صورة البطاقة: الرموز وطريقة الرد (التفاصيل في الصورة) */
+function cardCaption(col, rows) {
+  const refs = replyOn() ? rows.map((r) => r.ref).filter(Boolean) : [];
+  let c = `توجيه السيد محافظ الأنبار المحترم\nإلى: ${vars(col, rows[0])['الجهة']}`;
+  if (refs.length === 1) c += `\nرمز المتابعة: #${refs[0]}\n${REPLY_HINT_ONE}`;
+  else if (refs.length) c += `\nرموز المتابعة: ${refs.map((x) => '#' + x).join('، ')}\n${replyHintMany(refs[0])}`;
+  return c;
+}
 const REPLY_HINT_ONE = 'للرد: اكتب 1 إذا تم الإنجاز، أو 2 إذا كان العمل مستمراً، أو 3 إذا لم يُتخذ إجراء، مع ملاحظتك (يُفضّل الرد على هذه الرسالة).';
 const replyHintMany = (ref) => `للرد: اكتب رمز كل حالة ثم رقم وضعها: 1 منجز، 2 مستمر، 3 لم يُتخذ إجراء، مع ملاحظتك.\nمثال: ${ref || 'K7M'} 2 بانتظار التخصيص`;
 
@@ -689,9 +709,12 @@ function openSendModal(col, rec, after) {
     try {
       await ensureEntity();
       await savePhoneToDirectory();
-      const r = await api('POST', '/api/wa/send', { col, id: rec.id, phone: phone.value.trim(), text: text.value });
+      const card = cardOf(col, [rec]);
+      // إن عُدّل النص يدوياً يُرسل كاملاً تحت البطاقة، وإلا فتعليق قصير بالرمز
+      const caption = card && text.value.trim() === buildMessage(col, [rec]).trim() ? cardCaption(col, [rec]) : undefined;
+      const r = await api('POST', '/api/wa/send', { col, id: rec.id, phone: phone.value.trim(), text: text.value, card, caption });
       applyUpdated(col, r.records);
-      toast('تم إرسال التوجيه بنجاح', 'ok');
+      toast(r.asCard ? 'تم إرسال بطاقة التوجيه بنجاح' : 'تم إرسال التوجيه بنجاح', 'ok');
       m.close(); after && after();
     } finally { ev.target.disabled = false; }
   });
@@ -779,7 +802,8 @@ function openBulkSend(col, rows, title, after) {
       const ids = g.map((r) => r.id);
       if (via === 'wa') {
         try {
-          const r = await api('POST', '/api/wa/send', { col, ids, phone: e.phone, text });
+          const card = cardOf(col, g);
+          const r = await api('POST', '/api/wa/send', { col, ids, phone: e.phone, text, card, caption: card ? cardCaption(col, g) : undefined });
           applyUpdated(col, r.records); sent++;
         } catch (err) { failed++; toast(`${e.title}: ${err.message}`, 'bad'); if (!waReady()) break; }
         prog(i + 1);
@@ -1233,6 +1257,7 @@ async function viewSettings(v) {
           <label class="field">اسم الجهة المرسلة (يظهر أسفل الرسالة)<input id="setOrg" value="${esc(s.orgName)}"></label>
           ${F.multiUser ? `<label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>` : ''}
           <label class="field">ردود الجهات<select id="setReply"><option value="1" ${s.replyCodes !== false ? 'selected' : ''}>إضافة رمز المتابعة وطريقة الرد (1 منجز، 2 مستمر، 3 بدون إجراء) للرسائل</option><option value="0" ${s.replyCodes === false ? 'selected' : ''}>بدون رمز متابعة</option></select></label>
+          <label class="field">شكل رسالة واتساب<select id="setCard"><option value="1" ${s.sendAsCard !== false ? 'selected' : ''}>بطاقة توجيه مصوّرة بشعار المحافظة مع تعليق بالرمز</option><option value="0" ${s.sendAsCard === false ? 'selected' : ''}>نص فقط</option></select></label>
         </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button>${F.whatsapp ? '<button class="btn" id="openWa">فتح لوحة واتساب</button>' : ''}</div>
       </div>
       <div class="card"><h3>قالب رسالة التوجيه</h3>
@@ -1308,6 +1333,7 @@ function adminSettings(v, s, F) {
     if (F.whatsapp) Object.assign(patch, { waIdleMinutes: $('#setIdle', v).value, sendDelaySeconds: $('#setDelay', v).value });
     if (F.multiUser) patch.usersMaySend = $('#setUsersSend', v).value === '1';
     if ($('#setReply', v)) patch.replyCodes = $('#setReply', v).value === '1';
+    if ($('#setCard', v)) patch.sendAsCard = $('#setCard', v).value === '1';
     return saveSettings(patch);
   });
   if ($('#openWa', v)) $('#openWa', v).onclick = () => openWaPanel();

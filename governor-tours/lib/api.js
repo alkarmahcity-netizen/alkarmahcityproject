@@ -269,11 +269,27 @@
       const target = body.phone || entityPhone(recs[0]);
       if (!normalizeIraqPhone(target)) fail(400, 'لا يوجد رقم صالح للجهة');
       let r;
-      try { r = await wa.send(target, String(text).slice(0, 4000)); } catch (e) { fail(400, e.message); }
+      const card = cleanCard(body.card);
+      const caption = body.caption ? String(body.caption).slice(0, 1000) : String(text).slice(0, 1000);
+      try { r = await wa.send(target, String(text).slice(0, 4000), card && store.db.settings.sendAsCard !== false ? { card, caption } : {}); } catch (e) { fail(400, e.message); }
       const updated = recs.map((rec) => markSent(col, rec, user, displayPhone(target), 'whatsapp'));
       store.log(user.username, 'إرسال واتساب', `${recs[0].entityName || ''} ← ${displayPhone(target)} (${recs.length})`);
-      return { ok: true, records: updated, record: updated[0], to: r.to };
+      return { ok: true, records: updated, record: updated[0], to: r.to, asCard: !!r.asCard, cardError: r.cardError || '' };
     });
+
+    /** بيانات «بطاقة التوجيه» القادمة من الواجهة: نصوص مقصوصة فقط */
+    function cleanCard(c) {
+      if (!c || typeof c !== 'object' || !Array.isArray(c.items) || !c.items.length) return null;
+      const t = (v, n = 300) => (v == null ? '' : String(v).slice(0, n));
+      return {
+        org: t(store.db.settings.orgName, 120), source: t(c.source, 200), entity: t(c.entity, 200),
+        date: t(c.date, 10), replyHint: !!c.replyHint,
+        items: c.items.slice(0, 20).map((it) => ({
+          ref: t(it && it.ref, 6), name: t(it && it.name, 120), phone: t(it && it.phone, 30), requestType: t(it && it.requestType, 150),
+          directive: t(it && it.directive, 600), deadline: t(it && it.deadline, 10), notes: t(it && it.notes, 300),
+        })),
+      };
+    }
 
     // ── ردود الجهات ─────────────────────────
     // الصفوف المرسلة مجمّعة حسب رقم الجهة الذي أُرسلت إليه
@@ -367,6 +383,7 @@
       if (b.usersMaySend !== undefined) s.usersMaySend = !!b.usersMaySend;
       if (b.resetTemplate) s.messageTemplate = defaultSettings().messageTemplate;
       if (typeof b.replyCodes === 'boolean') s.replyCodes = b.replyCodes;
+      if (typeof b.sendAsCard === 'boolean') s.sendAsCard = b.sendAsCard;
       store.touch();
       return s;
     });

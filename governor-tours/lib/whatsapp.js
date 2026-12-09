@@ -308,16 +308,31 @@ class WhatsAppManager {
     return '';
   }
 
-  async send(phone, text) {
+  /** يرسل نصاً، أو «بطاقة توجيه» مصوّرة مع تعليق إن أُعطيت opts.card (ويعود للنص عند تعذر التصوير) */
+  async send(phone, text, opts = {}) {
     if (this.state !== 'ready' || !this.client) throw new Error('واتساب غير متصل. اطلب من الأدمن فتح الجلسة.');
     const num = normalizeIraqPhone(phone);
     if (!num) throw new Error('رقم الهاتف غير صالح: ' + phone);
     this.lastActivity = Date.now();
     const id = await this.client.getNumberId(num);
     if (!id) throw new Error('الرقم غير مسجل في واتساب: ' + phone);
-    const msg = await this.client.sendMessage(id._serialized, text);
+    let msg = null, asCard = false, cardError = '';
+    if (opts.card) {
+      let media = null;
+      try {
+        const { cardHTML, renderCard } = require('./card');
+        const jpeg = await withTimeout(renderCard(this.client.pupBrowser, cardHTML(opts.card)), 30e3);
+        const { MessageMedia } = require('whatsapp-web.js');
+        media = new MessageMedia('image/jpeg', jpeg, 'directive.jpg');
+      } catch (e) { cardError = e.message || String(e); }
+      if (media) {
+        msg = await this.client.sendMessage(id._serialized, media, { caption: opts.caption || text });
+        asCard = true;
+      }
+    }
+    if (!msg) msg = await this.client.sendMessage(id._serialized, text);
     this.lastActivity = Date.now();
-    return { to: num, messageId: msg && msg.id ? msg.id._serialized : null };
+    return { to: num, messageId: msg && msg.id ? msg.id._serialized : null, asCard, cardError };
   }
 }
 

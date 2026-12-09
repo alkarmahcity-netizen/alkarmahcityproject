@@ -26,6 +26,17 @@ if (process.env.WA_SMOKE_OUT) {
         if (wa.state === 'error') break;
       }
       log(`state=${wa.state} via=${wa.launchInfo} error=${wa.error || ''}`);
+      // بطاقة التوجيه: تُصوَّر بمتصفح واتساب نفسه داخل البرنامج المحزوم (الخطوط والشعار من asar)
+      if (code === 0) {
+        try {
+          const { cardHTML, renderCard } = require('../lib/card');
+          const html = cardHTML({ org: 'smoke', source: 'جولة', entity: 'جهة', date: '2026-01-01', replyHint: true, items: [{ ref: 'K7M', directive: 'فحص' }] });
+          const jpg = await renderCard(wa.client.pupBrowser, html);
+          const n = Buffer.from(jpg, 'base64').length;
+          log(`card=${n} fonts=${(html.match(/font\/woff2/g) || []).length} logo=${html.includes('image/png;base64,iVBOR')}`);
+          if (n < 20000 || !html.includes('image/png;base64,iVBOR')) code = 2;
+        } catch (e) { log('card exception ' + (e && e.message)); code = 2; }
+      }
     } catch (e) { log('exception ' + (e && e.stack)); }
     try { await wa.stop(); } catch {}
     log('exit ' + code);

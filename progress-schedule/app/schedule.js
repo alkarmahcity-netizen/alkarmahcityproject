@@ -12,6 +12,10 @@
   'use strict';
   const DAY = 86400000;
   const MONTHS = ['كانون2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين1', 'تشرين2', 'كانون1'];
+  /* اللغة وأسماء الأشهر وبداية الأسبوع (getUTCDay: السبت 6) والمنازل العشرية للعملة — تضبطها الواجهة */
+  const LOC = { lang: 'ar', months: MONTHS, weekStart: 6, dec: 0 };
+  const setLocale = o => Object.assign(LOC, o || {});
+  const EN = () => LOC.lang === 'en';
 
   function toDay(s) {
     if (s == null || s === '') return null;
@@ -98,14 +102,16 @@
   const CONS = {
     SNET: 'لا تبدأ قبل', SNLT: 'لا تبدأ بعد', FNET: 'لا تنتهي قبل', FNLT: 'لا تنتهي بعد', MSO: 'تبدأ في', MFO: 'تنتهي في'
   };
-  const consText = c => (c && CONS[c.type] && toDay(c.date) != null ? CONS[c.type] + ' ' + fmtDate(toDay(c.date)) : '');
+  const CONS_EN = { SNET: 'Start no earlier than', SNLT: 'Start no later than', FNET: 'Finish no earlier than', FNLT: 'Finish no later than', MSO: 'Must start on', MFO: 'Must finish on' };
+  const consName = k => (EN() ? CONS_EN : CONS)[k];
+  const consText = c => (c && CONS[c.type] && toDay(c.date) != null ? consName(c.type) + ' ' + fmtDate(toDay(c.date)) : '');
   /* «لا تبدأ قبل 01/03/2026» أو «SNET 2026-03-01» ← قيد */
   function parseCons(text) {
     const s = String(text || '').replace(/\s+/g, ' ').trim(); if (!s) return null;
     const m = /(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}|\d{4}-\d{1,2}-\d{1,2})/.exec(s);
     const d = m ? toDay(m[1]) : null; if (d == null) return undefined;
     const head = s.replace(m[1], '').trim().replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').toUpperCase();
-    for (const [k, v] of Object.entries(CONS)) if (head === k || head === v.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي')) return { type: k, date: fromDay(d) };
+    for (const [k, v] of Object.entries(CONS)) if (head === k || head === v.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي') || head === CONS_EN[k].toUpperCase()) return { type: k, date: fromDay(d) };
     return undefined;
   }
 
@@ -147,12 +153,12 @@
       for (const s of st.merged) if (s.a >= start && s.a <= end) end += (s.b - s.a + 1);
     }
     const parts = [String(orig)];
-    exts.forEach((e, i) => parts.push(num(e.days) + ' (' + (e.label || ('مدة ' + (i + 1))) + ')'));
+    exts.forEach((e, i) => parts.push(num(e.days) + ' (' + (e.label || ((EN() ? 'Ext. ' : 'مدة ') + (i + 1))) + ')'));
     const stopIn = start == null ? 0 : st.merged.filter(s => s.a >= start).reduce((a, s) => a + (s.b - s.a + 1), 0);
-    if (stopIn) parts.push(stopIn + ' (توقف)');
+    if (stopIn) parts.push(stopIn + (EN() ? ' (suspension)' : ' (توقف)'));
     const grand = total + stopIn;
     return { start, orig, extDays, stopDays: stopIn, allStopDays: stopDays, total: grand, end, endBase, endOrig,
-      formula: parts.length > 1 ? parts.join(' + ') + ' = ' + grand + ' يوماً' : grand + ' يوماً' };
+      formula: (parts.length > 1 ? parts.join(' + ') + ' = ' : '') + grand + (EN() ? ' days' : ' يوماً') };
   }
 
   /* الحساب الكامل للمشروع */
@@ -338,7 +344,7 @@
   function periods(a, b, unit) {
     const out = [];
     if (a == null || b == null || b < a) return out;
-    const dow = d => (new Date(d * DAY).getUTCDay() + 1) % 7;   // السبت = 0
+    const dow = d => (new Date(d * DAY).getUTCDay() - LOC.weekStart + 7) % 7;   // 0 = أول يوم في الأسبوع (السبت افتراضياً)
     let s;
     if (unit === 'day') s = a;
     else if (unit === 'week') s = a - dow(a);
@@ -352,10 +358,10 @@
       else if (unit === 'quarter') e = monthStart(x.m + 3 > 11 ? x.y + 1 : x.y, (x.m + 3) % 12) - 1;
       else e = monthStart(x.m === 11 ? x.y + 1 : x.y, (x.m + 1) % 12) - 1;
       const per = { start: s, end: e, days: e - s + 1, y: x.y, m: x.m };
-      if (unit === 'day') { per.label = String(x.d); per.top = MONTHS[x.m] + ' ' + x.y; }
-      else if (unit === 'week') { per.label = String(x.d).padStart(2, '0') + '/' + String(x.m + 1).padStart(2, '0'); per.top = MONTHS[x.m] + ' ' + x.y; }
-      else if (unit === 'quarter') { per.label = 'ربع ' + (Math.floor(x.m / 3) + 1); per.top = String(x.y); }
-      else { per.label = MONTHS[x.m]; per.top = String(x.y); }
+      if (unit === 'day') { per.label = String(x.d); per.top = LOC.months[x.m] + ' ' + x.y; }
+      else if (unit === 'week') { per.label = String(x.d).padStart(2, '0') + '/' + String(x.m + 1).padStart(2, '0'); per.top = LOC.months[x.m] + ' ' + x.y; }
+      else if (unit === 'quarter') { per.label = (EN() ? 'Q' : 'ربع ') + (Math.floor(x.m / 3) + 1); per.top = String(x.y); }
+      else { per.label = LOC.months[x.m]; per.top = String(x.y); }
       out.push(per);
       s = e + 1;
     }
@@ -376,7 +382,7 @@
       const s = monthStart(y, m), e = monthStart(m === 11 ? y + 1 : y, (m + 1) % 12) - 1;
       const cum = plannedAt(res, e);
       let amt = 0;
-      out.push({ y, m, label: MONTHS[m], start: s, end: e, days: e - s + 1, cum, pct: cum - prev });
+      out.push({ y, m, label: LOC.months[m], start: s, end: e, days: e - s + 1, cum, pct: cum - prev });
       prev = cum;
       m++; if (m > 11) { m = 0; y++; }
     }
@@ -385,18 +391,19 @@
 
   function warnings(p, res) {
     const w = [];
-    const ce = res.contract.end;
+    const ce = res.contract.end, en = EN();
     for (const r of res.leaves) {
-      const name = (r.t.name || '').trim() || '(بلا اسم)';
-      if (r.consBroken) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: لا يمكن الوفاء بقيد «${consText(r.t.cons)}» (تنتهي ${fmtDate(r.end)})` });
-      else if (r.float != null && r.float < 0) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: فائض سالب ${r.float} يوم (قيد أو انتهاء العقد لا يتحقق بهذا التسلسل)` });
-      if (r.cycle) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» داخل حلقة ربط دائرية — راجع الفقرات السابقة` });
-      if (r.start == null) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: لا يوجد تاريخ بداية` });
-      else if (ce != null && r.end > ce) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» تنتهي ${fmtDate(r.end)} بعد انتهاء مدة العقد ${fmtDate(ce)}` });
-      if (res.contract.start != null && r.start != null && r.start < res.contract.start) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» تبدأ قبل تاريخ المباشرة` });
+      const name = (r.t.name || '').trim() || (en ? '(unnamed)' : '(بلا اسم)');
+      const it = en ? `Activity ${r.code} "${name}"` : `الفقرة ${r.code} «${name}»`;
+      if (r.consBroken) w.push({ i: r.i, msg: en ? `${it}: constraint "${consText(r.t.cons)}" cannot be met (finishes ${fmtDate(r.end)})` : `${it}: لا يمكن الوفاء بقيد «${consText(r.t.cons)}» (تنتهي ${fmtDate(r.end)})` });
+      else if (r.float != null && r.float < 0) w.push({ i: r.i, msg: en ? `${it}: negative float ${r.float} days (a constraint or the contract end is not met by this sequence)` : `${it}: فائض سالب ${r.float} يوم (قيد أو انتهاء العقد لا يتحقق بهذا التسلسل)` });
+      if (r.cycle) w.push({ i: r.i, msg: en ? `${it} is inside a circular link — check the predecessors` : `${it} داخل حلقة ربط دائرية — راجع الفقرات السابقة` });
+      if (r.start == null) w.push({ i: r.i, msg: en ? `${it}: no start date` : `${it}: لا يوجد تاريخ بداية` });
+      else if (ce != null && r.end > ce) w.push({ i: r.i, msg: en ? `${it} finishes ${fmtDate(r.end)}, after the contract end ${fmtDate(ce)}` : `${it} تنتهي ${fmtDate(r.end)} بعد انتهاء مدة العقد ${fmtDate(ce)}` });
+      if (res.contract.start != null && r.start != null && r.start < res.contract.start) w.push({ i: r.i, msg: en ? `${it} starts before the commencement date` : `${it} تبدأ قبل تاريخ المباشرة` });
     }
     if (p.weightBase === 'contract' && Math.abs(res.totalWeight - 1) > 0.0005 && res.base > 0)
-      w.push({ i: -1, msg: `مجموع أوزان الفقرات ${(res.totalWeight * 100).toFixed(2)}% (الأساس مبلغ العقد) — المنحني لن يصل 100%` });
+      w.push({ i: -1, msg: en ? `Total activity weights ${(res.totalWeight * 100).toFixed(2)}% (base: contract amount) — the curve will not reach 100%` : `مجموع أوزان الفقرات ${(res.totalWeight * 100).toFixed(2)}% (الأساس مبلغ العقد) — المنحني لن يصل 100%` });
     return w;
   }
 
@@ -408,7 +415,7 @@
       const lag = Math.round(num(l.lag));
       const t = l.type && l.type !== 'FS' ? l.type : (lag ? 'FS' : '');
       return c + t + (lag ? (lag > 0 ? '+' : '') + lag : '');
-    }).filter(Boolean).join('، ');
+    }).filter(Boolean).join(EN() ? ', ' : '، ');
   }
   function parsePreds(text, idOf) {
     const out = [], bad = [];
@@ -425,7 +432,7 @@
   }
 
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
-  const money = v => Math.round(num(v)).toLocaleString('en-US');
+  const money = (v, dec) => { const d = dec == null ? LOC.dec : dec; return num(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, CONS, consText, parseCons, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, CONS, consText, parseCons, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS, LOC, setLocale, CONS_EN, consName };
 });

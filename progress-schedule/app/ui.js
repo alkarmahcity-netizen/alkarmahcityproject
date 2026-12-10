@@ -7,6 +7,16 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = (v, d = 1) => (v == null || !isFinite(v) ? '' : v.toFixed(d));
   const api = window.api || {};
+  /* اللغة والدولة والعملة */
+  const EN = () => I18N.lang === 'en';
+  const RTL = () => !EN();
+  const CTRY = () => I18N.country(P && P.country);
+  const CUR = () => I18N.currency(P, I18N.lang);
+  function applyLocale() {
+    const c = CTRY();
+    S.setLocale({ lang: I18N.lang, months: EN() ? I18N.MONTHS.en : I18N.MONTHS[c.months], weekStart: c.weekStart, dec: CUR().dec });
+    $$('.cur').forEach(e => { e.textContent = CUR().sym; });
+  }
 
   let P = null, R = null, filePath = null, dirty = false, sel = -1, tab = 'tasks';
   const undo = [], redo = [];
@@ -19,13 +29,14 @@
     const today = S.fromDay(Math.floor(Date.now() / 86400000));
     return {
       format: 'progress-schedule', version: 1,
-      org1: d.org1 || '', org2: d.org2 || '', org3: d.org3 || 'دائرة المهندس المقيم', title: 'جدول تقدم العمل المخطط',
+      org1: d.org1 || '', org2: d.org2 || '', org3: d.org3 || (EN() ? 'Resident Engineer Office' : 'دائرة المهندس المقيم'), title: EN() ? 'Planned Progress Schedule' : 'جدول تقدم العمل المخطط',
+      country: d.country || 'IQ', currency: d.currency || I18N.country(d.country || 'IQ').cur,
       name: '', company: '', engineer: d.engineer || '', companyRep: '', committeeHead: d.committeeHead || '', contractNo: '',
       startDate: today, duration: 180, countStartDay: false, contractAmount: '', revisedAmount: '', revisedLabel: '',
       statusDate: today, weightBase: 'items', extensions: [], stops: [], progressLog: [], notes: '',
       tasks: [
-        { id: 1, level: 0, name: 'الأعمال التحضيرية' },
-        { id: 2, level: 1, name: 'المباشرة وتسليم الموقع', unit: '', qty: '', amount: '', start: today, dur: 0, actual: '' },
+        { id: 1, level: 0, name: EN() ? 'Preliminary works' : 'الأعمال التحضيرية' },
+        { id: 2, level: 1, name: EN() ? 'Commencement and site handover' : 'المباشرة وتسليم الموقع', unit: '', qty: '', amount: '', start: today, dur: 0, actual: '' },
         { id: 3, level: 1, name: '', unit: '', qty: '', amount: '', start: today, dur: 15, actual: '' }
       ]
     };
@@ -33,6 +44,8 @@
   function normalize(p) {
     const b = blank();
     const out = Object.assign({}, b, p);
+    if (!p.country) out.country = 'IQ';   // الملفات القديمة: العراق بالدينار
+    if (!p.currency) out.currency = I18N.country(out.country).cur;
     ['extensions', 'stops', 'progressLog', 'tasks'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     nextId = 1;
     out.tasks.forEach(t => { if (!t.id) t.id = 0; nextId = Math.max(nextId, t.id + 1); });
@@ -58,7 +71,7 @@
     dirty = v;
     const n = filePath ? filePath.split(/[\\/]/).pop() : 'مشروع جديد (غير محفوظ)';
     $('#fname').textContent = '— ' + n + (dirty ? ' •' : '');
-    document.title = (dirty ? '• ' : '') + n + ' — جداول تقدم العمل';
+    document.title = (dirty ? '• ' : '') + I18N.tr(n) + ' — ' + I18N.tr('جداول تقدم العمل');
     if (api.recoveryPut) api.recoveryPut(dirty ? { path: filePath, data: P, at: Date.now() } : null);
   }
   function doUndo() { if (!undo.length) return; redo.push(snapshot()); P = JSON.parse(undo.pop()); setDirty(true); renderAll(); }
@@ -72,6 +85,7 @@
   /* ---------- الرسم ---------- */
   function renderAll() { renderInfo(); render(); }
   function render() {
+    applyLocale();
     R = S.compute(P);
     renderStatus();
     $('#nStops').textContent = P.stops.length || '';
@@ -106,6 +120,7 @@
 
   /* --- بيانات المشروع --- */
   function renderInfo() {
+    applyLocale(); fillLocale();
     $$('[data-f]').forEach(el => {
       const v = P[el.dataset.f];
       if (el.type === 'checkbox') el.checked = !!v;
@@ -125,12 +140,35 @@
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.classList.contains('money')) { v = v.replace(/[^\d.]/g, ''); v = v === '' ? '' : +v; }
     if (el.type === 'number') v = v === '' ? '' : +v;
-    commit(() => { P[k] = v; });
-    if (/^(org1|org2|org3|engineer|committeeHead)$/.test(k)) {
+    commit(() => { P[k] = v; if (k === 'country') P.currency = I18N.country(v).cur; });
+    if (k === 'country' || k === 'currency') renderInfo();
+    if (/^(org1|org2|org3|engineer|committeeHead|country|currency)$/.test(k)) {
       const d = JSON.parse(localStorage.getItem('psDefaults') || '{}'); d[k] = v; localStorage.setItem('psDefaults', JSON.stringify(d));
     }
     if (el.classList.contains('money')) el.value = v === '' ? '' : S.money(v);
   });
+
+  /* قوائم الدولة والعملة بلغة الواجهة */
+  function fillLocale() {
+    const en = EN();
+    const cs = $('#selCountry'), cu = $('#selCurrency');
+    cs.innerHTML = I18N.COUNTRIES.map(c => `<option value="${c.id}">${esc(en ? c.en : c.ar)}</option>`).join('');
+    cu.innerHTML = I18N.CURRENCIES.map(c => `<option value="${c.code}">${c.code} — ${esc(en ? c.en : c.ar)}${en ? '' : ' (' + esc(c.arS) + ')'}</option>`).join('') +
+      `<option value="OTHER">${en ? 'Other currency…' : 'عملة أخرى…'}</option>`;
+    cs.value = P.country || 'IQ';
+    cu.value = I18N.CURRENCIES.some(c => c.code === P.currency) ? P.currency : 'OTHER';
+    $('#curOther').classList.toggle('hidden', cu.value !== 'OTHER');
+    $('#langBtn').textContent = en ? 'عربي' : 'English';
+    $('#langBtn').title = en ? 'التحويل الى العربية' : 'Switch to English';
+  }
+  function setLang(l) {
+    localStorage.setItem('psLang', l);
+    I18N.setLang(l, document);
+    if (api.setLang) api.setLang(l);
+    renderAll();
+    setDirty(dirty);
+    if (tab === 'report') renderReport();
+  }
 
   /* --- الفقرات --- */
   function visibleRows() {
@@ -161,7 +199,7 @@
     const cls = ['lvl' + r.level, g ? 'grp' : 'leaf', r.i === sel ? 'sel' : ''].join(' ');
     const pad = r.level * 14;
     const tw = g ? `<span class="tw" data-tw="${t.id}">${collapsed.has(t.id) ? '◂' : '▾'}</span>` : '<span class="tw"></span>';
-    const name = `<td class="c-name" style="padding-right:${pad + 2}px">${tw}<input data-k="name" value="${esc(t.name)}" placeholder="${g ? 'اسم المجموعة' : 'وصف الفقرة'}"></td>`;
+    const name = `<td class="c-name" style="padding-inline-start:${pad + 2}px">${tw}<input data-k="name" value="${esc(t.name)}" placeholder="${g ? 'اسم المجموعة' : 'وصف الفقرة'}"></td>`;
     const w = r.weight ? (r.weight * 100).toFixed(2) + '%' : '0.00%';
     if (g) {
       return `<tr data-i="${r.i}" class="${cls}"><td class="c-code">${r.code}</td>${name}<td></td><td></td>` +
@@ -225,42 +263,42 @@
     let h = `<div class="g-head" style="width:${W}px">`;
     const tops = [];
     for (const p of per) { const l = tops[tops.length - 1]; if (l && l.top === p.top) l.e = p.end; else tops.push({ top: p.top, s: p.start, e: p.end }); }
-    for (const t of tops) { const s0 = Math.max(t.s, T.t0); h += `<div class="t1" style="right:${x(s0)}px;width:${(t.e - s0 + 1) * px}px">${(t.e - s0 + 1) * px > 40 ? esc(t.top) : ''}</div>`; }
+    for (const t of tops) { const s0 = Math.max(t.s, T.t0); h += `<div class="t1" style="inset-inline-start:${x(s0)}px;width:${(t.e - s0 + 1) * px}px">${(t.e - s0 + 1) * px > 40 ? esc(t.top) : ''}</div>`; }
     for (const p of per) {
       const w = p.days * px;
       const lbl = w < 16 ? '' : (scale() === 'month' && w < 40 ? p.label.slice(0, 3) : p.label);
-      h += `<div class="t2" style="right:${x(p.start)}px;width:${w}px" title="${S.fmtDate(p.start)} — ${S.fmtDate(p.end)}">${esc(lbl)}</div>`;
+      h += `<div class="t2" style="inset-inline-start:${x(p.start)}px;width:${w}px" title="${S.fmtDate(p.start)} — ${S.fmtDate(p.end)}">${esc(lbl)}</div>`;
     }
     h += `</div><div class="g-body" style="width:${W}px;height:${bodyH}px">`;
     for (const p of per) {
-      if (scale() === 'day' && new Date(p.start * 86400000).getUTCDay() === 5) h += `<div class="g-fri" style="right:${x(p.start)}px;width:${px}px"></div>`;
-      h += `<div class="g-grid ${per.length > 1 && S.ymd(p.end + 1).d === 1 ? 'mo' : ''}" style="right:${x(p.end + 1)}px"></div>`;
+      if (scale() === 'day' && CTRY().weekend.includes(new Date(p.start * 86400000).getUTCDay())) h += `<div class="g-fri" style="inset-inline-start:${x(p.start)}px;width:${px}px"></div>`;
+      h += `<div class="g-grid ${per.length > 1 && S.ymd(p.end + 1).d === 1 ? 'mo' : ''}" style="inset-inline-start:${x(p.end + 1)}px"></div>`;
     }
-    for (const s of R.stops.merged) h += `<div class="g-stop" style="right:${x(s.a)}px;width:${(s.b - s.a + 1) * px}px" title="توقف ${S.fmtDate(s.a)} — ${S.fmtDate(s.b)}"><span>توقف ${s.b - s.a + 1} يوم</span></div>`;
-    if (R.statusDay != null) h += `<div class="g-today" style="right:${x(R.statusDay + 1)}px" title="تاريخ الموقف ${S.fmtDate(R.statusDay)}"></div>`;
-    if (T.contractEnd != null) h += `<div class="g-cend" style="right:${x(T.contractEnd + 1)}px" title="انتهاء مدة العقد ${S.fmtDate(T.contractEnd)}"></div>`;
+    for (const s of R.stops.merged) h += `<div class="g-stop" style="inset-inline-start:${x(s.a)}px;width:${(s.b - s.a + 1) * px}px" title="توقف ${S.fmtDate(s.a)} — ${S.fmtDate(s.b)}"><span>توقف ${s.b - s.a + 1} يوم</span></div>`;
+    if (R.statusDay != null) h += `<div class="g-today" style="inset-inline-start:${x(R.statusDay + 1)}px" title="تاريخ الموقف ${S.fmtDate(R.statusDay)}"></div>`;
+    if (T.contractEnd != null) h += `<div class="g-cend" style="inset-inline-start:${x(T.contractEnd + 1)}px" title="انتهاء مدة العقد ${S.fmtDate(T.contractEnd)}"></div>`;
     rowY.clear();
     rows.forEach((r, k) => {
       const tr = trs[k]; if (!tr) return;
       const top = tr.offsetTop - headH;
       h += `<div class="g-row ${r.group ? 'grp' : ''} ${r.i === sel ? 'sel' : ''}" data-i="${r.i}" style="top:${top}px;height:${tr.offsetHeight}px">`;
       if (r.start != null) {
-        if (r.group) h += S.segments(r.start, r.end, R.stops.merged).map(([a, b]) => `<div class="bar-g" style="right:${x(a)}px;width:${(b - a + 1) * px}px"></div>`).join('');
-        else if (r.milestone) h += `<div class="mile ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" data-mile="1" style="right:${x(r.start) + px / 2}px" title="${esc(r.t.name)} ${S.fmtDate(r.start)}"></div>`;
+        if (r.group) h += S.segments(r.start, r.end, R.stops.merged).map(([a, b]) => `<div class="bar-g" style="inset-inline-start:${x(a)}px;width:${(b - a + 1) * px}px"></div>`).join('');
+        else if (r.milestone) h += `<div class="mile ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" data-mile="1" style="inset-inline-start:${x(r.start) + px / 2}px" title="${esc(r.t.name)} ${S.fmtDate(r.start)}"></div>`;
         else {
-          if (showBase && (r.shifted || r.stretched)) h += `<div class="bar-base" style="right:${x(r.baseStart)}px;width:${r.work * px}px" title="الموقع الأصلي"></div>`;
+          if (showBase && (r.shifted || r.stretched)) h += `<div class="bar-base" style="inset-inline-start:${x(r.baseStart)}px;width:${r.work * px}px" title="الموقع الأصلي"></div>`;
           const done = r.actual ? `<div class="done" style="width:${r.actual}%"></div>` : '';
           // الشريط حاوية شفافة (للسحب)، وأجزاء العمل داخلها مقطوعة عند التوقف
           const segs = S.segments(r.start, r.end, R.stops.merged);
-          const parts = segs.map(([a, b]) => `<i class="seg" style="right:${(a - r.start) * px}px;width:${Math.max(2, (b - a + 1) * px)}px"></i>`).join('');
-          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''} ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" style="right:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;${r.float != null ? '&#10;الفائض ' + r.float + ' يوم' + (r.critical ? ' (حرجة)' : '') : ''}&#10;${r.driven ? 'مرتبطة بفقرات سابقة — ' : 'اسحب للتحريك، '}اسحب الطرف الأيسر لتغيير المدة، واسحب الدائرة الى فقرة أخرى لربطها">${parts}${done}<span class="lk" data-lk="${r.i}"></span></div>`;
+          const parts = segs.map(([a, b]) => `<i class="seg" style="inset-inline-start:${(a - r.start) * px}px;width:${Math.max(2, (b - a + 1) * px)}px"></i>`).join('');
+          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''} ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" style="inset-inline-start:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;${r.float != null ? '&#10;الفائض ' + r.float + ' يوم' + (r.critical ? ' (حرجة)' : '') : ''}&#10;${r.driven ? 'مرتبطة بفقرات سابقة — ' : 'اسحب للتحريك، '}اسحب الطرف الأيسر لتغيير المدة، واسحب الدائرة الى فقرة أخرى لربطها">${parts}${done}<span class="lk" data-lk="${r.i}"></span></div>`;
         }
         if (r.cons) {
           const sc = /^(SNET|SNLT|MSO)$/.test(r.cons.type), cx = sc ? x(r.cons.day) : x(r.cons.day + 1);
-          h += `<div class="g-cons ${sc ? 's' : 'f'} ${r.consBroken ? 'bad' : ''}" style="right:${cx - 5}px" title="${esc(S.consText(r.t.cons))}${r.consBroken ? ' — لا يمكن الوفاء به' : ''}"></div>`;
+          h += `<div class="g-cons ${sc ? 's' : 'f'} ${r.consBroken ? 'bad' : ''}" style="inset-inline-start:${cx - 5}px" title="${esc(S.consText(r.t.cons))}${r.consBroken ? ' — لا يمكن الوفاء به' : ''}"></div>`;
         }
         const lx = x(r.end + 1) + 4;
-        if (!r.group && px >= 4) h += `<div class="g-label" style="right:${lx}px">${esc((r.t.name || '').slice(0, 40))}</div>`;
+        if (!r.group && px >= 4) h += `<div class="g-label" style="inset-inline-start:${lx}px">${esc((r.t.name || '').slice(0, 40))}</div>`;
       }
       h += '</div>';
       rowY.set(r.i, { top, h: tr.offsetHeight });
@@ -274,7 +312,8 @@
   const rowY = new Map();
   function linksSVG(W, H, x, crit) {
     if (!$('#showLinks').checked || !R.links.length) return `<svg class="g-links" width="${W}" height="${H}"></svg>`;
-    const L = v => W - v;   // تحويل موضع right الى إحداثي يسار
+    const L = v => (RTL() ? W - v : v);   // موضع من بداية السطر ← إحداثي من اليسار
+    const F = RTL() ? -1 : 1;           // اتجاه تقدم الزمن على المحور
     let s = `<svg class="g-links" width="${W}" height="${H}"><defs><marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#4a5b6d" stroke="none"/></marker><marker id="ahc" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#c0392b" stroke="none"/></marker></defs>`;
     for (const k of R.links) {
       const a = rowY.get(k.from.i), b = rowY.get(k.to.i);
@@ -284,9 +323,9 @@
       const P = k.from, Q = k.to;
       const x1 = fromEnd ? L(x(P.end + 1)) : L(x(P.start));
       const x2 = toStart ? L(x(Q.start)) : L(x(Q.end + 1));
-      const p1 = x1 + (fromEnd ? -6 : 6);           // الخروج: من النهاية الى اليسار، ومن البداية الى اليمين
-      const q = x2 + (toStart ? 8 : -8);            // الدخول: الى البداية من اليمين، والى النهاية من اليسار
-      const simple = toStart ? p1 >= q : p1 <= q;
+      const p1 = x1 + F * (fromEnd ? 6 : -6);           // الخروج: من النهاية الى اليسار، ومن البداية الى اليمين
+      const q = x2 + F * (toStart ? -8 : 8);            // الدخول: الى البداية من اليمين، والى النهاية من اليسار
+      const simple = toStart ? F * p1 <= F * q : F * p1 >= F * q;
       const ym = y2 > y1 ? b.top - 1 : b.top + b.h + 1;
       const d = simple ? `M${x1},${y1} H${p1} V${y2} H${x2}` : `M${x1},${y1} H${p1} V${ym} H${q} V${y2} H${x2}`;
       const c = crit && P.critical && Q.critical;
@@ -387,7 +426,7 @@
     e.preventDefault();
     const x0 = e.clientX, w0 = $('#gridPane').offsetWidth;
     // الجدول على اليمين: السحب لليسار يوسّعه
-    const mv = ev => { $('#gridPane').style.width = Math.max(300, Math.min(window.innerWidth - 200, w0 + (x0 - ev.clientX))) + 'px'; };
+    const mv = ev => { $('#gridPane').style.width = Math.max(300, Math.min(window.innerWidth - 200, w0 + (RTL() ? x0 - ev.clientX : ev.clientX - x0))) + 'px'; };
     const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); localStorage.setItem('psGridW', $('#gridPane').offsetWidth); render(); };
     document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
   });
@@ -422,16 +461,16 @@
     e.preventDefault();
     const i = +bar.dataset.bar, r = R.rows[i], px = pxPerDay();
     const rect = bar.getBoundingClientRect();
-    const resize = e.clientX - rect.left < 7;
+    const resize = RTL() ? e.clientX - rect.left < 7 : rect.right - e.clientX < 7;
     if (!resize && r.cons && (r.cons.type === 'MSO' || r.cons.type === 'MFO')) { selectRow(i); toast('الفقرة مثبّتة بقيد «' + S.consText(P.tasks[i].cons) + '» — عدّل القيد أو احذفه من عمود القيد', 4000); return; }
     if (!resize && r.driven) { selectRow(i); toast('الفقرة مرتبطة بفقرات سابقة — بدايتها تُحسب منها. لتحريكها احذف العلاقة أو عدّل التأخير (مثل 2.1+5)', 4000); return; }
-    const x0 = e.clientX, right0 = parseFloat(bar.style.right), w0 = parseFloat(bar.style.width);
+    const x0 = e.clientX, right0 = parseFloat(bar.style.insetInlineStart), w0 = parseFloat(bar.style.width);
     selectRow(i);
     let dd = 0;
     const move = ev => {
-      dd = Math.round((x0 - ev.clientX) / px);   // RTL: السحب لليسار = تأخير
+      dd = Math.round((RTL() ? x0 - ev.clientX : ev.clientX - x0) / px);   // RTL: السحب لليسار = تأخير
       if (resize) bar.style.width = Math.max(px, w0 + dd * px) + 'px';
-      else bar.style.right = (right0 + dd * px) + 'px';
+      else bar.style.insetInlineStart = (right0 + dd * px) + 'px';
       bar.title = resize ? `المدة ${Math.max(1, r.dur + dd)} يوم` : `البداية ${S.fmtDate(r.baseStart + dd)}`;
     };
     const up = () => {
@@ -573,7 +612,7 @@
     let run = c.start != null ? c.endOrig : null;
     $('#extTbl tbody').innerHTML = P.extensions.map((x, i) => {
       if (run != null) run += S.num(x.days);
-      return `<tr data-i="${i}"><td class="n">${i + 1}</td><td><input data-x="label" value="${esc(x.label)}" placeholder="أ.ت ${i + 1}" style="width:110px"></td>` +
+      return `<tr data-i="${i}"><td class="n">${i + 1}</td><td><input data-x="label" value="${esc(x.label)}" placeholder="${EN() ? 'EOT ' : 'أ.ت '}${i + 1}" style="width:110px"></td>` +
         `<td><input data-x="reason" value="${esc(x.reason)}" placeholder="أمر التغيير رقم (${i + 1}) / مدة إضافية بسبب ..."></td>` +
         `<td><input data-x="days" type="number" min="0" value="${esc(x.days)}" style="width:90px"></td>` +
         `<td><input data-x="ref" value="${esc(x.ref)}" placeholder="العدد ... في ..."></td><td class="n">${S.fmtDate(run)}</td>` +
@@ -630,7 +669,7 @@
     const fs = big ? 13 : 11;
     const sp = (W - padR - padL) / m.length;                       // عرض الفترة بالبكسل
     const every = Math.max(1, Math.ceil(fs * 2.8 / sp));           // إظهار تسمية كل n فترة عند الازدحام
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Tahoma, Arial" direction="rtl">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Tahoma, Arial" direction="${RTL() ? 'rtl' : 'ltr'}">`;
     for (let v = 0; v <= 100; v += 20) s += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e8ee"/><text x="${W - padR + 8}" y="${Y(v) + 4}" font-size="${fs}" fill="#555" text-anchor="start">${v}%</text>`;
     for (const st of R.stops.merged) if (st.b >= t0 && st.a < t1) s += `<rect x="${X(Math.min(t1, st.b + 1))}" y="${padT}" width="${X(Math.max(t0, st.a)) - X(Math.min(t1, st.b + 1))}" height="${H - padT - padB}" fill="rgba(192,57,43,.12)"/>`;
     // أعمدة النسبة لكل فترة (تُكبَّر في التقسيم الدقيق ليُرى شكلها) + تسميات المحور
@@ -673,12 +712,30 @@
     }
     // مفتاح
     const ky = H - 10;
-    s += `<g font-size="${fs}"><line x1="${W - padR}" x2="${W - padR - 26}" y1="${ky - 4}" y2="${ky - 4}" stroke="#2e75b6" stroke-width="2.5"/><text x="${W - padR - 32}" y="${ky}" text-anchor="start">المخطط التراكمي</text>`;
-    s += `<rect x="${W - padR - 160}" y="${ky - 9}" width="18" height="10" fill="#cfe0f1"/><text x="${W - padR - 148 - 18}" y="${ky}">النسبة ${UNIT[unit].per}${bScale > 1.001 ? ' (مكبّرة ×' + (+bScale.toFixed(1)) + ')' : ''}</text>`;
-    if (lgIn.length) s += `<line x1="${W - padR - 330}" x2="${W - padR - 356}" y1="${ky - 4}" y2="${ky - 4}" stroke="#2f9e44" stroke-width="2.5"/><text x="${W - padR - 362}" y="${ky}">الفعلي</text>`;
-    if (R.stops.merged.length) s += `<rect x="${W - padR - 430}" y="${ky - 9}" width="18" height="10" fill="rgba(192,57,43,.25)"/><text x="${W - padR - 436}" y="${ky}">توقف</text>`;
+    const items = [['line', '#2e75b6', 'المخطط التراكمي'], ['rect', '#cfe0f1', `النسبة ${UNIT[unit].per}${bScale > 1.001 ? ' (مكبّرة ×' + (+bScale.toFixed(1)) + ')' : ''}`]];
+    if (lgIn.length) items.push(['line', '#2f9e44', 'الفعلي']);
+    if (R.stops.merged.length) items.push(['rect', 'rgba(192,57,43,.25)', 'توقف']);
+    // العناصر متتالية من بداية السطر، والمسافة بحسب طول النص بعد الترجمة
+    let cx = W - padR;
+    s += `<g font-size="${fs}">`;
+    for (const [k, col, txt] of items) {
+      if (k === 'line') s += `<line x1="${cx}" x2="${cx - 26}" y1="${ky - 4}" y2="${ky - 4}" stroke="${col}" stroke-width="2.5"/>`;
+      else s += `<rect x="${cx - 22}" y="${ky - 9}" width="18" height="10" fill="${col}"/>`;
+      s += `<text x="${cx - 32}" y="${ky}" text-anchor="start">${esc(txt)}</text>`;
+      cx -= 32 + I18N.tr(txt).length * fs * 0.56 + 26;
+    }
     s += '</g></svg>';
-    return s;
+    return RTL() ? s : mirrorSVG(s, W);
+  }
+  /* المنحني مرسوم والزمن من اليمين الى اليسار؛ في الإنجليزية تُعكس الإحداثيات الأفقية (النصوص لا تنعكس) */
+  function mirrorSVG(svg, W) {
+    const f = v => (W - parseFloat(v)).toFixed(1);
+    return svg.replace(/<rect\b[^>]*>/g, t => {
+      const x = /\sx="([-\d.]+)"/.exec(t), w = /\swidth="([-\d.]+)"/.exec(t);
+      return x && w ? t.replace(/\sx="[-\d.]+"/, ` x="${(W - parseFloat(x[1]) - parseFloat(w[1])).toFixed(1)}"`) : t;
+    }).replace(/<(?!rect)[^>]*>/g, t => t
+      .replace(/\s(x|x1|x2|cx)="([-\d.]+)"/g, (_, a, v) => ` ${a}="${f(v)}"`)
+      .replace(/\spoints="([^"]*)"/, (_, pts) => ` points="${pts.split(' ').map(p => { const [x, y] = p.split(','); return f(x) + ',' + y; }).join(' ')}"`));
   }
   function curvePeriods(unit) { return R.projStart == null ? [] : R.periods(R.projStart, R.projEnd, unit); }
   function renderCurve() {
@@ -698,7 +755,7 @@
       out += `<table class="rp ptab" style="margin-top:8px;background:#fff"><tr><th style="width:110px">${UNIT[unit].col}</th>${ch.map(x => `<th class="mh">${esc(x.label)}<br>${esc(unit === 'day' || unit === 'week' ? x.top.split(' ')[0] + ' ' + String(x.y).slice(2) : x.top)}</th>`).join('')}${n > ch.length && i ? `<th colspan="${n - ch.length}" style="background:#fff;border:none"></th>` : ''}</tr>` +
         `<tr><td><b>النسبة ${UNIT[unit].per} %</b></td>${ch.map(x => `<td class="c">${x.pct.toFixed(dg)}</td>`).join('')}</tr>` +
         `<tr><td><b>التراكمية %</b></td>${ch.map(x => `<td class="c"><b>${x.cum.toFixed(1)}</b></td>`).join('')}</tr>` +
-        (base ? `<tr><td><b>مليون د.ع</b></td>${ch.map(x => `<td class="c">${S.money(x.cum / 100 * base / 1e6)}</td>`).join('')}</tr>` : '') + '</table>';
+        (base ? `<tr><td><b>مليون ${esc(CUR().sym)}</b></td>${ch.map(x => `<td class="c">${S.money(x.cum / 100 * base / 1e6)}</td>`).join('')}</tr>` : '') + '</table>';
     }
     return out;
   }
@@ -706,6 +763,19 @@
   /* --- التقرير --- */
   function autoNotes() {
     const c = R.contract, out = [];
+    if (EN()) {
+      if (c.start != null) {
+        let s = `Durations are in calendar days: original duration ${c.orig} days ending ${S.fmtDate(c.endOrig)}`;
+        let run = c.endOrig;
+        P.extensions.forEach((x, i) => { if (!S.num(x.days)) return; run += S.num(x.days); s += `; ${x.reason || x.label || 'extension ' + (i + 1)}${x.ref ? ' ' + x.ref : ''}: ${S.num(x.days)} days until ${S.fmtDate(run)}`; });
+        out.push(s + '.');
+      }
+      if (R.stops.list.length) {
+        const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null).map(x => `from ${S.fmtDate(S.toDay(x.from))} to ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} days${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
+        out.push(`Suspension periods: ${st.join('; ')}. A suspension stops all work; later activities were shifted by its days, which were added to the contract duration (${c.stopDays} days), giving a completion date of ${S.fmtDate(c.end)}.`);
+      }
+      return out;
+    }
     if (c.start != null) {
       let s = `احتُسبت المدد بالأيام التقويمية: المدة الأصلية ${c.orig} يوماً تنتهي ${S.fmtDate(c.endOrig)}`;
       let run = c.endOrig;
@@ -742,7 +812,7 @@
     const c = R.contract;
     // عرض الأعمدة
     const dataCols = [['ت', 3], ['الفقرة', 0], ['الوحدة', 3.2], ['الكمية', 4.2]];
-    if (showAmt) dataCols.push(['المبلغ (دينار)', 6.6], ['الوزن', 3.6]);
+    if (showAmt) dataCols.push([`المبلغ (${CUR().sym})`, 6.6], ['الوزن', 3.6]);
     dataCols.push(['البداية', 5.2], ['النهاية', 5.2], ['المدة', 2.8]);
     const showPred = $('#repPred').checked && R.links.length > 0, showCrit = $('#repCrit').checked && R.links.length > 0;
     if (showPred) dataCols.push(['السابقة', 5]);
@@ -759,14 +829,14 @@
     const vert = n > 45 ? ' vt' : '';
     const head = `<thead><tr>${dataCols.map(x => `<th rowspan="2">${x[0]}</th>`).join('')}${tops.map(t => `<th class="mh" colspan="${t.n}">${t.n * mW > 2.2 ? esc(t.top) : ''}</th>`).join('')}</tr>` +
       `<tr>${T.map(p => `<th class="mh${vert}">${esc(p.label)}</th>`).join('')}</tr></thead>`;
-    const grid = T.map((_, k) => `<div class="vg" style="right:${(k / n) * 100}%"></div>`).join('');
-    const stopsH = R.stops.merged.map(s => `<div class="rs" style="right:${pos(s.a) * 100}%;width:${(pos(s.b + 1) - pos(s.a)) * 100}%"></div>`).join('');
-    const statusL = R.statusDay != null && T.length ? `<div class="rl" style="right:${pos(R.statusDay + 1) * 100}%"></div>` : '';
+    const grid = T.map((_, k) => `<div class="vg" style="inset-inline-start:${(k / n) * 100}%"></div>`).join('');
+    const stopsH = R.stops.merged.map(s => `<div class="rs" style="inset-inline-start:${pos(s.a) * 100}%;width:${(pos(s.b + 1) - pos(s.a)) * 100}%"></div>`).join('');
+    const statusL = R.statusDay != null && T.length ? `<div class="rl" style="inset-inline-start:${pos(R.statusDay + 1) * 100}%"></div>` : '';
     const onlyIn = ranged && $('#repOnlyIn').checked;
     const segIn = ([a, b]) => T.length && b >= T[0].start && a <= T[T.length - 1].end;
     const body = R.rows.filter(r => !onlyIn || inRange(r)).map(r => {
       const g = r.group, t = r.t;
-      let cells = `<td class="c">${r.code}</td><td style="padding-right:${3 + r.level * 8}px">${esc(t.name)}</td><td class="c">${g ? '' : esc(t.unit)}</td><td class="n">${g ? '' : esc(fmtNum(t.qty))}</td>`;
+      let cells = `<td class="c">${r.code}</td><td style="padding-inline-start:${3 + r.level * 8}px">${esc(t.name)}</td><td class="c">${g ? '' : esc(t.unit)}</td><td class="n">${g ? '' : esc(fmtNum(t.qty))}</td>`;
       if (showAmt) cells += `<td class="n">${r.amount ? S.money(r.amount) : ''}</td><td class="n">${(r.weight * 100).toFixed(2)}%</td>`;
       cells += `<td class="n">${S.fmtDate(r.start)}</td><td class="n">${S.fmtDate(r.end)}</td><td class="n">${r.start == null ? '' : r.milestone ? 0 : r.dur}</td>`;
       if (showPred) cells += `<td class="n">${g ? '' : esc(S.formatPreds(t.preds, id => codeOfId(id)))}</td>`;
@@ -775,11 +845,11 @@
       let bar = '';
       if (r.start != null && T.length) {
         const a = pos(r.start), b = pos(r.end + 1);
-        if (g) bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb g" style="right:${pa * 100}%;width:${(pb - pa) * 100}%"></div>`; }).join('');
-        else if (r.milestone) bar = inRange(r) ? `<div class="rm" style="right:${pos(r.start) * 100}%"></div>` : '';
+        if (g) bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb g" style="inset-inline-start:${pa * 100}%;width:${(pb - pa) * 100}%"></div>`; }).join('');
+        else if (r.milestone) bar = inRange(r) ? `<div class="rm" style="inset-inline-start:${pos(r.start) * 100}%"></div>` : '';
         else {
-          bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb ${r.amount ? '' : 'u'} ${showCrit && r.critical ? 'cr' : ''}" style="right:${pa * 100}%;width:${Math.max(0.15, (pb - pa) * 100)}%"></div>`; }).join('');
-          if (showAct && S.num(t.actual) > 0 && inRange(r)) bar += `<div class="rb done" style="right:${a * 100}%;width:${(b - a) * S.num(t.actual)}%"></div>`;
+          bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb ${r.amount ? '' : 'u'} ${showCrit && r.critical ? 'cr' : ''}" style="inset-inline-start:${pa * 100}%;width:${Math.max(0.15, (pb - pa) * 100)}%"></div>`; }).join('');
+          if (showAct && S.num(t.actual) > 0 && inRange(r)) bar += `<div class="rb done" style="inset-inline-start:${a * 100}%;width:${(b - a) * S.num(t.actual)}%"></div>`;
         }
       }
       return `<tr class="${g ? 'g' : ''}">${cells}<td class="gc" colspan="${n}">${grid}${stopsH}${statusL}${bar}</td></tr>`;
@@ -793,8 +863,8 @@
     const header = sub => `<div class="rp-head"><div class="org">${org}</div><div class="ttl"><h1>${esc(sub || P.title || 'جدول تقدم العمل المخطط')}</h1><h2>${esc(P.name)}</h2></div>` +
       `<div class="meta"><div>${P.company ? 'الشركة المنفذة: ' + esc(P.company) + '<br>' : ''}تاريخ المباشرة: ${S.fmtDate(c.start)}<br>تاريخ الانتهاء: ${S.fmtDate(c.end)}${P.engineer ? '<br>المهندس المقيم: ' + esc(P.engineer) : ''}</div></div></div>`;
     const strip = [`مدة العقد: <b>${esc(c.formula)}</b>`];
-    if (S.num(P.contractAmount)) strip.push(`مبلغ العقد الأصلي: <b>${S.money(P.contractAmount)} د.ع</b>`);
-    if (S.num(P.revisedAmount)) strip.push(`${esc(P.revisedLabel || 'الكلفة بعد التغيير')}: <b>${S.money(P.revisedAmount)} د.ع</b>`);
+    if (S.num(P.contractAmount)) strip.push(`مبلغ العقد الأصلي: <b>${S.money(P.contractAmount)} ${esc(CUR().sym)}</b>`);
+    if (S.num(P.revisedAmount)) strip.push(`${esc(P.revisedLabel || 'الكلفة بعد التغيير')}: <b>${S.money(P.revisedAmount)} ${esc(CUR().sym)}</b>`);
     if (P.contractNo) strip.push(`العقد: <b>${esc(P.contractNo)}</b>`);
     if (R.statusDay != null) strip.push(`تاريخ الموقف: <b>${S.fmtDate(R.statusDay)}</b>`, `نسبة الإنجاز المخططة حتى تاريخ الموقف: <b>${pct(R.plannedStatus)}%</b>`);
     if (showAct) strip.push(`نسبة الإنجاز الفعلية: <b>${pct(R.actualStatus)}%</b>`);
@@ -817,6 +887,7 @@
 
   /* ---------- الملفات ---------- */
   async function ask(message, buttons, detail) {
+    message = I18N.tr(message); buttons = (buttons || []).map(I18N.tr); detail = I18N.tr(detail);
     if (api.ask) return api.ask({ message, buttons, detail });
     return confirm(message) ? 0 : buttons.length - 1;
   }
@@ -854,9 +925,14 @@
   });
 
   /* ---------- Excel ---------- */
+  // عناوين الأعمدة بالعربية والإنجليزية (ملفات البرنامج بالإنجليزية وملفات MS Project/Primavera المصدّرة)
   const HEAD = {
-    code: /^(ت|التسلسل|تسلسل|رقم الفقرة|الرقم|#)$/, name: /(الفقرة|البند|الوصف|الفعالية|النشاط|اسم الفقرة|تفاصيل)/, unit: /^الوحدة/, qty: /^الكمية/,
-    amount: /(المبلغ|الكلفة|المبلغ الكلي|القيمة)/, price: /(سعر الوحدة|السعر|الفئة)/, start: /(البداية|بداية|تاريخ البدء|من تاريخ)/, dur: /^(المدة|مدة)/, end: /(النهاية|نهاية|الى تاريخ|تاريخ الانتهاء)/, actual: /(المنجز|الإنجاز الفعلي|نسبة الانجاز)/, preds: /(السابقة|الفقرات السابقة|Predecessors?)/i, cons: /^(القيد|قيد التاريخ|Constraint)/i
+    code: /^(ت|التسلسل|تسلسل|رقم الفقرة|الرقم|#|no\.?|s\.?\s?no\.?|item no\.?|wbs|id)$/i,
+    name: /((الفقرة|البند|الوصف|الفعالية|النشاط|اسم الفقرة|تفاصيل)|^(activity|activity name|description|item|task|task name|name)$)/i,
+    unit: /^(الوحدة|unit$)/i, qty: /^(الكمية|quantity|qty)/i,
+    amount: /((المبلغ|الكلفة|المبلغ الكلي|القيمة)|^(amount|cost|value|total cost))/i, price: /((سعر الوحدة|السعر|الفئة)|^(unit price|rate|price))/i,
+    start: /((البداية|بداية|تاريخ البدء|من تاريخ)|^start)/i, dur: /^(المدة|مدة|duration)/i, end: /((النهاية|نهاية|الى تاريخ|تاريخ الانتهاء)|^(finish|end))/i,
+    actual: /((المنجز|الإنجاز الفعلي|نسبة الانجاز)|complete|progress)/i, preds: /(السابقة|الفقرات السابقة|Predecessors?)/i, cons: /^(القيد|قيد التاريخ|Constraint)/i
   };
   function cellDate(v) {
     if (v == null || v === '') return '';
@@ -905,18 +981,21 @@
     ['org1', ['الترويسة 1', 'الترويسة1']], ['org2', ['الترويسة 2', 'الترويسة2']], ['org3', ['الترويسة 3', 'الترويسة3']], ['title', ['عنوان الجدول']],
     ['startDate', ['تاريخ المباشرة', 'المباشرة'], 'date'], ['duration', ['مدة العقد (يوم)', 'مدة العقد الأصلية', 'مدة العقد', 'المدة الأصلية'], 'num'],
     ['contractAmount', ['مبلغ العقد الأصلي', 'مبلغ العقد'], 'num'], ['revisedAmount', ['الكلفة بعد التغيير', 'الكلفة المعدلة', 'كلفة المشروع بعد التغيير'], 'num'],
-    ['revisedLabel', ['وصف الكلفة المعدلة']], ['statusDate', ['تاريخ الموقف'], 'date'], ['notes', ['ملاحظات', 'الملاحظات']]
+    ['revisedLabel', ['وصف الكلفة المعدلة']], ['statusDate', ['تاريخ الموقف'], 'date'], ['notes', ['ملاحظات', 'الملاحظات']],
+    ['country', ['الدولة'], 'country'], ['currency', ['العملة'], 'cur']
   ];
-  const nrm = v => String(v == null ? '' : v).replace(/[:：]\s*$/, '').replace(/\s+/g, ' ').trim().replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const nrm = v => String(v == null ? '' : v).replace(/[:：]\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   const cellTxt = v => (v && typeof v === 'object' && v.date ? S.fmtDate(S.toDay(cellDate(v))) : String(v == null ? '' : v).trim());
   /* صفوف «اسم الحقل | القيمة» في أي ورقة */
   function readInfo(sheets) {
     const out = {};
     for (const sh of sheets) for (const row of sh.rows) {
       const k = nrm(row[0]); if (!k) continue;
-      const f = INFO.find(x => x[1].some(l => nrm(l) === k)); if (!f || out[f[0]] != null) continue;
+      const f = INFO.find(x => x[1].some(l => nrm(l) === k || nrm(I18N.en(l)) === k)); if (!f || out[f[0]] != null) continue;
       const v = row[1];
       if (v === '' || v == null) continue;
+      if (f[2] === 'country') { const t = nrm(v), c = I18N.COUNTRIES.find(c => [c.id, c.ar, c.en].some(x => nrm(x) === t)); if (c) out.country = c.id; continue; }
+      if (f[2] === 'cur') { const t = cellTxt(v).toUpperCase().split(/[\s—-]/)[0]; if (I18N.CURRENCIES.some(c => c.code === t)) out.currency = t; continue; }
       out[f[0]] = f[2] === 'date' ? cellDate(v) : f[2] === 'num' ? S.num(v) : cellTxt(v);
       if (f[2] === 'date' && !out[f[0]]) delete out[f[0]];
     }
@@ -941,13 +1020,14 @@
     return null;
   }
   function readStops(sheets) {
-    const t = readTable(sheets, h => h.some(x => /^من( تاريخ)?$/.test(x)) && h.some(x => /^الي( تاريخ)?$/.test(x)) && h.some(x => /^السبب/.test(x)) && !h.some(x => /^الفقره$/.test(x)),
-      { from: /^من( تاريخ)?$/, to: /^الي( تاريخ)?$/, reason: /^السبب/, ref: /(الكتاب|رقم الكتاب)/ });
+    const FROM = /^(من( تاريخ)?|from( date)?)$/, TO = /^(الي( تاريخ)?|to( date)?)$/, WHY = /^(السبب|reason)/;
+    const t = readTable(sheets, h => h.some(x => FROM.test(x)) && h.some(x => TO.test(x)) && h.some(x => WHY.test(x)) && !h.some(x => /^(الفقره|activity)$/.test(x)),
+      { from: FROM, to: TO, reason: WHY, ref: /(الكتاب|رقم الكتاب|letter|ref)/ });
     return t && t.map(o => ({ from: cellDate(o.from), to: cellDate(o.to), reason: cellTxt(o.reason), ref: cellTxt(o.ref) })).filter(o => o.from && o.to);
   }
   function readExt(sheets) {
-    const t = readTable(sheets, h => h.some(x => /^المده/.test(x)) && h.some(x => /^(الرمز|النوع)/.test(x)) && !h.some(x => /^الفقره$/.test(x)),
-      { label: /^الرمز/, reason: /^(النوع|السبب)/, days: /^المده/, ref: /(الكتاب|رقم الكتاب)/ });
+    const t = readTable(sheets, h => h.some(x => /^(المده|duration)/.test(x)) && h.some(x => /^(الرمز|النوع|code|type)/.test(x)) && !h.some(x => /^(الفقره|activity)$/.test(x)),
+      { label: /^(الرمز|code)/, reason: /^(النوع|السبب|type|reason)/, days: /^(المده|duration)/, ref: /(الكتاب|رقم الكتاب|letter|ref)/ });
     return t && t.map(o => ({ label: cellTxt(o.label), reason: cellTxt(o.reason), days: S.num(o.days) || '', ref: cellTxt(o.ref) })).filter(o => o.days || o.label);
   }
   async function importXlsx(file) {
@@ -955,7 +1035,7 @@
     if (!r) return;
     if (r.error) { await ask(r.error, ['موافق']); return; }
     // ورقة «الفقرات» أولاً إن وُجدت
-    const sheets = r.sheets.slice().sort((a, b) => (/الفقرات/.test(b.name) ? 1 : 0) - (/الفقرات/.test(a.name) ? 1 : 0));
+    const sheets = r.sheets.slice().sort((a, b) => (/الفقرات|activities/i.test(b.name) ? 1 : 0) - (/الفقرات|activities/i.test(a.name) ? 1 : 0));
     let tasks = null, sheet = null;
     for (const s of sheets) { tasks = parseSheet(s.rows); if (tasks && tasks.length) { sheet = s.name; break; } }
     const info = readInfo(r.sheets), stops = readStops(r.sheets), exts = readExt(r.sheets);
@@ -1002,6 +1082,7 @@
       ['اسم المشروع', v('name')], ['الشركة المنفذة', v('company')], ['المهندس المقيم', v('engineer')], ['ممثل الشركة المنفذة', v('companyRep')],
       ['رئيس لجنة المتابعة', v('committeeHead')], ['رقم العقد', v('contractNo')], ['تاريخ المباشرة', S.fmtDate(S.toDay(P.startDate))], ['مدة العقد (يوم)', v('duration')],
       ['مبلغ العقد الأصلي', v('contractAmount')], ['الكلفة بعد التغيير', v('revisedAmount')], ['وصف الكلفة المعدلة', v('revisedLabel')], ['تاريخ الموقف', S.fmtDate(S.toDay(P.statusDate))],
+      ['الدولة', EN() ? CTRY().en : CTRY().ar], ['العملة', P.currency || ''],
       ['الترويسة 1', v('org1')], ['الترويسة 2', v('org2')], ['الترويسة 3', v('org3')], ['عنوان الجدول', v('title')], ['ملاحظات', v('notes')],
       [], ['التواريخ يوم/شهر/سنة. المدد بالأيام التقويمية.']];
     const tasks = [['ت', 'الفقرة', 'الوحدة', 'الكمية', 'سعر الوحدة', 'المبلغ', 'البداية', 'المدة', 'الفقرات السابقة', 'القيد', 'المنجز %']].concat(R.rows.map(r => {
@@ -1012,41 +1093,44 @@
         S.formatPreds(t.preds, id => codeOfId(id)), S.consText(t.cons), t.actual === '' || t.actual == null ? '' : +t.actual];
     }));
     tasks.push([], ['المجموعة: رقم بلا نقطة (1، 2…) وفقراتها 1.1، 1.2… — المبلغ أو (الكمية × سعر الوحدة) — الفقرات السابقة مثل 2.1 أو 2.1SS+5 أو 3.4FF-2'],
-      ['القيد: ' + Object.values(S.CONS).join(' / ') + ' ثم التاريخ، مثل: لا تبدأ قبل 01/03/2026']);
+      [EN() ? 'Constraint: ' + Object.values(S.CONS_EN).join(' / ') + ' then the date, e.g. Start no earlier than 01/03/2026' : 'القيد: ' + Object.values(S.CONS).join(' / ') + ' ثم التاريخ، مثل: لا تبدأ قبل 01/03/2026']);
     const stops = [['من تاريخ', 'الى تاريخ', 'السبب', 'رقم الكتاب وتاريخه']].concat(P.stops.map(x => [S.fmtDate(S.toDay(x.from)), S.fmtDate(S.toDay(x.to)), x.reason || '', x.ref || '']));
     const ext = [['الرمز', 'النوع / السبب', 'المدة (يوم)', 'رقم الكتاب وتاريخه']].concat(P.extensions.map(x => [x.label || '', x.reason || '', S.num(x.days) || '', x.ref || '']));
-    return [
+    return trSheets([
       { name: 'بيانات المشروع', rows: info, cols: [24, 70] },
       { name: 'الفقرات', rows: tasks, cols: [7, 60, 9, 11, 13, 16, 12, 8, 18, 24, 9] },
       { name: 'التوقفات', rows: stops, cols: [14, 14, 40, 28] },
       { name: 'المدد الإضافية', rows: ext, cols: [12, 40, 12, 28] }
-    ];
+    ]);
   }
+  /* في الوضع الإنجليزي تُترجم أسماء الأوراق والنصوص الثابتة */
+  const trSheets = list => (EN() ? list.map(x => ({ ...x, name: I18N.tr(x.name), rows: x.rows.map(r => r.map(c => (typeof c === 'string' ? I18N.tr(c) : c))) })) : list);
   function exportSheets() {
     const c = R.contract;
     const info = [[P.org1 || ''], [P.title || 'جدول تقدم العمل'], [P.name || ''], ['الشركة المنفذة', P.company || ''], ['المهندس المقيم', P.engineer || ''],
       ['تاريخ المباشرة', S.fmtDate(c.start)], ['تاريخ الانتهاء', S.fmtDate(c.end)], ['مدة العقد', c.formula],
       ['تاريخ الموقف', S.fmtDate(R.statusDay)], ['النسبة المخططة %', R.plannedStatus == null ? '' : +R.plannedStatus.toFixed(2)], ['النسبة الفعلية %', +R.actualStatus.toFixed(2)], []];
-    const hdr = ['ت', 'الفقرة', 'الوحدة', 'الكمية', 'المبلغ (دينار)', 'الوزن %', 'البداية', 'النهاية', 'المدة', 'الفقرات السابقة', 'القيد', 'الفائض', 'المنجز %'];
+    const hdr = ['ت', 'الفقرة', 'الوحدة', 'الكمية', `المبلغ (${CUR().sym})`, 'الوزن %', 'البداية', 'النهاية', 'المدة', 'الفقرات السابقة', 'القيد', 'الفائض', 'المنجز %'];
     const rows = R.rows.map(r => [r.code, (r.group ? '' : '   '.repeat(r.level)) + (r.t.name || ''), r.group ? '' : r.t.unit || '', r.group ? '' : (r.t.qty === '' ? '' : S.num(r.t.qty)),
       r.amount || '', +(r.weight * 100).toFixed(2), S.fmtDate(r.start), S.fmtDate(r.end), r.start == null ? '' : r.milestone ? 0 : r.dur, r.group ? '' : S.formatPreds(r.t.preds, id => codeOfId(id)), r.group ? '' : S.consText(r.t.cons), r.float == null ? '' : r.float, r.group ? +r.actual.toFixed(1) : (r.t.actual === '' ? '' : S.num(r.t.actual))]);
-    const months = [['الشهر', 'السنة', 'النسبة الشهرية %', 'النسبة التراكمية %', 'المبلغ التراكمي (دينار)']].concat(R.months.map(m => [S.MONTHS[m.m], m.y, +m.pct.toFixed(2), +m.cum.toFixed(2), Math.round(m.cum / 100 * R.base)]));
+    const months = [['الشهر', 'السنة', 'النسبة الشهرية %', 'النسبة التراكمية %', `المبلغ التراكمي (${CUR().sym})`]].concat(R.months.map(m => [S.LOC.months[m.m], m.y, +m.pct.toFixed(2), +m.cum.toFixed(2), Math.round(m.cum / 100 * R.base)]));
     const dur = [['المدد الإضافية'], ['الرمز', 'النوع / السبب', 'المدة (يوم)', 'الكتاب']].concat(P.extensions.map(x => [x.label || '', x.reason || '', S.num(x.days), x.ref || '']))
       .concat([[], ['فترات التوقف'], ['من', 'الى', 'الأيام', 'السبب', 'الكتاب']])
       .concat(P.stops.map(s => { const a = S.toDay(s.from), b = S.toDay(s.to); return [S.fmtDate(a), S.fmtDate(b), a != null && b != null ? b - a + 1 : '', s.reason || '', s.ref || '']; }))
       .concat([[], ['مدة العقد', c.formula], ['تاريخ الانتهاء', S.fmtDate(c.end)]]);
-    return [
+    return trSheets([
       { name: 'جدول التقدم', rows: info.concat([hdr], rows), cols: [6, 60, 9, 11, 16, 9, 12, 12, 7, 18, 22, 8, 9] },
       { name: 'النسب الشهرية', rows: months, cols: [12, 8, 16, 18, 22] },
       ...(R.projStart != null ? ['week', 'day'].map(u => ({ name: u === 'week' ? 'النسب الأسبوعية' : 'النسب اليومية', cols: [12, 12, 16, 18],
         rows: [['من', 'الى', 'النسبة %', 'النسبة التراكمية %']].concat(R.periods(R.projStart, R.projEnd, u).map(x => [S.fmtDate(x.start), S.fmtDate(x.end), +x.pct.toFixed(3), +x.cum.toFixed(2)])) })) : []),
       { name: 'المدد والتوقفات', rows: dur, cols: [14, 40, 12, 30, 24, 18] }
-    ];
+    ]);
   }
 
   /* ---------- الأوامر ---------- */
   async function act(a) {
     switch (a) {
+      case 'lang': setLang(EN() ? 'ar' : 'en'); break;
       case 'new': if (await guard()) { load(blank(), null); switchTab('info'); } break;
       case 'open': openFile(); break;
       case 'recent': showRecent(); break;
@@ -1066,7 +1150,7 @@
         break;
       }
       case 'addStop': commit(() => P.stops.push({ from: '', to: '', reason: '', ref: '' })); setTimeout(() => { const el = $$('#stopsTbl input[data-s="from"]').pop(); if (el) el.focus(); }, 0); break;
-      case 'addExt': commit(() => P.extensions.push({ label: 'م.إ ' + (P.extensions.length + 1), reason: '', days: '', ref: '' })); setTimeout(() => { const el = $$('#extTbl input[data-x="days"]').pop(); if (el) el.focus(); }, 0); break;
+      case 'addExt': commit(() => P.extensions.push({ label: (EN() ? 'EOT ' : 'م.إ ') + (P.extensions.length + 1), reason: '', days: '', ref: '' })); setTimeout(() => { const el = $$('#extTbl input[data-x="days"]').pop(); if (el) el.focus(); }, 0); break;
       case 'addLog': commit(() => P.progressLog.push({ date: P.statusDate || '', pct: '', note: '' })); break;
       case 'logNow': {
         if (!P.statusDate) { toast('حدّد تاريخ الموقف أولاً'); break; }
@@ -1123,6 +1207,10 @@
   window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
 
   /* بدء التشغيل */
+  I18N.setDict(window.I18N_EN || {}, window.I18N_PATS || []);
+  I18N.watch(document);
+  I18N.setLang(localStorage.getItem('psLang') || 'ar', document);
+  if (api.setLang) api.setLang(I18N.lang);
   (async () => {
     load(blank(), null);
     if (!api.info) return;

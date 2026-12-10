@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
+  setLang: l => ipcRenderer.invoke('app:lang', l),
   confirmClose: () => ipcRenderer.invoke('app:confirmClose'),
   ask: o => ipcRenderer.invoke('ask', o),
   open: f => ipcRenderer.invoke('file:open', f),

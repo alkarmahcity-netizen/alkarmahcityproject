@@ -7,7 +7,16 @@ const fs = require('fs');
 app.commandLine.appendSwitch('lang', 'en-GB');   // حقول التاريخ يوم/شهر/سنة
 if (process.env.PS_USERDATA) app.setPath('userData', process.env.PS_USERDATA);
 const EXT = 'psj';
-const FILTERS = [{ name: 'جدول تقدم عمل', extensions: [EXT] }, { name: 'JSON', extensions: ['json'] }];
+/* لغة الواجهة (تضبطها النافذة) لعناوين نوافذ النظام */
+let LANG = 'ar';
+const TXT = {
+  'جدول تقدم عمل': 'Progress schedule', 'فتح جدول تقدم عمل': 'Open progress schedule', 'حفظ جدول تقدم العمل': 'Save progress schedule',
+  'جدول تقدم العمل': 'Progress schedule', 'تصدير PDF': 'Export PDF', 'استيراد الفقرات من Excel': 'Import from Excel', 'تصدير Excel': 'Export Excel',
+  'تعذّر فتح الملف: ': 'Could not open the file: ', 'تعذّر الحفظ: ': 'Could not save: ', 'تعذّر إنشاء PDF: ': 'Could not create the PDF: ',
+  'تعذّر قراءة ملف Excel: ': 'Could not read the Excel file: ', 'تعذّر تصدير Excel: ': 'Could not export Excel: ', 'جداول تقدم العمل': 'Progress Schedules'
+};
+const T = s => (LANG === 'en' && TXT[s]) || s;
+const FILTERS = () => [{ name: T('جدول تقدم عمل'), extensions: [EXT] }, { name: 'JSON', extensions: ['json'] }];
 let win = null, allowClose = false;
 const errors = (global.__psErrors = []);
 
@@ -44,6 +53,7 @@ function createWindow() {
   });
 }
 
+ipcMain.handle('app:lang', (_e, l) => { LANG = l === 'en' ? 'en' : 'ar'; });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), recent: recentList(), argFile: fileFromArgs(process.argv) }));
 ipcMain.handle('app:confirmClose', () => { allowClose = true; win.close(); });
 ipcMain.handle('ask', async (_e, { message, buttons, detail, type }) => {
@@ -54,7 +64,7 @@ ipcMain.handle('ask', async (_e, { message, buttons, detail, type }) => {
 
 ipcMain.handle('file:open', async (_e, f) => {
   if (!f) {
-    const r = await dialog.showOpenDialog(win, { title: 'فتح جدول تقدم عمل', filters: FILTERS, properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win, { title: T('فتح جدول تقدم عمل'), filters: FILTERS(), properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     f = r.filePaths[0];
   }
@@ -62,16 +72,16 @@ ipcMain.handle('file:open', async (_e, f) => {
     const data = JSON.parse(fs.readFileSync(f, 'utf8'));
     addRecent(f);
     return { path: f, data };
-  } catch (e) { return { error: 'تعذّر فتح الملف: ' + e.message }; }
+  } catch (e) { return { error: T('تعذّر فتح الملف: ') + e.message }; }
 });
 ipcMain.handle('file:save', async (_e, { path: f, data, as, suggest }) => {
   if (!f || as) {
-    const r = await dialog.showSaveDialog(win, { title: 'حفظ جدول تقدم العمل', filters: FILTERS, defaultPath: (suggest || 'جدول تقدم العمل').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.' + EXT });
+    const r = await dialog.showSaveDialog(win, { title: T('حفظ جدول تقدم العمل'), filters: FILTERS(), defaultPath: (suggest || T('جدول تقدم العمل')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.' + EXT });
     if (r.canceled || !r.filePath) return null;
     f = r.filePath;
   }
   try { atomicWrite(f, JSON.stringify(data, null, 1)); addRecent(f); return { path: f }; }
-  catch (e) { return { error: 'تعذّر الحفظ: ' + e.message }; }
+  catch (e) { return { error: T('تعذّر الحفظ: ') + e.message }; }
 });
 /* نسخة استرجاع تلقائية لكل تعديل (تُعرض عند التشغيل إن أُغلق البرنامج دون حفظ) */
 ipcMain.handle('recovery:put', (_e, data) => { try { if (data) fs.writeFileSync(userFile('recovery.json'), JSON.stringify(data)); else fs.rmSync(userFile('recovery.json'), { force: true }); } catch (_) {} });
@@ -79,7 +89,7 @@ ipcMain.handle('recovery:get', () => readJson(userFile('recovery.json'), null));
 
 /* PDF: الصفحة الحالية بوضع الطباعة */
 ipcMain.handle('pdf:export', async (_e, { suggest, size, landscape }) => {
-  const r = await dialog.showSaveDialog(win, { title: 'تصدير PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }], defaultPath: (suggest || 'جدول تقدم العمل').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.pdf' });
+  const r = await dialog.showSaveDialog(win, { title: T('تصدير PDF'), filters: [{ name: 'PDF', extensions: ['pdf'] }], defaultPath: (suggest || T('جدول تقدم العمل')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.pdf' });
   if (r.canceled || !r.filePath) return null;
   return pdfTo(r.filePath, size, landscape, true);
 });
@@ -89,7 +99,7 @@ async function pdfTo(file, size, landscape, open) {
     fs.writeFileSync(file, buf);
     if (open && !process.env.PS_TEST) shell.openPath(file);
     return { path: file };
-  } catch (e) { return { error: 'تعذّر إنشاء PDF: ' + e.message }; }
+  } catch (e) { return { error: T('تعذّر إنشاء PDF: ') + e.message }; }
 }
 ipcMain.handle('pdf:test', (_e, { file, size, landscape }) => process.env.PS_TEST ? pdfTo(file, size, landscape, false) : null);
 ipcMain.handle('print', () => new Promise(res => win.webContents.print({ printBackground: true, landscape: true }, ok => res(ok))));
@@ -97,7 +107,7 @@ ipcMain.handle('print', () => new Promise(res => win.webContents.print({ printBa
 /* Excel */
 ipcMain.handle('xlsx:import', async (_e, f) => {
   if (!f) {
-    const r = await dialog.showOpenDialog(win, { title: 'استيراد الفقرات من Excel', filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win, { title: T('استيراد الفقرات من Excel'), filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     f = r.filePaths[0];
   }
@@ -105,11 +115,11 @@ ipcMain.handle('xlsx:import', async (_e, f) => {
     const XLSX = require('xlsx');
     const wb = XLSX.readFile(f, { cellDates: true });
     return { sheets: wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(r => r.map(v => v instanceof Date ? { date: v.toISOString() } : v)) })) };
-  } catch (e) { return { error: 'تعذّر قراءة ملف Excel: ' + e.message }; }
+  } catch (e) { return { error: T('تعذّر قراءة ملف Excel: ') + e.message }; }
 });
 ipcMain.handle('xlsx:export', async (_e, { sheets, suggest, file }) => {
   if (!file) {
-    const r = await dialog.showSaveDialog(win, { title: 'تصدير Excel', filters: [{ name: 'Excel', extensions: ['xlsx'] }], defaultPath: (suggest || 'جدول تقدم العمل').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.xlsx' });
+    const r = await dialog.showSaveDialog(win, { title: T('تصدير Excel'), filters: [{ name: 'Excel', extensions: ['xlsx'] }], defaultPath: (suggest || T('جدول تقدم العمل')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.xlsx' });
     if (r.canceled || !r.filePath) return null;
     file = r.filePath;
   }
@@ -126,7 +136,7 @@ ipcMain.handle('xlsx:export', async (_e, { sheets, suggest, file }) => {
     XLSX.writeFile(wb, file);
     if (!process.env.PS_TEST) shell.openPath(file);
     return { path: file };
-  } catch (e) { return { error: 'تعذّر تصدير Excel: ' + e.message }; }
+  } catch (e) { return { error: T('تعذّر تصدير Excel: ') + e.message }; }
 });
 
 function fileFromArgs(argv) {

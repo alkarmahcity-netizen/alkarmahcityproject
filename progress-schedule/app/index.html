@@ -24,6 +24,7 @@
     <button data-act="exportXlsx">📊 تصدير Excel</button>
     <button data-act="pdf" class="primary">📄 تصدير PDF</button>
     <button data-act="print" title="Ctrl+P">🖨 طباعة</button>
+    <button data-act="lang" id="langBtn" class="langbtn" data-nt>English</button>
   </div>
 </header>
 <nav id="tabs" class="noprint">
@@ -58,8 +59,8 @@
         <label>تاريخ المباشرة <input type="date" data-f="startDate"></label>
         <label>مدة العقد الأصلية (يوم) <input type="number" min="0" data-f="duration"></label>
         <label class="chk"><input type="checkbox" data-f="countStartDay"> يوم المباشرة محسوب ضمن المدة (الانتهاء = المباشرة + المدة − 1)</label>
-        <label>مبلغ العقد الأصلي (د.ع) <input data-f="contractAmount" class="money"></label>
-        <label>الكلفة بعد التغيير (د.ع) <input data-f="revisedAmount" class="money"></label>
+        <label><span>مبلغ العقد الأصلي (<span class="cur" data-nt>د.ع</span>)</span> <input data-f="contractAmount" class="money"></label>
+        <label><span>الكلفة بعد التغيير (<span class="cur" data-nt>د.ع</span>)</span> <input data-f="revisedAmount" class="money"></label>
         <label>وصف الكلفة المعدلة <input data-f="revisedLabel" placeholder="كلفة المشروع بعد أمر التغيير رقم (1)"></label>
         <label>تاريخ الموقف <input type="date" data-f="statusDate"></label>
         <label>أساس الأوزان
@@ -68,6 +69,12 @@
         <label>حساب الفائض والمسار الحرج حتى
           <select data-f="floatTo"><option value="">نهاية آخر فقرة</option><option value="contract">تاريخ انتهاء العقد (الفائض السالب = تأخير عنه)</option></select>
         </label>
+      </fieldset>
+      <fieldset><legend>الدولة والعملة</legend>
+        <label>الدولة <select data-f="country" id="selCountry"></select></label>
+        <label>العملة <select data-f="currency" id="selCurrency"></select></label>
+        <label id="curOther" class="hidden">رمز العملة <input data-f="currencySymbol" placeholder="مثال: ريال"></label>
+        <div class="hint">الدولة تحدد أسماء الأشهر وبداية الأسبوع وأيام العطلة في المخطط، والعملة الافتراضية. المدد تبقى بالأيام التقويمية.</div>
       </fieldset>
       <fieldset class="full"><legend>ملاحظات تُطبع أسفل المنحني (كل سطر ملاحظة)</legend>
         <textarea data-f="notes" rows="5"></textarea>
@@ -101,7 +108,7 @@
         <table id="grid">
           <thead><tr>
             <th class="c-code">ت</th><th class="c-name">الفقرة</th><th class="c-unit">الوحدة</th><th class="c-qty">الكمية</th>
-            <th class="c-amt">المبلغ (د.ع)</th><th class="c-w">الوزن</th><th class="c-date">البداية</th><th class="c-dur">المدة</th>
+            <th class="c-amt">المبلغ (<span class="cur" data-nt>د.ع</span>)</th><th class="c-w">الوزن</th><th class="c-date">البداية</th><th class="c-dur">المدة</th>
             <th class="c-date">النهاية</th><th class="c-pred" title="أرقام الفقرات السابقة: 2.1 أو 2.1SS+5 أو 3.4FF-2">الفقرات السابقة</th><th class="c-cons" title="قيد التاريخ: لا تبدأ قبل، لا تنتهي بعد، تبدأ في… انقر الخلية للتحديد">القيد</th><th class="c-fl" title="الفائض الكلي بأيام العمل (0 = مسار حرج)">الفائض</th><th class="c-act">المنجز %</th>
           </tr></thead>
           <tbody></tbody>
@@ -176,6 +183,8 @@
 
 <footer id="status" class="noprint"></footer>
 <div id="toast" class="noprint"></div>
+<script src="i18n.js"></script>
+<script src="i18n-en.js"></script>
 <script src="schedule.js"></script>
 <script src="ui.js"></script>
 </body>

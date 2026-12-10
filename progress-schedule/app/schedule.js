@@ -94,6 +94,21 @@
     return out;
   }
 
+  /* أنواع قيود التواريخ */
+  const CONS = {
+    SNET: 'لا تبدأ قبل', SNLT: 'لا تبدأ بعد', FNET: 'لا تنتهي قبل', FNLT: 'لا تنتهي بعد', MSO: 'تبدأ في', MFO: 'تنتهي في'
+  };
+  const consText = c => (c && CONS[c.type] && toDay(c.date) != null ? CONS[c.type] + ' ' + fmtDate(toDay(c.date)) : '');
+  /* «لا تبدأ قبل 01/03/2026» أو «SNET 2026-03-01» ← قيد */
+  function parseCons(text) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim(); if (!s) return null;
+    const m = /(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}|\d{4}-\d{1,2}-\d{1,2})/.exec(s);
+    const d = m ? toDay(m[1]) : null; if (d == null) return undefined;
+    const head = s.replace(m[1], '').trim().replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').toUpperCase();
+    for (const [k, v] of Object.entries(CONS)) if (head === k || head === v.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي')) return { type: k, date: fromDay(d) };
+    return undefined;
+  }
+
   /* الترقيم الآلي والهيكل: كل فقرة لها level (0 = مجموعة رئيسية...). المجموعة = فقرة تليها فقرات بمستوى أعمق */
   function structure(tasks) {
     const out = tasks.map((t, i) => ({ t, i, level: Math.max(0, t.level | 0), parent: -1, children: [] }));
@@ -189,6 +204,15 @@
     const cyc = leaves0.filter(r => !order.includes(r));
     cyc.forEach(r => { r.cycle = true; order.push(r); });
     const len = r => (r.milestone ? 0 : r.work - 1);
+    /* قيود التواريخ (مثل بريمافيرا): تاريخ القيد يوم فعلي لا يُرحَّل مع التوقفات.
+       قيد البداية يُقرّب الى أول يوم عمل بعده، وقيد النهاية الى آخر يوم عمل قبله */
+    const Wb = d => W(d);                                         // يوم التوقف ← آخر يوم عمل قبله
+    const Wf = d => (inStop(d, st.merged) ? W(d) + 1 : W(d));     // يوم التوقف ← أول يوم عمل بعده
+    for (const r of rows) {
+      if (r.group) continue;
+      const c = r.t.cons, d = c && CONS[c.type] ? toDay(c.date) : null;
+      r.cons = d == null ? null : { type: c.type, day: d };
+    }
     for (const r of order) {
       let es = null;
       const live = r.preds.filter(L => L.from.es != null && !(r.cycle && L.from.cycle));
@@ -206,16 +230,28 @@
       } else if (r.baseStart != null) {
         es = W(shiftStart(r.baseStart, st));
       }
+      const c = r.cons;
+      if (c) {
+        const e0 = es;
+        if (c.type === 'SNET') es = es == null ? Wf(c.day) : Math.max(es, Wf(c.day));
+        else if (c.type === 'FNET') es = es == null ? Wb(c.day) - len(r) : Math.max(es, Wb(c.day) - len(r));
+        else if (c.type === 'MSO') es = Wf(c.day);
+        else if (c.type === 'MFO') es = Wb(c.day) - len(r);
+        else if (es == null) es = c.type === 'SNLT' ? Wb(c.day) : Wb(c.day) - len(r);   // SNLT/FNLT بلا تاريخ: تُوضع عند القيد
+        r.consMoved = e0 != null && es !== e0;
+      }
       if (es == null) continue;
       r.es = es; r.ef = es + len(r);
       r.start = D(es); r.end = D(r.ef);
-      r.shifted = !r.driven && r.start !== r.baseStart;
+      r.shifted = !r.driven && !r.consMoved && r.start !== r.baseStart;
       r.dur = r.milestone ? 0 : r.end - r.start + 1;
       r.stretched = r.milestone ? 0 : r.dur - r.work;
     }
     // المسار الحرج: الحساب العكسي من نهاية المشروع، والفائض الكلي بأيام العمل
     let fin = null;
     for (const r of order) if (r.ef != null) fin = fin == null ? r.ef : Math.max(fin, r.ef);
+    const contract = contractInfo(p, st);
+    if (p.floatTo === 'contract' && contract.end != null) fin = Wb(contract.end);   // الفائض حتى انتهاء العقد (السالب = تأخير عنه)
     for (let k = order.length - 1; k >= 0; k--) {
       const r = order[k]; if (r.es == null) continue;
       let lf = fin;
@@ -227,6 +263,15 @@
         else if (L.type === 'FF') v = S2.lf - L.lag;
         else v = S2.lf - L.lag + len(r);   // SF
         lf = Math.min(lf, v);
+      }
+      const c = r.cons;
+      if (c) {
+        if (c.type === 'SNLT') lf = Math.min(lf, Wb(c.day) + len(r));
+        else if (c.type === 'FNLT') lf = Math.min(lf, Wb(c.day));
+        else if (c.type === 'MSO') lf = Wf(c.day) + len(r);
+        else if (c.type === 'MFO') lf = Wb(c.day);
+        // قيد لا يمكن الوفاء به
+        if ((c.type === 'SNLT' && r.es > Wb(c.day)) || (c.type === 'FNLT' && r.ef > Wb(c.day))) r.consBroken = true;
       }
       r.lf = lf; r.ls = lf - len(r);
       r.float = r.ls - r.es;
@@ -257,7 +302,6 @@
       const r = rows[i]; if (!r.group) continue;
       r.actual = r.weight > 0 ? r.children.reduce((a, c) => a + rows[c].weight * rows[c].actual, 0) / r.weight : 0;
     }
-    const contract = contractInfo(p, st);
     let projStart = contract.start, projEnd = contract.end;
     for (const r of leaves) if (r.start != null) {
       projStart = projStart == null ? r.start : Math.min(projStart, r.start);
@@ -344,6 +388,8 @@
     const ce = res.contract.end;
     for (const r of res.leaves) {
       const name = (r.t.name || '').trim() || '(بلا اسم)';
+      if (r.consBroken) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: لا يمكن الوفاء بقيد «${consText(r.t.cons)}» (تنتهي ${fmtDate(r.end)})` });
+      else if (r.float != null && r.float < 0) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: فائض سالب ${r.float} يوم (قيد أو انتهاء العقد لا يتحقق بهذا التسلسل)` });
       if (r.cycle) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» داخل حلقة ربط دائرية — راجع الفقرات السابقة` });
       if (r.start == null) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: لا يوجد تاريخ بداية` });
       else if (ce != null && r.end > ce) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» تنتهي ${fmtDate(r.end)} بعد انتهاء مدة العقد ${fmtDate(ce)}` });
@@ -381,5 +427,5 @@
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
   const money = v => Math.round(num(v)).toLocaleString('en-US');
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, CONS, consText, parseCons, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
 });

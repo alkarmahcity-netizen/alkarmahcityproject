@@ -46,6 +46,21 @@ app.whenReady().then(async () => {
     if (await js(`__ps.R.rows[8].driven`)) fail('حذف العلاقة');
     await setPred(8, '99.9, 2');   // رقم غير موجود + مجموعة
     if (await js(`__ps.P.tasks[8].preds.length`) !== 0) fail('رفض الأرقام الخاطئة');
+    // قيود التواريخ عبر محرر الخلية
+    const setCons = (i, ty, d) => js(`(()=>{document.querySelector('#grid tr[data-i="${i}"] [data-cons]').click(); document.querySelector('#cpType').value='${ty}'; document.querySelector('#cpDate').value='${d}'; document.querySelector('#cpOk').click();})()`);
+    await setCons(8, 'SNET', '2026-01-10');
+    const cs = await js(`[__ps.R.rows[8].start, document.querySelector('#grid tr[data-i="8"] [data-cons]').textContent, document.querySelectorAll('#gantt .g-cons').length, __ps.P.tasks[8].cons.type, document.querySelector('#grid tr[data-i="8"] td.drv').textContent]`);
+    if (cs[0] !== __S.toDay('2026-01-10') || cs[1] !== 'لا تبدأ قبل 10/01/2026' || cs[2] !== 1 || cs[3] !== 'SNET' || cs[4] !== '📌 10/01/2026') fail('قيد لا تبدأ قبل ' + JSON.stringify(cs));
+    await js(`document.querySelector('#gridPane').scrollLeft = -2000`); await shot('1c-cons');
+    await js(`document.querySelector('#grid tr[data-i="9"] [data-cons]').click()`); await shot('1d-cons-pop'); await js(`document.querySelector('#cpX').click()`);
+    await setCons(8, 'MFO', '2026-02-28');
+    const cm = await js(`[__ps.R.rows[8].end, document.querySelector('#grid tr[data-i="8"] td.drv')!=null]`);
+    if (cm[0] !== __S.toDay('2026-02-28') || !cm[1]) fail('قيد تنتهي في ' + JSON.stringify(cm));
+    await js(`(()=>{document.querySelector('#grid tr[data-i="8"] [data-cons]').click(); document.querySelector('#cpDel').click();})()`);
+    if (await js(`!!__ps.P.tasks[8].cons || document.querySelectorAll('#gantt .g-cons').length`)) fail('حذف القيد');
+    await js(`__ps.act('undo')`);
+    if (await js(`__ps.P.tasks[8].cons && __ps.P.tasks[8].cons.type`) !== 'MFO') fail('التراجع عن حذف القيد');
+    await js(`__ps.act('redo')`);
     // إضافة توقف
     await js(`__ps.switchTab('stops'); __ps.act('addStop')`);
     await wait(100);
@@ -83,7 +98,7 @@ app.whenReady().then(async () => {
     // ملف الإدخال: تصدير القالب من المشروع الحالي ثم استيراده في مشروع فارغ
     const inf = path.join(OUT, 'input.xlsx');
     await js(`__ps.load(${sample}, null)`);
-    await js(`__ps.commit(()=>{__ps.P.stops.push({from:'2026-06-01',to:'2026-06-30',reason:'عدم توفر التخصيص المالي',ref:''}); __ps.P.tasks[6].preds=[{id:__ps.P.tasks[5].id,type:'SS',lag:30}];__ps.P.extensions.push({label:'م.إ 3',reason:'مدة إضافية للأمطار',days:12,ref:'العدد 55 في 1/2/2026'}); __ps.P.engineer='م. سيف'; __ps.P.contractNo='12/2025'})`);
+    await js(`__ps.commit(()=>{__ps.P.stops.push({from:'2026-06-01',to:'2026-06-30',reason:'عدم توفر التخصيص المالي',ref:''}); __ps.P.tasks[6].preds=[{id:__ps.P.tasks[5].id,type:'SS',lag:30}];__ps.P.extensions.push({label:'م.إ 3',reason:'مدة إضافية للأمطار',days:12,ref:'العدد 55 في 1/2/2026'}); __ps.P.engineer='م. سيف'; __ps.P.contractNo='12/2025'; __ps.P.tasks[10].cons={type:'FNLT',date:'2026-03-15'}})`);
     const before = await js(`JSON.stringify([__ps.R.contract.formula, __ps.R.plannedStatus.toFixed(2), __ps.P.stops.length, __ps.R.links.length])`);
     await js(`window.api.xlsxExport({ sheets: window.__psInput(), file: ${JSON.stringify(inf)} })`);
     await js(`__ps.load({tasks:[], name:'', company:'', engineer:'', startDate:'', duration:'', stops:[], extensions:[]}, null)`);
@@ -93,6 +108,8 @@ app.whenReady().then(async () => {
     const flds = await js(`[__ps.P.name, __ps.P.company, __ps.P.engineer, __ps.P.contractNo, __ps.P.startDate, __ps.P.duration, __ps.P.contractAmount, __ps.P.statusDate, __ps.P.extensions[2]&&__ps.P.extensions[2].ref, __ps.P.stops[0]&&__ps.P.stops[0].reason, __ps.P.tasks.length]`);
     if (before !== after || flds[0] !== 'مشروع تطوير لاند سكيب الطرق من نهر التميمي الى فلكة النافورة' || flds[2] !== 'م. سيف' || flds[3] !== '12/2025' || flds[4] !== '2025-08-14' || flds[5] !== 360 || flds[6] !== 4995910000 || flds[7] !== '2026-11-05' || flds[8] !== 'العدد 55 في 1/2/2026' || !/التخصيص/.test(flds[9]) || flds[10] !== 92)
       fail('ملف الإدخال ' + before + ' / ' + after + ' / ' + JSON.stringify(flds));
+    const ic = await js(`JSON.stringify(__ps.P.tasks[10].cons)`);
+    if (ic !== '{"type":"FNLT","date":"2026-03-15"}') fail('القيد في ملف الإدخال ' + ic);
     // تقسيم المخطط بالأيام والأسابيع
     await js(`__ps.switchTab('tasks'); document.querySelector('#zoom').value='week'; document.querySelector('#zoom').dispatchEvent(new Event('change'))`);
     await wait(200); await shot('9-week');

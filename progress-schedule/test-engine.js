@@ -145,4 +145,49 @@ t('تقسيم الزمن بالأيام والأسابيع والأشهر وال
   const ms = r.periods(r.projStart, r.projEnd, 'month');
   assert.deepStrictEqual(ms.map(m => m.pct.toFixed(1)), r.months.map(m => m.pct.toFixed(1)));
 });
+t('قيود التواريخ: لا تبدأ قبل / لا تنتهي قبل / تبدأ في / تنتهي في / لا تبدأ بعد / لا تنتهي بعد', () => {
+  const base = () => ({ startDate: '2026-01-01', duration: 100, tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
+    { id: 2, level: 0, name: 'B', start: '2026-01-01', dur: 5, amount: 1, preds: [{ id: 1 }] },
+    { id: 3, level: 0, name: 'C', start: '2026-01-01', dur: 30, amount: 1 }
+  ] });
+  const run = (i, cons, extra) => { const p = base(); p.tasks[i].cons = cons; Object.assign(p, extra || {}); return S.compute(p); };
+  const f = (r, i) => S.fmtDate(r.rows[i].start) + '-' + S.fmtDate(r.rows[i].end);
+  // لا تبدأ قبل: تؤخر الفقرة المرتبطة ولا تقدّمها
+  assert.strictEqual(f(run(1, { type: 'SNET', date: '2026-01-20' }), 1), '20/01/2026-24/01/2026');
+  assert.strictEqual(f(run(1, { type: 'SNET', date: '2026-01-05' }), 1), '11/01/2026-15/01/2026');
+  // غير مرتبطة: التاريخ المدخل أقدم من القيد ← تُدفع للقيد
+  assert.strictEqual(f(run(0, { type: 'SNET', date: '2026-02-01' }), 0), '01/02/2026-10/02/2026');
+  assert.strictEqual(f(run(1, { type: 'FNET', date: '2026-01-31' }), 1), '27/01/2026-31/01/2026');
+  assert.strictEqual(f(run(1, { type: 'MSO', date: '2026-01-08' }), 1), '08/01/2026-12/01/2026');   // تبدأ في: تتجاوز العلاقة
+  assert.strictEqual(f(run(1, { type: 'MFO', date: '2026-02-10' }), 1), '06/02/2026-10/02/2026');
+  // لا تنتهي بعد: لا تحرك الفقرة، وتُنقص الفائض (سالب عند المخالفة)
+  const r1 = run(1, { type: 'FNLT', date: '2026-01-13' });
+  assert.strictEqual(f(r1, 1), '11/01/2026-15/01/2026');
+  assert.ok(r1.rows[1].consBroken && r1.rows[1].float === -2 && r1.rows[0].float === -2);
+  assert.ok(r1.warnings.some(w => /لا يمكن الوفاء/.test(w.msg)));
+  const r2 = run(1, { type: 'SNLT', date: '2026-01-25' });
+  assert.ok(!r2.rows[1].consBroken && r2.rows[1].float === 14);   // آخر بداية 25/1 مقابل 11/1
+  // قيد داخل فترة توقف: البداية لأول يوم عمل بعدها
+  const p = base(); p.tasks[2].cons = { type: 'SNET', date: '2026-03-05' }; p.stops = [{ from: '2026-03-01', to: '2026-03-10' }];
+  assert.strictEqual(S.fmtDate(S.compute(p).rows[2].start), '11/03/2026');
+});
+
+t('الفائض حتى انتهاء العقد', () => {
+  const p = { startDate: '2026-01-01', duration: 20, floatTo: 'contract', tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
+    { id: 2, level: 0, name: 'B', start: '2026-01-01', dur: 15, amount: 1, preds: [{ id: 1 }] }] };
+  const r = S.compute(p);   // انتهاء العقد 21/01، والفقرة B تنتهي 25/01
+  assert.strictEqual(r.rows[1].float, -4);
+  p.floatTo = 'project'; assert.strictEqual(S.compute(p).rows[1].float, 0);
+});
+
+t('كتابة وقراءة نص القيد', () => {
+  assert.deepStrictEqual(S.parseCons('لا تبدأ قبل 01/03/2026'), { type: 'SNET', date: '2026-03-01' });
+  assert.deepStrictEqual(S.parseCons('لا تنتهي بعد 2026-12-15'), { type: 'FNLT', date: '2026-12-15' });
+  assert.deepStrictEqual(S.parseCons('mso 5/1/2026'), { type: 'MSO', date: '2026-01-05' });
+  assert.strictEqual(S.parseCons(''), null);
+  assert.strictEqual(S.parseCons('قبل 01/03/2026'), undefined);
+  assert.strictEqual(S.consText({ type: 'MFO', date: '2026-02-10' }), 'تنتهي في 10/02/2026');
+});
 console.log(`\n${n} اختبارات ناجحة`);

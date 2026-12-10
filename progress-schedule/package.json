@@ -1,7 +1,7 @@
 {
   "name": "progress-schedule",
   "productName": "جداول تقدم العمل",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "برنامج إعداد جداول تقدم العمل للمشاريع: الفقرات والمدد والمخطط الزمني (Gantt) والتوقفات والمدد الإضافية والمنحني S",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",

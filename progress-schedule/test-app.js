@@ -80,6 +80,33 @@ app.whenReady().then(async () => {
     if (imp[0] !== 92 || imp[1] !== 5438265000 || imp[2] !== 12) fail('الاستيراد من Excel ' + JSON.stringify(imp));
     const ip = await js(`[JSON.stringify(__ps.P.tasks[6].preds.map(l=>[__ps.P.tasks.findIndex(t=>t.id===l.id),l.type,l.lag])), __ps.R.rows[6].driven]`);
     if (ip[0] !== '[[5,"SS",30]]' || !ip[1]) fail('العلاقات بعد الاستيراد من Excel ' + JSON.stringify(ip));
+    // ملف الإدخال: تصدير القالب من المشروع الحالي ثم استيراده في مشروع فارغ
+    const inf = path.join(OUT, 'input.xlsx');
+    await js(`__ps.load(${sample}, null)`);
+    await js(`__ps.commit(()=>{__ps.P.stops.push({from:'2026-06-01',to:'2026-06-30',reason:'عدم توفر التخصيص المالي',ref:''}); __ps.P.tasks[6].preds=[{id:__ps.P.tasks[5].id,type:'SS',lag:30}];__ps.P.extensions.push({label:'م.إ 3',reason:'مدة إضافية للأمطار',days:12,ref:'العدد 55 في 1/2/2026'}); __ps.P.engineer='م. سيف'; __ps.P.contractNo='12/2025'})`);
+    const before = await js(`JSON.stringify([__ps.R.contract.formula, __ps.R.plannedStatus.toFixed(2), __ps.P.stops.length, __ps.R.links.length])`);
+    await js(`window.api.xlsxExport({ sheets: window.__psInput(), file: ${JSON.stringify(inf)} })`);
+    await js(`__ps.load({tasks:[], name:'', company:'', engineer:'', startDate:'', duration:'', stops:[], extensions:[]}, null)`);
+    await js(`__ps.importXlsx(${JSON.stringify(inf)})`);
+    await wait(200);
+    const after = await js(`JSON.stringify([__ps.R.contract.formula, __ps.R.plannedStatus.toFixed(2), __ps.P.stops.length, __ps.R.links.length])`);
+    const flds = await js(`[__ps.P.name, __ps.P.company, __ps.P.engineer, __ps.P.contractNo, __ps.P.startDate, __ps.P.duration, __ps.P.contractAmount, __ps.P.statusDate, __ps.P.extensions[2]&&__ps.P.extensions[2].ref, __ps.P.stops[0]&&__ps.P.stops[0].reason, __ps.P.tasks.length]`);
+    if (before !== after || flds[0] !== 'مشروع تطوير لاند سكيب الطرق من نهر التميمي الى فلكة النافورة' || flds[2] !== 'م. سيف' || flds[3] !== '12/2025' || flds[4] !== '2025-08-14' || flds[5] !== 360 || flds[6] !== 4995910000 || flds[7] !== '2026-11-05' || flds[8] !== 'العدد 55 في 1/2/2026' || !/التخصيص/.test(flds[9]) || flds[10] !== 92)
+      fail('ملف الإدخال ' + before + ' / ' + after + ' / ' + JSON.stringify(flds));
+    // تقسيم المخطط بالأيام والأسابيع
+    await js(`__ps.switchTab('tasks'); document.querySelector('#zoom').value='week'; document.querySelector('#zoom').dispatchEvent(new Event('change'))`);
+    await wait(200); await shot('9-week');
+    const wk = await js(`[...document.querySelectorAll('#gantt .g-head .t2')].slice(0,3).map(e=>e.textContent)`);
+    if (wk.join() !== '26/07,02/08,09/08') fail('رأس الأسابيع ' + wk);
+    await js(`document.querySelector('#zoom').value='day'; document.querySelector('#zoom').dispatchEvent(new Event('change'))`);
+    await wait(200); await shot('10-day');
+    // التقرير أسبوعياً لنطاق محدد
+    await js(`__ps.switchTab('report'); { const q=s=>document.querySelector(s); q('#repScale').value='week'; q('#repFrom').value='2026-09-01'; q('#repTo').value='2026-12-15'; q('#repTo').dispatchEvent(new Event('change')) }`);
+    await wait(300); await shot('11-report-week');
+    const rw = await js(`[document.querySelectorAll('#report table.rp thead tr:nth-child(2) th').length, document.querySelectorAll('#report table.rp tbody tr:not(.tot)').length]`);
+    if (rw[0] < 15 || rw[0] > 17 || rw[1] >= 92) fail('التقرير الأسبوعي ' + rw);
+    await js(`window.api.pdfTest({file:${JSON.stringify(path.join(OUT, 'report-week.pdf'))},size:'A3',landscape:true})`);
+    await js(`{ const q=s=>document.querySelector(s); q('#repScale').value='month'; q('#repFrom').value=''; q('#repTo').value=''; q('#repTo').dispatchEvent(new Event('change')) }`);
     // حفظ وفتح
     const pf = path.join(OUT, 'saved.psj');
     await js(`window.api.save({path:${JSON.stringify(pf)}, data:__ps.P})`);

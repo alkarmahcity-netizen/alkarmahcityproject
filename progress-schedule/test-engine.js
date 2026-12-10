@@ -129,4 +129,20 @@ t('كتابة وقراءة نص الفقرات السابقة', () => {
   const codes = { 7: '2.1', 9: '3.2', 11: '4' };
   assert.strictEqual(S.formatPreds(r.preds, id => codes[id]), '2.1، 3.2SS+5، 4FF-3');
 });
+t('تقسيم الزمن بالأيام والأسابيع والأشهر والأرباع', () => {
+  const a = S.toDay('2025-08-14'), b = S.toDay('2025-09-10');
+  const w = S.periods(a, b, 'week');
+  assert.strictEqual(S.fmtDate(w[0].start), '09/08/2025');           // السبت
+  assert.ok(w.every(p => p.days === 7));
+  assert.strictEqual(S.periods(a, b, 'day').length, 28);
+  assert.deepStrictEqual(S.periods(a, b, 'month').map(p => p.label), ['آب', 'أيلول']);
+  assert.deepStrictEqual(S.periods(S.toDay('2025-08-14'), S.toDay('2026-02-01'), 'quarter').map(p => p.label + ' ' + p.top), ['ربع 3 2025', 'ربع 4 2025', 'ربع 1 2026']);
+  // مجموع النسب الأسبوعية = النسب الشهرية
+  const r = S.compute(karma);
+  const ws = r.periods(r.projStart, r.projEnd, 'week');
+  assert.strictEqual(ws[ws.length - 1].cum.toFixed(3), '100.000');
+  assert.strictEqual(ws.reduce((x, p) => x + p.pct, 0).toFixed(3), '100.000');
+  const ms = r.periods(r.projStart, r.projEnd, 'month');
+  assert.deepStrictEqual(ms.map(m => m.pct.toFixed(1)), r.months.map(m => m.pct.toFixed(1)));
+});
 console.log(`\n${n} اختبارات ناجحة`);

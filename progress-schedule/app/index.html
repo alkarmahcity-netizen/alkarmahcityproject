@@ -19,6 +19,7 @@
     <button data-act="undo" title="Ctrl+Z">↶</button>
     <button data-act="redo" title="Ctrl+Y">↷</button>
     <span class="sep"></span>
+    <button data-act="inputXlsx" title="قالب Excel بكل الحقول (بيانات المشروع، الفقرات، التوقفات، المدد) يُملأ ثم يُستورد">📄 ملف الإدخال</button>
     <button data-act="importXlsx">📥 استيراد Excel</button>
     <button data-act="exportXlsx">📊 تصدير Excel</button>
     <button data-act="pdf" class="primary">📄 تصدير PDF</button>
@@ -84,7 +85,8 @@
       <button data-act="dup">⧉ تكرار</button>
       <button data-act="del" class="danger">🗑 حذف</button>
       <span class="sep"></span>
-      <label>المقياس <select id="zoom"><option value="6">يومي</option><option value="2.5">أسبوعي</option><option value="1.2" selected>شهري</option><option value="0.6">ربعي</option></select></label>
+      <label>تقسيم الجدول <select id="zoom"><option value="day">بالأيام</option><option value="week">بالأسابيع</option><option value="month" selected>بالأشهر</option><option value="quarter">بالأرباع</option></select></label>
+      <label title="تكبير/تصغير عرض الفترة">العرض <input type="range" id="zoomW" min="0.5" max="3" step="0.25" value="1" style="width:80px"></label>
       <label class="chk"><input type="checkbox" id="showLinks" checked> العلاقات</label>
       <label class="chk"><input type="checkbox" id="showCrit" checked> المسار الحرج</label>
       <label class="chk"><input type="checkbox" id="showBase" checked> الموقع الأصلي للفقرات المرحّلة</label>
@@ -149,6 +151,10 @@
   <!-- التقرير -->
   <section id="tab-report" class="tab">
     <div class="bar noprint">
+      <label>تقسيم الجدول <select id="repScale"><option value="month">بالأشهر</option><option value="week">بالأسابيع</option><option value="day">بالأيام</option><option value="quarter">بالأرباع</option></select></label>
+      <label>من <input type="date" id="repFrom"></label><label>الى <input type="date" id="repTo"></label>
+      <label class="chk"><input type="checkbox" id="repOnlyIn" checked> الفقرات ضمن النطاق فقط</label>
+      <span id="repWarn" class="warn-t"></span>
       <label>حجم الورق <select id="paper"><option value="A3">A3 أفقي</option><option value="A4">A4 أفقي</option></select></label>
       <label class="chk"><input type="checkbox" id="repAmounts" checked> عمود المبلغ والوزن</label>
       <label class="chk"><input type="checkbox" id="repActual"> عمود المنجز %</label>

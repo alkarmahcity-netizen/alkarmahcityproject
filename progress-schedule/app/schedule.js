@@ -268,6 +268,7 @@
     const res = { rows, leaves, links, cycles, stops: st, contract, sumItems, base, totalWeight, projStart, projEnd };
     res.plannedAt = d => plannedAt(res, d);
     res.months = monthly(res);
+    res.periods = (a, b, unit) => periodPlan(res, periods(a, b, unit));
     res.statusDay = toDay(p.statusDate);
     res.plannedStatus = res.statusDay != null ? res.plannedAt(res.statusDay) : null;
     res.actualStatus = leaves.reduce((a, r) => a + r.weight * r.actual / 100, 0) * 100;
@@ -286,6 +287,40 @@
       v += r.weight * workDays(r.start, d, res.stops.merged) / tot;
     }
     return v * 100;
+  }
+
+  /* تقسيم الزمن: day | week | month | quarter بين يومين a..b (أعمدة كاملة)
+     الأسبوع يبدأ يوم السبت. لكل فترة: start, end, label (السطر السفلي), top (السطر العلوي: الشهر/السنة) */
+  function periods(a, b, unit) {
+    const out = [];
+    if (a == null || b == null || b < a) return out;
+    const dow = d => (new Date(d * DAY).getUTCDay() + 1) % 7;   // السبت = 0
+    let s;
+    if (unit === 'day') s = a;
+    else if (unit === 'week') s = a - dow(a);
+    else if (unit === 'quarter') { const x = ymd(a); s = monthStart(x.y, x.m - x.m % 3); }
+    else { const x = ymd(a); s = monthStart(x.y, x.m); }
+    while (s <= b) {
+      let e;
+      const x = ymd(s);
+      if (unit === 'day') e = s;
+      else if (unit === 'week') e = s + 6;
+      else if (unit === 'quarter') e = monthStart(x.m + 3 > 11 ? x.y + 1 : x.y, (x.m + 3) % 12) - 1;
+      else e = monthStart(x.m === 11 ? x.y + 1 : x.y, (x.m + 1) % 12) - 1;
+      const per = { start: s, end: e, days: e - s + 1, y: x.y, m: x.m };
+      if (unit === 'day') { per.label = String(x.d); per.top = MONTHS[x.m] + ' ' + x.y; }
+      else if (unit === 'week') { per.label = String(x.d).padStart(2, '0') + '/' + String(x.m + 1).padStart(2, '0'); per.top = MONTHS[x.m] + ' ' + x.y; }
+      else if (unit === 'quarter') { per.label = 'ربع ' + (Math.floor(x.m / 3) + 1); per.top = String(x.y); }
+      else { per.label = MONTHS[x.m]; per.top = String(x.y); }
+      out.push(per);
+      s = e + 1;
+    }
+    return out;
+  }
+  /* النسب المخططة لكل فترة */
+  function periodPlan(res, list) {
+    let prev = list.length ? plannedAt(res, list[0].start - 1) : 0;
+    return list.map(p => { const cum = plannedAt(res, p.end); const o = Object.assign({}, p, { cum, pct: cum - prev }); prev = cum; return o; });
   }
 
   function monthly(res) {
@@ -346,5 +381,5 @@
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
   const money = v => Math.round(num(v)).toLocaleString('en-US');
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
 });

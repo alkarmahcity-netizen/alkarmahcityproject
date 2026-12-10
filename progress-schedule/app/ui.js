@@ -205,9 +205,14 @@
     return { t0, t1, months, contractEnd: c.end };
   }
 
+  const PX = { day: 22, week: 4.5, month: 1.4, quarter: 0.55 };
+  const scale = () => $('#zoom').value;
+  const pxPerDay = () => PX[scale()] * (+$('#zoomW').value || 1);
   function renderGantt(rows) {
-    const px = +$('#zoom').value;
+    const px = pxPerDay();
     const T = timeline();
+    const per = S.periods(T.t0, T.t1, scale());
+    T.t0 = per[0].start; T.t1 = per[per.length - 1].end;
     const W = (T.t1 - T.t0 + 1) * px;
     const x = d => (d - T.t0) * px;
     const showBase = $('#showBase').checked;
@@ -215,13 +220,21 @@
     const trs = $$('#grid tbody tr[data-i]');
     const headH = $('#grid thead').offsetHeight;
     const bodyH = $('#grid').offsetHeight - headH;
+    // سطران: العلوي (الشهر والسنة، أو السنة) والسفلي (اليوم/الأسبوع/الشهر/الربع)
     let h = `<div class="g-head" style="width:${W}px">`;
-    for (const mo of T.months) {
-      const lbl = px * (mo.e - mo.s + 1) < 34 ? S.MONTHS[mo.m].slice(0, 3) : S.MONTHS[mo.m];
-      h += `<div style="right:${x(mo.s)}px;width:${(mo.e - mo.s + 1) * px}px">${lbl}<br>${mo.y}</div>`;
+    const tops = [];
+    for (const p of per) { const l = tops[tops.length - 1]; if (l && l.top === p.top) l.e = p.end; else tops.push({ top: p.top, s: p.start, e: p.end }); }
+    for (const t of tops) { const s0 = Math.max(t.s, T.t0); h += `<div class="t1" style="right:${x(s0)}px;width:${(t.e - s0 + 1) * px}px">${(t.e - s0 + 1) * px > 40 ? esc(t.top) : ''}</div>`; }
+    for (const p of per) {
+      const w = p.days * px;
+      const lbl = w < 16 ? '' : (scale() === 'month' && w < 40 ? p.label.slice(0, 3) : p.label);
+      h += `<div class="t2" style="right:${x(p.start)}px;width:${w}px" title="${S.fmtDate(p.start)} — ${S.fmtDate(p.end)}">${esc(lbl)}</div>`;
     }
     h += `</div><div class="g-body" style="width:${W}px;height:${bodyH}px">`;
-    for (const mo of T.months) h += `<div class="g-grid" style="right:${x(mo.e + 1)}px"></div>`;
+    for (const p of per) {
+      if (scale() === 'day' && new Date(p.start * 86400000).getUTCDay() === 5) h += `<div class="g-fri" style="right:${x(p.start)}px;width:${px}px"></div>`;
+      h += `<div class="g-grid ${per.length > 1 && S.ymd(p.end + 1).d === 1 ? 'mo' : ''}" style="right:${x(p.end + 1)}px"></div>`;
+    }
     for (const s of R.stops.merged) h += `<div class="g-stop" style="right:${x(s.a)}px;width:${(s.b - s.a + 1) * px}px" title="توقف ${S.fmtDate(s.a)} — ${S.fmtDate(s.b)}"><span>توقف ${s.b - s.a + 1} يوم</span></div>`;
     if (R.statusDay != null) h += `<div class="g-today" style="right:${x(R.statusDay + 1)}px" title="تاريخ الموقف ${S.fmtDate(R.statusDay)}"></div>`;
     if (T.contractEnd != null) h += `<div class="g-cend" style="right:${x(T.contractEnd + 1)}px" title="انتهاء مدة العقد ${S.fmtDate(T.contractEnd)}"></div>`;
@@ -242,7 +255,7 @@
           h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''} ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" style="right:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;${r.float != null ? '&#10;الفائض ' + r.float + ' يوم' + (r.critical ? ' (حرجة)' : '') : ''}&#10;${r.driven ? 'مرتبطة بفقرات سابقة — ' : 'اسحب للتحريك، '}اسحب الطرف الأيسر لتغيير المدة، واسحب الدائرة الى فقرة أخرى لربطها">${parts}${done}<span class="lk" data-lk="${r.i}"></span></div>`;
         }
         const lx = x(r.end + 1) + 4;
-        if (!r.group && px >= 2.5) h += `<div class="g-label" style="right:${lx}px">${esc((r.t.name || '').slice(0, 40))}</div>`;
+        if (!r.group && px >= 4) h += `<div class="g-label" style="right:${lx}px">${esc((r.t.name || '').slice(0, 40))}</div>`;
       }
       h += '</div>';
       rowY.set(r.i, { top, h: tr.offsetHeight });
@@ -345,7 +358,17 @@
   const gp = $('#gridPane'), gt = $('#ganttPane');
   gt.addEventListener('scroll', () => { gp.scrollTop = gt.scrollTop; });
   gp.addEventListener('wheel', e => { if (!e.shiftKey) { gt.scrollTop += e.deltaY; e.preventDefault(); } }, { passive: false });
-  $('#zoom').addEventListener('change', () => render());
+  /* بعد تغيير التقسيم: إظهار الفقرة المحددة، وإلا تاريخ الموقف */
+  function focusTimeline() {
+    const el = (sel >= 0 && $(`#gantt [data-bar="${sel}"]`)) || $('#gantt .g-today') || $('#gantt .bar-t');
+    if (!el) return;
+    const pane = $('#ganttPane'), top = pane.scrollTop;
+    el.scrollIntoView({ block: 'nearest', inline: 'center' });
+    pane.scrollTop = top;
+  }
+  $('#zoom').addEventListener('change', () => { localStorage.setItem('psScale', $('#zoom').value); render(); focusTimeline(); });
+  $('#zoomW').addEventListener('input', () => render());
+  if (localStorage.getItem('psScale')) $('#zoom').value = localStorage.getItem('psScale');
   $('#showBase').addEventListener('change', () => render());
   $('#showLinks').addEventListener('change', () => render());
   $('#showCrit').addEventListener('change', () => render());
@@ -358,7 +381,7 @@
     if (lk) { e.preventDefault(); return dragLink(+lk.dataset.lk, e); }
     const bar = e.target.closest('[data-bar]'); if (!bar || bar.dataset.mile) return;
     e.preventDefault();
-    const i = +bar.dataset.bar, r = R.rows[i], px = +$('#zoom').value;
+    const i = +bar.dataset.bar, r = R.rows[i], px = pxPerDay();
     const rect = bar.getBoundingClientRect();
     const resize = e.clientX - rect.left < 7;
     if (!resize && r.driven) { selectRow(i); toast('الفقرة مرتبطة بفقرات سابقة — بدايتها تُحسب منها. لتحريكها احذف العلاقة أو عدّل التأخير (مثل 2.1+5)', 4000); return; }
@@ -631,8 +654,17 @@
   function renderReport() {
     const paper = $('#paper').value, showAmt = $('#repAmounts').checked, showAct = $('#repActual').checked, showCurve = $('#repCurve').checked;
     const small = $('#repFont').checked || paper === 'A4';
-    const T = R.months.length ? R.months : [];
+    // تقسيم أعمدة المخطط في التقرير + نطاق اختياري (من/الى)
+    const unit = $('#repScale').value;
+    const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
+    const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
+    const ranged = rf != null || rt != null;
+    let T = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    const MAXC = paper === 'A4' ? 120 : 180;
+    $('#repWarn').textContent = T.length > MAXC ? `⚠ ${T.length} عموداً كثيرة على الورقة — اختر تقسيماً أكبر أو حدّد نطاقاً (من/الى)؛ يُطبع أول ${MAXC}` : '';
+    if (T.length > MAXC) T = T.slice(0, MAXC);
     const n = T.length || 1;
+    const inRange = r => r.start != null && T.length && r.end >= T[0].start && r.start <= T[T.length - 1].end;
     const t0 = T.length ? T[0].start : 0;
     const pos = d => { // موقع التاريخ ضمن أعمدة الأشهر المتساوية (0..1)
       if (!T.length) return 0;
@@ -653,11 +685,17 @@
     dataCols[1][1] = Math.max(12, 100 - ganttPct - fixed);
     const mW = (100 - dataCols.reduce((a, x) => a + x[1], 0)) / n;
     const colg = '<colgroup>' + dataCols.map(x => `<col style="width:${x[1]}%">`).join('') + T.map(() => `<col style="width:${mW}%">`).join('') + '</colgroup>';
-    const head = `<thead><tr>${dataCols.map(x => `<th>${x[0]}</th>`).join('')}${T.map(mo => `<th class="mh">${S.MONTHS[mo.m]}<br>${mo.y}</th>`).join('')}</tr></thead>`;
+    const tops = [];
+    for (const p of T) { const l = tops[tops.length - 1]; if (l && l.top === p.top) l.n++; else tops.push({ top: p.top, n: 1 }); }
+    const vert = n > 45 ? ' vt' : '';
+    const head = `<thead><tr>${dataCols.map(x => `<th rowspan="2">${x[0]}</th>`).join('')}${tops.map(t => `<th class="mh" colspan="${t.n}">${t.n * mW > 2.2 ? esc(t.top) : ''}</th>`).join('')}</tr>` +
+      `<tr>${T.map(p => `<th class="mh${vert}">${esc(p.label)}</th>`).join('')}</tr></thead>`;
     const grid = T.map((_, k) => `<div class="vg" style="right:${(k / n) * 100}%"></div>`).join('');
     const stopsH = R.stops.merged.map(s => `<div class="rs" style="right:${pos(s.a) * 100}%;width:${(pos(s.b + 1) - pos(s.a)) * 100}%"></div>`).join('');
     const statusL = R.statusDay != null && T.length ? `<div class="rl" style="right:${pos(R.statusDay + 1) * 100}%"></div>` : '';
-    const body = R.rows.map(r => {
+    const onlyIn = ranged && $('#repOnlyIn').checked;
+    const segIn = ([a, b]) => T.length && b >= T[0].start && a <= T[T.length - 1].end;
+    const body = R.rows.filter(r => !onlyIn || inRange(r)).map(r => {
       const g = r.group, t = r.t;
       let cells = `<td class="c">${r.code}</td><td style="padding-right:${3 + r.level * 8}px">${esc(t.name)}</td><td class="c">${g ? '' : esc(t.unit)}</td><td class="n">${g ? '' : esc(fmtNum(t.qty))}</td>`;
       if (showAmt) cells += `<td class="n">${r.amount ? S.money(r.amount) : ''}</td><td class="n">${(r.weight * 100).toFixed(2)}%</td>`;
@@ -667,18 +705,20 @@
       let bar = '';
       if (r.start != null && T.length) {
         const a = pos(r.start), b = pos(r.end + 1);
-        if (g) bar = S.segments(r.start, r.end, R.stops.merged).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb g" style="right:${pa * 100}%;width:${(pb - pa) * 100}%"></div>`; }).join('');
-        else if (r.milestone) bar = `<div class="rm" style="right:${pos(r.start) * 100}%"></div>`;
+        if (g) bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb g" style="right:${pa * 100}%;width:${(pb - pa) * 100}%"></div>`; }).join('');
+        else if (r.milestone) bar = inRange(r) ? `<div class="rm" style="right:${pos(r.start) * 100}%"></div>` : '';
         else {
-          bar = S.segments(r.start, r.end, R.stops.merged).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb ${r.amount ? '' : 'u'} ${showCrit && r.critical ? 'cr' : ''}" style="right:${pa * 100}%;width:${Math.max(0.15, (pb - pa) * 100)}%"></div>`; }).join('');
-          if (showAct && S.num(t.actual) > 0) bar += `<div class="rb done" style="right:${a * 100}%;width:${(b - a) * S.num(t.actual)}%"></div>`;
+          bar = S.segments(r.start, r.end, R.stops.merged).filter(segIn).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb ${r.amount ? '' : 'u'} ${showCrit && r.critical ? 'cr' : ''}" style="right:${pa * 100}%;width:${Math.max(0.15, (pb - pa) * 100)}%"></div>`; }).join('');
+          if (showAct && S.num(t.actual) > 0 && inRange(r)) bar += `<div class="rb done" style="right:${a * 100}%;width:${(b - a) * S.num(t.actual)}%"></div>`;
         }
       }
       return `<tr class="${g ? 'g' : ''}">${cells}<td class="gc" colspan="${n}">${grid}${stopsH}${statusL}${bar}</td></tr>`;
     }).join('');
     const span = dataCols.length;
-    const foot = T.length ? `<tr class="tot"><td colspan="${span}">النسبة المخططة الشهرية %</td>${T.map(mo => `<td>${mo.pct.toFixed(1)}</td>`).join('')}</tr>` +
-      `<tr class="tot"><td colspan="${span}">النسبة المخططة التراكمية %</td>${T.map(mo => `<td>${mo.cum.toFixed(1)}</td>`).join('')}</tr>` : '';
+    const uName = { day: 'اليومية', week: 'الأسبوعية', month: 'الشهرية', quarter: 'الفصلية' }[unit];
+    const dg = unit === 'day' ? 2 : 1;
+    const foot = T.length ? `<tr class="tot"><td colspan="${span}">النسبة المخططة ${uName} %</td>${T.map(p => `<td class="${vert}">${p.pct.toFixed(dg)}</td>`).join('')}</tr>` +
+      `<tr class="tot"><td colspan="${span}">النسبة المخططة التراكمية %</td>${T.map(p => `<td class="${vert}">${p.cum.toFixed(1)}</td>`).join('')}</tr>` : '';
     const org = [P.org1, P.org2, P.org3].filter(Boolean).map(esc).join('<br>');
     const header = sub => `<div class="rp-head"><div class="org">${org}</div><div class="ttl"><h1>${esc(sub || P.title || 'جدول تقدم العمل المخطط')}</h1><h2>${esc(P.name)}</h2></div>` +
       `<div class="meta"><div>${P.company ? 'الشركة المنفذة: ' + esc(P.company) + '<br>' : ''}تاريخ المباشرة: ${S.fmtDate(c.start)}<br>تاريخ الانتهاء: ${S.fmtDate(c.end)}${P.engineer ? '<br>المهندس المقيم: ' + esc(P.engineer) : ''}</div></div></div>`;
@@ -701,7 +741,7 @@
     }
     $('#report').innerHTML = html;
   }
-  ['#paper', '#repAmounts', '#repActual', '#repPred', '#repCrit', '#repCurve', '#repFont'].forEach(s => $(s).addEventListener('change', () => renderReport()));
+  ['#repScale', '#repFrom', '#repTo', '#repOnlyIn', '#paper', '#repAmounts', '#repActual', '#repPred', '#repCrit', '#repCurve', '#repFont'].forEach(s => $(s).addEventListener('change', () => renderReport()));
 
   /* ---------- الملفات ---------- */
   async function ask(message, buttons, detail) {
@@ -786,25 +826,124 @@
     // المجموعة لا تحمل بيانات خاصة بها
     return out;
   }
+  /* ---------- ملف الإدخال (Excel) يغذي كل الحقول ---------- */
+  const INFO = [
+    ['name', ['اسم المشروع', 'المشروع']], ['company', ['الشركة المنفذة', 'الشركة', 'المقاول']], ['engineer', ['المهندس المقيم']],
+    ['companyRep', ['ممثل الشركة المنفذة', 'ممثل الشركة']], ['committeeHead', ['رئيس لجنة المتابعة']], ['contractNo', ['رقم العقد', 'رقم العقد / تاريخه', 'رقم العقد وتاريخه']],
+    ['org1', ['الترويسة 1', 'الترويسة1']], ['org2', ['الترويسة 2', 'الترويسة2']], ['org3', ['الترويسة 3', 'الترويسة3']], ['title', ['عنوان الجدول']],
+    ['startDate', ['تاريخ المباشرة', 'المباشرة'], 'date'], ['duration', ['مدة العقد (يوم)', 'مدة العقد الأصلية', 'مدة العقد', 'المدة الأصلية'], 'num'],
+    ['contractAmount', ['مبلغ العقد الأصلي', 'مبلغ العقد'], 'num'], ['revisedAmount', ['الكلفة بعد التغيير', 'الكلفة المعدلة', 'كلفة المشروع بعد التغيير'], 'num'],
+    ['revisedLabel', ['وصف الكلفة المعدلة']], ['statusDate', ['تاريخ الموقف'], 'date'], ['notes', ['ملاحظات', 'الملاحظات']]
+  ];
+  const nrm = v => String(v == null ? '' : v).replace(/[:：]\s*$/, '').replace(/\s+/g, ' ').trim().replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const cellTxt = v => (v && typeof v === 'object' && v.date ? S.fmtDate(S.toDay(cellDate(v))) : String(v == null ? '' : v).trim());
+  /* صفوف «اسم الحقل | القيمة» في أي ورقة */
+  function readInfo(sheets) {
+    const out = {};
+    for (const sh of sheets) for (const row of sh.rows) {
+      const k = nrm(row[0]); if (!k) continue;
+      const f = INFO.find(x => x[1].some(l => nrm(l) === k)); if (!f || out[f[0]] != null) continue;
+      const v = row[1];
+      if (v === '' || v == null) continue;
+      out[f[0]] = f[2] === 'date' ? cellDate(v) : f[2] === 'num' ? S.num(v) : cellTxt(v);
+      if (f[2] === 'date' && !out[f[0]]) delete out[f[0]];
+    }
+    return out;
+  }
+  /* جدول بصف عناوين معروف: يقرأ الصفوف تحته حتى أول صف فارغ */
+  function readTable(sheets, test, cols) {
+    for (const sh of sheets) {
+      for (let i = 0; i < sh.rows.length; i++) {
+        const hdr = sh.rows[i].map(nrm);
+        if (!test(hdr)) continue;
+        const idx = {}; for (const [k, re] of Object.entries(cols)) idx[k] = hdr.findIndex(h => re.test(h));
+        const out = [];
+        for (let j = i + 1; j < sh.rows.length; j++) {
+          const r = sh.rows[j]; if (!r.some(v => String(v).trim() !== '')) break;
+          const o = {}; for (const k of Object.keys(cols)) o[k] = idx[k] < 0 ? '' : r[idx[k]];
+          out.push(o);
+        }
+        return out;
+      }
+    }
+    return null;
+  }
+  function readStops(sheets) {
+    const t = readTable(sheets, h => h.some(x => /^من( تاريخ)?$/.test(x)) && h.some(x => /^الي( تاريخ)?$/.test(x)) && h.some(x => /^السبب/.test(x)) && !h.some(x => /^الفقره$/.test(x)),
+      { from: /^من( تاريخ)?$/, to: /^الي( تاريخ)?$/, reason: /^السبب/, ref: /(الكتاب|رقم الكتاب)/ });
+    return t && t.map(o => ({ from: cellDate(o.from), to: cellDate(o.to), reason: cellTxt(o.reason), ref: cellTxt(o.ref) })).filter(o => o.from && o.to);
+  }
+  function readExt(sheets) {
+    const t = readTable(sheets, h => h.some(x => /^المده/.test(x)) && h.some(x => /^(الرمز|النوع)/.test(x)) && !h.some(x => /^الفقره$/.test(x)),
+      { label: /^الرمز/, reason: /^(النوع|السبب)/, days: /^المده/, ref: /(الكتاب|رقم الكتاب)/ });
+    return t && t.map(o => ({ label: cellTxt(o.label), reason: cellTxt(o.reason), days: S.num(o.days) || '', ref: cellTxt(o.ref) })).filter(o => o.days || o.label);
+  }
   async function importXlsx(file) {
     const r = await api.xlsxImport(file);
     if (!r) return;
     if (r.error) { await ask(r.error, ['موافق']); return; }
+    // ورقة «الفقرات» أولاً إن وُجدت
+    const sheets = r.sheets.slice().sort((a, b) => (/الفقرات/.test(b.name) ? 1 : 0) - (/الفقرات/.test(a.name) ? 1 : 0));
     let tasks = null, sheet = null;
-    for (const s of r.sheets) { tasks = parseSheet(s.rows); if (tasks && tasks.length) { sheet = s.name; break; } }
-    if (!tasks || !tasks.length) { await ask('لم يُعثر على جدول فقرات في الملف.', ['موافق'], 'يجب أن يحتوي صف العناوين على عمود «الفقرة» (أو البند/الوصف) مع أعمدة مثل: ت، الوحدة، الكمية، المبلغ، البداية، المدة، النهاية.'); return; }
-    const choice = file ? 0 : await ask(`وُجدت ${tasks.length} فقرة في ورقة «${sheet}».`, ['استبدال الفقرات الحالية', 'إضافة في النهاية', 'إلغاء']);
+    for (const s of sheets) { tasks = parseSheet(s.rows); if (tasks && tasks.length) { sheet = s.name; break; } }
+    const info = readInfo(r.sheets), stops = readStops(r.sheets), exts = readExt(r.sheets);
+    const nInfo = Object.keys(info).length;
+    if ((!tasks || !tasks.length) && !nInfo && !(stops && stops.length) && !(exts && exts.length)) {
+      await ask('لم يُعثر في الملف على بيانات يمكن استيرادها.', ['موافق'], 'استعمل «📄 ملف الإدخال» لإنشاء قالب Excel بالأوراق: بيانات المشروع، الفقرات، التوقفات، المدد الإضافية، ثم املأه واستورده.');
+      return;
+    }
+    const parts = [];
+    if (tasks && tasks.length) parts.push(`${tasks.length} فقرة (ورقة «${sheet}»)`);
+    if (nInfo) parts.push(`${nInfo} حقلاً من بيانات المشروع`);
+    if (stops && stops.length) parts.push(`${stops.length} فترة توقف`);
+    if (exts && exts.length) parts.push(`${exts.length} مدة إضافية`);
+    const choice = file ? 0 : await ask('وُجد في الملف: ' + parts.join('، '), ['استيراد الكل (استبدال الحالي)', 'إضافة الفقرات فقط في النهاية', 'إلغاء'],
+      'الاستيراد الكامل يستبدل الفقرات، ويملأ حقول بيانات المشروع الموجودة في الملف، ويستبدل التوقفات والمدد الإضافية إن وُجدت أوراقها.');
     if (choice === 2) return;
     commit(() => {
-      if (choice === 0) P.tasks = tasks; else P.tasks.push(...tasks);
-      // الفقرات السابقة بأرقامها كما في الملف: تُطابق ترقيم الفقرات المستوردة نفسها
-      const st = S.structure(tasks);
-      tasks.forEach((t, k) => {
-        if (t.predText) t.preds = S.parsePreds(t.predText, c => { const r = st.find(x => x.code === c); return r && !r.group && r.i !== k ? tasks[r.i].id : null; }).preds;
-        delete t.predText;
-      });
+      if (tasks && tasks.length) {
+        if (choice === 0) P.tasks = tasks; else P.tasks.push(...tasks);
+        // الفقرات السابقة بأرقامها كما في الملف: تُطابق ترقيم الفقرات المستوردة نفسها
+        const st = S.structure(tasks);
+        tasks.forEach((t, k) => {
+          if (t.predText) t.preds = S.parsePreds(t.predText, c => { const x = st.find(y => y.code === c); return x && !x.group && x.i !== k ? tasks[x.i].id : null; }).preds;
+          delete t.predText;
+        });
+      }
+      if (choice === 0) {
+        Object.assign(P, info);
+        if (stops && stops.length) P.stops = stops;
+        if (exts && exts.length) P.extensions = exts;
+      }
     });
-    toast(`تم استيراد ${tasks.length} فقرة`);
+    renderInfo();
+    toast('تم الاستيراد: ' + parts.join('، '), 4000);
+  }
+  /* قالب الإدخال: بيانات المشروع الحالي بالأوراق التي يقرؤها الاستيراد (يُملأ ويُعاد استيراده) */
+  function inputSheets() {
+    const v = k => (P[k] == null ? '' : P[k]);
+    const info = [['الحقل', 'القيمة'],
+      ['اسم المشروع', v('name')], ['الشركة المنفذة', v('company')], ['المهندس المقيم', v('engineer')], ['ممثل الشركة المنفذة', v('companyRep')],
+      ['رئيس لجنة المتابعة', v('committeeHead')], ['رقم العقد', v('contractNo')], ['تاريخ المباشرة', S.fmtDate(S.toDay(P.startDate))], ['مدة العقد (يوم)', v('duration')],
+      ['مبلغ العقد الأصلي', v('contractAmount')], ['الكلفة بعد التغيير', v('revisedAmount')], ['وصف الكلفة المعدلة', v('revisedLabel')], ['تاريخ الموقف', S.fmtDate(S.toDay(P.statusDate))],
+      ['الترويسة 1', v('org1')], ['الترويسة 2', v('org2')], ['الترويسة 3', v('org3')], ['عنوان الجدول', v('title')], ['ملاحظات', v('notes')],
+      [], ['التواريخ يوم/شهر/سنة. المدد بالأيام التقويمية.']];
+    const tasks = [['ت', 'الفقرة', 'الوحدة', 'الكمية', 'سعر الوحدة', 'المبلغ', 'البداية', 'المدة', 'الفقرات السابقة', 'المنجز %']].concat(R.rows.map(r => {
+      const t = r.t;
+      if (r.group) return [r.code, t.name || '', '', '', '', '', '', '', '', ''];
+      const q = S.num(t.qty), a = S.num(t.amount);
+      return [r.code, t.name || '', t.unit || '', q || '', q && a ? +(a / q).toFixed(3) : '', a || '', S.fmtDate(S.toDay(t.start)), t.dur === '' || t.dur == null ? '' : +t.dur,
+        S.formatPreds(t.preds, id => codeOfId(id)), t.actual === '' || t.actual == null ? '' : +t.actual];
+    }));
+    tasks.push([], ['المجموعة: رقم بلا نقطة (1، 2…) وفقراتها 1.1، 1.2… — المبلغ أو (الكمية × سعر الوحدة) — الفقرات السابقة مثل 2.1 أو 2.1SS+5 أو 3.4FF-2']);
+    const stops = [['من تاريخ', 'الى تاريخ', 'السبب', 'رقم الكتاب وتاريخه']].concat(P.stops.map(x => [S.fmtDate(S.toDay(x.from)), S.fmtDate(S.toDay(x.to)), x.reason || '', x.ref || '']));
+    const ext = [['الرمز', 'النوع / السبب', 'المدة (يوم)', 'رقم الكتاب وتاريخه']].concat(P.extensions.map(x => [x.label || '', x.reason || '', S.num(x.days) || '', x.ref || '']));
+    return [
+      { name: 'بيانات المشروع', rows: info, cols: [24, 70] },
+      { name: 'الفقرات', rows: tasks, cols: [7, 60, 9, 11, 13, 16, 12, 8, 18, 9] },
+      { name: 'التوقفات', rows: stops, cols: [14, 14, 40, 28] },
+      { name: 'المدد الإضافية', rows: ext, cols: [12, 40, 12, 28] }
+    ];
   }
   function exportSheets() {
     const c = R.contract;
@@ -822,6 +961,8 @@
     return [
       { name: 'جدول التقدم', rows: info.concat([hdr], rows), cols: [6, 60, 9, 11, 16, 9, 12, 12, 7, 18, 8, 9] },
       { name: 'النسب الشهرية', rows: months, cols: [12, 8, 16, 18, 22] },
+      ...(R.projStart != null ? ['week', 'day'].map(u => ({ name: u === 'week' ? 'النسب الأسبوعية' : 'النسب اليومية', cols: [12, 12, 16, 18],
+        rows: [['من', 'الى', 'النسبة %', 'النسبة التراكمية %']].concat(R.periods(R.projStart, R.projEnd, u).map(x => [S.fmtDate(x.start), S.fmtDate(x.end), +x.pct.toFixed(3), +x.cum.toFixed(2)])) })) : []),
       { name: 'المدد والتوقفات', rows: dur, cols: [14, 40, 12, 30, 24, 18] }
     ];
   }
@@ -837,6 +978,7 @@
       case 'undo': doUndo(); break;
       case 'redo': doRedo(); break;
       case 'importXlsx': importXlsx(); break;
+      case 'inputXlsx': { const r = await api.xlsxExport({ sheets: inputSheets(), suggest: (P.name || 'جدول تقدم العمل') + ' - ملف الإدخال' }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ أُنشئ ملف الإدخال — املأه ثم «استيراد Excel»', 4000); break; }
       case 'exportXlsx': { const r = await api.xlsxExport({ sheets: exportSheets(), suggest: P.name }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ تم التصدير'); break; }
       case 'pdf': case 'print': {
         const prev = tab; switchTab('report');
@@ -900,6 +1042,7 @@
 
   /* للاختبارات */
   window.__psSheets = () => exportSheets();
+  window.__psInput = () => inputSheets();
   window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
 
   /* بدء التشغيل */

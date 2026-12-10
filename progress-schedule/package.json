@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node test-engine.js && xvfb-run -a npx electron --no-sandbox test-app.js && xvfb-run -a npx electron --no-sandbox test-en.js",
-    "build:win": "electron-builder --win portable --x64"
+    "build:win": "electron-builder --win portable --x64",
+    "build:setup": "electron-builder --win dir --x64 && node tools/make-setup.js"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
@@ -17,7 +18,8 @@
   },
   "devDependencies": {
     "electron": "22.3.27",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "resedit": "^2.0.3"
   },
   "build": {
     "appId": "iq.anbar.engineering.progress-schedule",

@@ -71,10 +71,14 @@ function createWindow() {
 /* دليل المستخدم في نافذة مستقلة */
 let helpWin = null;
 ipcMain.handle('help:open', () => {
-  if (helpWin && !helpWin.isDestroyed()) { helpWin.focus(); return; }
+  const page = path.join(__dirname, 'app', 'guide', LANG === 'en' ? 'en.html' : 'index.html');
+  if (helpWin && !helpWin.isDestroyed()) {
+    if (helpWin.__page !== page) { helpWin.loadFile(page); helpWin.__page = page; helpWin.setTitle(T('دليل المستخدم')); }
+    helpWin.focus(); return;
+  }
   helpWin = new BrowserWindow({ width: 1100, height: 860, title: T('دليل المستخدم'), icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false } });
   helpWin.setMenu(null);
-  helpWin.loadFile(path.join(__dirname, 'app', 'guide', 'index.html'));
+  helpWin.loadFile(page); helpWin.__page = page;
   helpWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 });
 ipcMain.handle('app:lang', (_e, l) => { LANG = l === 'en' ? 'en' : 'ar'; });

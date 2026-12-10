@@ -85,6 +85,13 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#newDlg').classList.remove('on'); __ps.commit(()=>{__ps.P.calendar.on=false;__ps.P.calendar.holidays=[]}); __ps.switchTab('tasks')`);
     const mis = await js(`[...I18N.MISSED]`);
     mis.forEach(x => missing.add('missed | ' + x));
+    // دليل المستخدم بالإنجليزية
+    await js(`__ps.act('help')`); await wait(1200);
+    const hw = BrowserWindow.getAllWindows().find(w => w !== win);
+    if (!hw) fail('نافذة الدليل');
+    const hg = await hw.webContents.executeJavaScript(`[document.documentElement.lang, document.querySelectorAll('h2').length, [...document.images].filter(i=>!i.complete||!i.naturalWidth).length, [...document.querySelectorAll('.toc a')].filter(a=>!document.querySelector(a.getAttribute('href'))).length, /[\\u0600-\\u06FF]/.test([...document.querySelectorAll('h2,h3,th')].map(e=>e.textContent).join(''))]`);
+    if (hg[0] !== 'en' || hg[1] < 26 || hg[2] || hg[3] || hg[4]) fail('الدليل الإنجليزي ' + JSON.stringify(hg));
+    hw.destroy();
     if (missing.size) { fs.writeFileSync(path.join(OUT, 'missing.txt'), [...missing].join('\n')); fail(missing.size + ' نص بلا ترجمة:\n' + [...missing].slice(0, 80).join('\n')); }
     // التخطيط من اليسار الى اليمين: بداية الفقرة اللاحقة أبعد يميناً
     const lx = await js(`(() => { const a = document.querySelector('#gantt [data-bar="5"]').getBoundingClientRect(), b = document.querySelector('#gantt [data-bar="80"]').getBoundingClientRect(); return [a.left, b.left, document.querySelector('#gridPane').getBoundingClientRect().left < document.querySelector('#ganttPane').getBoundingClientRect().left]; })()`);

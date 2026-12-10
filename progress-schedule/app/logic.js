@@ -53,6 +53,8 @@
     const toks = nrm(name).split(/[^a-z0-9ء-ي]+/).filter(Boolean).map(strip);
     let out = Object.keys(KW).filter(k => KW[k].some(ws => toks.some((_, i) => ws.every((w, j) => toks[i + j] && wordOk(toks[i + j], w)))));
     const drop = new Set(); out.forEach(k => (EXCL[k] || []).forEach(x => drop.add(x)));
+    // «تسليم الموقع» للمقاول في بداية العمل ليس استلام المشروع
+    if (/\b(site handover|handover of (the )?site|handing over (of )?(the )?site|site hand over)\b/.test(nrm(name))) drop.add('handover');
     return out.filter(k => !drop.has(k));
   }
   const fmt = d => { const x = new Date(d * 86400000); return String(x.getUTCDate()).padStart(2, '0') + '/' + String(x.getUTCMonth() + 1).padStart(2, '0') + '/' + x.getUTCFullYear(); };

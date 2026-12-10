@@ -7,7 +7,8 @@
 
 ## دليل المستخدم
 زر **❓** في البرنامج (أو F1) يفتح دليل المستخدم الكامل بالصور في نافذة مستقلة، ونسخته PDF في `docs/دليل-المستخدم.pdf`.
-لتحديث صور الدليل: `xvfb-run -a npx electron --no-sandbox tools/guide-shots.js`، ثم PDF: `tools/guide-pdf.js`.
+يُفتح الدليل بلغة الواجهة: العربي `app/guide/index.html` والإنجليزي `app/guide/en.html` (PDF: `docs/User-Guide.pdf`).
+لتحديث صور الدليل: `xvfb-run -a npx electron --no-sandbox tools/guide-shots.js` (وللصور الإنجليزية `GUIDE_LANG=en` قبله)، ثم PDF: `tools/guide-pdf.js`.
 
 ## ما يفعله
 - **بيانات المشروع:** ترويسة التقرير (3 أسطر)، اسم المشروع، الشركة المنفذة، المهندس المقيم، ممثل الشركة، رئيس لجنة المتابعة، تاريخ المباشرة، مدة العقد، المبالغ، تاريخ الموقف.

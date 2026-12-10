@@ -306,6 +306,16 @@ t('الجدول السريع الذكي: تسلسل هندسي وعلاقات SS
   assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order);
   assert.ok(at('دفن').end >= at('حفريات').end && at('اسفلت رابط').end >= at('طبقة سب بيس').end);
 });
+t('تسليم الموقع للمقاول (site handover) ليس استلام المشروع', () => {
+  const L = require('./app/logic.js');
+  assert.deepStrictEqual(L.catsOf('Mobilization and site handover'), []);
+  assert.deepStrictEqual(L.catsOf('Final handover'), ['handover']);
+  const p = { startDate: '2026-02-01', duration: 200, tasks: ['Mobilization and site handover', 'Excavation', 'Backfilling', 'Final handover'].map((n, i) => ({ id: i + 1, level: 0, name: n, amount: [5, 30, 20, 0][i] * 1e6 })) };
+  p.tasks = require('./app/auto.js').plan(p, S, L, {}).tasks;
+  const R = S.compute(p), at = n => R.rows.find(x => x.t.name === n);
+  assert.ok(at('Mobilization and site handover').start <= at('Excavation').start);
+  assert.ok(at('Final handover').start >= Math.max(at('Excavation').end, at('Backfilling').end));
+});
 t('المستخدمون: إنشاء المدير، الدخول، الصلاحيات، تغيير كلمة السر والاسترجاع', () => {
   const os = require('os'), fs = require('fs'), path = require('path');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ps-auth-')), 'users.json');

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>User guide — Engineering Hand Tools Tracking &amp; Progress Schedule</title>
+<style>
+  :root { --blue: #1d4f86; --blue2: #2f7dbf; --line: #d6dee8; --soft: #f3f7fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.7 "Segoe UI", Tahoma, Arial, sans-serif; color: #1d2733; background: #eef2f6; }
+  .page { max-width: 1000px; margin: 0 auto; background: #fff; padding: 28px 46px 60px; box-shadow: 0 0 30px rgba(0,0,0,.06); }
+  .tools { position: sticky; top: 0; z-index: 5; background: var(--blue); color: #fff; display: flex; gap: 8px; align-items: center; padding: 6px 14px; }
+  .tools b { margin-inline-end: auto; }
+  .tools button { font: inherit; font-size: 13px; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.12); color: #fff; border-radius: 4px; padding: 2px 12px; cursor: pointer; }
+  .cover { text-align: center; padding: 50px 0 30px; border-bottom: 3px solid var(--blue); margin-bottom: 26px; }
+  .cover img { width: 110px; }
+  .cover h1 { font-size: 30px; color: var(--blue); margin: 14px 0 4px; direction: ltr; }
+  .cover .sub { font-size: 22px; font-weight: 700; margin: 6px 0; }
+  .cover .ver { color: #667; }
+  h2 { color: #fff; background: var(--blue); padding: 6px 14px; border-radius: 6px; font-size: 21px; margin: 38px 0 14px; }
+  h3 { color: var(--blue); font-size: 17px; margin: 24px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  h4 { margin: 16px 0 4px; font-size: 15px; }
+  p { margin: 6px 0 10px; }
+  ul, ol { margin: 4px 0 12px; padding-inline-start: 26px; }
+  li { margin: 3px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 5px 9px; vertical-align: top; text-align: start; }
+  th { background: var(--soft); color: var(--blue); }
+  td:first-child { white-space: nowrap; }
+  td.wrap { white-space: normal; }
+  code, kbd, .ltr { direction: ltr; unicode-bidi: embed; font-family: Consolas, "Courier New", monospace; }
+  kbd { background: #f4f4f4; border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font-size: 13px; white-space: nowrap; }
+  code { background: #f3f5f8; border-radius: 3px; padding: 0 4px; font-size: 13.5px; }
+  figure { margin: 12px 0 20px; text-align: center; }
+  figure img { max-width: 100%; border: 1px solid #c9d3df; border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.08); }
+  figure.sm img { max-width: 62%; } figure.xs img { max-width: 44%; }
+  figcaption { font-size: 13px; color: #55657a; margin-top: 5px; }
+  .note, .tip, .warn { border-radius: 6px; padding: 8px 14px; margin: 10px 0 14px; border-inline-start: 5px solid; }
+  .note { background: #eef5fc; border-color: var(--blue2); }
+  .tip { background: #edf8ef; border-color: #2e9e44; }
+  .warn { background: #fff5e6; border-color: #e39b1b; }
+  .note::before { content: "ℹ️ Note: "; font-weight: 700; }
+  .tip::before { content: "💡 Tip: "; font-weight: 700; }
+  .warn::before { content: "⚠️ Caution: "; font-weight: 700; }
+  .toc { columns: 2; column-gap: 40px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 14px 30px 14px 20px; margin: 0; }
+  .toc li { break-inside: avoid; }
+  .toc a { color: #1d2733; text-decoration: none; } .toc a:hover { color: var(--blue2); text-decoration: underline; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-inline-start: 38px; margin: 8px 0; }
+  .steps > li::before { content: counter(s); position: absolute; inset-inline-start: 0; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: var(--blue2); color: #fff; text-align: center; line-height: 26px; font-weight: 700; font-size: 13px; }
+  .btn { display: inline-block; border: 1px solid #b9c6d6; background: #f7f9fc; border-radius: 4px; padding: 0 6px; font-size: 13.5px; white-space: nowrap; }
+  .foot { margin-top: 50px; text-align: center; color: #778; font-size: 13px; border-top: 1px solid var(--line); padding-top: 10px; }
+  @page { size: A4 portrait; margin: 14mm 13mm 16mm; }
+  @media print {
+    body { background: #fff; font-size: 12.5pt; }
+    .tools { display: none; }
+    .page { max-width: none; padding: 0; box-shadow: none; }
+    h2 { break-before: page; break-after: avoid; margin-top: 0; }
+    h3, h4 { break-after: avoid; }
+    figure, table, .note, .tip, .warn { break-inside: avoid; }
+    .cover { padding-top: 120px; border: none; break-after: page; }
+    .toc { break-inside: auto; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="tools"><b>📘 User guide</b><button onclick="window.print()">🖨 Print / save PDF</button><button onclick="scrollTo(0,0)">▲ Contents</button></div>
+<div class="page">
+
+<div class="cover">
+  <img src="../icon.png" alt="">
+  <h1>Engineering Hand Tools Tracking &amp; Progress Schedule</h1>
+  <div class="sub" style="font-size:26px;color:var(--blue)">Complete user guide</div>
+  <p class="ver">Version 1.12 — planning and tracking project progress schedules in the style of Primavera and MS Project</p>
+</div>
+
+<h3 style="border:none;margin-top:0">Contents</h3>
+<ol class="toc">
+  <li><a href="#intro">About the program and running it</a></li>
+  <li><a href="#login">First run and signing in</a></li>
+  <li><a href="#screen">The main window</a></li>
+  <li><a href="#new">Creating a new project</a></li>
+  <li><a href="#info">Project data</a></li>
+  <li><a href="#cal">Work calendar: working days and holidays</a></li>
+  <li><a href="#tasks">Activities and the Gantt chart</a></li>
+  <li><a href="#links">Linking activities (relationships)</a></li>
+  <li><a href="#cons">Date constraints</a></li>
+  <li><a href="#checks">Sequence check and smart alert</a></li>
+  <li><a href="#stops">Suspensions</a></li>
+  <li><a href="#ext">Extensions of time</a></li>
+  <li><a href="#actual">Actual progress and status records</a></li>
+  <li><a href="#curve">The S-curve</a></li>
+  <li><a href="#report">Printable report and PDF</a></li>
+  <li><a href="#excel">Excel export</a></li>
+  <li><a href="#input">Input file and Excel import</a></li>
+  <li><a href="#boq">Importing a bill of quantities (Excel or Word)</a></li>
+  <li><a href="#quick">Smart quick schedule</a></li>
+  <li><a href="#users">Users and permissions</a></li>
+  <li><a href="#lang">Language, country and currency</a></li>
+  <li><a href="#files">Saving, opening and recovery</a></li>
+  <li><a href="#calc">How the calculations work</a></li>
+  <li><a href="#keys">Keyboard shortcuts</a></li>
+  <li><a href="#example">Worked example from start to report</a></li>
+  <li><a href="#faq">FAQ and troubleshooting</a></li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="intro">1. About the program and running it</h2>
+<p><b>Engineering Hand Tools Tracking &amp; Progress Schedule</b> prepares the <b>planned progress schedule</b> of engineering projects
+(Gantt chart, monthly and cumulative percentages, S-curve), tracks its execution (suspensions, extensions of time, actual progress),
+and produces a report ready for signature as PDF or Excel, in the format used by resident engineer offices.</p>
+<h3>What the program offers</h3>
+<ul>
+  <li>An activity table with groups and sub-activities: unit, quantity, amount, weight, start, duration and finish.</li>
+  <li>FS, SS, FF and SF relationships with lags, with total float and critical path calculated as in Primavera.</li>
+  <li>Date constraints (start no earlier than, must finish on…) and a work calendar with working days and official holidays.</li>
+  <li>Suspensions that stop all work and shift later activities, and extensions of time shown in the contract duration line.</li>
+  <li>A smart alert when the activity sequence is wrong (for example backfilling before excavation), with a one-click fix.</li>
+  <li>Bill of quantities import from Excel or Word, and a <b>smart quick schedule</b> that proposes the whole schedule.</li>
+  <li>A3 or A4 landscape report and an Excel workbook drawn the same way, in Arabic or English.</li>
+  <li>Users with passwords and roles (administrator, engineer, view only).</li>
+</ul>
+<h3>Running the program</h3>
+<ul>
+  <li>The program is a single file <code>EngineeringHandTools-ProgressSchedule-…-Windows-x64.exe</code> that <b>needs no installation</b>: copy it to any folder or the desktop and double-click it.</li>
+  <li>It runs on 64-bit Windows 7, 8, 10 and 11, <b>without internet</b>.</li>
+  <li>The first start can take a few seconds while the file unpacks to a temporary folder.</li>
+  <li>Each project is saved as its own file with the <code>.psj</code> extension, wherever you choose, and can be moved between computers by USB stick or e-mail.</li>
+</ul>
+<div class="note">If Windows shows “Windows protected your PC” (SmartScreen) on the first run, choose “More info” then “Run anyway”. It appears because the program is not digitally signed by a company.</div>
+
+<!-- ============================================================ -->
+<h2 id="login">2. First run and signing in</h2>
+<h3>Creating the administrator account (once)</h3>
+<p>The first time the program runs on a computer it shows “Create the administrator account”:</p>
+<figure class="xs"><img src="img-en/01-setup.jpg" alt=""><figcaption>Figure 1 — Creating the administrator account on first run</figcaption></figure>
+<ol class="steps">
+  <li><b>Full name</b>: shown at the top of the program and in the files you save (for example Eng. Saif Abdullah).</li>
+  <li><b>User name</b>: the sign-in name, 2 to 32 letters or digits without spaces (Arabic or English). Upper and lower case are the same.</li>
+  <li><b>Password</b> and <b>Confirm password</b>: at least 4 characters; longer, with letters and digits, is better.</li>
+  <li>Press <span class="btn">Create the account and sign in</span>.</li>
+</ol>
+<h3>The recovery code</h3>
+<p>Right after the account is created the program shows a <b>recovery code</b> (18 letters and digits). It is the only way to recover the administrator password if it is forgotten:</p>
+<figure class="sm"><img src="img-en/02-code.jpg" alt=""><figcaption>Figure 2 — The recovery code is shown only once</figcaption></figure>
+<ul>
+  <li>Write it on paper, take a photo, or press <span class="btn">📋 Copy</span> and paste it into a file kept somewhere safe, then press <span class="btn">I have saved the code</span>.</li>
+  <li>It is not shown again. The administrator can later create a new code from the users window (the old one stops working).</li>
+</ul>
+<h3>Signing in</h3>
+<figure class="xs"><img src="img-en/27-login.jpg" alt=""><figcaption>Figure 3 — The sign-in screen</figcaption></figure>
+<p>Every later start shows the sign-in screen: type the user name and password and press <span class="btn">Sign in</span> or <kbd>Enter</kbd>.
+The program remembers the last user name. The <span class="btn">عربي</span> button switches the language before signing in.</p>
+<div class="warn">After <b>5 wrong attempts in a row</b>, signing in with that name is blocked for <b>30 seconds</b>. A disabled account cannot sign in.</div>
+<h3>Forgotten password</h3>
+<ul>
+  <li><b>Ordinary user</b>: asks the administrator to set a new password (chapter <a href="#users">Users</a>).</li>
+  <li><b>Administrator</b>: on the sign-in screen press <span class="btn">Forgot your password?</span>, enter the recovery code, the administrator's user name and the new password twice, then press <span class="btn">Set the password</span>. A <b>new</b> recovery code is then shown — save it, because the old one does not work again.</li>
+</ul>
+<figure class="xs"><img src="img-en/28-recover.jpg" alt=""><figcaption>Figure 4 — Recovering the administrator password with the recovery code</figcaption></figure>
+
+<!-- ============================================================ -->
+<h2 id="screen">3. The main window</h2>
+<figure><img src="img-en/03-main.jpg" alt=""><figcaption>Figure 5 — The main window: top bar, tabs, activity table (left) and Gantt chart (right), status bar</figcaption></figure>
+<h3>The top bar</h3>
+<figure><img src="img-en/04-toolbar.jpg" alt=""><figcaption>Figure 6 — The top bar and the tabs</figcaption></figure>
+<table>
+  <tr><th>Button</th><th>Action</th></tr>
+  <tr><td><span class="btn">🗋 New</span></td><td class="wrap">New project, with a start-up settings window (<kbd>Ctrl+N</kbd>) — chapter <a href="#new">4</a>.</td></tr>
+  <tr><td><span class="btn">📂 Open</span> and <span class="btn">▾</span></td><td class="wrap">Open a <code>.psj</code> file (<kbd>Ctrl+O</kbd>); the arrow lists the last 10 files opened.</td></tr>
+  <tr><td><span class="btn">💾 Save</span> / <span class="btn">Save as</span></td><td class="wrap">Save the project (<kbd>Ctrl+S</kbd>) or save it as a new file (<kbd>Ctrl+Shift+S</kbd>).</td></tr>
+  <tr><td><span class="btn">↶</span> <span class="btn">↷</span></td><td class="wrap">Undo (<kbd>Ctrl+Z</kbd>) and redo (<kbd>Ctrl+Y</kbd>), up to 200 steps.</td></tr>
+  <tr><td><span class="btn">📄 Input file</span></td><td class="wrap">Creates an Excel template with all project fields to fill in and import — chapter <a href="#input">17</a>.</td></tr>
+  <tr><td><span class="btn">📥 Import Excel</span></td><td class="wrap">Reads the input file or any activity table in Excel.</td></tr>
+  <tr><td><span class="btn">📋 Bill of quantities</span></td><td class="wrap">Imports the bill of quantities (BOQ) from Excel or Word — chapter <a href="#boq">18</a>.</td></tr>
+  <tr><td><span class="btn">📊 Export Excel</span></td><td class="wrap">An Excel workbook drawn like the report — chapter <a href="#excel">16</a>.</td></tr>
+  <tr><td><span class="btn">📄 Export PDF</span></td><td class="wrap">A PDF report in the paper size chosen in “Printable report”.</td></tr>
+  <tr><td><span class="btn">🖨</span></td><td class="wrap">Print the report directly (<kbd>Ctrl+P</kbd>).</td></tr>
+  <tr><td><span class="btn">❓</span></td><td class="wrap">Opens this guide in its own window (<kbd>F1</kbd>), with a button to print it or save it as PDF.</td></tr>
+  <tr><td><span class="btn">عربي</span> / <span class="btn">English</span></td><td class="wrap">Switches the language of the interface and the reports.</td></tr>
+</table>
+<p>Next to the program name is the name of the open file; a <b>•</b> after it means there are unsaved changes.</p>
+<h3>The tabs</h3>
+<table>
+  <tr><th>Tab</th><th>Contents</th></tr>
+  <tr><td>Project data</td><td class="wrap">Report header, project name and parties, duration and amounts, country and currency, work calendar, notes.</td></tr>
+  <tr><td>Activities &amp; Gantt chart</td><td class="wrap">The activity table and the Gantt chart — the main work area.</td></tr>
+  <tr><td>Suspensions</td><td class="wrap">Suspensions with their dates and reasons (the red number = their count).</td></tr>
+  <tr><td>Extensions of time</td><td class="wrap">Variation orders and extensions added to the contract.</td></tr>
+  <tr><td>Actual progress</td><td class="wrap">Status records (actual percentage at given dates).</td></tr>
+  <tr><td>S-curve</td><td class="wrap">Planned and actual cumulative curve with the percentages table.</td></tr>
+  <tr><td>Printable report</td><td class="wrap">Report preview and options before PDF, printing or Excel.</td></tr>
+</table>
+<p>At the end of the tab bar is the <b>👤 user name</b> button: change password, users and permissions (administrator), sign out.</p>
+<h3>The status bar (bottom of the window)</h3>
+<figure><img src="img-en/06-status.jpg" alt=""><figcaption>Figure 7 — The status bar</figcaption></figure>
+<p>Always shows: the total contract duration as a formula (such as <code>300 + 30 (VO 1) + 21 (EOT 1) = 351 days</code>), commencement date, completion date, status date,
+<b>planned</b> and <b>actual</b> percentages at the status date, total amount, suspension days, number of links and critical activities, and who last saved the file and when.</p>
+
+<!-- ============================================================ -->
+<h2 id="new">4. Creating a new project</h2>
+<p>Press <span class="btn">🗋 New</span>. If the current project has unsaved changes the program asks whether to save them. Then the settings window appears:</p>
+<figure class="sm"><img src="img-en/09-new.jpg" alt=""><figcaption>Figure 8 — The new project window</figcaption></figure>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td>Project name</td><td class="wrap">Shown in the report title and suggested as the file name when saving.</td></tr>
+  <tr><td>Country</td><td class="wrap">Sets the month names, first day of the week, weekend days, default currency and official holidays.</td></tr>
+  <tr><td>Commencement date</td><td class="wrap">The date work started on site, from the commencement record.</td></tr>
+  <tr><td>Contract duration (days)</td><td class="wrap">The original contract duration in calendar days.</td></tr>
+  <tr><td>Working days of the week</td><td class="wrap">Tick the working days (Friday is off by default in Iraq). Thursday or Saturday can be made days off too.</td></tr>
+  <tr><td>Count activity durations in working days</td><td class="wrap">When ticked, each activity duration counts working days only (Fridays and holidays are not counted).</td></tr>
+  <tr><td>Add the country's official holidays</td><td class="wrap">Adds the country's official holidays for every year of the project automatically.</td></tr>
+</table>
+<p>Press <span class="btn">Create project</span>. The project opens on “Project data” to complete the header and the parties. All these settings can be changed later.</p>
+<div class="tip">The last country and working days you chose are remembered and suggested for the next project.</div>
+
+<!-- ============================================================ -->
+<h2 id="info">5. Project data</h2>
+<figure><img src="img-en/07-info.jpg" alt=""><figcaption>Figure 9 — The project data tab</figcaption></figure>
+<h3>Report header</h3>
+<p>Three lines printed at the top of the report (for example: Anbar Governorate / Office of the Deputy Governor for Technical Affairs / Resident Engineer Office), and the <b>Schedule title</b> in the middle (for example: Planned progress schedule).</p>
+<h3>Project</h3>
+<p>Project name, contractor, resident engineer, contractor representative, follow-up committee head, contract number and date. The names are printed at the top of the report and in the signature boxes at the bottom.</p>
+<h3>Duration &amp; cost</h3>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td>Commencement date</td><td class="wrap">Start of the contract duration.</td></tr>
+  <tr><td>Original contract duration</td><td class="wrap">In days. Extensions of time are added from their tab, and approved suspensions likewise.</td></tr>
+  <tr><td>Commencement day counts within the duration</td><td class="wrap">Unticked (default): completion = commencement + duration, as in official letters. Ticked: completion = commencement + duration − 1.</td></tr>
+  <tr><td>Original contract amount</td><td class="wrap">Printed in the report header. Filled automatically from the bill of quantities total if empty.</td></tr>
+  <tr><td>Revised cost and its description</td><td class="wrap">After variation orders, for example “Project cost after variation order No. (2)”.</td></tr>
+  <tr><td>Status date</td><td class="wrap">The date at which the planned and actual percentages are calculated; drawn as a dashed vertical line on the chart and the curve.</td></tr>
+  <tr><td>Weighting base</td><td class="wrap"><b>Total of activity amounts</b>: weight = activity amount ÷ total amounts, so the curve reaches 100%. <b>Contract amount / revised cost</b>: weight = activity amount ÷ contract amount.</td></tr>
+  <tr><td>Calculate float and critical path to</td><td class="wrap"><b>Finish of the last activity</b> (default), or <b>Contract completion date</b>: activities finishing after the contract completion show negative float.</td></tr>
+</table>
+<h3>Country &amp; currency</h3>
+<p>See chapter <a href="#lang">21</a>.</p>
+<h3>Notes</h3>
+<p>Each line in the notes box is printed as a numbered note under the S-curve in the report.</p>
+<p>At the bottom of the tab is a summary: total contract duration, original and revised completion dates, total amount and number of activities.</p>
+
+<!-- ============================================================ -->
+<h2 id="cal">6. Work calendar: working days and holidays</h2>
+<figure><img src="img-en/08-calendar.jpg" alt=""><figcaption>Figure 10 — The work calendar in project data</figcaption></figure>
+<ul>
+  <li><b>Enable the work calendar</b>: activity durations and relationship lags then count working days only, so a 6-day activity with Friday off spans a week. <b>The contract duration stays in calendar days</b>.</li>
+  <li><b>Working days of the week</b>: tick the working days; their number is shown beside them.</li>
+  <li><span class="btn">➕ Add holiday</span>: a new row in the holiday table — from date, to date (optional, for a holiday of several days), and holiday name.</li>
+  <li><span class="btn">📅 Add official holidays for year</span>: choose the year in the list next to it to add the country's official holidays for that year (fixed and Hijri).</li>
+  <li><span class="btn">💾 Save working days as default</span>: used for new projects.</li>
+  <li><span class="btn">🗑 Delete all holidays</span>.</li>
+</ul>
+<div class="warn">Hijri holidays (Eids, the Prophet's birthday, Ashura…) are calculated with the Umm al-Qura calendar and may differ by a day from the official announcement, which depends on moon sighting. Check and edit them when needed.</div>
+<p>On the daily chart holidays are shaded light green, and a badge such as <span class="btn">📅 6 working days/week — 14 holidays</span> appears next to the table tools; clicking it opens the calendar settings.</p>
+
+<!-- ============================================================ -->
+<h2 id="tasks">7. Activities and the Gantt chart</h2>
+<h3>Table tools</h3>
+<figure><img src="img-en/05-tasksbar.jpg" alt=""><figcaption>Figure 11 — The tools of the activities tab</figcaption></figure>
+<table>
+  <tr><th>Tool</th><th>Action</th></tr>
+  <tr><td><span class="btn">＋ Activity</span></td><td class="wrap">New activity after the selected one, at its level (<kbd>Insert</kbd>). If the selected row is a group, it is added at the end of the group.</td></tr>
+  <tr><td><span class="btn">＋ Main group</span></td><td class="wrap">A new main section (for example: Earthworks).</td></tr>
+  <tr><td><span class="btn">⇤ Indent</span></td><td class="wrap">Moves the activity one level down, under the one above it (<kbd>Alt+←</kbd>).</td></tr>
+  <tr><td><span class="btn">⇥ Outdent</span></td><td class="wrap">Moves the activity one level up (<kbd>Alt+→</kbd>).</td></tr>
+  <tr><td><span class="btn">▲</span> <span class="btn">▼</span></td><td class="wrap">Move the activity (with its sub-activities) up or down (<kbd>Alt+↑</kbd> <kbd>Alt+↓</kbd>).</td></tr>
+  <tr><td><span class="btn">⧉ Duplicate</span></td><td class="wrap">A copy of the selected activity below it.</td></tr>
+  <tr><td><span class="btn">🗑 Delete</span></td><td class="wrap">Delete the selected activity (<kbd>Ctrl+Delete</kbd>). Deleting a group deletes its activities, after confirmation.</td></tr>
+  <tr><td><span class="btn">⚡ Smart quick schedule</span></td><td class="wrap">Chapter <a href="#quick">19</a>.</td></tr>
+  <tr><td>Timescale</td><td class="wrap">Chart scale: days, weeks (starting Saturday), months, quarters.</td></tr>
+  <tr><td>Width</td><td class="wrap">Slider to widen or narrow each period on the chart.</td></tr>
+  <tr><td>Links / Critical path</td><td class="wrap">Show relationship arrows, and colour critical activities red.</td></tr>
+  <tr><td>Original position of shifted activities</td><td class="wrap">Shows, faded, where an activity was before a suspension shifted it.</td></tr>
+  <tr><td><span class="btn">⚠ check</span></td><td class="wrap">Appears when there are errors or warnings, and opens the schedule check panel — chapter <a href="#checks">10</a>.</td></tr>
+</table>
+<h3>Columns of the activity table</h3>
+<figure><img src="img-en/10-grid.jpg" alt=""><figcaption>Figure 12 — The activity table and the Gantt chart with linked activities</figcaption></figure>
+<table>
+  <tr><th>Column</th><th>Meaning</th></tr>
+  <tr><td>No.</td><td class="wrap">Automatic numbering by level: 1, 1.1, 1.1.1. The ▾ arrow next to a group collapses or expands it.</td></tr>
+  <tr><td>Activity</td><td class="wrap">The description. The program recognizes the type of work from the name (excavation, backfill, asphalt…) for the sequence check.</td></tr>
+  <tr><td>Unit, Quantity</td><td class="wrap">For display and printing (m3, m2, m, No., LS…).</td></tr>
+  <tr><td>Amount</td><td class="wrap">The activity amount; the weight is calculated from it. A group amount = the total of its activities.</td></tr>
+  <tr><td>Weight</td><td class="wrap">Calculated: amount ÷ base (chapter 5). Not typed.</td></tr>
+  <tr><td>Start</td><td class="wrap">The activity start date. If it has a relationship, the start is calculated and shown grey with ⛓.</td></tr>
+  <tr><td>Duration</td><td class="wrap">In days (working days if the calendar is enabled). <b>Duration 0 = milestone</b>, drawn as a diamond ◆.</td></tr>
+  <tr><td>Finish</td><td class="wrap">Calculated from start and duration; it can be typed, and the duration is then calculated.</td></tr>
+  <tr><td>Predecessors</td><td class="wrap">Relationships — chapter <a href="#links">8</a>.</td></tr>
+  <tr><td>Constraint</td><td class="wrap">Date constraint — chapter <a href="#cons">9</a>.</td></tr>
+  <tr><td>Float</td><td class="wrap">Total float in working days. <b>0 = critical path</b>; negative, in red, = delay.</td></tr>
+  <tr><td>% Complete</td><td class="wrap">The actual completion of the activity, used for the project's actual percentage.</td></tr>
+</table>
+<h3>Entering activities</h3>
+<ol class="steps">
+  <li>Create the main sections with <span class="btn">＋ Main group</span> and type each section name.</li>
+  <li>Select a group and press <span class="btn">＋ Activity</span> to add its activities, or press <kbd>Insert</kbd> after each one.</li>
+  <li>Type the description, unit, quantity, amount, start and duration. Move between cells with <kbd>Tab</kbd> or by clicking.</li>
+  <li>Link the activities with relationships instead of typing dates, so the whole schedule moves when one activity changes.</li>
+</ol>
+<div class="tip">Amounts can be typed with or without thousands separators (1,500,000 or 1500000).</div>
+<h3>The Gantt chart</h3>
+<ul>
+  <li>Each activity is a blue bar, a group is a dark bar spanning its activities, and a milestone is a red diamond.</li>
+  <li><b>Dragging a bar</b> moves the activity (changes its start); <b>dragging its finish end</b> changes its duration. An activity fixed by a “Must start on” or “Must finish on” constraint cannot be dragged.</li>
+  <li><b>The small circle</b> at the end of a bar: drag it onto another activity to link them (FS relationship).</li>
+  <li>Green dashed line = status date; red line = contract completion date; suspensions are red hatched areas.</li>
+  <li><b>The splitter</b> between the table and the chart can be dragged to change their widths.</li>
+</ul>
+<figure><img src="img-en/12-week.jpg" alt=""><figcaption>Figure 13 — The chart with a weekly timescale</figcaption></figure>
+
+<!-- ============================================================ -->
+<h2 id="links">8. Linking activities (relationships)</h2>
+<p>A relationship makes the start (or finish) of an activity depend on a previous activity, as in Primavera. Type the number of the previous activity in the <b>Predecessors</b> column:</p>
+<table>
+  <tr><th>Typed</th><th>Type</th><th>Meaning</th></tr>
+  <tr><td><code>2.1</code></td><td>FS finish → start</td><td class="wrap">Starts after 2.1 finishes (the most common).</td></tr>
+  <tr><td><code>2.1FS+3</code></td><td>FS with lag</td><td class="wrap">Starts three days after 2.1 finishes.</td></tr>
+  <tr><td><code>2.1SS+5</code></td><td>SS start → start</td><td class="wrap">Starts five days after 2.1 starts (overlapping work).</td></tr>
+  <tr><td><code>3.4FF-2</code></td><td>FF finish → finish</td><td class="wrap">Finishes at 3.4's finish minus two days. A negative lag (lead) is allowed.</td></tr>
+  <tr><td><code>4.1SF</code></td><td>SF start → finish</td><td class="wrap">Finishes when 4.1 starts (rare).</td></tr>
+  <tr><td><code>2.1, 2.2SS+4</code></td><td>Several</td><td class="wrap">Separate with commas; the latest date required by the relationships is used.</td></tr>
+</table>
+<ul>
+  <li>Lower case is accepted (<code>2.1ss+5</code>) and corrected automatically.</li>
+  <li>Lags are in working days when the calendar is enabled, and suspensions stop relationships too.</li>
+  <li>You cannot link to a group or to a number that does not exist; a wrong number is ignored.</li>
+  <li>Linking by dragging: drag the circle at the end of the predecessor's bar and drop it on the successor (FS relationship).</li>
+  <li>A linked activity shows its start with ⛓ and it is not typed by hand. To remove the relationship, clear the cell.</li>
+  <li>If relationships form a loop (A after B, and B after A) a warning appears and the loop is not calculated.</li>
+</ul>
+<h3>Float and critical path</h3>
+<p>For each activity the program calculates <b>total float</b>: the number of days it can slip without delaying the project. Activities with float 0 form the <b>critical path</b>
+and are coloured red on the chart (colouring can be turned off). The number of critical activities is shown in the status bar.</p>
+<div class="tip">Start by linking the main activities: excavation → backfilling → sub-base → asphalt with SS relationships and lags, so the schedule is realistic and updates itself.</div>
+
+<!-- ============================================================ -->
+<h2 id="cons">9. Date constraints</h2>
+<p>Click the <b>Constraint</b> cell of an activity to open a small window: choose the constraint type and the date and press <span class="btn">Save</span>, or <span class="btn">Remove constraint</span>.</p>
+<figure><img src="img-en/11-cons.jpg" alt=""><figcaption>Figure 14 — Setting a “Start no earlier than” constraint</figcaption></figure>
+<table>
+  <tr><th>Constraint</th><th>Code</th><th>Effect</th></tr>
+  <tr><td>Start no earlier than</td><td>SNET</td><td class="wrap">Delays the activity to the date if it is earlier; never brings it forward.</td></tr>
+  <tr><td>Finish no earlier than</td><td>FNET</td><td class="wrap">Delays the activity so it does not finish before the date.</td></tr>
+  <tr><td>Must start on</td><td>MSO</td><td class="wrap">Fixes the start on the date (and it cannot be dragged on the chart).</td></tr>
+  <tr><td>Must finish on</td><td>MFO</td><td class="wrap">Fixes the finish on the date.</td></tr>
+  <tr><td>Start no later than</td><td>SNLT</td><td class="wrap">A deadline for the start: reduces the float, and shows negative float and a warning if exceeded.</td></tr>
+  <tr><td>Finish no later than</td><td>FNLT</td><td class="wrap">A deadline for the finish, in the same way.</td></tr>
+</table>
+<ul>
+  <li>An activity moved by a constraint shows its start with 📌, and the constraint is a small triangle above its bar.</li>
+  <li>A constraint date falling inside a suspension or a holiday is moved to the nearest working day.</li>
+  <li>Constraints are printed in the report (optional column) and exported and imported with Excel as <code>Start no earlier than 01/03/2026</code>.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="checks">10. Sequence check and smart alert</h2>
+<p>The program reads each activity name, recognizes the type of work and checks the execution logic. If an activity starts before the work that must precede it
+(such as <b>backfilling before excavation</b>, <b>asphalt before sub-base</b> or <b>painting before plastering</b>), an orange alert bar appears above the table at once:</p>
+<figure><img src="img-en/20-boq.jpg" alt=""><figcaption>Figure 15 — The alert bar: asphalt starts before the kerbs, with a suggested fix</figcaption></figure>
+<table>
+  <tr><th>Button</th><th>Action</th></tr>
+  <tr><td><span class="btn">🔧 Fix</span></td><td class="wrap">Links the activity to the work that must precede it with an SS relationship and a suggested lag, moving it to its proper date.</td></tr>
+  <tr><td><span class="btn">Go to</span></td><td class="wrap">Selects the activity in the table so you can edit it yourself.</td></tr>
+  <tr><td><span class="btn">Discard</span></td><td class="wrap">If the sequence is intentional; it is not reported again.</td></tr>
+  <tr><td><span class="btn">All checks</span></td><td class="wrap">Opens the schedule check panel.</td></tr>
+</table>
+<h3>The schedule check panel</h3>
+<figure><img src="img-en/21-checks.jpg" alt=""><figcaption>Figure 16 — The schedule check panel</figcaption></figure>
+<p>Opened with the <span class="btn">⚠ check</span> button, it lists in sections:</p>
+<ul>
+  <li><b>Sequence and link errors</b> (each with Fix, Go to and Discard).</li>
+  <li><b>Calculation warnings</b>: negative float, broken constraint, activity after contract completion, suspension without reason…</li>
+  <li><b>Link structure notes</b>: negative lag, redundant link, unlinked activities, priced activity with zero duration, handover before the works finish.</li>
+</ul>
+<p>The number of an offending activity is marked ⚠ and its bar on the chart gets a dashed orange outline.</p>
+
+<!-- ============================================================ -->
+<h2 id="stops">11. Suspensions</h2>
+<figure><img src="img-en/13-stops.jpg" alt=""><figcaption>Figure 17 — Suspensions: the first is approved, the second has no reason so it is not approved</figcaption></figure>
+<p>Press <span class="btn">＋ Add suspension</span> and type: from date, to date, the <b>reason</b>, and the letter number and date. The number of days is calculated.</p>
+<h3>How a suspension is calculated</h3>
+<ul>
+  <li>A suspension <b>stops all work</b>: no activity progresses during its days.</li>
+  <li>An activity running when the suspension starts is interrupted and continues afterwards with its remaining duration.</li>
+  <li>Every activity starting after the suspension begins is shifted by its length. Enter the activity dates <b>as in the original schedule</b> and the program calculates the shift.</li>
+  <li>Approved suspension days are added to the contract duration and completion date.</li>
+</ul>
+<figure><img src="img-en/14-stop-gantt.jpg" alt=""><figcaption>Figure 18 — The suspension on the chart (hatched area) and the activities shifted after it</figcaption></figure>
+<div class="warn"><b>A suspension counts only when its reason is stated.</b> A row without a reason shows “Required — state the reason” and “Not approved”, and is not counted in the contract duration or in shifting activities until a reason is entered.</div>
+
+<!-- ============================================================ -->
+<h2 id="ext">12. Extensions of time</h2>
+<figure><img src="img-en/15-ext.jpg" alt=""><figcaption>Figure 19 — Extensions of time (variation orders)</figcaption></figure>
+<p>Press <span class="btn">＋ Add extension</span> and type:</p>
+<ul>
+  <li><b>Code in schedule</b>: for example “VO 1” (variation order 1) or “EOT 1”.</li>
+  <li><b>Type / reason</b>, <b>Duration (days)</b>, <b>Letter No. &amp; date</b>.</li>
+</ul>
+<p>The completion date after each extension is shown, and the contract duration appears in the report and the status bar as: <code>300 + 30 (VO 1) + 21 (EOT 1) = 351 days</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="actual">13. Actual progress and status records</h2>
+<figure><img src="img-en/16-actual.jpg" alt=""><figcaption>Figure 20 — The actual progress tab</figcaption></figure>
+<p>Actual progress is entered in two complementary ways:</p>
+<ol>
+  <li><b>% Complete for each activity</b> in the activity table: the program sums them by weight to give the project's actual percentage, shown in the status bar and at the top of this tab with the variance from plan.</li>
+  <li><b>Status records</b>: the cumulative progress at given dates (from monthly follow-up reports). Each row is plotted as a point on the actual line of the S-curve.
+    <ul>
+      <li><span class="btn">＋ Add status record</span>: a new row for the date, percentage and note.</li>
+      <li><span class="btn">⤓ Record the progress calculated from activities at the status date</span>: records the calculated percentage automatically.</li>
+    </ul>
+  </li>
+</ol>
+<p>For each record the table shows the planned percentage at the same date and the variance (red = behind).</p>
+
+<!-- ============================================================ -->
+<h2 id="curve">14. The S-curve</h2>
+<figure><img src="img-en/17-curve.jpg" alt=""><figcaption>Figure 21 — The S-curve: planned cumulative line, percentage per period as columns, actual line and status date</figcaption></figure>
+<ul>
+  <li>Blue line: planned <b>cumulative</b> percentage. Light columns: planned percentage per period.</li>
+  <li>Green line (when there are status records): actual progress.</li>
+  <li>Red dashed line: the status date, with the planned percentage at it.</li>
+  <li>Table under the curve: monthly (or per period) and cumulative percentages.</li>
+  <li>The curve follows the chart timescale (days, weeks, months, quarters), which can be changed from the list at the top of the tab.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="report">15. Printable report and PDF</h2>
+<figure><img src="img-en/18-report.jpg" alt=""><figcaption>Figure 22 — The report preview</figcaption></figure>
+<p>The “Printable report” tab shows the report as it will print: header, contract data, the activity table with the chart, percentages per period and cumulative, then the S-curve page with notes and signatures.</p>
+<h3>Report options</h3>
+<figure><img src="img-en/19-reportbar.jpg" alt=""><figcaption>Figure 23 — Report options</figcaption></figure>
+<table>
+  <tr><th>Option</th><th>Meaning</th></tr>
+  <tr><td>Timescale</td><td class="wrap">Months (default), weeks, days, quarters.</td></tr>
+  <tr><td>From / To</td><td class="wrap">An optional date range (useful for weekly and daily schedules, such as a one-month look-ahead).</td></tr>
+  <tr><td>Only activities within the range</td><td class="wrap">Hides activities outside the range.</td></tr>
+  <tr><td>Paper size</td><td class="wrap">A3 landscape or A4 landscape.</td></tr>
+  <tr><td>Optional columns</td><td class="wrap">Amount &amp; weight, % Complete, Predecessors, Constraints.</td></tr>
+  <tr><td>Highlight critical path</td><td class="wrap">Critical bars in red in the report.</td></tr>
+  <tr><td>S-curve page</td><td class="wrap">Adds the curve, notes and signatures page.</td></tr>
+  <tr><td>Smaller font</td><td class="wrap">To fit a large schedule on one page.</td></tr>
+</table>
+<p>Then press <span class="btn">📄 Export PDF</span> and choose where to save; the file opens when it is ready. Or <span class="btn">🖨</span> to print directly.</p>
+<div class="tip">A long schedule is split over pages automatically, repeating the table header. For many activities use A3 or “Smaller font”.</div>
+
+<!-- ============================================================ -->
+<h2 id="excel">16. Excel export</h2>
+<p><span class="btn">📊 Export Excel</span> creates an Excel workbook <b>drawn like the report</b>:</p>
+<ul>
+  <li>Sheet <b>“Progress schedule”</b>: header, table and Gantt chart as coloured cells per period (following the “Printable report” timescale and range), percentages per period and cumulative, and signatures. Set to print on A3 landscape, one page wide.</li>
+  <li>Sheet <b>“S-curve”</b>: an image of the curve, the percentages table and the notes.</li>
+  <li>Data sheets: activities (all columns, relationships and constraints), weekly and daily percentages, suspensions, extensions of time.</li>
+</ul>
+<p>With the English interface the workbook is exported in English, left to right; with the Arabic interface, in Arabic, right to left.</p>
+
+<!-- ============================================================ -->
+<h2 id="input">17. Input file and Excel import</h2>
+<p>For those who prefer typing in Excel:</p>
+<ol class="steps">
+  <li>Press <span class="btn">📄 Input file</span>: creates an Excel template from the current project with four sheets:
+    <b>Project data</b> (Field | Value, including country and currency), <b>Activities</b>, <b>Suspensions</b>, <b>Extensions of time</b>.</li>
+  <li>Fill in the template in Excel and save it.</li>
+  <li>Press <span class="btn">📥 Import Excel</span> and choose the file. The program asks: <b>Import all (replace current)</b> or <b>Append activities only</b>.</li>
+</ol>
+<h3>Columns of the activities sheet</h3>
+<p>The header row only needs an <b>Activity</b> column (or Item / Description), with any of:
+<code>No.</code>, <code>Unit</code>, <code>Quantity</code>, <code>Amount</code> or <code>Rate</code>, <code>Start</code>, <code>Duration</code>, <code>Finish</code>, <code>% Complete</code>, <code>Predecessors</code>, <code>Constraint</code>.
+The numbering in the No. column (1, 1.1, 1.1.1) defines groups and sub-activities. Headers can be Arabic or English.</p>
+<div class="note">The import also reads workbooks previously created with “Export Excel”.</div>
+
+<!-- ============================================================ -->
+<h2 id="boq">18. Importing a bill of quantities (Excel or Word)</h2>
+<p>The quickest way to start a project: import the bill of quantities (BOQ) from the contract documents with <span class="btn">📋 Bill of quantities</span>, choosing an Excel file (xlsx, xls or csv) or a Word file (docx).</p>
+<h3>What the program recognizes</h3>
+<ul>
+  <li>Columns in Arabic or English: <b>No., Description, Unit, Quantity, Unit rate, Amount</b> — even when a heading spans two rows, such as “Unit rate: in figures / in words” or “Amount: dinar / fils”.</li>
+  <li><b>Section headings</b> (Section 1 — Earthworks) become groups.</li>
+  <li>A description continued on the next row is joined to its item.</li>
+  <li>Total and carried-forward rows, the column-number row and summary sheets are ignored.</li>
+  <li>Amount = quantity × unit rate when it is missing. If the contract amount is empty it is filled with the BOQ total.</li>
+  <li>If an Excel file has several BOQ sheets, each sheet becomes a group.</li>
+</ul>
+<h3>Word files</h3>
+<ul>
+  <li><b>Real tables</b> in the document (made with Insert → Table) are read, including merged cells.</li>
+  <li>A table split over several pages, or several tables with the same number of columns, are joined into one, and the header row repeated on each page is ignored.</li>
+  <li>Old Word <code>.doc</code> files: open them in Word and save as <code>.docx</code> first.</li>
+  <li>Text aligned with spaces (no table), images and scanned files cannot be read.</li>
+</ul>
+<h3>After the import</h3>
+<p>The program asks whether to replace the current activities or append to them. The activities, units, quantities and amounts are then filled in, with <b>draft</b> dates staggered over the contract duration in the order of the bill.
+It then asks: <b>Create a smart quick schedule from these items now?</b> — choose “⚡ Quick schedule” and the program proposes dates and relationships.</p>
+<div class="note">Ready samples to try: <code>مثال-جدول-كميات.xlsx</code> and <code>مثال-جدول-كميات.docx</code> (sample bills of quantities).</div>
+
+<!-- ============================================================ -->
+<h2 id="quick">19. Smart quick schedule</h2>
+<p>After entering the description, quantity and amount of the activities (by hand or from the bill of quantities) press <span class="btn">⚡ Smart quick schedule</span>:</p>
+<figure class="sm"><img src="img-en/22-quick.jpg" alt=""><figcaption>Figure 24 — The smart quick schedule window</figcaption></figure>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td>Commencement date, contract duration</td><td class="wrap">Copied to project data.</td></tr>
+  <tr><td>Contract amount (optional)</td><td class="wrap">For the report.</td></tr>
+  <tr><td>Complete the works within</td><td class="wrap">80%, 85%, 90% (default), 95% or the full contract duration: the program keeps a reserve at the end.</td></tr>
+  <tr><td>Overlap of activities</td><td class="wrap"><b>Low</b> (more sequential), <b>Medium</b>, <b>High</b> (parallel work).</td></tr>
+</table>
+<p>At the bottom of the window is a summary: number of activities, total amount and the work types recognized. Press <span class="btn">⚡ Create the proposed schedule</span>.</p>
+<h3>How the program proposes the schedule</h3>
+<ol>
+  <li>It recognizes the type of each activity from its name and orders it in the engineering sequence of execution:
+    preliminaries → clearance → excavation → pipes → backfill/soil → sub-base/formwork/reinforcement/irrigation → base/kerbs/concrete/planting → asphalt/paving/blockwork → plastering → tiling → painting → testing, commissioning and closing works → handover.</li>
+  <li>An unclassified activity stays with the activity before it in the list.</li>
+  <li>Each duration is proportional to the activity's weight (amount).</li>
+  <li>Activities are linked with SS and FF relationships with lags according to the overlap, and handover is linked FS after all works finish.</li>
+  <li>Durations are adjusted so the works finish at the required share of the contract duration, and the result passes the sequence check without errors.</li>
+</ol>
+<figure><img src="img-en/23-quick-result.jpg" alt=""><figcaption>Figure 25 — The proposed schedule with relationships and the critical path</figcaption></figure>
+<div class="warn">The proposed schedule replaces the current dates, durations, relationships and constraints. Review it and adjust as needed; <kbd>Ctrl+Z</kbd> undoes it.</div>
+
+<!-- ============================================================ -->
+<h2 id="users">20. Users and permissions</h2>
+<h3>The user menu</h3>
+<figure class="sm"><img src="img-en/25-usermenu.jpg" alt=""><figcaption>Figure 26 — The 👤 user menu</figcaption></figure>
+<ul>
+  <li><b>🔑 Change password</b>: type the current password, then the new one twice.</li>
+  <li><b>👥 Users and permissions</b>: administrator only.</li>
+  <li><b>🚪 Sign out</b>: returns to the sign-in screen (asking to save changes first). Use it when leaving the computer or to let a colleague sign in.</li>
+</ul>
+<figure class="sm"><img src="img-en/26-password.jpg" alt=""><figcaption>Figure 27 — Changing the password</figcaption></figure>
+<h3>Managing users (administrator)</h3>
+<figure><img src="img-en/24-users.jpg" alt=""><figcaption>Figure 28 — The users and permissions window</figcaption></figure>
+<ul>
+  <li>The table lists each user: sign-in name, name, role, status, last sign-in. The star ★ = you.</li>
+  <li><b>Add a user</b>: type the user name and full name, choose the role and password, then <span class="btn">➕ Add user</span>.</li>
+  <li><b>Edit</b>: press <span class="btn">✎ Edit</span> next to the user, change what you need, then <span class="btn">💾 Save changes</span>. Leave the password empty to keep it, or type a new one for a user who forgot theirs.</li>
+  <li><b>Disable</b>: untick “Account active” — the user cannot sign in but stays in the list.</li>
+  <li><b>Delete</b>: <span class="btn">🗑</span>. You cannot delete the account you are signed in with, and at least one active administrator must remain.</li>
+  <li><span class="btn">🔑 New recovery code</span>: invalidates the previous code and shows a new one.</li>
+</ul>
+<h3>Roles</h3>
+<table>
+  <tr><th>Role</th><th>What it can do</th></tr>
+  <tr><td>Administrator</td><td class="wrap">Everything, plus managing users and the recovery code.</td></tr>
+  <tr><td>Engineer — edit and save</td><td class="wrap">Create, edit, save, import and export schedules.</td></tr>
+  <tr><td>View only</td><td class="wrap">Open and view schedules, change the display scale, print and export PDF and Excel, <b>without editing or saving</b>. Editing buttons are hidden, a “👁 View only” badge appears, and any attempt to edit is refused with a message.</td></tr>
+</table>
+<figure><img src="img-en/29-viewonly.jpg" alt=""><figcaption>Figure 29 — The program with a “View only” account: editing buttons are hidden</figcaption></figure>
+<p>Each saved file records <b>who saved it and when</b>, shown in the status bar as “Last saved by”.</p>
+<div class="warn">Accounts are stored on the computer itself (folder <code>%APPDATA%\جداول تقدم العمل</code>), so each computer has its own accounts. The <code>.psj</code> schedule files themselves are not encrypted: the password protects signing in to the program on this computer, so keep important files somewhere safe.</div>
+
+<!-- ============================================================ -->
+<h2 id="lang">21. Language, country and currency</h2>
+<h3>Language</h3>
+<p>The <span class="btn">عربي</span> / <span class="btn">English</span> button switches the whole interface, the report, PDF and Excel between Arabic and English, and flips the direction
+(in English time runs left to right). <b>User data</b> (activity and project names) is not translated. The language is saved for the program, not the file.
+This guide opens in the language of the interface.</p>
+<figure><img src="img-en/30-english.jpg" alt=""><figcaption>Figure 30 — The same project with the Arabic interface</figcaption></figure>
+<h3>Country</h3>
+<p>Chosen in project data, it sets:</p>
+<ul>
+  <li><b>Month names</b> in Arabic reports: Iraqi (كانون الثاني…), Levantine, Gulf and Egypt (يناير…), or Maghreb (جانفي…).</li>
+  <li>The first day of the week, the weekend days shaded on the chart, the suggested official holidays and the default currency.</li>
+</ul>
+<h3>Currency</h3>
+<p>25 currencies (Iraqi dinar, US dollar, euro, Saudi riyal…) with their decimal places, or “Other currency” with a symbol you type. It is saved with the project; older files open as Iraq and dinar.</p>
+
+<!-- ============================================================ -->
+<h2 id="files">22. Saving, opening and recovery</h2>
+<ul>
+  <li><b>Save</b>: <kbd>Ctrl+S</kbd>. The first time it asks for the location and name. The program keeps a backup of the previous save as <code>.psj.bak</code> next to the file.</li>
+  <li><b>Open</b>: <kbd>Ctrl+O</kbd>, the recent files list ▾, double-clicking a <code>.psj</code> file associated with the program, or dragging the file onto the program icon.</li>
+  <li><b>Automatic recovery</b>: every change is kept in a recovery copy. If the program closes or the computer turns off before saving, the next start asks “Restore them?”.</li>
+  <li><b>On closing</b> with unsaved changes it asks: Save, Don't save, Cancel.</li>
+</ul>
+<div class="tip">After each monthly update, save a copy of the project file with the date in its name (such as “Al-Nakheel 2026-09.psj”) so earlier statuses stay documented.</div>
+
+<!-- ============================================================ -->
+<h2 id="calc">23. How the calculations work</h2>
+<table>
+  <tr><th>Item</th><th>Formula</th></tr>
+  <tr><td>Activity finish</td><td class="wrap">Finish = start + duration − 1 (the duration includes the start day). With the calendar, only working days are counted.</td></tr>
+  <tr><td>Contract completion</td><td class="wrap">Commencement + original duration + extensions + approved suspension days (− 1 if “Commencement day counts” is ticked).</td></tr>
+  <tr><td>Activity weight</td><td class="wrap">Activity amount ÷ total activity amounts (or ÷ contract amount, per the weighting base).</td></tr>
+  <tr><td>Planned percentage of an activity in a period</td><td class="wrap">Weight × (its working days in the period ÷ its total working days) — linear distribution; suspension days carry no work.</td></tr>
+  <tr><td>Planned cumulative percentage</td><td class="wrap">Sum of the period percentages up to the date.</td></tr>
+  <tr><td>Actual percentage</td><td class="wrap">Sum of (activity weight × % complete).</td></tr>
+  <tr><td>Total float</td><td class="wrap">Late start − early start (in working days), from the forward and backward passes over the relationship network.</td></tr>
+</table>
+<div class="note">The sample project “Karma landscape” (لاند سكيب الكرمة) gives exactly the results of the original approved schedule: 81.1% at 05/11/2026, with matching monthly percentages.</div>
+
+<!-- ============================================================ -->
+<h2 id="keys">24. Keyboard shortcuts</h2>
+<table>
+  <tr><th>Shortcut</th><th>Action</th></tr>
+  <tr><td><kbd>F1</kbd></td><td>User guide</td></tr>
+  <tr><td><kbd>Ctrl+N</kbd></td><td>New project</td></tr>
+  <tr><td><kbd>Ctrl+O</kbd></td><td>Open</td></tr>
+  <tr><td><kbd>Ctrl+S</kbd></td><td>Save</td></tr>
+  <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Save as</td></tr>
+  <tr><td><kbd>Ctrl+P</kbd></td><td>Print the report</td></tr>
+  <tr><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td><td>Undo / redo</td></tr>
+  <tr><td><kbd>Insert</kbd></td><td>New activity</td></tr>
+  <tr><td><kbd>Alt+←</kbd></td><td>Indent (make it a sub-activity)</td></tr>
+  <tr><td><kbd>Alt+→</kbd></td><td>Outdent</td></tr>
+  <tr><td><kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd></td><td>Move up / down</td></tr>
+  <tr><td><kbd>Ctrl+Delete</kbd></td><td>Delete the activity</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Confirm in the sign-in and password windows</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Close the open window</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="example">25. Worked example from start to report</h2>
+<p>A road rehabilitation project of 240 days, whose bill of quantities is a Word file from the contract documents:</p>
+<ol class="steps">
+  <li>Start the program and sign in.</li>
+  <li><span class="btn">🗋 New</span>: project name, country Iraq, commencement 03/01/2027, duration 240, Friday off, tick “Add the country's official holidays”, then “Create project”.</li>
+  <li>In “Project data” complete the header, contractor, resident engineer and contract number.</li>
+  <li><span class="btn">📋 Bill of quantities</span> and choose the Word file. The sections and items appear with their amounts, and the contract amount is filled from the total.</li>
+  <li>When asked “Create a smart quick schedule from these items now?” choose <span class="btn">⚡ Quick schedule</span>, select “90% of the contract duration” and “Medium” overlap, then “Create the proposed schedule”.</li>
+  <li>Review the schedule: adjust an activity's duration or relationship if needed. If a sequence alert appears, press “🔧 Fix”.</li>
+  <li>Save the project with <kbd>Ctrl+S</kbd>.</li>
+  <li>In “Printable report” choose A3 and the columns you need, then <span class="btn">📄 Export PDF</span> for signature and <span class="btn">📊 Export Excel</span> to send.</li>
+  <li><b>Every month</b>: update the “Status date” in project data, enter “% Complete” for the activities, press “⤓ Record the progress calculated…” in the actual progress tab, add any suspension (with its reason and letter) or extension of time, and print the updated report.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="faq">26. FAQ and troubleshooting</h2>
+<h4>I forgot my password.</h4>
+<p>Ordinary user: the administrator sets a new one in “Users and permissions”. Administrator: “Forgot your password?” on the sign-in screen with the recovery code.</p>
+<h4>The administrator forgot both the password and the recovery code.</h4>
+<p>They cannot be recovered. The accounts file <code>users.json</code> can be deleted from the folder <code>%APPDATA%\جداول تقدم العمل</code> (this needs a Windows sign-in on that computer); the program then asks to create a new administrator. Project files are not affected.</p>
+<h4>I cannot edit anything and the save buttons are missing.</h4>
+<p>Your account is “View only”. Ask the administrator to change your role to “Engineer”.</p>
+<h4>An activity's start is grey and does not change when I type a date.</h4>
+<p>The activity is linked (⛓) so its start is calculated. Change the relationship or its lag, clear “Predecessors” to type the date by hand, or use a “Start no earlier than” constraint.</p>
+<h4>The suspension has no effect on the schedule.</h4>
+<p>Enter the reason; a suspension without a reason is not approved and not counted.</p>
+<h4>An activity finishes later than expected.</h4>
+<p>The work calendar is enabled so the duration is in working days (Fridays and holidays are not counted), or the activity crosses a suspension.</p>
+<h4>The curve does not reach 100%.</h4>
+<p>The weighting base is “Contract amount” and the activity amounts total less than it. Choose “Total of activity amounts” for the curve to reach 100%.</p>
+<h4>The BOQ import says no bill of quantities was found.</h4>
+<p>Make sure the file has a header row with “Description” and “Quantity”, “Unit rate” or “Amount”. In Word it must be a real table, and a <code>.doc</code> file must first be saved as <code>.docx</code>.</p>
+<h4>The Hijri date of a holiday is a day off.</h4>
+<p>Edit it in the holiday table in “Project data” → work calendar.</p>
+<h4>The report does not fit on the page.</h4>
+<p>Choose A3, tick “Smaller font”, untick some optional columns, or use a quarterly timescale.</p>
+<h4>I closed the program without saving.</h4>
+<p>Start it again and choose “Restore” when asked.</p>
+<h4>Can a project be moved to another computer?</h4>
+<p>Yes: copy the <code>.psj</code> file and open it with the program on the other computer. Accounts do not move; each computer has its own users.</p>
+
+<div class="foot">Engineering Hand Tools Tracking &amp; Progress Schedule — User guide — Version 1.12</div>
+</div>
+</body>
+</html>

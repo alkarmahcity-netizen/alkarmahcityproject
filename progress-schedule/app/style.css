@@ -339,3 +339,8 @@ body.ro #tab-info :is(input, select, textarea) { background: #f6f8fa; }
 body.ro #roBadge { display: inline-block; }
 #codeDlg { z-index: 95; }
 #tabs .umenu b { background: none; color: inherit; padding: 0; font-size: 13px; border-radius: 0; }
+/* الشريط العلوي في سطر واحد: اسم الملف يُختصر بدلاً من نزول الأزرار لسطر ثانٍ */
+#top .tools { flex-wrap: nowrap; flex-shrink: 0; }
+#top .brand { min-width: 0; flex: 0 1 auto; display: flex; align-items: center; gap: 6px; }
+#top #fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1250px) { #top .tools button { padding-inline: 5px; font-size: 12px; } }

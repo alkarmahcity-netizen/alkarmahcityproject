@@ -111,7 +111,7 @@
     else if (tab === 'actual') renderActual();
     else if (tab === 'curve') renderCurve();
     else if (tab === 'report') renderReport();
-    else if (tab === 'info') { renderInfoSummary(); renderCal(); }
+    else if (tab === 'info') { renderInfoSummary(); renderSig(); renderCal(); }
     if ($('#chkPanel').classList.contains('on')) renderChecks();
     setDirty(dirty);
   }
@@ -154,7 +154,40 @@
       else el.value = v == null ? '' : v;
     });
     renderInfoSummary();
+    renderSig();
     renderCal();
+  }
+  /* التواقيع أسفل التقرير: قائمة يحررها المستخدم (الصفة، الاسم، المنصب/الموقع).
+     ما لم تُحرَّر تؤخذ من حقول المشروع (المهندس المقيم، ممثل الشركة، رئيس لجنة المتابعة) */
+  const SIG_DEF = [['المهندس المقيم', 'engineer'], ['ممثل الشركة المنفذة', 'companyRep'], ['رئيس لجنة المتابعة', 'committeeHead']];
+  function signers() {
+    return Array.isArray(P.signers) ? P.signers : SIG_DEF.map(([role, k]) => ({ role, name: P[k] || '', pos: '' }));
+  }
+  function editSigners(fn) { commit(() => { if (!Array.isArray(P.signers)) P.signers = signers().map(x => ({ ...x })); fn(P.signers); }); }
+  function renderSig() {
+    const L = signers(), n = L.length;
+    $('#sigTbl tbody').innerHTML = L.map((g, i) => `<tr data-i="${i}"><td class="n">${i + 1}</td>` +
+      `<td><input data-sg="role" value="${esc(g.role)}" placeholder="مثال: المهندس المقيم"></td>` +
+      `<td><input data-sg="name" value="${esc(g.name)}" placeholder="الاسم"></td>` +
+      `<td><input data-sg="pos" value="${esc(g.pos)}" placeholder="مثال: مدير قسم المشاريع"></td>` +
+      `<td><button type="button" data-sgmv="-1" ${i ? '' : 'disabled'} title="تحريك للأعلى">▲</button> <button type="button" data-sgmv="1" ${i < n - 1 ? '' : 'disabled'} title="تحريك للأسفل">▼</button> <button type="button" data-sgdel class="danger" title="حذف">🗑</button></td></tr>`).join('') ||
+      `<tr><td colspan="5" class="n" style="padding:10px">لا توجد تواقيع — التقرير يُطبع بلا تواقيع. أضف موقِّعاً بالزر أدناه</td></tr>`;
+  }
+  $('#sigTbl').addEventListener('change', e => {
+    const k = e.target.dataset.sg; if (!k) return;
+    const i = +e.target.closest('tr').dataset.i, v = e.target.value.trim();
+    editSigners(L => { L[i][k] = v; });
+  });
+  $('#sigTbl').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    const i = +tr.dataset.i, mv = e.target.closest('[data-sgmv]');
+    if (mv) editSigners(L => { const j = i + +mv.dataset.sgmv; if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; });
+    else if (e.target.closest('[data-sgdel]')) editSigners(L => { L.splice(i, 1); });
+  });
+  function sigHtml() {
+    const L = signers().filter(g => g.role || g.name || g.pos);
+    if (!L.length) return '';
+    return `<div class="sigs" style="--n:${Math.min(L.length, 4)}">${L.map(g => `<div>${esc(g.role)}${g.name ? `<span class="sn" data-nt>${esc(g.name)}</span>` : ''}${g.pos ? `<small data-nt>${esc(g.pos)}</small>` : ''}</div>`).join('')}</div>`;
   }
   function renderInfoSummary() {
     const c = R ? R.contract : null; if (!c) return;
@@ -1100,7 +1133,7 @@
     if (showAct) strip.push(`نسبة الإنجاز الفعلية: <b>${pct(R.actualStatus)}%</b>`);
     if (c.stopDays) strip.push(`أيام التوقف: <b>${c.stopDays}</b>`);
     const legend = `<div class="legend"><b>الدليل:</b><span><i style="background:#2e75b6"></i>فقرة مسعّرة</span><span><i style="background:#9dc3e6"></i>نشاط غير مسعّر</span><span><i style="background:#1b2b3c"></i>مجموعة</span><span><i class="m"></i> حدث رئيسي</span><span><i style="background:#c0392b;width:2px;height:12px"></i>تاريخ الموقف</span>${R.stops.merged.length ? '<span><i style="background:rgba(192,57,43,.25)"></i>توقف</span>' : ''}${showAct ? '<span><i style="background:#2f9e44;height:3px"></i>المنجز</span>' : ''}${showCrit ? '<span><i style="background:#d9534f"></i>مسار حرج</span>' : ''}</div>`;
-    const sigs = `<div class="sigs"><div>المهندس المقيم${P.engineer ? '<small>' + esc(P.engineer) + '</small>' : ''}</div><div>ممثل الشركة المنفذة${P.companyRep ? '<small>' + esc(P.companyRep) + '</small>' : ''}</div><div>رئيس لجنة المتابعة${P.committeeHead ? '<small>' + esc(P.committeeHead) + '</small>' : ''}</div></div>`;
+    const sigs = sigHtml();
     let html = `<div class="page ${paper} ${small ? 'small' : ''}">${header()}<div class="rp-strip">${strip.map(x => `<span>${x}</span>`).join('')}</div>` +
       `<table class="rp">${colg}${head}<tbody>${body}${foot}</tbody></table>${legend}${showCurve ? '' : sigs}</div>`;
     if (showCurve) {
@@ -1542,10 +1575,12 @@
     leg.forEach(([col, txt]) => { st(r, 0, r, 0, { fill: col, border: 1 }); put(r, 1, txt); r++; });
     put(r, 0, '◆'); st(r, 0, r, 0, { color: '#c0392b', h: 'center', bold: 1 }); put(r, 1, 'حدث رئيسي'); r += 2;
     // التواقيع
-    const sig = [['المهندس المقيم', P.engineer], ['ممثل الشركة المنفذة', P.companyRep], ['رئيس لجنة المتابعة', P.committeeHead]];
-    const third = Math.max(1, Math.floor((L + 1) / 3));
-    sig.forEach(([a, b], k) => { const c1 = k * third, c2 = k === 2 ? L : (k + 1) * third - 1; put(r, c1, a + (b ? '\n' + b : '')); merge(r, c1, r, c2); st(r, c1, r, c1, { h: 'center', bold: 1, wrap: 1 }); });
-    rowH[r] = 34;
+    const sig = signers().filter(g => g.role || g.name || g.pos);
+    for (let k0 = 0; k0 < sig.length; k0 += 4) {   // حتى 4 تواقيع في كل صف
+      const row = sig.slice(k0, k0 + 4), part = Math.max(1, Math.floor((L + 1) / row.length));
+      row.forEach((g, k) => { const c1 = k * part, c2 = k === row.length - 1 ? L : (k + 1) * part - 1; put(r, c1, [g.role, g.name, g.pos].filter(Boolean).join('\n')); merge(r, c1, r, c2); st(r, c1, r, c1, { h: 'center', bold: 1, wrap: 1 }); });
+      rowH[r] = 52; r += 2;
+    }
     return {
       name: 'جدول التقدم', rows, merges, fmt, rowH, report: 1, print: 1, freeze: { r: h2 + 1, c: 2 },
       cols: dcols.map(x => x[1]).concat(T.map(() => pw)), body0
@@ -1623,6 +1658,7 @@
       case 'logout': logout(); break;
       case 'lang': setLang(EN() ? 'ar' : 'en'); break;
       case 'new': if (await guard()) { const p = await newDialog(); if (p) { load(p, null); switchTab('info'); } } break;
+      case 'addSig': editSigners(L => { L.push({ role: '', name: '', pos: '' }); }); setTimeout(() => { const el = $$('#sigTbl input[data-sg="role"]').pop(); if (el) el.focus(); }, 0); break;
       case 'addHol': commit(() => { cal().holidays.push({ date: '', to: '', name: '' }); }); setTimeout(() => { const el = $$('#holTbl input[data-h="date"]').pop(); if (el) el.focus(); }, 0); break;
       case 'offHol': addOfficial([+$('#holYear').value]); break;
       case 'clearHol': if (cal().holidays.length && await ask('حذف كل العطل من التقويم؟', ['حذف', 'إلغاء']) === 0) commit(() => { cal().holidays = []; }); break;

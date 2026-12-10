@@ -165,9 +165,11 @@ table.rp th.mh { font-size: 9px; line-height: 1.15; padding: 1px 0; }
 .legend i.m { width: 8px; height: 8px; background: var(--red); transform: rotate(45deg); }
 .notes { border: 1px solid #c9d8e8; padding: 6px 12px; font-size: 12px; line-height: 1.8; margin-top: 8px; }
 .notes ol { margin: 0; padding-inline-start: 20px; }
-.sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 42px; text-align: center; font-size: 13px; }
+.sigs { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 30px 30px; margin-top: 42px; text-align: center; font-size: 13px; }
 .sigs div { border-top: 1px solid #333; padding-top: 4px; }
 .sigs small { display: block; color: #333; margin-top: 3px; font-size: 12px; }
+.sigs .sn { display: block; margin-top: 4px; font-size: 13px; color: #111; }
+.sigs b { font-weight: 700; }
 .pbreak { page-break-before: always; }
 
 @media print {
@@ -333,7 +335,7 @@ body:not(.admin) .umenu .adm { display: none; }
 /* حساب المشاهدة فقط: الحقول للعرض */
 body.ro #tab-info :is(input, select, textarea), body.ro #grid :is(input, select, textarea, [contenteditable]),
 body.ro #stopsTbl :is(input, select, textarea), body.ro #extTbl :is(input, select, textarea), body.ro #logTbl :is(input, select, textarea),
-body.ro #holTbl :is(input, select, textarea) { pointer-events: none; }
+body.ro #holTbl :is(input, select, textarea), body.ro #sigTbl :is(input, button) { pointer-events: none; }
 body.ro #tab-info :is(input, select, textarea) { background: #f6f8fa; }
 #roBadge { display: none; background: #fff2cc; color: #6b4e00; border-radius: 4px; padding: 2px 8px; font-size: 12px; margin-inline-start: 8px; }
 body.ro #roBadge { display: inline-block; }
@@ -344,3 +346,18 @@ body.ro #roBadge { display: inline-block; }
 #top .brand { min-width: 0; flex: 0 1 auto; display: flex; align-items: center; gap: 6px; }
 #top #fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1250px) { #top .tools button { padding-inline: 5px; font-size: 12px; } }
+
+/* حقول التاريخ: يوم/شهر/سنة دائماً (dateinput.js) */
+.dwrap { display: inline-flex; align-items: center; position: relative; gap: 2px; }
+.dwrap > input[type=date] { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
+.dwrap .dtxt { width: 7.6em; direction: ltr; text-align: center; font-variant-numeric: tabular-nums; }
+.dwrap .dtxt.bad { outline: 2px solid #c0392b; background: #fdecea; }
+.dwrap .dpick { border: 0; background: none; padding: 0 2px; cursor: pointer; font-size: 13px; line-height: 1; }
+.dwrap .dpick:disabled { opacity: .35; cursor: default; }
+body.ro .dpick { pointer-events: none; }
+#sigTbl input { width: 100%; }
+#sigTbl td:last-child { white-space: nowrap; }
+#grid .dwrap { flex: 1; min-width: 0; height: 22px; }
+#grid .dwrap .dtxt { flex: 1; min-width: 0; width: auto; font-size: 12px; height: 22px; }
+#grid .dwrap .dpick { height: 20px; font-size: 11px; }
+.dwrap .dpick { height: 22px; }

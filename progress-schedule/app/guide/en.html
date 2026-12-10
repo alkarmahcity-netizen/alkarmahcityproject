@@ -71,7 +71,7 @@
   <img src="../icon.png" alt="">
   <h1>Engineering Hand Tools Tracking &amp; Progress Schedule</h1>
   <div class="sub" style="font-size:26px;color:var(--blue)">Complete user guide</div>
-  <p class="ver">Version 1.12 — planning and tracking project progress schedules in the style of Primavera and MS Project</p>
+  <p class="ver">Version 1.13 — planning and tracking project progress schedules in the style of Primavera and MS Project</p>
 </div>
 
 <h3 style="border:none;margin-top:0">Contents</h3>
@@ -221,6 +221,13 @@ The program remembers the last user name. The <span class="btn">عربي</span> 
 <p>Three lines printed at the top of the report (for example: Anbar Governorate / Office of the Deputy Governor for Technical Affairs / Resident Engineer Office), and the <b>Schedule title</b> in the middle (for example: Planned progress schedule).</p>
 <h3>Project</h3>
 <p>Project name, contractor, resident engineer, contractor representative, follow-up committee head, contract number and date. The names are printed at the top of the report and in the signature boxes at the bottom.</p>
+<h3>Signatures at the bottom of the report</h3>
+<p>The “Signatures at the bottom of the report” table sets the signature boxes: for each signatory a <b>Role</b> (e.g. Resident engineer), a <b>Name</b> and a <b>Position</b>.
+Press <span class="btn">➕ Add signatory</span> to add a box, ▲ ▼ to reorder and 🗑 to delete. They are printed in the same order at the bottom of the report and in the Excel file (up to 4 per row).
+Until you edit the table, the names come from the project fields above; if you empty it, the report is printed without signatures.</p>
+<h3>Entering dates</h3>
+<p>All date fields are typed and shown as <b>day/month/year</b> (05/03/2026 = 5 March 2026), whatever the Windows regional settings. Type the date or press 📅 next to it to pick it from a calendar.
+5/3/2026, 05-03-2026 and 05032026 are accepted too. An invalid date (such as 31/02) gets a red outline and is not applied.</p>
 <h3>Duration &amp; cost</h3>
 <table>
   <tr><th>Field</th><th>Meaning</th></tr>
@@ -650,7 +657,7 @@ This guide opens in the language of the interface.</p>
 <h4>Can a project be moved to another computer?</h4>
 <p>Yes: copy the <code>.psj</code> file and open it with the program on the other computer. Accounts do not move; each computer has its own users.</p>
 
-<div class="foot">Engineering Hand Tools Tracking &amp; Progress Schedule — User guide — Version 1.12</div>
+<div class="foot">Engineering Hand Tools Tracking &amp; Progress Schedule — User guide — Version 1.13</div>
 </div>
 </body>
 </html>

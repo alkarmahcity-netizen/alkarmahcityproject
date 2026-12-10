@@ -275,6 +275,29 @@ app.whenReady().then(async () => {
     if (ed[0] !== 'edit' || ed[1] || ed[2] || ed[3]) fail('صلاحية المهندس ' + ed);
     const sv2 = await js(`window.api.save({path:${JSON.stringify(path.join(OUT, 'eng.psj'))}, data:__ps.P})`);
     if (!sv2.savedBy || JSON.parse(fs.readFileSync(path.join(OUT, 'eng.psj'), 'utf8')).savedBy.u !== 'ahmed') fail('تسجيل من حفظ الملف');
+    // حقول التاريخ: يوم/شهر/سنة دائماً
+    await js(`__ps.switchTab('info')`); await wait(200);
+    const dt = await js(`(()=>{const el=document.querySelector('[data-f="startDate"]'),t=el.parentNode.querySelector('.dtxt');
+      el.value='2026-03-05'; const a=t.value; t.value='7/4/2027'; t.dispatchEvent(new Event('change',{bubbles:true}));
+      const b=[el.value, __ps.P.startDate, t.value]; t.value='31/02/2027'; t.dispatchEvent(new Event('change',{bubbles:true}));
+      return [a, ...b, t.classList.contains('bad'), __ps.P.startDate, DateInput.parse('05032026'), DateInput.parse('٠٥/٠٣/٢٠٢٦'), document.querySelectorAll('input[type=date]:not([data-dx])').length]})()`);
+    if (JSON.stringify(dt) !== JSON.stringify(['05/03/2026', '2027-04-07', '2027-04-07', '07/04/2027', true, '2027-04-07', '2026-03-05', '2026-03-05', 0])) fail('حقول التاريخ ' + JSON.stringify(dt));
+    // التواقيع: الافتراضية من حقول المشروع، ثم إضافة وتحريك وحذف
+    await js(`__ps.commit(()=>{__ps.P.engineer='م. أحمد';delete __ps.P.signers})`); await wait(150);
+    let sg = await js(`[...document.querySelectorAll('#sigTbl [data-sg="role"]')].map(e=>e.value).join('|')`);
+    if (sg !== 'المهندس المقيم|ممثل الشركة المنفذة|رئيس لجنة المتابعة') fail('التواقيع الافتراضية ' + sg);
+    await js(`__ps.act('addSig')`); await wait(150);
+    await js(`(()=>{const tr=[...document.querySelectorAll('#sigTbl tbody tr')].pop();const set=(k,v)=>{const e=tr.querySelector('[data-sg="'+k+'"]');e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))};set('role','مدير المشاريع');})()`); await wait(100);
+    await js(`(()=>{const tr=[...document.querySelectorAll('#sigTbl tbody tr')].pop();const e=tr.querySelector('[data-sg="name"]');e.value='م. سعد';e.dispatchEvent(new Event('change',{bubbles:true}));})()`); await wait(100);
+    await js(`(()=>{const tr=[...document.querySelectorAll('#sigTbl tbody tr')].pop();const e=tr.querySelector('[data-sg="pos"]');e.value='قسم المشاريع';e.dispatchEvent(new Event('change',{bubbles:true}));})()`); await wait(100);
+    await js(`[...document.querySelectorAll('#sigTbl tbody tr')].pop().querySelector('[data-sgmv="-1"]').click()`); await wait(100);
+    await js(`document.querySelector('#sigTbl tbody tr[data-i="1"] [data-sgdel]').click()`); await wait(100);
+    sg = await js(`JSON.stringify(__ps.P.signers)`);
+    if (sg !== JSON.stringify([{ role: 'المهندس المقيم', name: 'م. أحمد', pos: '' }, { role: 'مدير المشاريع', name: 'م. سعد', pos: 'قسم المشاريع' }, { role: 'رئيس لجنة المتابعة', name: '', pos: '' }])) fail('تحرير التواقيع ' + sg);
+    await js(`__ps.switchTab('report')`); await wait(300);
+    const rs = await js(`[...document.querySelectorAll('#tab-report .sigs > div')].map(d=>d.innerText.replace(/\\s+/g,' ').trim()).join('|')`);
+    if (rs !== 'المهندس المقيم م. أحمد|مدير المشاريع م. سعد قسم المشاريع|رئيس لجنة المتابعة') fail('التواقيع في التقرير ' + rs);
+    await js(`__ps.switchTab('tasks')`);
     // دليل المستخدم في نافذة مستقلة
     await js(`__ps.act('help')`); await wait(1200);
     const hw = BrowserWindow.getAllWindows().find(w => w !== win);

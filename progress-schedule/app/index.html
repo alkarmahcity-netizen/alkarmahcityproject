@@ -63,6 +63,11 @@
         <label>رئيس لجنة المتابعة <input data-f="committeeHead"></label>
         <label>رقم العقد / تاريخه <input data-f="contractNo"></label>
       </fieldset>
+      <fieldset class="full"><legend>التواقيع أسفل التقرير</legend>
+        <table id="sigTbl" class="list"><thead><tr><th>ت</th><th>الصفة</th><th>الاسم</th><th>المنصب / الموقع</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="calrow"><button type="button" data-act="addSig">➕ إضافة موقِّع</button></div>
+        <div class="hint">تُطبع بالترتيب أسفل التقرير وفي ملف Excel: الصفة ثم الاسم ثم المنصب. اترك القائمة فارغة لتقرير بلا تواقيع</div>
+      </fieldset>
       <fieldset><legend>المدة والكلفة</legend>
         <label>تاريخ المباشرة <input type="date" data-f="startDate"></label>
         <label>مدة العقد الأصلية (يوم) <input type="number" min="0" data-f="duration"></label>
@@ -290,6 +295,7 @@
 <script src="logic.js"></script>
 <script src="boq.js"></script>
 <script src="auto.js"></script>
+<script src="dateinput.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

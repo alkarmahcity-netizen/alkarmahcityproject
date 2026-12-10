@@ -13,6 +13,7 @@ const EXT = 'psj';
 /* لغة الواجهة (تضبطها النافذة) لعناوين نوافذ النظام */
 let LANG = 'ar';
 const TXT = {
+  'دليل المستخدم': 'User guide',
   'حسابك للمشاهدة فقط: لا يمكنه حفظ الملفات': 'Your account is view-only: it cannot save files',
   'الحسابات منشأة مسبقاً': 'Accounts already exist', 'اسم المستخدم من 2 الى 32 حرفاً أو رقماً بلا مسافات': 'User name: 2 to 32 letters or digits, no spaces',
   'كلمة السر لا تقل عن 4 أحرف': 'The password must be at least 4 characters', 'محاولات خاطئة كثيرة: انتظر 30 ثانية ثم أعد المحاولة': 'Too many wrong attempts: wait 30 seconds and try again',
@@ -67,6 +68,15 @@ function createWindow() {
   });
 }
 
+/* دليل المستخدم في نافذة مستقلة */
+let helpWin = null;
+ipcMain.handle('help:open', () => {
+  if (helpWin && !helpWin.isDestroyed()) { helpWin.focus(); return; }
+  helpWin = new BrowserWindow({ width: 1100, height: 860, title: T('دليل المستخدم'), icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false } });
+  helpWin.setMenu(null);
+  helpWin.loadFile(path.join(__dirname, 'app', 'guide', 'index.html'));
+  helpWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
 ipcMain.handle('app:lang', (_e, l) => { LANG = l === 'en' ? 'en' : 'ar'; });
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), recent: recentList(), argFile: fileFromArgs(process.argv) }));
 ipcMain.handle('app:confirmClose', () => { allowClose = true; win.close(); });

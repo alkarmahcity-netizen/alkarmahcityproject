@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
+  help: () => ipcRenderer.invoke('help:open'),
   auth: (op, arg) => ipcRenderer.invoke('auth:' + op, arg),
   setLang: l => ipcRenderer.invoke('app:lang', l),
   confirmClose: () => ipcRenderer.invoke('app:confirmClose'),

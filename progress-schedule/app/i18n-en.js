@@ -185,6 +185,7 @@ window.I18N_EN = {
   "أدخل تاريخ المباشرة ومدة العقد (7 أيام على الأقل)": "Enter the commencement date and the contract duration (at least 7 days)",
   "تعذّر إنشاء الجدول: تحقق من تاريخ المباشرة والفقرات": "Could not create the schedule: check the commencement date and the activities",
   "المستخدم الحالي": "Current user",
+  "دليل المستخدم (F1)": "User guide (F1)",
   "🔑 تغيير كلمة السر": "🔑 Change password",
   "👥 المستخدمون والصلاحيات": "👥 Users and permissions",
   "🚪 تسجيل الخروج": "🚪 Sign out",

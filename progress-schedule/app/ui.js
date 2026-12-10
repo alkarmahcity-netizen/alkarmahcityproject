@@ -1618,6 +1618,7 @@
     switch (a) {
       case 'userMenu': $('#userMenu').classList.toggle('on'); $('#recentMenu').classList.remove('on'); break;
       case 'password': passDialog(); break;
+      case 'help': if (api.help) api.help(); break;
       case 'users': usersDialog(); break;
       case 'logout': logout(); break;
       case 'lang': setLang(EN() ? 'ar' : 'en'); break;
@@ -1681,6 +1682,7 @@
   window.addEventListener('resize', () => { if (tab === 'curve') renderCurve(); else if (tab === 'tasks') render(); });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'F1') { e.preventDefault(); act('help'); return; }
     const k = e.key.toLowerCase();
     if (e.ctrlKey && !e.shiftKey && !e.altKey) {
       const m = { s: 'save', o: 'open', n: 'new', z: 'undo', y: 'redo', p: 'print' }[k];

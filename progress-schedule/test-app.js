@@ -275,6 +275,13 @@ app.whenReady().then(async () => {
     if (ed[0] !== 'edit' || ed[1] || ed[2] || ed[3]) fail('صلاحية المهندس ' + ed);
     const sv2 = await js(`window.api.save({path:${JSON.stringify(path.join(OUT, 'eng.psj'))}, data:__ps.P})`);
     if (!sv2.savedBy || JSON.parse(fs.readFileSync(path.join(OUT, 'eng.psj'), 'utf8')).savedBy.u !== 'ahmed') fail('تسجيل من حفظ الملف');
+    // دليل المستخدم في نافذة مستقلة
+    await js(`__ps.act('help')`); await wait(1200);
+    const hw = BrowserWindow.getAllWindows().find(w => w !== win);
+    if (!hw) fail('نافذة دليل المستخدم');
+    const hg = await hw.webContents.executeJavaScript(`[document.querySelectorAll('h2').length, [...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src), [...document.querySelectorAll('.toc a')].filter(a=>!document.querySelector(a.getAttribute('href'))).length]`);
+    if (hg[0] < 26 || hg[1].length || hg[2]) fail('محتوى الدليل ' + JSON.stringify(hg));
+    hw.destroy();
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));
     console.log('✔ كل اختبارات الواجهة ناجحة —', OUT);

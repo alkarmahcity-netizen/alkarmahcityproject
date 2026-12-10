@@ -68,6 +68,7 @@
   function snapshot() { return JSON.stringify(P); }
   /* كل تعديل يمر من هنا: لقطة للتراجع، إعادة حساب، رسم */
   function commit(fn, opts) {
+    if (readOnly()) { toast('👁 حسابك للمشاهدة فقط: لا يمكنه تعديل الجدول'); render(); return; }
     const before = snapshot();
     const prevKeys = new Set(ISS.map(x => x.key));
     fn();
@@ -126,6 +127,7 @@
       `مجموع المبالغ: <b>${S.money(R.sumItems)}</b>`
     ];
     if (R.contract.stopDays) parts.push(`أيام التوقف: <b>${R.contract.stopDays}</b>`);
+    if (P.savedBy && P.savedBy.name) parts.push(`آخر حفظ: <b data-nt>${esc(P.savedBy.name)} ${P.savedBy.at ? S.fmtDate(S.toDay(P.savedBy.at.slice(0, 10))) : ''}</b>`);
     if (R.links.length) parts.push(`العلاقات: <b>${R.links.length}</b> — المسار الحرج: <b>${R.leaves.filter(r => r.critical && r.preds.length + r.succs.length > 0).length}</b> فقرة`);
     $('#status').innerHTML = parts.map(x => `<span>${x}</span>`).join('');
     const w = $('#warnBtn');
@@ -1130,6 +1132,7 @@
     const r = await api.save({ path: filePath, data: P, as, suggest: P.name || 'جدول تقدم العمل' });
     if (!r) return false;
     if (r.error) { await ask(r.error, ['موافق']); return false; }
+    if (r.savedBy) { P.savedBy = r.savedBy; renderStatus(); }
     filePath = r.path; setDirty(false); toast('✔ تم الحفظ'); return true;
   }
   async function openFile(f) {
@@ -1149,7 +1152,7 @@
   document.addEventListener('click', e => {
     const rc = e.target.closest('[data-recent]');
     if (rc) { $('#recentMenu').classList.remove('on'); openFile(rc.dataset.recent); return; }
-    if (!e.target.closest('.dd')) $('#recentMenu').classList.remove('on');
+    if (!e.target.closest('.dd')) { $('#recentMenu').classList.remove('on'); $('#userMenu').classList.remove('on'); }
   });
 
   /* ---------- Excel ---------- */
@@ -1610,7 +1613,13 @@
 
   /* ---------- الأوامر ---------- */
   async function act(a) {
+    if (readOnly() && (RO_BLOCK.has(a) || ops[a])) { toast('👁 حسابك للمشاهدة فقط: لا يمكنه تعديل الجدول'); return; }
+    if (a !== 'userMenu') $('#userMenu').classList.remove('on');
     switch (a) {
+      case 'userMenu': $('#userMenu').classList.toggle('on'); $('#recentMenu').classList.remove('on'); break;
+      case 'password': passDialog(); break;
+      case 'users': usersDialog(); break;
+      case 'logout': logout(); break;
       case 'lang': setLang(EN() ? 'ar' : 'en'); break;
       case 'new': if (await guard()) { const p = await newDialog(); if (p) { load(p, null); switchTab('info'); } } break;
       case 'addHol': commit(() => { cal().holidays.push({ date: '', to: '', name: '' }); }); setTimeout(() => { const el = $$('#holTbl input[data-h="date"]').pop(); if (el) el.focus(); }, 0); break;
@@ -1694,11 +1703,167 @@
   if (api.onClosing) api.onClosing(async () => { if (await guard()) { await api.recoveryPut(null); api.confirmClose(); } });
   if (api.onOpenFile) api.onOpenFile(f => openFile(f));
 
+  /* ---------- المستخدمون: الدخول والصلاحيات ---------- */
+  let ME = null;
+  const ROLE_NAME = { admin: 'مدير النظام', edit: 'مهندس — تعديل وحفظ', view: 'مشاهدة فقط' };
+  const RO_BLOCK = new Set(['new', 'save', 'saveAs', 'undo', 'redo', 'importXlsx', 'importBoq', 'quick', 'addStop', 'addExt', 'addLog', 'logNow']);
+  function readOnly() { return !!(ME && ME.role === 'view'); }
+  function applyUser() {
+    document.body.classList.toggle('ro', readOnly());
+    document.body.classList.toggle('admin', !!(ME && ME.role === 'admin'));
+    $('#userName').textContent = ME ? ME.name : '';
+    $('#um-name').textContent = ME ? ME.name + ' (' + ME.u + ')' : '';
+    $('#um-role').textContent = ME ? I18N.tr(ROLE_NAME[ME.role]) : '';
+    $$('[data-act]').forEach(b => { if (b.closest('#userMenu')) return; const a = b.dataset.act; if (RO_BLOCK.has(a) || ops[a]) b.hidden = readOnly(); });
+    render();
+  }
+  /* شاشة الدخول: login | setup (أول تشغيل: حساب مدير النظام) | recover (نسيت كلمة السر) */
+  function loginScreen(mode) {
+    const scr = $('#loginScr'), q = s => $(s);
+    return new Promise(done => {
+      const show = m => {
+        mode = m;
+        const setup = m === 'setup', rec = m === 'recover';
+        q('#lg-title').textContent = setup ? 'إنشاء حساب مدير النظام' : rec ? 'استرجاع كلمة سر مدير النظام' : 'تسجيل الدخول';
+        q('#lg-hint').textContent = setup ? 'أول تشغيل للبرنامج: أنشئ حساب مدير النظام. يضيف المدير بعدها المستخدمين ويحدد صلاحية كل منهم من قائمة 👤 في أعلى البرنامج.'
+          : rec ? 'اكتب رمز الاسترجاع الذي ظهر عند إنشاء الحساب واسم مستخدم مدير النظام وكلمة سر جديدة.' : '';
+        q('#lg-nameRow').hidden = !setup; q('#lg-codeRow').hidden = !rec; q('#lg-pass2Row').hidden = !(setup || rec);
+        q('#lg-passLbl').textContent = setup || rec ? 'كلمة السر الجديدة' : 'كلمة السر';
+        q('#lg-ok').textContent = setup ? 'إنشاء الحساب والدخول' : rec ? 'تعيين كلمة السر' : 'دخول';
+        q('#lg-forgot').textContent = rec ? 'رجوع الى تسجيل الدخول' : 'نسيت كلمة السر؟';
+        q('#lg-forgot').hidden = setup;
+        q('#lg-pass').value = q('#lg-pass2').value = q('#lg-code').value = '';
+        q('#lg-err').textContent = ''; scr.classList.remove('lgok');
+        setTimeout(() => (setup ? q('#lg-name') : rec ? q('#lg-code') : q('#lg-user').value ? q('#lg-pass') : q('#lg-user')).focus(), 0);
+      };
+      const fail = m => { q('#lg-err').textContent = m; scr.classList.remove('lgok'); };
+      async function ok() {
+        const u = q('#lg-user').value.trim(), pass = q('#lg-pass').value;
+        q('#lg-err').textContent = '';
+        if (!u) return fail('اكتب اسم المستخدم');
+        if (mode !== 'login' && pass !== q('#lg-pass2').value) return fail('كلمتا السر غير متطابقتين');
+        if (mode === 'setup') {
+          const r = await api.auth('setup', { u, name: q('#lg-name').value, pass });
+          if (r.error) return fail(r.error);
+          localStorage.setItem('psLastUser', r.user.u);
+          await showCode(r.recovery); finish(r.user);
+        } else if (mode === 'recover') {
+          const r = await api.auth('recover', { code: q('#lg-code').value, u, pass });
+          if (r.error) return fail(r.error);
+          await showCode(r.recovery);
+          show('login'); q('#lg-user').value = u; q('#lg-err').textContent = 'تم تعيين كلمة السر الجديدة: سجّل الدخول بها'; scr.classList.add('lgok');
+        } else {
+          const r = await api.auth('login', { u, pass });
+          if (r.error) { q('#lg-pass').value = ''; return fail(r.error); }
+          localStorage.setItem('psLastUser', r.user.u); finish(r.user);
+        }
+      }
+      function finish(user) {
+        q('#lg-ok').onclick = q('#lg-forgot').onclick = q('#lg-lang').onclick = null; scr.onkeydown = null;
+        q('#lg-pass').value = q('#lg-pass2').value = '';
+        scr.classList.remove('on'); done(user);
+      }
+      q('#lg-ok').onclick = ok;
+      q('#lg-forgot').onclick = e => { e.preventDefault(); show(mode === 'recover' ? 'login' : 'recover'); };
+      q('#lg-lang').onclick = () => { setLang(EN() ? 'ar' : 'en'); q('#lg-lang').textContent = EN() ? 'عربي' : 'English'; };
+      q('#lg-lang').textContent = EN() ? 'عربي' : 'English';
+      scr.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+      q('#lg-user').value = mode === 'login' ? localStorage.getItem('psLastUser') || '' : '';
+      q('#lg-name').value = '';
+      scr.classList.add('on'); show(mode);
+    });
+  }
+  function showCode(code) {
+    return new Promise(done => {
+      const dlg = $('#codeDlg'); $('#cd-code').textContent = code; dlg.classList.add('on');
+      $('#cd-copy').onclick = () => {
+        const r = document.createRange(); r.selectNodeContents($('#cd-code'));
+        const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); document.execCommand('copy'); toast('✔ نُسخ الرمز');
+      };
+      $('#cd-ok').onclick = () => { dlg.classList.remove('on'); $('#cd-copy').onclick = $('#cd-ok').onclick = null; done(); };
+    });
+  }
+  async function signIn() {
+    if (!api.auth) return;
+    const st = await api.auth('state');
+    ME = st.user || await loginScreen(st.hasUsers ? 'login' : 'setup');
+    applyUser();
+    if (ME) toast((EN() ? 'Welcome, ' : 'أهلاً ') + ME.name);
+  }
+  async function logout() {
+    if (!(await guard())) return;
+    await api.recoveryPut(null);
+    await api.auth('logout'); ME = null;
+    load(blank(), null);
+    await signIn();
+  }
+  function passDialog() {
+    const dlg = $('#passDlg'), q = s => $(s);
+    q('#pw-old').value = q('#pw-new').value = q('#pw-new2').value = ''; q('#pw-err').textContent = '';
+    dlg.classList.add('on'); setTimeout(() => q('#pw-old').focus(), 0);
+    const close = () => { dlg.classList.remove('on'); q('#pw-ok').onclick = q('#pw-cancel').onclick = dlg.onkeydown = null; };
+    q('#pw-ok').onclick = async () => {
+      if (q('#pw-new').value !== q('#pw-new2').value) { q('#pw-err').textContent = I18N.tr('كلمتا السر غير متطابقتين'); return; }
+      const r = await api.auth('password', { old: q('#pw-old').value, pass: q('#pw-new').value });
+      if (r.error) { q('#pw-err').textContent = r.error; return; }
+      close(); toast('✔ تم تغيير كلمة السر');
+    };
+    q('#pw-cancel').onclick = close;
+    dlg.onkeydown = e => { if (e.key === 'Escape') close(); else if (e.key === 'Enter') q('#pw-ok').click(); };
+  }
+  async function usersDialog() {
+    const dlg = $('#usersDlg'), q = s => $(s);
+    let edit = null;
+    const fmtT = t => (t ? S.fmtDate(S.toDay(t.slice(0, 10))) + ' ' + t.slice(11, 16) : '—');
+    async function list() {
+      const r = await api.auth('list');
+      if (r.error) { q('#u-err').textContent = r.error; return; }
+      q('#u-list').innerHTML = r.users.map(u => `<tr class="${u.active ? '' : 'off'} ${ME && u.u === ME.u ? 'me' : ''}" data-u="${esc(u.u)}"><td data-nt>${esc(u.u)}</td><td data-nt>${esc(u.name)}</td>` +
+        `<td><span class="rolebadge ${u.role}">${esc(I18N.tr(ROLE_NAME[u.role]))}</span></td><td>${I18N.tr(u.active ? 'فعّال' : 'موقوف')}</td><td data-nt>${fmtT(u.last)}</td>` +
+        `<td><button data-ue="${esc(u.u)}">✎ تعديل</button> <button data-ud="${esc(u.u)}">🗑</button></td></tr>`).join('');
+      list.users = r.users;
+    }
+    function form(u) {
+      edit = u ? u.u : null;
+      q('#u-legend').textContent = u ? I18N.tr('تعديل المستخدم') + ': ' + u.u : 'إضافة مستخدم جديد';
+      q('#u-save').textContent = u ? '💾 حفظ التعديل' : '➕ إضافة المستخدم';
+      q('#u-user').value = u ? u.u : ''; q('#u-name').value = u ? u.name : ''; q('#u-role').value = u ? u.role : 'edit';
+      q('#u-active').checked = u ? u.active : true; q('#u-pass').value = '';
+      q('#u-pass').placeholder = I18N.tr(u ? 'اتركها فارغة لعدم التغيير' : 'لا تقل عن 4 أحرف');
+      q('#u-err').textContent = '';
+    }
+    q('#u-list').onclick = async e => {
+      const be = e.target.closest('[data-ue]'), bd = e.target.closest('[data-ud]');
+      if (be) form(list.users.find(u => u.u === be.dataset.ue));
+      if (bd) {
+        if ((await ask('حذف المستخدم ' + bd.dataset.ud + '؟', ['حذف', 'إلغاء'], 'لن يستطيع الدخول الى البرنامج. الجداول المحفوظة لا تتأثر.')) !== 0) return;
+        const r = await api.auth('remove', bd.dataset.ud);
+        if (r.error) { q('#u-err').textContent = r.error; return; }
+        form(null); list();
+      }
+    };
+    q('#u-save').onclick = async () => {
+      const r = await api.auth('save', { orig: edit, u: q('#u-user').value, name: q('#u-name').value, role: q('#u-role').value, pass: q('#u-pass').value, active: q('#u-active').checked });
+      if (r.error) { q('#u-err').textContent = r.error; return; }
+      if (ME && edit === ME.u) { ME = r.user; applyUser(); }
+      toast('✔ ' + I18N.tr(edit ? 'حُفظ المستخدم' : 'أُضيف المستخدم') + ': ' + r.user.u);
+      form(null); list();
+    };
+    q('#u-clear').onclick = () => form(null);
+    q('#u-rec').onclick = async () => {
+      if ((await ask('إنشاء رمز استرجاع جديد؟', ['إنشاء', 'إلغاء'], 'يبطل الرمز السابق ويظهر رمز جديد لاسترجاع كلمة سر مدير النظام.')) !== 0) return;
+      const r = await api.auth('newRecovery'); if (r.recovery) showCode(r.recovery);
+    };
+    q('#u-close').onclick = () => { dlg.classList.remove('on'); };
+    dlg.onkeydown = e => { if (e.key === 'Escape' && !$('#codeDlg').classList.contains('on')) dlg.classList.remove('on'); };
+    form(null); await list(); dlg.classList.add('on'); setTimeout(() => q('#u-user').focus(), 0);
+  }
+
   /* للاختبارات */
   window.__psSheets = () => exportSheets();
   window.__psBook = () => excelBook();
   window.__psInput = () => inputSheets();
-  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, quickBuild, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
+  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, quickBuild, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; }, get ME() { return ME; }, signIn, logout };
 
   /* بدء التشغيل */
   I18N.setDict(window.I18N_EN || {}, window.I18N_PATS || []);
@@ -1707,6 +1872,7 @@
   if (api.setLang) api.setLang(I18N.lang);
   (async () => {
     load(blank(), null);
+    await signIn();
     if (!api.info) return;
     const info = await api.info();
     if (info.argFile) { await openFile(info.argFile); return; }

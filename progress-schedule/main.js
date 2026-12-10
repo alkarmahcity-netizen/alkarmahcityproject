@@ -13,6 +13,14 @@ const EXT = 'psj';
 /* لغة الواجهة (تضبطها النافذة) لعناوين نوافذ النظام */
 let LANG = 'ar';
 const TXT = {
+  'حسابك للمشاهدة فقط: لا يمكنه حفظ الملفات': 'Your account is view-only: it cannot save files',
+  'الحسابات منشأة مسبقاً': 'Accounts already exist', 'اسم المستخدم من 2 الى 32 حرفاً أو رقماً بلا مسافات': 'User name: 2 to 32 letters or digits, no spaces',
+  'كلمة السر لا تقل عن 4 أحرف': 'The password must be at least 4 characters', 'محاولات خاطئة كثيرة: انتظر 30 ثانية ثم أعد المحاولة': 'Too many wrong attempts: wait 30 seconds and try again',
+  'اسم المستخدم أو كلمة السر غير صحيحة': 'Wrong user name or password', 'هذا الحساب موقوف: راجع مدير النظام': 'This account is disabled: contact the administrator',
+  'هذه العملية لمدير النظام فقط': 'Only the administrator can do this', 'صلاحية غير معروفة': 'Unknown role', 'المستخدم غير موجود': 'User not found',
+  'اسم المستخدم مستعمل لحساب آخر': 'This user name is already used', 'لا بد من بقاء مدير نظام فعّال واحد على الأقل': 'At least one active administrator must remain',
+  'لا يمكن حذف حسابك وأنت داخل به': 'You cannot delete the account you are signed in with', 'سجّل الدخول أولاً': 'Sign in first',
+  'كلمة السر الحالية غير صحيحة': 'The current password is wrong', 'رمز الاسترجاع غير صحيح': 'Wrong recovery code', 'اكتب اسم مستخدم لحساب مدير النظام': 'Enter the user name of an administrator account',
   'استيراد الفقرات والكميات (Excel أو Word)': 'Import activities and quantities (Excel or Word)', 'لا توجد جداول في ملف Word.': 'There are no tables in the Word file.',
   'ملفات Word القديمة (.doc) غير مدعومة: افتح الملف في Word واحفظه بصيغة .docx ثم استورده.': 'Old Word files (.doc) are not supported: open the file in Word, save it as .docx, then import it.', 'تعذّر قراءة ملف Word: ': 'Could not read the Word file: ',
   'جدول تقدم عمل': 'Progress schedule', 'فتح جدول تقدم عمل': 'Open progress schedule', 'حفظ جدول تقدم العمل': 'Save progress schedule',
@@ -26,6 +34,7 @@ let win = null, allowClose = false;
 const errors = (global.__psErrors = []);
 
 const userFile = n => path.join(app.getPath('userData'), n);
+let auth = null;   // حسابات المستخدمين (تُفتح بعد جاهزية البرنامج)
 function readJson(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return d; } }
 function recentList() { return readJson(userFile('recent.json'), []).filter(f => fs.existsSync(f)).slice(0, 10); }
 function addRecent(f) {
@@ -79,13 +88,30 @@ ipcMain.handle('file:open', async (_e, f) => {
     return { path: f, data };
   } catch (e) { return { error: T('تعذّر فتح الملف: ') + e.message }; }
 });
+/* المستخدمون وكلمات السر */
+const A = (fn) => (_e, arg) => { const r = fn(arg); if (r && r.error) r.error = T(r.error); return r; };
+ipcMain.handle('auth:state', () => auth.state());
+ipcMain.handle('auth:setup', A(o => auth.setup(o || {})));
+ipcMain.handle('auth:login', A(o => auth.login(o || {})));
+ipcMain.handle('auth:logout', () => auth.logout());
+ipcMain.handle('auth:list', A(() => auth.list()));
+ipcMain.handle('auth:save', A(o => auth.save(o || {})));
+ipcMain.handle('auth:remove', A(u => auth.remove(u)));
+ipcMain.handle('auth:password', A(o => auth.password(o || {})));
+ipcMain.handle('auth:recover', A(o => auth.recover(o || {})));
+ipcMain.handle('auth:newRecovery', A(() => auth.newRecovery()));
+
 ipcMain.handle('file:save', async (_e, { path: f, data, as, suggest }) => {
+  if (!auth.can('edit')) return { error: T('حسابك للمشاهدة فقط: لا يمكنه حفظ الملفات') };
   if (!f || as) {
     const r = await dialog.showSaveDialog(win, { title: T('حفظ جدول تقدم العمل'), filters: FILTERS(), defaultPath: (suggest || T('جدول تقدم العمل')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.' + EXT });
     if (r.canceled || !r.filePath) return null;
     f = r.filePath;
   }
-  try { atomicWrite(f, JSON.stringify(data, null, 1)); addRecent(f); return { path: f }; }
+  const me = auth.current();
+  const savedBy = { u: me.u, name: me.name, at: new Date().toISOString() };
+  data = Object.assign({}, data, { savedBy });
+  try { atomicWrite(f, JSON.stringify(data, null, 1)); addRecent(f); return { path: f, savedBy }; }
   catch (e) { return { error: T('تعذّر الحفظ: ') + e.message }; }
 });
 /* نسخة استرجاع تلقائية لكل تعديل (تُعرض عند التشغيل إن أُغلق البرنامج دون حفظ) */
@@ -202,6 +228,6 @@ else {
     const f = fileFromArgs(argv);
     if (f) win.webContents.send('app:openFile', f);
   });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => { auth = require('./auth.js').Auth(userFile('users.json')); createWindow(); });
   app.on('window-all-closed', () => app.quit());
 }

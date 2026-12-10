@@ -4,6 +4,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = process.env.PS_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'psen-'));
 process.env.PS_TEST = '1';
 process.env.PS_USERDATA = path.join(OUT, 'ud');
+fs.rmSync(path.join(OUT, 'ud', 'users.json'), { force: true });   // كل اختبار يبدأ بلا حسابات
 const { app, BrowserWindow } = require('electron');
 const __S = require('./app/schedule.js');
 require('./main.js');
@@ -36,12 +37,27 @@ app.whenReady().then(async () => {
     sample.progressLog = [{ date: '2026-03-01', pct: 30, note: 'ok' }];
     sample.tasks[8].cons = { type: 'SNET', date: '2026-01-10' };
     sample.tasks[6].preds = [{ id: sample.tasks[5].id, type: 'SS', lag: 30 }];
-    await js(`__ps.act('lang')`);   // الى الإنجليزية
+    // شاشة الدخول بالإنجليزية (زر اللغة فيها) ثم إنشاء المدير
+    await js(`document.querySelector('#lg-lang').click()`); await wait(200);
+    await js(`I18N.MISSED.clear()`);
+    const missing0 = await arabicLeft();
+    if (await js(`document.querySelector('#lg-title').textContent`) !== 'Create the administrator account') fail('شاشة الدخول بالإنجليزية');
+    await shot('en-setup');
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-user').value='admin';q('#lg-pass').value='abcd';q('#lg-pass2').value='abcd';q('#lg-ok').click()})()`); await wait(400);
+    await shot('en-code');
+    await js(`document.querySelector('#cd-ok').click()`); await wait(300);
+    if (!(await js(`__ps.ME && __ps.ME.role === 'admin'`))) fail('دخول المدير');
+    await js(`__ps.act('users')`); await wait(300); await shot('en-users');
+    missing0.push(...await arabicLeft()); await js(`document.querySelector('#u-close').click()`);
+    await js(`__ps.act('logout')`); await wait(400); await shot('en-login');
+    missing0.push(...await arabicLeft());
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-pass').value='abcd';q('#lg-ok').click()})()`); await wait(400);
+    if (await js(`I18N.lang`) !== 'en') await js(`__ps.act('lang')`);   // الى الإنجليزية
     await js(`__ps.load(${JSON.stringify(sample)}, null)`);
     await wait(300);
     await js(`I18N.MISSED.clear()`);
     if (await js(`document.documentElement.dir`) !== 'ltr') fail('اتجاه الصفحة');
-    const missing = new Set();
+    const missing = new Set(missing0.map(x => 'login | ' + x));
     for (const t of ['info', 'tasks', 'stops', 'ext', 'actual', 'curve', 'report']) {
       await js(`__ps.switchTab('${t}')`); await wait(250);
       (await arabicLeft()).forEach(x => missing.add(t + ' | ' + x));

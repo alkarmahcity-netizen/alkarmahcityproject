@@ -4,6 +4,7 @@ const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = process.env.PS_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'pstest-'));
 process.env.PS_TEST = '1';
 process.env.PS_USERDATA = path.join(OUT, 'ud');
+fs.rmSync(path.join(OUT, 'ud', 'users.json'), { force: true });   // كل اختبار يبدأ بلا حسابات
 const { app, BrowserWindow } = require('electron');
 const __S = require('./app/schedule.js');
 require('./main.js');
@@ -16,6 +17,19 @@ app.whenReady().then(async () => {
   const js = s => win.webContents.executeJavaScript(s, true);
   const shot = async n => { await wait(300); fs.writeFileSync(path.join(OUT, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
   try {
+    // أول تشغيل: شاشة إنشاء حساب مدير النظام ثم رمز الاسترجاع
+    const lg = await js(`[document.querySelector('#loginScr').classList.contains('on'), document.querySelector('#lg-title').textContent, document.querySelector('#lg-nameRow').hidden]`);
+    if (!lg[0] || !/مدير النظام/.test(lg[1]) || lg[2]) fail('شاشة إنشاء المدير ' + lg);
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-name').value='سيف المهندس';q('#lg-user').value='admin';q('#lg-pass').value='abcd1';q('#lg-pass2').value='abcd2';q('#lg-ok').click()})()`); await wait(200);
+    if (!/غير متطابقتين/.test(await js(`document.querySelector('#lg-err').textContent`))) fail('تطابق كلمتي السر');
+    await shot('00-setup');
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-pass').value='abcd1';q('#lg-pass2').value='abcd1';q('#lg-ok').click()})()`); await wait(400);
+    const code = await js(`document.querySelector('#codeDlg').classList.contains('on') && document.querySelector('#cd-code').textContent`);
+    if (!/^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$/.test(code || '')) fail('رمز الاسترجاع ' + code);
+    await shot('00-code');
+    await js(`document.querySelector('#cd-ok').click()`); await wait(300);
+    const me = await js(`[document.querySelector('#loginScr').classList.contains('on'), __ps.ME && __ps.ME.role, document.querySelector('#userName').textContent, document.body.classList.contains('admin')]`);
+    if (me[0] || me[1] !== 'admin' || me[2] !== 'سيف المهندس' || !me[3]) fail('الدخول بعد الإنشاء ' + me);
     const sample = fs.readFileSync(path.join(__dirname, 'samples/karma-landscape.psj'), 'utf8');
     await js(`__ps.load(${sample}, null)`);
     await wait(300);
@@ -225,6 +239,42 @@ app.whenReady().then(async () => {
       const de = await js(`window.api.xlsxImport(${JSON.stringify(df)})`);
       if (!de || !/docx/.test(de.error || '')) fail('ملف doc القديم ' + JSON.stringify(de));
     }
+    // المستخدمون: إضافة مستخدم بصلاحية المشاهدة فقط، ثم الخروج والدخول به
+    await js(`__ps.load(${sample}, null)`); await wait(200);
+    await js(`__ps.act('users')`); await wait(300);
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#u-user').value='ahmed';q('#u-name').value='أحمد';q('#u-role').value='edit';q('#u-pass').value='pass1';q('#u-save').click()})()`); await wait(300);
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#u-user').value='viewer';q('#u-name').value='مشاهد';q('#u-role').value='view';q('#u-pass').value='12';q('#u-save').click()})()`); await wait(300);
+    if (!/4/.test(await js(`document.querySelector('#u-err').textContent`))) fail('طول كلمة السر');
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#u-pass').value='view1';q('#u-save').click()})()`); await wait(300);
+    const ul = await js(`[...document.querySelectorAll('#u-list tr')].map(r=>r.dataset.u+':'+r.querySelector('.rolebadge').className.split(' ')[1]).join(',')`);
+    if (ul !== 'admin:admin,ahmed:edit,viewer:view') fail('قائمة المستخدمين ' + ul);
+    await js(`document.querySelector('[data-ue="ahmed"]').click()`); await wait(100);
+    await shot('22-users');
+    await js(`document.querySelector('#u-close').click(); __ps.act('userMenu')`); await wait(150);
+    await shot('23-usermenu');
+    await js(`__ps.act('logout')`); await wait(400);
+    const lo = await js(`[document.querySelector('#loginScr').classList.contains('on'), document.querySelector('#lg-user').value, document.querySelector('#lg-nameRow').hidden, __ps.ME]`);
+    if (!lo[0] || lo[1] !== 'admin' || !lo[2] || lo[3]) fail('تسجيل الخروج ' + JSON.stringify(lo));
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-user').value='viewer';q('#lg-pass').value='bad';q('#lg-ok').click()})()`); await wait(300);
+    if (!/غير صحيحة/.test(await js(`document.querySelector('#lg-err').textContent`))) fail('كلمة سر خاطئة');
+    await shot('24-login');
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-pass').value='view1';q('#lg-ok').click()})()`); await wait(400);
+    await js(`__ps.load(${sample}, null)`); await wait(300);
+    const ro = await js(`[__ps.ME.role, document.body.classList.contains('ro'), document.querySelector('[data-act="save"]').hidden, document.querySelector('[data-act="addTask"]').hidden, document.querySelector('[data-act="pdf"]').hidden, document.querySelector('#roBadge').offsetWidth>0]`);
+    if (ro[0] !== 'view' || !ro[1] || !ro[2] || !ro[3] || ro[4] || !ro[5]) fail('المشاهدة فقط ' + ro);
+    await js(`(()=>{const el=document.querySelector('#grid tr[data-i="5"] [data-k="dur"]');el.value='100';el.dispatchEvent(new Event('change',{bubbles:true}))})()`); await wait(100);
+    const rv = await js(`[__ps.R.rows[5].dur, __ps.dirty, document.querySelector('#grid tr[data-i="5"] [data-k="dur"]').value]`);
+    if (rv[0] !== 90 || rv[1] || rv[2] !== '90') fail('منع التعديل ' + rv);
+    const sv = await js(`window.api.save({path:${JSON.stringify(path.join(OUT, 'ro.psj'))}, data:__ps.P})`);
+    if (!sv.error || fs.existsSync(path.join(OUT, 'ro.psj'))) fail('منع الحفظ ' + JSON.stringify(sv));
+    await shot('25-viewonly');
+    // مهندس: يعدّل ويحفظ، والملف يسجل من حفظه
+    await js(`__ps.act('logout')`); await wait(400);
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#lg-user').value='Ahmed';q('#lg-pass').value='pass1';q('#lg-ok').click()})()`); await wait(400);
+    const ed = await js(`[__ps.ME.role, document.body.classList.contains('ro'), document.body.classList.contains('admin'), document.querySelector('[data-act="save"]').hidden]`);
+    if (ed[0] !== 'edit' || ed[1] || ed[2] || ed[3]) fail('صلاحية المهندس ' + ed);
+    const sv2 = await js(`window.api.save({path:${JSON.stringify(path.join(OUT, 'eng.psj'))}, data:__ps.P})`);
+    if (!sv2.savedBy || JSON.parse(fs.readFileSync(path.join(OUT, 'eng.psj'), 'utf8')).savedBy.u !== 'ahmed') fail('تسجيل من حفظ الملف');
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));
     console.log('✔ كل اختبارات الواجهة ناجحة —', OUT);

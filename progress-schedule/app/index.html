@@ -8,7 +8,7 @@
 </head>
 <body>
 <header id="top" class="noprint">
-  <div class="brand"><img src="icon.png" class="logo" alt=""><span class="appname" data-nt><b>Engineering Hand Tools</b><small>Tracking &amp; Progress Schedule</small></span> <span id="fname"></span></div>
+  <div class="brand"><img src="icon.png" class="logo" alt=""><span class="appname" data-nt><b>Engineering Hand Tools</b><small>Tracking &amp; Progress Schedule</small></span> <span id="fname"></span><span id="roBadge">👁 مشاهدة فقط</span></div>
   <div class="tools">
     <button data-act="new" title="Ctrl+N">🗋 جديد</button>
     <button data-act="open" title="Ctrl+O">📂 فتح</button>
@@ -36,6 +36,12 @@
   <button data-tab="actual">الإنجاز الفعلي</button>
   <button data-tab="curve">المنحني S</button>
   <button data-tab="report">التقرير للطباعة</button>
+  <div class="dd udd"><button data-act="userMenu" id="userBtn" title="المستخدم الحالي">👤 <span id="userName" data-nt></span> ▾</button><div id="userMenu" class="menu umenu">
+    <div class="uhead"><b id="um-name" data-nt></b><small id="um-role"></small></div>
+    <div data-act="password">🔑 تغيير كلمة السر</div>
+    <div data-act="users" class="adm">👥 المستخدمون والصلاحيات</div>
+    <div data-act="logout">🚪 تسجيل الخروج</div>
+  </div></div>
 </nav>
 
 <main>
@@ -230,6 +236,50 @@
   <div id="q-sum" class="qsum" data-nt></div>
   <div id="q-warn" class="hint" style="color:#a12b1c"></div>
   <div class="btns"><button id="q-ok" class="primary">⚡ إنشاء الجدول المقترح</button> <button id="q-cancel">إلغاء</button></div>
+</div></div>
+<div id="usersDlg" class="modal noprint"><div class="box wide">
+  <h3>👥 المستخدمون والصلاحيات</h3>
+  <div class="utwrap"><table class="utbl"><thead><tr><th>اسم المستخدم</th><th>الاسم</th><th>الصلاحية</th><th>الحالة</th><th>آخر دخول</th><th></th></tr></thead><tbody id="u-list"></tbody></table></div>
+  <fieldset class="uform"><legend id="u-legend">إضافة مستخدم جديد</legend>
+    <div class="qgrid">
+      <label>اسم المستخدم (للدخول) <input id="u-user" autocomplete="off"></label>
+      <label>الاسم الكامل <input id="u-name" autocomplete="off"></label>
+      <label>الصلاحية <select id="u-role"><option value="edit">مهندس — تعديل وحفظ</option><option value="view">مشاهدة فقط</option><option value="admin">مدير النظام</option></select></label>
+      <label>كلمة السر <input type="password" id="u-pass" autocomplete="new-password"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="u-active" checked> الحساب فعّال (غير الفعّال لا يستطيع الدخول)</label>
+    <div id="u-err" class="err"></div>
+    <div class="btns"><button id="u-save" class="primary">➕ إضافة المستخدم</button> <button id="u-clear">مستخدم جديد</button></div>
+  </fieldset>
+  <div class="hint">مدير النظام: كل الأعمال وإدارة المستخدمين. مهندس: إنشاء الجداول وتعديلها وحفظها. مشاهدة فقط: فتح الجداول وعرضها وطباعتها وتصديرها دون تعديل أو حفظ.</div>
+  <div class="btns"><button id="u-rec">🔑 رمز استرجاع جديد</button> <button id="u-close" class="primary">إغلاق</button></div>
+</div></div>
+<div id="passDlg" class="modal noprint"><div class="box">
+  <h3>🔑 تغيير كلمة السر</h3>
+  <label>كلمة السر الحالية <input type="password" id="pw-old" autocomplete="current-password"></label>
+  <label>كلمة السر الجديدة <input type="password" id="pw-new" autocomplete="new-password"></label>
+  <label>تأكيد كلمة السر الجديدة <input type="password" id="pw-new2" autocomplete="new-password"></label>
+  <div id="pw-err" class="err"></div>
+  <div class="btns"><button id="pw-ok" class="primary">حفظ</button> <button id="pw-cancel">إلغاء</button></div>
+</div></div>
+<div id="codeDlg" class="modal noprint"><div class="box">
+  <h3>🔑 رمز الاسترجاع</h3>
+  <div class="hint">احتفظ بهذا الرمز في مكان آمن (اكتبه أو صوّره). يُستعمل مرة واحدة لإعادة تعيين كلمة سر مدير النظام إذا نُسيت، من «نسيت كلمة السر؟» في شاشة الدخول. لن يظهر مرة أخرى.</div>
+  <div id="cd-code" class="rcode" data-nt></div>
+  <div class="btns"><button id="cd-copy">📋 نسخ</button> <button id="cd-ok" class="primary">حفظت الرمز</button></div>
+</div></div>
+<div id="loginScr" class="noprint"><div class="lbox">
+  <div class="lbrand"><img src="icon.png" alt=""><span data-nt><b>Engineering Hand Tools</b><small>Tracking &amp; Progress Schedule</small></span></div>
+  <h3 id="lg-title">تسجيل الدخول</h3>
+  <div id="lg-hint" class="hint"></div>
+  <label id="lg-nameRow">الاسم الكامل <input id="lg-name" autocomplete="name"></label>
+  <label id="lg-codeRow">رمز الاسترجاع <input id="lg-code" autocomplete="off" dir="ltr"></label>
+  <label>اسم المستخدم <input id="lg-user" autocomplete="username"></label>
+  <label><span id="lg-passLbl">كلمة السر</span> <input type="password" id="lg-pass" autocomplete="current-password"></label>
+  <label id="lg-pass2Row">تأكيد كلمة السر <input type="password" id="lg-pass2" autocomplete="new-password"></label>
+  <div id="lg-err" class="err"></div>
+  <button id="lg-ok" class="primary">دخول</button>
+  <div class="lfoot"><a href="#" id="lg-forgot">نسيت كلمة السر؟</a><button id="lg-lang" data-nt>English</button></div>
 </div></div>
 <div id="toast" class="noprint"></div>
 <script src="i18n.js"></script>

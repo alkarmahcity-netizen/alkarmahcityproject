@@ -306,6 +306,44 @@ t('الجدول السريع الذكي: تسلسل هندسي وعلاقات SS
   assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order);
   assert.ok(at('دفن').end >= at('حفريات').end && at('اسفلت رابط').end >= at('طبقة سب بيس').end);
 });
+t('المستخدمون: إنشاء المدير، الدخول، الصلاحيات، تغيير كلمة السر والاسترجاع', () => {
+  const os = require('os'), fs = require('fs'), path = require('path');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ps-auth-')), 'users.json');
+  const { Auth } = require('./auth.js'); let a = Auth(f);
+  assert.deepStrictEqual(a.state(), { hasUsers: false, user: null });
+  assert.ok(a.setup({ u: 'a b', pass: '1234' }).error);
+  assert.ok(a.setup({ u: 'admin', pass: '12' }).error);
+  const s1 = a.setup({ u: 'Admin', name: 'مدير', pass: 'secret1' });
+  assert.strictEqual(s1.user.role, 'admin'); assert.match(s1.recovery, /^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$/);
+  assert.ok(a.setup({ u: 'x', pass: 'xxxx' }).error);
+  const raw = fs.readFileSync(f, 'utf8'); assert.ok(!raw.includes('secret1'));
+  assert.ok(a.save({ u: 'ali', name: 'علي', role: 'edit', pass: 'pass1' }).user);
+  assert.ok(a.save({ u: 'view1', role: 'view', pass: 'pass2' }).user);
+  assert.ok(a.save({ u: 'ALI', role: 'edit', pass: 'pass3' }).error);          // اسم مكرر
+  assert.ok(a.save({ orig: 'admin', u: 'admin', role: 'edit' }).error);          // آخر مدير
+  assert.ok(a.remove('admin').error);
+  assert.strictEqual(a.list().users.length, 3);
+  a = Auth(f);                                                                    // تشغيل جديد
+  assert.strictEqual(a.state().user, null); assert.ok(a.list().error);
+  assert.ok(a.login({ u: 'ali', pass: 'bad' }).error);
+  assert.strictEqual(a.login({ u: 'ALI', pass: 'pass1' }).user.name, 'علي');
+  assert.ok(a.can('edit') && !a.can('admin')); assert.ok(a.save({ u: 'z', role: 'edit', pass: 'zzzz' }).error);
+  assert.ok(a.password({ old: 'x', pass: 'newpass' }).error);
+  assert.ok(a.password({ old: 'pass1', pass: 'newpass' }).ok);
+  a.logout(); assert.ok(a.login({ u: 'ali', pass: 'pass1' }).error); assert.ok(a.login({ u: 'ali', pass: 'newpass' }).user);
+  a.logout(); a.login({ u: 'view1', pass: 'pass2' }); assert.ok(!a.can('edit') && a.can('view'));
+  a.logout(); a.login({ u: 'admin', pass: 'secret1' });
+  assert.ok(a.save({ orig: 'view1', u: 'view1', role: 'view', active: false }).user);
+  a.logout(); assert.match(a.login({ u: 'view1', pass: 'pass2' }).error, /موقوف/);
+  for (let i = 0; i < 5; i++) a.login({ u: 'ali', pass: 'wrong' });
+  assert.match(a.login({ u: 'ali', pass: 'newpass' }).error, /30/);               // قفل مؤقت بعد 5 محاولات
+  assert.ok(a.recover({ code: 'AAAAAA-BBBBBB-CCCCCC', u: 'admin', pass: 'reset1' }).error);
+  assert.ok(a.recover({ code: s1.recovery, u: 'ali', pass: 'reset1' }).error);
+  const rc = a.recover({ code: s1.recovery.toLowerCase(), u: 'admin', pass: 'reset1' });
+  assert.ok(rc.ok && rc.recovery !== s1.recovery);
+  assert.ok(a.recover({ code: s1.recovery, u: 'admin', pass: 'again1' }).error);  // الرمز القديم لا يعمل مرة ثانية
+  assert.ok(a.login({ u: 'admin', pass: 'reset1' }).user);
+});
 (async () => {
   // استيراد جدول كميات من Word: جدولان (فاصل صفحة) بعناوين مكررة وخلايا مدمجة ثم سطر مجموع
   const buf = await require('./tools/mk-sample-docx.js')();

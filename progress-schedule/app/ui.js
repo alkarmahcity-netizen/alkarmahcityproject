@@ -428,7 +428,7 @@
     const codeTd = fg ? `<td class="c-code flag" data-flag="${r.i}" title="${esc(fg.map(x => x.msg).join('\n'))}">${r.code}<span class="fl">⚠</span></td>` : `<td class="c-code">${r.code}</td>`;
     const fl = r.float == null ? '' : r.float;
     const flCls = r.float != null && r.float <= 0 ? ' crit-t' : '';
-    const sh = r.consMoved ? `<span class="shift" title="التاريخ المدخل ${S.fmtDate(r.baseStart)} — نُقلت الى ${S.fmtDate(r.start)} بسبب القيد">📌</span>` : r.shifted ? `<span class="shift" title="الموعد الأصلي ${S.fmtDate(r.baseStart)} — رُحّلت الى ${S.fmtDate(r.start)} بسبب التوقف">↶</span>` : '';
+    const sh = r.consMoved ? `<span class="shift" title="التاريخ المدخل ${S.fmtDate(r.baseStart)} — نُقلت الى ${S.fmtDate(r.start)} بسبب القيد">📌</span>` : r.shifted ? `<span class="shift" title="الموعد الأصلي ${S.fmtDate(r.baseStart)} — رُحّلت الى ${S.fmtDate(r.start)} بسبب ${R.cal.on ? 'التوقف أو العطلة' : 'التوقف'}">↶</span>` : '';
     const st = r.stretched ? `<span class="shift" title="تمددت ${r.stretched} يوماً بسبب التوقف (أيام العمل ${r.work})">+${r.stretched}</span>` : '';
     return `<tr data-i="${r.i}" class="${cls}">${codeTd}${name}` +
       `<td><input data-k="unit" value="${esc(t.unit)}"></td>` +
@@ -1258,6 +1258,39 @@
       { label: /^(الرمز|code)/, reason: /^(النوع|السبب|type|reason)/, days: /^(المده|duration)/, ref: /(الكتاب|رقم الكتاب|letter|ref)/ });
     return t && t.map(o => ({ label: cellTxt(o.label), reason: cellTxt(o.reason), days: S.num(o.days) || '', ref: cellTxt(o.ref) })).filter(o => o.days || o.label);
   }
+  /* استيراد جدول الكميات (BOQ): الأبواب مجموعات، والفقرات بوحداتها وكمياتها ومبالغها، ومسودة تواريخ متدرجة */
+  async function importBoq(file) {
+    const r = await api.xlsxImport(file);
+    if (!r) return;
+    if (r.error) { await ask(r.error, ['موافق']); return; }
+    const b = BOQ.parse(r.sheets);
+    const nI = b.items.filter(x => !x.heading).length, nG = b.items.filter(x => x.heading).length;
+    if (!nI) {
+      await ask('لم يُعثر في الملف على جدول كميات.', ['موافق'], 'يجب أن يحوي سطر عناوين فيه «وصف الفقرة» ومعه «الكمية» أو «سعر الوحدة» أو «المبلغ»، ويُفضّل «التسلسل» و«الوحدة». العناوين بالعربية أو الإنجليزية (Description, Unit, Qty, Rate, Amount).');
+      return;
+    }
+    const head = EN() ? `Bill of quantities: ${nI} items${nG ? ' in ' + nG + ' sections' : ''} — total ${S.money(b.total)} ${CUR().sym}` : `جدول الكميات: ${nI} فقرة${nG ? ' في ' + nG + ' باب' : ''} — المجموع ${S.money(b.total)} ${CUR().sym}`;
+    const detail = (EN() ? 'Activities, units, quantities and amounts are filled in (amount = quantity × unit rate when missing). Start dates and durations are a draft staggered over the contract duration in the order of the bill — adjust them or link the activities.' : 'تُملأ الفقرات والوحدات والكميات والمبالغ (المبلغ = الكمية × سعر الوحدة عند عدم وجوده). تواريخ البداية والمدد مسودة متدرجة على مدة العقد بترتيب الجدول — عدّلها أو اربط الفقرات بالعلاقات.') +
+      (b.sheets.length > 1 ? (EN() ? '\nSheets: ' : '\nالأوراق: ') + b.sheets.join(EN() ? ', ' : '، ') : '') +
+      (b.skipped.length ? (EN() ? '\nSkipped summary sheets: ' : '\nأوراق خلاصة لم تُستورد: ') + b.skipped.join(EN() ? ', ' : '، ') : '');
+    const choice = file ? 0 : await ask(head, EN() ? ['Replace current activities', 'Append at the end', 'Cancel'] : ['استبدال الفقرات الحالية', 'إضافة في النهاية', 'إلغاء'], detail);
+    if (choice === 2) return;
+    const D = Math.max(7, +P.duration || 180), s0 = S.toDay(P.startDate) != null ? S.toDay(P.startDate) : Math.floor(Date.now() / 86400000);
+    const dur = Math.max(7, Math.round(D * 0.35));
+    let k = 0;
+    const tasks = b.items.map(x => {
+      if (x.heading) return { id: nextId++, level: x.level, name: x.name };
+      const st = s0 + Math.floor((nI > 1 ? k / (nI - 1) : 0) * (D - dur)); k++;
+      return { id: nextId++, level: x.level, name: x.name, unit: x.unit || '', qty: x.qty === '' ? '' : x.qty, amount: x.amount === '' ? '' : x.amount, start: S.fromDay(st), dur, actual: '' };
+    });
+    commit(() => {
+      if (choice === 0) { P.tasks = tasks; if (!S.num(P.contractAmount)) P.contractAmount = Math.round(b.total * 1000) / 1000; }
+      else P.tasks.push(...tasks);
+    });
+    collapsed.clear();
+    if (tab !== 'tasks') switchTab('tasks');
+    toast(EN() ? `✔ Imported ${nI} items from the bill of quantities` : `✔ استُوردت ${nI} فقرة من جدول الكميات`, 4500);
+  }
   async function importXlsx(file) {
     const r = await api.xlsxImport(file);
     if (!r) return;
@@ -1376,6 +1409,7 @@
       case 'undo': doUndo(); break;
       case 'redo': doRedo(); break;
       case 'importXlsx': importXlsx(); break;
+      case 'importBoq': importBoq(); break;
       case 'inputXlsx': { const r = await api.xlsxExport({ sheets: inputSheets(), suggest: (P.name || 'جدول تقدم العمل') + ' - ملف الإدخال' }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ أُنشئ ملف الإدخال — املأه ثم «استيراد Excel»', 4000); break; }
       case 'exportXlsx': { const r = await api.xlsxExport({ sheets: exportSheets(), suggest: P.name }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ تم التصدير'); break; }
       case 'pdf': case 'print': {
@@ -1442,7 +1476,7 @@
   /* للاختبارات */
   window.__psSheets = () => exportSheets();
   window.__psInput = () => inputSheets();
-  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
+  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
 
   /* بدء التشغيل */
   I18N.setDict(window.I18N_EN || {}, window.I18N_PATS || []);

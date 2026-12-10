@@ -126,7 +126,7 @@ ipcMain.handle('xlsx:export', async (_e, { sheets, suggest, file }) => {
   try {
     const XLSX = require('xlsx');
     const wb = XLSX.utils.book_new();
-    wb.Workbook = { Views: [{ RTL: true }] };
+    wb.Workbook = { Views: [{ RTL: LANG !== 'en' }] };
     for (const s of sheets) {
       const ws = XLSX.utils.aoa_to_sheet(s.rows);
       if (s.cols) ws['!cols'] = s.cols.map(w => ({ wch: w }));

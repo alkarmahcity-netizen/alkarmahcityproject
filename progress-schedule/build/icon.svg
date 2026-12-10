@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b6cb0"/><stop offset="1" stop-color="#173f6b"/></linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd54a"/><stop offset="1" stop-color="#f2a900"/></linearGradient>
+    <linearGradient id="rul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf3d6"/><stop offset="1" stop-color="#e9d39a"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="url(#bg)"/>
+  <!-- المسطرة -->
+  <g transform="rotate(-18 256 380)">
+    <rect x="70" y="340" width="372" height="78" rx="10" fill="url(#rul)" stroke="#8a6a1f" stroke-width="5"/>
+    <g stroke="#5b4513" stroke-width="5" stroke-linecap="round">
+      <line x1="100" y1="344" x2="100" y2="392"/><line x1="128" y1="344" x2="128" y2="370"/><line x1="156" y1="344" x2="156" y2="370"/>
+      <line x1="184" y1="344" x2="184" y2="392"/><line x1="212" y1="344" x2="212" y2="370"/><line x1="240" y1="344" x2="240" y2="370"/>
+      <line x1="268" y1="344" x2="268" y2="392"/><line x1="296" y1="344" x2="296" y2="370"/><line x1="324" y1="344" x2="324" y2="370"/>
+      <line x1="352" y1="344" x2="352" y2="392"/><line x1="380" y1="344" x2="380" y2="370"/><line x1="408" y1="344" x2="408" y2="392"/>
+    </g>
+  </g>
+  <!-- خوذة المهندس -->
+  <g>
+    <path d="M110 300 C110 190 175 118 256 118 C337 118 402 190 402 300 Z" fill="url(#hat)" stroke="#a86f00" stroke-width="6"/>
+    <path d="M226 122 L226 300 M286 122 L286 300" stroke="#e39b00" stroke-width="10" opacity=".55"/>
+    <path d="M222 120 Q256 108 290 120 L298 300 L214 300 Z" fill="#ffe27a" opacity=".55"/>
+    <rect x="70" y="288" width="372" height="40" rx="20" fill="#f6b800" stroke="#a86f00" stroke-width="6"/>
+    <path d="M150 190 Q170 150 210 135" stroke="#fff6c9" stroke-width="12" fill="none" stroke-linecap="round" opacity=".8"/>
+  </g>
+</svg>

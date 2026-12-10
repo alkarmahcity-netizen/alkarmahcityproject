@@ -190,6 +190,16 @@ app.whenReady().then(async () => {
     const nd = await js(`[__ps.P.name, __ps.P.startDate, __ps.P.duration, JSON.stringify(__ps.P.calendar.work), __ps.P.calendar.on, __ps.P.calendar.holidays.length, document.querySelector('#newDlg').classList.contains('on')]`);
     if (nd[0] !== 'مشروع اختبار' || nd[1] !== '2027-01-03' || nd[2] !== 200 || nd[3] !== '[true,true,true,true,false,false,true]' || !nd[4] || nd[5] < 10 || nd[6]) fail('مشروع جديد ' + nd);
     await shot('17-new');
+    // استيراد جدول الكميات
+    {
+      const XLSX = require('xlsx'), wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ت', 'وصف الفقرة', 'الوحدة', 'الكمية', 'سعر الوحدة', 'المبلغ'], ['', 'الأعمال الترابية'], [1, 'حفريات', 'م3', 1000, 5000, ''], [2, 'دفن', 'م3', 800, 4000, ''], ['', 'أعمال الإسفلت'], [3, 'طبقة سب بيس', 'م2', 3000, 9000, 27000000], ['', 'المجموع', '', '', '', 35200000]]), 'جدول الكميات');
+      const bf = path.join(OUT, 'boq.xlsx'); XLSX.writeFile(wb, bf);
+      await js(`__ps.importBoq(${JSON.stringify(bf)})`); await wait(300);
+      const bq = await js(`[__ps.P.tasks.length, __ps.P.tasks.map(t=>t.level).join(''), __ps.R.sumItems, __ps.P.tasks[1].unit, __ps.P.tasks[1].qty, document.querySelectorAll('#grid tbody tr[data-i]').length, __ps.R.leaves.every(r=>r.start!=null)]`);
+      if (bq[0] !== 5 || bq[1] !== '01101' || bq[2] !== 35200000 || bq[3] !== 'م3' || bq[4] !== 1000 || bq[5] !== 5 || !bq[6]) fail('استيراد جدول الكميات ' + bq);
+      await shot('18-boq');
+    }
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));
     console.log('✔ كل اختبارات الواجهة ناجحة —', OUT);

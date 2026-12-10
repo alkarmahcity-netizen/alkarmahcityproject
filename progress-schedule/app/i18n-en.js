@@ -158,6 +158,11 @@ window.I18N_EN = {
   'يجب أن يبقى يوم عمل واحد على الأقل': "At least one working day must remain",
   'حذف كل العطل من التقويم؟': "Delete all holidays from the calendar?",
   '✔ حُفظت أيام العمل كإعداد افتراضي للمشاريع الجديدة': "✔ Working days saved as the default for new projects",
+  "📋 جدول الكميات": "📋 Bill of quantities",
+  "استيراد جدول الكميات (BOQ) من Excel: التسلسل، وصف الفقرة، الوحدة، الكمية، سعر الوحدة، المبلغ — تُملأ الفقرات تلقائياً": "Import a bill of quantities (BOQ) from Excel: No., description, unit, quantity, unit rate, amount — activities are filled in automatically",
+  "لم يُعثر في الملف على جدول كميات.": "No bill of quantities was found in the file.",
+  "يجب أن يحوي سطر عناوين فيه «وصف الفقرة» ومعه «الكمية» أو «سعر الوحدة» أو «المبلغ»، ويُفضّل «التسلسل» و«الوحدة». العناوين بالعربية أو الإنجليزية (Description, Unit, Qty, Rate, Amount).": "It needs a header row with “Description” and “Quantity”, “Unit rate” or “Amount”, preferably also “No.” and “Unit” (Arabic or English headers).",
+  "طباعة (Ctrl+P)": "Print (Ctrl+P)",
 };
 window.I18N_PATS = [
   ["أخطاء تسلسل الفقرات والعلاقات ({*})", "Sequence and link errors ({1})"],
@@ -191,6 +196,7 @@ window.I18N_PATS = [
   ['التاريخ المدخل {*} — نُقلت الى {*} بسبب القيد', 'Entered date {1} — moved to {2} by the constraint'],
   ['التاريخ المدخل {*} — نُقلت بسبب القيد: {*}', 'Entered date {1} — moved by the constraint: {2}'],
   ['الموعد الأصلي {*} — رُحّلت الى {*} بسبب التوقف', 'Original date {1} — shifted to {2} by the suspension'],
+  ['الموعد الأصلي {*} — رُحّلت الى {*} بسبب التوقف أو العطلة', 'Original date {1} — shifted to {2} by a suspension or holiday'],
   ['تمددت {*} يوماً بسبب التوقف (أيام العمل {*})', 'Extended by {1} days by the suspension ({2} working days)'],
   ['محددة بالقيد: {*}', 'Set by the constraint: {1}'],
   ['محسوبة من الفقرات السابقة ومقيدة: {*}', 'Calculated from predecessors and constrained: {1}'],

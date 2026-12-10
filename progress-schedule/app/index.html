@@ -8,7 +8,7 @@
 </head>
 <body>
 <header id="top" class="noprint">
-  <div class="brand">📅 جداول تقدم العمل <span id="fname"></span></div>
+  <div class="brand"><img src="icon.png" class="logo" alt=""><span>جداول تقدم العمل</span> <span id="fname"></span></div>
   <div class="tools">
     <button data-act="new" title="Ctrl+N">🗋 جديد</button>
     <button data-act="open" title="Ctrl+O">📂 فتح</button>
@@ -21,9 +21,10 @@
     <span class="sep"></span>
     <button data-act="inputXlsx" title="قالب Excel بكل الحقول (بيانات المشروع، الفقرات، التوقفات، المدد) يُملأ ثم يُستورد">📄 ملف الإدخال</button>
     <button data-act="importXlsx">📥 استيراد Excel</button>
+    <button data-act="importBoq" title="استيراد جدول الكميات (BOQ) من Excel: التسلسل، وصف الفقرة، الوحدة، الكمية، سعر الوحدة، المبلغ — تُملأ الفقرات تلقائياً">📋 جدول الكميات</button>
     <button data-act="exportXlsx">📊 تصدير Excel</button>
     <button data-act="pdf" class="primary">📄 تصدير PDF</button>
-    <button data-act="print" title="Ctrl+P">🖨 طباعة</button>
+    <button data-act="print" title="طباعة (Ctrl+P)">🖨</button>
     <button data-act="lang" id="langBtn" class="langbtn" data-nt>English</button>
   </div>
 </header>
@@ -219,6 +220,7 @@
 <script src="schedule.js"></script>
 <script src="holidays.js"></script>
 <script src="logic.js"></script>
+<script src="boq.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

@@ -146,24 +146,93 @@
     const st = normStops(p.stops);
     const S = structure(tasks);
     const rows = S.map(r => ({ ...r, amount: 0, weight: 0, start: null, end: null, dur: 0, work: 0, baseStart: null, shifted: false, stretched: 0, actual: 0, milestone: false }));
-    // الفقرات الطرفية أولاً
+    /* الفقرات الطرفية: الجدولة بالأيام الفعلية للعمل (أيام التوقف لا تُعد)، مثل بريمافيرا:
+       - فقرة بلا علاقات: تبدأ من تاريخها المدخل (مع زحف التوقفات).
+       - فقرة لها فقرات سابقة: بدايتها تُحسب من العلاقات (FS/SS/FF/SF مع التأخير lag بأيام العمل) والتاريخ المدخل لا يُعتمد.
+       الحساب بفهرس أيام العمل: w(d) = عدد أيام العمل من مرجع ثابت، فتصبح العلاقات جمعاً وطرحاً. */
+    const byId = new Map();
+    rows.forEach(r => { if (r.t && r.t.id != null) byId.set(r.t.id, r); });
+    let ref = null;
+    for (const r of rows) { const d = toDay(r.t.start); if (d != null) ref = ref == null ? d : Math.min(ref, d); }
+    for (const x of st.merged) ref = ref == null ? x.a : Math.min(ref, x.a);
+    if (toDay(p.startDate) != null) ref = ref == null ? toDay(p.startDate) : Math.min(ref, toDay(p.startDate));
+    const T0 = (ref == null ? 0 : ref) - 3000;
+    const W = d => { let n = d - T0; for (const x of st.merged) { if (x.a > d) break; n -= Math.min(d, x.b) - x.a + 1; } return n; };   // d يوم عمل
+    const D = i => { let d = T0 + i; for (const x of st.merged) { if (x.a <= d) d += x.b - x.a + 1; else break; } return d; };
+    const LINK = /^(FS|SS|FF|SF)$/;
     for (const r of rows) {
       if (r.group) continue;
       const t = r.t;
       r.amount = num(t.amount);
-      const s0 = toDay(t.start);
-      const dur = Math.max(0, Math.round(num(t.dur)));
-      r.milestone = dur === 0;
+      r.work = Math.max(0, Math.round(num(t.dur)));
+      r.milestone = r.work === 0;
       r.actual = Math.min(100, Math.max(0, num(t.actual)));
-      if (s0 == null) continue;
-      r.baseStart = s0;
-      const s = shiftStart(s0, st);
-      r.start = s; r.shifted = s !== s0;
-      r.work = dur;
-      r.end = dur === 0 ? s : addWork(s, dur, st.merged);
-      r.dur = dur === 0 ? 0 : r.end - r.start + 1;
-      r.stretched = dur === 0 ? 0 : r.dur - dur;
+      r.baseStart = toDay(t.start);
+      r.preds = [];
+      r.succs = [];
+      r.es = null; r.ef = null; r.driven = false;
     }
+    for (const r of rows) {
+      if (r.group) continue;
+      for (const l of (Array.isArray(r.t.preds) ? r.t.preds : [])) {
+        const pr = byId.get(l && l.id);
+        if (!pr || pr === r || pr.group) continue;
+        const L = { from: pr, to: r, type: LINK.test(l.type) ? l.type : 'FS', lag: Math.round(num(l.lag)) };
+        r.preds.push(L); pr.succs.push(L);
+      }
+    }
+    const leaves0 = rows.filter(r => !r.group);
+    // ترتيب طوبولوجي (Kahn)؛ الحلقات تُكسر وتُسجّل
+    const indeg = new Map(leaves0.map(r => [r, r.preds.length]));
+    const order = [], queue = leaves0.filter(r => !r.preds.length);
+    while (queue.length) { const r = queue.shift(); order.push(r); for (const L of r.succs) { indeg.set(L.to, indeg.get(L.to) - 1); if (!indeg.get(L.to)) queue.push(L.to); } }
+    const cyc = leaves0.filter(r => !order.includes(r));
+    cyc.forEach(r => { r.cycle = true; order.push(r); });
+    const len = r => (r.milestone ? 0 : r.work - 1);
+    for (const r of order) {
+      let es = null;
+      const live = r.preds.filter(L => L.from.es != null && !(r.cycle && L.from.cycle));
+      if (live.length) {
+        for (const L of live) {
+          const P = L.from;
+          let v;
+          if (L.type === 'FS') v = P.ef + (P.milestone ? 0 : 1) + L.lag;
+          else if (L.type === 'SS') v = P.es + L.lag;
+          else if (L.type === 'FF') v = P.ef + L.lag - len(r);
+          else v = P.es + L.lag - len(r);   // SF
+          es = es == null ? v : Math.max(es, v);
+        }
+        r.driven = true;
+      } else if (r.baseStart != null) {
+        es = W(shiftStart(r.baseStart, st));
+      }
+      if (es == null) continue;
+      r.es = es; r.ef = es + len(r);
+      r.start = D(es); r.end = D(r.ef);
+      r.shifted = !r.driven && r.start !== r.baseStart;
+      r.dur = r.milestone ? 0 : r.end - r.start + 1;
+      r.stretched = r.milestone ? 0 : r.dur - r.work;
+    }
+    // المسار الحرج: الحساب العكسي من نهاية المشروع، والفائض الكلي بأيام العمل
+    let fin = null;
+    for (const r of order) if (r.ef != null) fin = fin == null ? r.ef : Math.max(fin, r.ef);
+    for (let k = order.length - 1; k >= 0; k--) {
+      const r = order[k]; if (r.es == null) continue;
+      let lf = fin;
+      for (const L of r.succs) {
+        const S2 = L.to; if (S2.ls == null || (r.cycle && S2.cycle)) continue;
+        let v;
+        if (L.type === 'FS') v = S2.ls - (r.milestone ? 0 : 1) - L.lag;
+        else if (L.type === 'SS') v = S2.ls - L.lag + len(r);
+        else if (L.type === 'FF') v = S2.lf - L.lag;
+        else v = S2.lf - L.lag + len(r);   // SF
+        lf = Math.min(lf, v);
+      }
+      r.lf = lf; r.ls = lf - len(r);
+      r.float = r.ls - r.es;
+      r.critical = r.float <= 0;
+    }
+    const cycles = cyc;
     // المجموعات: من الأعمق الى الأعلى
     for (let i = rows.length - 1; i >= 0; i--) {
       const r = rows[i];
@@ -195,7 +264,8 @@
       projEnd = projEnd == null ? r.end : Math.max(projEnd, r.end);
     }
     const totalWeight = leaves.reduce((a, r) => a + r.weight, 0);
-    const res = { rows, leaves, stops: st, contract, sumItems, base, totalWeight, projStart, projEnd };
+    const links = []; for (const r of leaves) for (const L of r.preds) links.push(L);
+    const res = { rows, leaves, links, cycles, stops: st, contract, sumItems, base, totalWeight, projStart, projEnd };
     res.plannedAt = d => plannedAt(res, d);
     res.months = monthly(res);
     res.statusDay = toDay(p.statusDate);
@@ -239,6 +309,7 @@
     const ce = res.contract.end;
     for (const r of res.leaves) {
       const name = (r.t.name || '').trim() || '(بلا اسم)';
+      if (r.cycle) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» داخل حلقة ربط دائرية — راجع الفقرات السابقة` });
       if (r.start == null) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}»: لا يوجد تاريخ بداية` });
       else if (ce != null && r.end > ce) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» تنتهي ${fmtDate(r.end)} بعد انتهاء مدة العقد ${fmtDate(ce)}` });
       if (res.contract.start != null && r.start != null && r.start < res.contract.start) w.push({ i: r.i, msg: `الفقرة ${r.code} «${name}» تبدأ قبل تاريخ المباشرة` });
@@ -248,8 +319,32 @@
     return w;
   }
 
+  /* نص الفقرات السابقة كما في MS Project / بريمافيرا: «2.1، 3.2SS+5، 4.1FF-3»
+     codeOf(id) ← رقم الفقرة، idOf(code) ← معرّفها. تُقبل الفاصلة العربية والإنجليزية والفاصلة المنقوطة */
+  function formatPreds(preds, codeOf) {
+    return (preds || []).map(l => {
+      const c = codeOf(l.id); if (!c) return null;
+      const lag = Math.round(num(l.lag));
+      const t = l.type && l.type !== 'FS' ? l.type : (lag ? 'FS' : '');
+      return c + t + (lag ? (lag > 0 ? '+' : '') + lag : '');
+    }).filter(Boolean).join('، ');
+  }
+  function parsePreds(text, idOf) {
+    const out = [], bad = [];
+    const norm = String(text || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[−–]/g, '-');
+    for (const raw of norm.split(/[,،;؛]+/)) {
+      const x = raw.replace(/\s+/g, '').toUpperCase(); if (!x) continue;
+      const m = /^(\d+(?:\.\d+)*)(FS|SS|FF|SF)?([+-]\d+)?(D|ي|يوم)?$/.exec(x);
+      const id = m ? idOf(m[1]) : null;
+      if (!m || id == null) { bad.push(raw.trim()); continue; }
+      if (out.some(l => l.id === id)) continue;
+      out.push({ id, type: m[2] || 'FS', lag: m[3] ? +m[3] : 0 });
+    }
+    return { preds: out, bad };
+  }
+
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
   const money = v => Math.round(num(v)).toLocaleString('en-US');
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
 });

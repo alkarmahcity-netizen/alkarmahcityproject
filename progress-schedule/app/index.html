@@ -85,7 +85,9 @@
       <button data-act="del" class="danger">🗑 حذف</button>
       <span class="sep"></span>
       <label>المقياس <select id="zoom"><option value="6">يومي</option><option value="2.5">أسبوعي</option><option value="1.2" selected>شهري</option><option value="0.6">ربعي</option></select></label>
-      <label class="chk"><input type="checkbox" id="showBase" checked> إظهار الموقع الأصلي للفقرات المرحّلة</label>
+      <label class="chk"><input type="checkbox" id="showLinks" checked> العلاقات</label>
+      <label class="chk"><input type="checkbox" id="showCrit" checked> المسار الحرج</label>
+      <label class="chk"><input type="checkbox" id="showBase" checked> الموقع الأصلي للفقرات المرحّلة</label>
       <span class="grow"></span>
       <span id="warnBtn" class="warn hidden"></span>
     </div>
@@ -95,7 +97,7 @@
           <thead><tr>
             <th class="c-code">ت</th><th class="c-name">الفقرة</th><th class="c-unit">الوحدة</th><th class="c-qty">الكمية</th>
             <th class="c-amt">المبلغ (د.ع)</th><th class="c-w">الوزن</th><th class="c-date">البداية</th><th class="c-dur">المدة</th>
-            <th class="c-date">النهاية</th><th class="c-act">المنجز %</th>
+            <th class="c-date">النهاية</th><th class="c-pred" title="أرقام الفقرات السابقة: 2.1 أو 2.1SS+5 أو 3.4FF-2">الفقرات السابقة</th><th class="c-fl" title="الفائض الكلي بأيام العمل (0 = مسار حرج)">الفائض</th><th class="c-act">المنجز %</th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -103,7 +105,8 @@
       <div id="splitter" title="اسحب لتغيير العرض"></div>
       <div id="ganttPane" class="pane"><div id="gantt"></div></div>
     </div>
-    <div class="hint">البداية والمدة تُدخل حسب الجدول الأصلي؛ البرنامج يطبّق التوقفات تلقائياً (يظهر ↶ عند الترحيل). المدة بالأيام التقويمية شاملة يوم البداية، والمدة 0 = حدث رئيسي. تعديل «النهاية» يغيّر المدة.</div>
+    <div class="hint">الفقرات السابقة: اكتب رقم الفقرة (مثل 2.1) لعلاقة نهاية←بداية FS، أو أضف النوع والتأخير: 2.1SS+5 · 3.4FF-2 · 4.1SF، وافصل بفاصلة. أو اسحب الدائرة في نهاية الشريط الى فقرة أخرى.
+      الفقرة المرتبطة تُحسب بدايتها من سابقاتها (⛓)، وغير المرتبطة من تاريخها. المدة والتأخير بأيام العمل؛ التوقف قاطع وتزحف بعده الفقرات. الفائض 0 = مسار حرج.</div>
   </section>
 
   <!-- التوقفات -->
@@ -149,6 +152,8 @@
       <label>حجم الورق <select id="paper"><option value="A3">A3 أفقي</option><option value="A4">A4 أفقي</option></select></label>
       <label class="chk"><input type="checkbox" id="repAmounts" checked> عمود المبلغ والوزن</label>
       <label class="chk"><input type="checkbox" id="repActual"> عمود المنجز %</label>
+      <label class="chk"><input type="checkbox" id="repPred" checked> عمود الفقرات السابقة</label>
+      <label class="chk"><input type="checkbox" id="repCrit"> تلوين المسار الحرج</label>
       <label class="chk"><input type="checkbox" id="repCurve" checked> صفحة المنحني S</label>
       <label class="chk"><input type="checkbox" id="repFont"> خط أصغر</label>
     </div>

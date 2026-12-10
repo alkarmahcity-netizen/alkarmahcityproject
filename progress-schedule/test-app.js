@@ -5,6 +5,7 @@ const OUT = process.env.PS_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'pstest-
 process.env.PS_TEST = '1';
 process.env.PS_USERDATA = path.join(OUT, 'ud');
 const { app, BrowserWindow } = require('electron');
+const __S = require('./app/schedule.js');
 require('./main.js');
 const fail = m => { console.error('✘', m); app.exit(1); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -34,6 +35,17 @@ app.whenReady().then(async () => {
     if (d5 !== 100) fail('تعديل المدة ' + d5);
     await js(`__ps.act('undo')`);
     if (await js(`__ps.R.rows[5].dur`) !== 90) fail('التراجع');
+    // ربط الفقرات: 2.2 تبدأ بعد بداية 2.1 بـ30 يوماً (= تاريخها الأصلي)، و3.1 بعد نهاية 2.1
+    const setPred = (i, v) => js(`(()=>{const el=document.querySelector('#grid tr[data-i="${i}"] [data-k="preds"]');el.value=${JSON.stringify(v)};el.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await setPred(6, '2.1ss+30');
+    await setPred(8, '2.1');
+    const lk = await js(`[__ps.R.rows[6].driven, __ps.R.rows[6].start, __ps.R.rows[8].start, __ps.R.rows[5].end, document.querySelectorAll('#gantt .g-links path[marker-end]').length, document.querySelector('#grid tr[data-i="6"] [data-k="preds"]').value, document.querySelector('#grid tr[data-i="8"] td.drv')!=null]`);
+    if (!lk[0] || lk[1] !== __S.toDay('2025-09-28') || lk[2] !== lk[3] + 1 || lk[4] !== 2 || lk[5] !== '2.1SS+30' || !lk[6]) fail('الربط ' + JSON.stringify(lk));
+    await shot('1b-links');
+    await setPred(8, '');
+    if (await js(`__ps.R.rows[8].driven`)) fail('حذف العلاقة');
+    await setPred(8, '99.9, 2');   // رقم غير موجود + مجموعة
+    if (await js(`__ps.P.tasks[8].preds.length`) !== 0) fail('رفض الأرقام الخاطئة');
     // إضافة توقف
     await js(`__ps.switchTab('stops'); __ps.act('addStop')`);
     await wait(100);
@@ -66,6 +78,8 @@ app.whenReady().then(async () => {
     await wait(200);
     const imp = await js(`[__ps.P.tasks.length, __ps.R.sumItems, __ps.R.rows.filter(r=>r.group).length]`);
     if (imp[0] !== 92 || imp[1] !== 5438265000 || imp[2] !== 12) fail('الاستيراد من Excel ' + JSON.stringify(imp));
+    const ip = await js(`[JSON.stringify(__ps.P.tasks[6].preds.map(l=>[__ps.P.tasks.findIndex(t=>t.id===l.id),l.type,l.lag])), __ps.R.rows[6].driven]`);
+    if (ip[0] !== '[[5,"SS",30]]' || !ip[1]) fail('العلاقات بعد الاستيراد من Excel ' + JSON.stringify(ip));
     // حفظ وفتح
     const pf = path.join(OUT, 'saved.psj');
     await js(`window.api.save({path:${JSON.stringify(pf)}, data:__ps.P})`);

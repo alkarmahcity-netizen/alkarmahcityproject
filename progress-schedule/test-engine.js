@@ -82,4 +82,51 @@ t('أساس الأوزان مبلغ العقد', () => {
   assert.ok(Math.abs(r.totalWeight - 5438265000 / 5335585000) < 1e-9);
   assert.ok(r.warnings.some(w => /مجموع أوزان/.test(w.msg)));
 });
+t('ربط الفقرات FS/SS/FF/SF مع التأخير والمسار الحرج', () => {
+  const p = { startDate: '2026-01-01', duration: 100, tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
+    { id: 2, level: 0, name: 'B', start: '2020-01-01', dur: 5, amount: 1, preds: [{ id: 1, type: 'FS', lag: 0 }] },
+    { id: 3, level: 0, name: 'C', start: '2026-01-01', dur: 4, amount: 1, preds: [{ id: 1, type: 'SS', lag: 3 }] },
+    { id: 4, level: 0, name: 'D', start: '2026-01-01', dur: 6, amount: 1, preds: [{ id: 2, type: 'FF', lag: 2 }] },
+    { id: 5, level: 0, name: 'E', start: '2026-01-01', dur: 3, amount: 1, preds: [{ id: 1, type: 'FS', lag: -2 }, { id: 3, type: 'FS', lag: 0 }] },
+    { id: 6, level: 0, name: 'M', start: '2026-01-01', dur: 0, preds: [{ id: 4, type: 'FS' }] }
+  ] };
+  const r = S.compute(p); const f = i => [S.fmtDate(r.rows[i].start), S.fmtDate(r.rows[i].end)].join('-');
+  assert.strictEqual(f(1), '11/01/2026-15/01/2026');      // FS: بعد نهاية A
+  assert.strictEqual(f(2), '04/01/2026-07/01/2026');      // SS+3
+  assert.strictEqual(f(3), '12/01/2026-17/01/2026');      // FF+2: تنتهي بعد نهاية B بيومين
+  assert.strictEqual(f(4), '09/01/2026-11/01/2026');      // الأكبر بين (A FS-2) و (C FS)
+  assert.strictEqual(f(5), '18/01/2026-18/01/2026');      // حدث رئيسي بعد D
+  assert.ok(r.rows[1].driven && !r.rows[0].driven);
+  assert.deepStrictEqual(r.rows.map(x => x.critical), [true, true, false, true, false, true]);
+  assert.strictEqual(r.rows[2].float, 8);   // E بلا لاحقة فتنزاح حتى نهاية المشروع
+});
+
+t('الربط مع التوقف: العلاقة بأيام العمل والتوقف يقطع', () => {
+  const p = { startDate: '2026-01-01', duration: 100, tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
+    { id: 2, level: 0, name: 'B', dur: 5, amount: 1, preds: [{ id: 1, type: 'FS', lag: 2 }] }
+  ], stops: [{ from: '2026-01-05', to: '2026-01-14' }] };
+  const r = S.compute(p);
+  assert.strictEqual(S.fmtDate(r.rows[0].end), '20/01/2026');
+  assert.strictEqual(S.fmtDate(r.rows[1].start), '23/01/2026');
+});
+
+t('الحلقة الدائرية لا توقف البرنامج وتظهر تنبيهاً', () => {
+  const p = { tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 3, preds: [{ id: 2 }] },
+    { id: 2, level: 0, name: 'B', start: '2026-01-01', dur: 3, preds: [{ id: 1 }] }] };
+  const r = S.compute(p);
+  assert.ok(r.warnings.some(w => /حلقة/.test(w.msg)));
+  assert.ok(r.rows.every(x => x.start != null));
+});
+
+t('كتابة وقراءة نص الفقرات السابقة', () => {
+  const ids = { '2.1': 7, '3.2': 9, '4': 11 };
+  const r = S.parsePreds('2.1، 3.2ss+5 ; 4FF-3, 9.9, ٢.١', c => ids[c] ?? null);
+  assert.deepStrictEqual(r.preds, [{ id: 7, type: 'FS', lag: 0 }, { id: 9, type: 'SS', lag: 5 }, { id: 11, type: 'FF', lag: -3 }]);
+  assert.deepStrictEqual(r.bad, ['9.9']);
+  const codes = { 7: '2.1', 9: '3.2', 11: '4' };
+  assert.strictEqual(S.formatPreds(r.preds, id => codes[id]), '2.1، 3.2SS+5، 4FF-3');
+});
 console.log(`\n${n} اختبارات ناجحة`);

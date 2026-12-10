@@ -1258,6 +1258,61 @@
       { label: /^(الرمز|code)/, reason: /^(النوع|السبب|type|reason)/, days: /^(المده|duration)/, ref: /(الكتاب|رقم الكتاب|letter|ref)/ });
     return t && t.map(o => ({ label: cellTxt(o.label), reason: cellTxt(o.reason), days: S.num(o.days) || '', ref: cellTxt(o.ref) })).filter(o => o.days || o.label);
   }
+  /* ---------- الجدول السريع الذكي ---------- */
+  function quickPreview() {
+    const leaves = S.structure(P.tasks).filter(r => !r.group && String(r.t.name || '').trim());
+    const cnt = new Map(); let unk = 0, amt = 0;
+    for (const r of leaves) {
+      amt += S.num(r.t.amount);
+      const cs = Logic.catsOf(r.t.name);
+      if (!cs.length) unk++;
+      for (const c of cs) cnt.set(c, (cnt.get(c) || 0) + 1);
+    }
+    const name = c => (EN() ? Logic.CATS[c][2] : Logic.CATS[c][1]);
+    const tags = [...cnt].sort((a, b) => (Auto.PHASE[a[0]] || 0) - (Auto.PHASE[b[0]] || 0)).map(([c, n]) => `<span class="tg">${esc(name(c))} (${n})</span>`).join('');
+    return { n: leaves.length, amt, html: leaves.length ? (EN()
+      ? `<b>${leaves.length}</b> activities — total amount <b>${S.money(amt)} ${esc(CUR().sym)}</b><br>Recognized work types: ${tags || '—'}${unk ? `<br><span class="tg unk">${unk} unclassified</span> — placed with the activity before them in the list` : ''}`
+      : `<b>${leaves.length}</b> فقرة — مجموع المبالغ <b>${S.money(amt)} ${esc(CUR().sym)}</b><br>أنواع الأعمال المتعرَّف عليها: ${tags || '—'}${unk ? `<br><span class="tg unk">${unk} فقرة غير مصنّفة</span> — توضع مع الفقرة التي قبلها في القائمة` : ''}`) : '' };
+  }
+  function quickDialog() {
+    const pv = quickPreview();
+    if (!pv.n) {
+      ask('أدخل الفقرات أولاً', ['موافق'], 'اكتب وصف كل فقرة وكميتها ومبلغها في جدول الفقرات (أو استورد جدول الكميات بزر «📋 جدول الكميات»)، ثم اضغط «⚡ جدول سريع ذكي» ليقترح البرنامج البدايات والمدد والعلاقات.');
+      return;
+    }
+    const dlg = $('#quickDlg');
+    $('#q-start').value = P.startDate || S.fromDay(Math.floor(Date.now() / 86400000));
+    $('#q-dur').value = S.num(P.duration) || 180;
+    $('#q-amt').value = S.num(P.contractAmount) ? S.money(P.contractAmount) : '';
+    $('#q-sum').innerHTML = pv.html;
+    const had = P.tasks.some(t => (t.preds || []).length || t.cons);
+    $('#q-warn').textContent = had ? 'تنبيه: ستُستبدل تواريخ البداية والمدد والعلاقات والقيود الحالية بالجدول المقترح (يمكن التراجع بـ Ctrl+Z).' : '';
+    const close = () => { dlg.classList.remove('on'); dlg.onkeydown = null; };
+    $('#q-cancel').onclick = close;
+    $('#q-ok').onclick = () => {
+      const start = $('#q-start').value, dur = Math.round(S.num($('#q-dur').value));
+      if (!start || dur < 7) { toast('أدخل تاريخ المباشرة ومدة العقد (7 أيام على الأقل)'); return; }
+      const amt = $('#q-amt').value.replace(/[^\d.]/g, '');
+      close();
+      quickBuild({ start, dur, amt: amt === '' ? null : +amt, ratio: +$('#q-ratio').value, overlap: $('#q-over').value });
+    };
+    dlg.onkeydown = e => { if (e.key === 'Escape') close(); };
+    dlg.classList.add('on');
+  }
+  function quickBuild(o) {
+    let res = null;
+    commit(() => {
+      P.startDate = o.start; P.duration = o.dur;
+      if (o.amt != null) P.contractAmount = o.amt;
+      res = Auto.plan(P, S, Logic, { ratio: o.ratio, overlap: o.overlap });
+      if (res) P.tasks = res.tasks;
+    }, { noAlert: true });
+    if (!res) { toast('تعذّر إنشاء الجدول: تحقق من تاريخ المباشرة والفقرات'); return; }
+    collapsed.clear();
+    if (tab !== 'tasks') switchTab('tasks');
+    const end = Math.max(...R.leaves.filter(r => r.start != null).map(r => r.end));
+    toast(EN() ? `⚡ Proposed schedule: ${res.count} activities, ${R.links.length} links — works finish ${S.fmtDate(end)}. Review and adjust (Ctrl+Z to undo)` : `⚡ الجدول المقترح: ${res.count} فقرة و ${R.links.length} علاقة — تنتهي الأعمال ${S.fmtDate(end)}. راجعه وعدّل ما تريد (Ctrl+Z للتراجع)`, 7000);
+  }
   /* استيراد جدول الكميات (BOQ): الأبواب مجموعات، والفقرات بوحداتها وكمياتها ومبالغها، ومسودة تواريخ متدرجة */
   async function importBoq(file) {
     const r = await api.xlsxImport(file);
@@ -1290,6 +1345,8 @@
     collapsed.clear();
     if (tab !== 'tasks') switchTab('tasks');
     toast(EN() ? `✔ Imported ${nI} items from the bill of quantities` : `✔ استُوردت ${nI} فقرة من جدول الكميات`, 4500);
+    if (!file && await ask(EN() ? 'Create a smart quick schedule from these items now?' : 'هل تريد إنشاء جدول تقدم عمل سريع ذكي من هذه الفقرات الآن؟', EN() ? ['⚡ Quick schedule', 'Later'] : ['⚡ جدول سريع ذكي', 'لاحقاً'],
+      EN() ? 'The program proposes start dates, durations and links in engineering order within the contract duration.' : 'يقترح البرنامج البدايات والمدد والعلاقات بتسلسل هندسي ضمن مدة العقد.') === 0) quickDialog();
   }
   async function importXlsx(file) {
     const r = await api.xlsxImport(file);
@@ -1573,6 +1630,7 @@
       case 'redo': doRedo(); break;
       case 'importXlsx': importXlsx(); break;
       case 'importBoq': importBoq(); break;
+      case 'quick': quickDialog(); break;
       case 'inputXlsx': { const r = await api.xlsxExport({ sheets: inputSheets(), suggest: (P.name || 'جدول تقدم العمل') + ' - ملف الإدخال' }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ أُنشئ ملف الإدخال — املأه ثم «استيراد Excel»', 4000); break; }
       case 'exportXlsx': { const r = await api.xlsxExport({ sheets: await excelBook(), suggest: P.name }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ تم التصدير'); break; }
       case 'pdf': case 'print': {
@@ -1640,7 +1698,7 @@
   window.__psSheets = () => exportSheets();
   window.__psBook = () => excelBook();
   window.__psInput = () => inputSheets();
-  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
+  window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, quickBuild, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
 
   /* بدء التشغيل */
   I18N.setDict(window.I18N_EN || {}, window.I18N_PATS || []);

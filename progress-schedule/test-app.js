@@ -206,6 +206,15 @@ app.whenReady().then(async () => {
       const bq = await js(`[__ps.P.tasks.length, __ps.P.tasks.map(t=>t.level).join(''), __ps.R.sumItems, __ps.P.tasks[1].unit, __ps.P.tasks[1].qty, document.querySelectorAll('#grid tbody tr[data-i]').length, __ps.R.leaves.every(r=>r.start!=null)]`);
       if (bq[0] !== 5 || bq[1] !== '01101' || bq[2] !== 35200000 || bq[3] !== 'م3' || bq[4] !== 1000 || bq[5] !== 5 || !bq[6]) fail('استيراد جدول الكميات ' + bq);
       await shot('18-boq');
+      // الجدول السريع الذكي من الفقرات المستوردة
+      await js(`__ps.act('quick')`); await wait(150);
+      const qd = await js(`[document.querySelector('#quickDlg').classList.contains('on'), document.querySelector('#q-sum').innerText]`);
+      if (!qd[0] || !/3 فقرة/.test(qd[1]) || !/الحفريات/.test(qd[1])) fail('نافذة الجدول السريع ' + qd);
+      await shot('19-quick-dlg');
+      await js(`document.querySelector('#q-dur').value='120'; document.querySelector('#q-ratio').value='0.9'; document.querySelector('#q-ok').click()`); await wait(300);
+      const qs = await js(`[__ps.P.duration, __ps.R.links.length, JSON.stringify(__ps.P.tasks.filter(t=>!t.preds||!t.preds.length).map(t=>t.name)), Math.max(...__ps.R.leaves.map(r=>r.end)) - __ps.R.contract.start + 1, document.querySelector('#quickDlg').classList.contains('on')]`);
+      if (qs[0] !== 120 || qs[1] < 4 || !/حفريات/.test(qs[2]) || /دفن/.test(qs[2]) || Math.abs(qs[3] - 108) > 3 || qs[4]) fail('الجدول السريع ' + qs);
+      await shot('20-quick');
     }
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));

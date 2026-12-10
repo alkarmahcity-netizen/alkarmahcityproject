@@ -135,9 +135,9 @@
     }
     // نهايات مفتوحة (عند الاعتماد على الربط)
     if (R.links.length >= 3) {
-      const ps = R.projStart, pe = R.projEnd;
+      const ps = R.projStart, pe = R.projEnd, lastEnd = Math.max(...leaves.map(r => r.end));
       const noPred = leaves.filter(r => !r.preds.length && !r.succs.length);
-      const openS = leaves.filter(r => !r.succs.length && r.preds.length && r.end < pe);
+      const openS = leaves.filter(r => !r.succs.length && r.preds.length && r.end < Math.min(pe, lastEnd) && !tag.get(r).includes('handover'));
       if (noPred.length) out.push({
         key: 'open:unlinked', sev: 'info', i: noPred[0].i,
         msg: en ? `${noPred.length} activities are not linked to any other (e.g. ${noPred.slice(0, 6).map(r => r.code).join(', ')}): their dates do not follow changes in the sequence.`

@@ -62,6 +62,10 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#newDlg').classList.add('on')`); await wait(150);
     (await arabicLeft()).forEach(x => missing.add('new | ' + x));
     await shot('en-new');
+    await js(`document.querySelector('#newDlg').classList.remove('on'); __ps.act('quick')`); await wait(150);
+    (await arabicLeft()).forEach(x => missing.add('quick | ' + x));
+    await shot('en-quick');
+    await js(`document.querySelector('#q-cancel').click()`);
     await js(`document.querySelector('#newDlg').classList.remove('on'); __ps.commit(()=>{__ps.P.calendar.on=false;__ps.P.calendar.holidays=[]}); __ps.switchTab('tasks')`);
     const mis = await js(`[...I18N.MISSED]`);
     mis.forEach(x => missing.add('missed | ' + x));

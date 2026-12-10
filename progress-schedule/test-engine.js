@@ -287,4 +287,23 @@ t('استيراد جدول الكميات: عنوان على سطرين، أبو
   const en = B.parse([{ name: 'Bill 1', rows: [['Item', 'Description', 'Unit', 'Qty', 'Unit Price', 'Total Price'], ['A', 'General'], ['A.1', 'Mobilization', 'LS', 1, '', 25000], ['A.2', 'Site office', 'month', 12, 1500, ''], ['', 'Sub-total', '', '', '', 43000]] }]);
   assert.deepStrictEqual(en.items.map(x => [x.name, x.amount]), [['General', undefined], ['Mobilization', 25000], ['Site office', 18000]]);
 });
+
+t('الجدول السريع الذكي: تسلسل هندسي وعلاقات SS/FF ويُنجز ضمن النسبة المطلوبة من مدة العقد', () => {
+  const L = require('./app/logic.js'), A = require('./app/auto.js');
+  const p = clone(karma); p.tasks.forEach(x => { delete x.preds; delete x.cons; }); p.stops = []; p.extensions = [];
+  for (const [ov, ratio] of [['low', 0.85], ['mid', 0.9], ['high', 1]]) {
+    const q = clone(p), r = A.plan(q, S, L, { ratio, overlap: ov }); q.tasks = r.tasks;
+    const R = S.compute(q);
+    assert.deepStrictEqual(L.check(R, q, 'ar').filter(x => x.sev === 'warn'), [], ov);
+    const end = Math.max(...R.leaves.filter(x => !/استلام/.test(x.t.name)).map(x => x.end));
+    assert.ok(Math.abs((end - R.contract.start + 1) - Math.round(360 * ratio)) <= 4, ov + ' ' + (end - R.contract.start + 1));
+    assert.ok(R.links.some(l => l.type === 'FF') && R.links.some(l => l.type === 'SS'));
+  }
+  const road = { startDate: '2027-01-01', duration: 200, tasks: ['تخطيط الطريق بالصبغ', 'اسفلت رابط', 'حفريات', 'كربستون', 'طبقة سب بيس', 'دفن', 'تحريك الآليات والمباشرة'].map((n, i) => ({ id: i + 1, level: 0, name: n, amount: [1, 30, 5, 6, 27, 3, 0][i] * 1e6 })) };
+  road.tasks = A.plan(road, S, L, {}).tasks;
+  const R = S.compute(road), at = n => R.rows.find(x => x.t.name === n);
+  const order = ['تحريك الآليات والمباشرة', 'حفريات', 'دفن', 'طبقة سب بيس', 'كربستون', 'اسفلت رابط', 'تخطيط الطريق بالصبغ'].map(n => at(n).start);
+  assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order);
+  assert.ok(at('دفن').end >= at('حفريات').end && at('اسفلت رابط').end >= at('طبقة سب بيس').end);
+});
 console.log(`\n${n} اختبارات ناجحة`);

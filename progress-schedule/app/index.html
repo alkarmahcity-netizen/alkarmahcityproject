@@ -107,6 +107,7 @@
       <button data-act="down" title="Alt+↓">▼</button>
       <button data-act="dup">⧉ تكرار</button>
       <button data-act="del" class="danger">🗑 حذف</button>
+      <button data-act="quick" class="quick" title="أدخل الوصف والكمية والمبلغ، والبرنامج يقترح البدايات والمدد والعلاقات بتسلسل هندسي ضمن مدة العقد">⚡ جدول سريع ذكي</button>
       <span class="sep"></span>
       <label>تقسيم الجدول <select id="zoom"><option value="day">بالأيام</option><option value="week">بالأسابيع</option><option value="month" selected>بالأشهر</option><option value="quarter">بالأرباع</option></select></label>
       <label title="تكبير/تصغير عرض الفترة">العرض <input type="range" id="zoomW" min="0.5" max="3" step="0.25" value="1" style="width:80px"></label>
@@ -214,6 +215,22 @@
   <div class="hint">يمكن تعديل أيام العمل والعطل لاحقاً من «بيانات المشروع» ← تقويم العمل.</div>
   <div class="btns"><button id="nd-ok" class="primary">إنشاء المشروع</button> <button id="nd-cancel">إلغاء</button></div>
 </div></div>
+<div id="quickDlg" class="modal noprint"><div class="box">
+  <h3>⚡ جدول تقدم عمل سريع ذكي</h3>
+  <div class="hint">يقترح البرنامج جدولاً كاملاً من وصف الفقرات وكمياتها ومبالغها: يتعرّف على نوع كل فقرة من اسمها ويرتّبها بتسلسل التنفيذ الهندسي (التحضيرية، الحفريات، الأنابيب، الدفن، الطبقات، الصب، الإنهاءات، الفحص، الاستلام)، ويحسب مدة كل فقرة حسب وزنها، ويربطها بعلاقات SS و FF، ثم يضبط الجدول ليُنجز ضمن مدة العقد.</div>
+  <div class="qgrid">
+    <label>تاريخ المباشرة <input type="date" id="q-start"></label>
+    <label>مدة العقد (يوم) <input type="number" min="7" id="q-dur"></label>
+    <label>مبلغ العقد (اختياري) <input id="q-amt" class="money"></label>
+    <label>إنجاز الأعمال خلال
+      <select id="q-ratio"><option value="0.8">80% من مدة العقد</option><option value="0.85">85% من مدة العقد</option><option value="0.9" selected>90% من مدة العقد</option><option value="0.95">95% من مدة العقد</option><option value="1">كامل مدة العقد</option></select></label>
+    <label>تداخل الفقرات
+      <select id="q-over"><option value="low">قليل (تتابع أكثر)</option><option value="mid" selected>متوسط</option><option value="high">كثير (تنفيذ متوازٍ)</option></select></label>
+  </div>
+  <div id="q-sum" class="qsum" data-nt></div>
+  <div id="q-warn" class="hint" style="color:#a12b1c"></div>
+  <div class="btns"><button id="q-ok" class="primary">⚡ إنشاء الجدول المقترح</button> <button id="q-cancel">إلغاء</button></div>
+</div></div>
 <div id="toast" class="noprint"></div>
 <script src="i18n.js"></script>
 <script src="i18n-en.js"></script>
@@ -221,6 +238,7 @@
 <script src="holidays.js"></script>
 <script src="logic.js"></script>
 <script src="boq.js"></script>
+<script src="auto.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

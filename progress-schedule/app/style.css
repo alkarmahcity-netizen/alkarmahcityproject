@@ -199,3 +199,4 @@ table.rp .rb.cr { background: #d9534f; }
 table.rp th.vt, table.rp td.vt { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 8px; padding: 2px 0; line-height: 1; }
 table.rp tr.tot td.vt { height: 26px; }
 .warn-t { color: #b35c00; font-size: 12px; }
+table.rp.ptab { page-break-inside: avoid; }

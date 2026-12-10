@@ -366,9 +366,11 @@
     el.scrollIntoView({ block: 'nearest', inline: 'center' });
     pane.scrollTop = top;
   }
-  $('#zoom').addEventListener('change', () => { localStorage.setItem('psScale', $('#zoom').value); render(); focusTimeline(); });
+  $('#zoom').addEventListener('change', () => { localStorage.setItem('psScale', $('#zoom').value); $('#curveScale').value = $('#zoom').value; render(); focusTimeline(); });
+  $('#curveScale').addEventListener('change', () => { $('#zoom').value = $('#curveScale').value; localStorage.setItem('psScale', $('#zoom').value); render(); });
   $('#zoomW').addEventListener('input', () => render());
   if (localStorage.getItem('psScale')) $('#zoom').value = localStorage.getItem('psScale');
+  $('#curveScale').value = $('#zoom').value;
   $('#showBase').addEventListener('change', () => render());
   $('#showLinks').addEventListener('change', () => render());
   $('#showCrit').addEventListener('change', () => render());
@@ -576,38 +578,56 @@
   });
 
   /* --- المنحني S (SVG) --- */
-  function curveSVG(W, H, big) {
-    const m = R.months; if (!m.length) return '<div class="summary">أدخل الفقرات وتواريخها لرسم المنحني</div>';
+  const UNIT = {
+    day: { per: 'اليومية', col: 'اليوم' }, week: { per: 'الأسبوعية', col: 'الأسبوع' },
+    month: { per: 'الشهرية', col: 'الشهر' }, quarter: { per: 'الفصلية', col: 'الربع' }
+  };
+  /* المنحني S بحسب تقسيم الجدول: نقطة في نهاية كل فترة، وعمود للنسبة المخططة لكل فترة */
+  function curveSVG(W, H, big, m, unit) {
+    if (!m || !m.length) return '<div class="summary">أدخل الفقرات وتواريخها لرسم المنحني</div>';
     const padR = 60, padL = 24, padT = 34, padB = 66;
     const t0 = m[0].start, t1 = m[m.length - 1].end + 1;
     const X = d => W - padR - (d - t0) / (t1 - t0) * (W - padR - padL);
     const Y = v => H - padB - v / 100 * (H - padT - padB);
     const fs = big ? 13 : 11;
+    const sp = (W - padR - padL) / m.length;                       // عرض الفترة بالبكسل
+    const every = Math.max(1, Math.ceil(fs * 2.8 / sp));           // إظهار تسمية كل n فترة عند الازدحام
     let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Tahoma, Arial" direction="rtl">`;
     for (let v = 0; v <= 100; v += 20) s += `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e8ee"/><text x="${W - padR + 8}" y="${Y(v) + 4}" font-size="${fs}" fill="#555" text-anchor="start">${v}%</text>`;
-    for (const st of R.stops.merged) if (st.b >= t0 && st.a <= t1) s += `<rect x="${X(Math.min(t1, st.b + 1))}" y="${padT}" width="${X(Math.max(t0, st.a)) - X(Math.min(t1, st.b + 1))}" height="${H - padT - padB}" fill="rgba(192,57,43,.12)"/>`;
-    // الأعمدة الشهرية
-    const maxPct = Math.max(...m.map(x => x.pct), 1);
-    m.forEach(mo => {
+    for (const st of R.stops.merged) if (st.b >= t0 && st.a < t1) s += `<rect x="${X(Math.min(t1, st.b + 1))}" y="${padT}" width="${X(Math.max(t0, st.a)) - X(Math.min(t1, st.b + 1))}" height="${H - padT - padB}" fill="rgba(192,57,43,.12)"/>`;
+    // أعمدة النسبة لكل فترة (تُكبَّر في التقسيم الدقيق ليُرى شكلها) + تسميات المحور
+    const maxPct = Math.max(...m.map(x => x.pct), 0.0001);
+    const bScale = (unit === 'day' || unit === 'week') && maxPct < 25 ? 25 / maxPct : 1;   // أعمدة الأيام والأسابيع صغيرة: تُكبَّر ليظهر توزيعها
+    let lastTop = null;
+    m.forEach((mo, k) => {
       const x1 = X(mo.end + 1), x2 = X(mo.start);
-      const bh = mo.pct / 100 * (H - padT - padB);
-      s += `<rect x="${x1 + 3}" y="${Y(0) - bh}" width="${Math.max(1, x2 - x1 - 6)}" height="${bh}" fill="#cfe0f1"/>`;
-      s += `<text x="${(x1 + x2) / 2}" y="${H - padB + 16}" font-size="${fs}" fill="#333" text-anchor="middle">${S.MONTHS[mo.m]}</text><text x="${(x1 + x2) / 2}" y="${H - padB + 30}" font-size="${fs - 1}" fill="#777" text-anchor="middle">${mo.y}</text>`;
-      s += `<line x1="${x1}" x2="${x1}" y1="${Y(0)}" y2="${Y(0) + 4}" stroke="#999"/>`;
+      const gap = sp > 8 ? 2 : 0;
+      const bh = Math.max(0, mo.pct * bScale) / 100 * (H - padT - padB);
+      s += `<rect x="${x1 + gap}" y="${Y(0) - bh}" width="${Math.max(0.6, x2 - x1 - gap * 2)}" height="${bh}" fill="#cfe0f1"/>`;
+      if (k % every === 0) {
+        const cx = (x1 + x2) / 2;
+        const showTop = unit === 'month' || unit === 'quarter' || mo.top !== lastTop;
+        s += `<text x="${cx}" y="${H - padB + 16}" font-size="${fs}" fill="#333" text-anchor="middle">${esc(mo.label)}</text>`;
+        if (showTop) s += `<text x="${cx}" y="${H - padB + 30}" font-size="${fs - 1}" fill="#777" text-anchor="middle">${esc(unit === 'month' || unit === 'quarter' ? mo.top : mo.top.split(' ')[0])}</text>`;
+        lastTop = mo.top;
+        s += `<line x1="${x1}" x2="${x1}" y1="${Y(0)}" y2="${Y(0) + 4}" stroke="#999"/>`;
+      }
     });
-    // المخطط
-    const pts = [[X(t0), Y(0)]].concat(m.map(mo => [X(mo.end + 1), Y(mo.cum)]));
+    // المخطط التراكمي
+    const c0 = m[0].cum - m[0].pct;
+    const pts = [[X(t0), Y(c0)]].concat(m.map(mo => [X(mo.end + 1), Y(mo.cum)]));
     s += `<polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#2e75b6" stroke-width="2.5"/>`;
-    pts.forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="#2e75b6" stroke-width="2"/>`; });
-    if (big) m.forEach(mo => { s += `<text x="${X(mo.end + 1)}" y="${Y(mo.cum) - 8}" font-size="${fs - 2}" fill="#2e75b6" text-anchor="middle">${mo.cum.toFixed(1)}</text>`; });
-    // الفعلي
+    if (sp >= 7) pts.forEach(p => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="${sp >= 14 ? 3.5 : 2.2}" fill="#fff" stroke="#2e75b6" stroke-width="${sp >= 14 ? 2 : 1.4}"/>`; });
+    if (big) m.forEach((mo, k) => { if (sp >= 30 || (k % every === every - 1 && sp * every >= 30)) s += `<text x="${X(mo.end + 1)}" y="${Y(mo.cum) - 8}" font-size="${fs - 2}" fill="#2e75b6" text-anchor="middle">${mo.cum.toFixed(1)}</text>`; });
+    // الفعلي (ضمن مدى المنحني)
     const lg = P.progressLog.filter(l => S.toDay(l.date) != null && l.pct !== '' && l.pct != null).map(l => [S.toDay(l.date), +l.pct]).sort((a, b) => a[0] - b[0]);
-    if (lg.length) {
-      const ap = [[X(t0), Y(0)]].concat(lg.map(([d, v]) => [X(d + 1), Y(v)]));
+    const lgIn = lg.filter(([d]) => d >= t0 - 1 && d < t1);
+    if (lgIn.length) {
+      const ap = (R.projStart != null && t0 <= R.projStart ? [[X(t0), Y(0)]] : []).concat(lgIn.map(([d, v]) => [X(d + 1), Y(v)]));
       s += `<polyline points="${ap.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#2f9e44" stroke-width="2.5"/>`;
-      ap.slice(1).forEach(p => { s += `<rect x="${p[0] - 3.5}" y="${p[1] - 3.5}" width="7" height="7" fill="#2f9e44"/>`; });
+      lgIn.forEach(([d, v]) => { s += `<rect x="${X(d + 1) - 3.5}" y="${Y(v) - 3.5}" width="7" height="7" fill="#2f9e44"/>`; });
     }
-    if (R.statusDay != null && R.statusDay >= t0 && R.statusDay <= t1) {
+    if (R.statusDay != null && R.statusDay >= t0 && R.statusDay < t1) {
       const xs = X(R.statusDay + 1);
       s += `<line x1="${xs}" x2="${xs}" y1="${padT - 6}" y2="${Y(0)}" stroke="#c0392b" stroke-dasharray="5,4" stroke-width="1.5"/>`;
       const txt = `تاريخ الموقف ${S.fmtDate(R.statusDay)} — المخطط ${pct(R.plannedStatus)}%` + (lg.length || R.actualStatus ? ` — الفعلي ${pct(lg.length && lg[lg.length - 1][0] === R.statusDay ? lg[lg.length - 1][1] : R.actualStatus)}%` : '');
@@ -616,24 +636,33 @@
     // مفتاح
     const ky = H - 10;
     s += `<g font-size="${fs}"><line x1="${W - padR}" x2="${W - padR - 26}" y1="${ky - 4}" y2="${ky - 4}" stroke="#2e75b6" stroke-width="2.5"/><text x="${W - padR - 32}" y="${ky}" text-anchor="start">المخطط التراكمي</text>`;
-    s += `<rect x="${W - padR - 160}" y="${ky - 9}" width="18" height="10" fill="#cfe0f1"/><text x="${W - padR - 148 - 18}" y="${ky}">النسبة الشهرية</text>`;
-    if (lg.length) s += `<line x1="${W - padR - 270}" x2="${W - padR - 296}" y1="${ky - 4}" y2="${ky - 4}" stroke="#2f9e44" stroke-width="2.5"/><text x="${W - padR - 302}" y="${ky}">الفعلي</text>`;
-    if (R.stops.merged.length) s += `<rect x="${W - padR - 370}" y="${ky - 9}" width="18" height="10" fill="rgba(192,57,43,.25)"/><text x="${W - padR - 376}" y="${ky}">توقف</text>`;
+    s += `<rect x="${W - padR - 160}" y="${ky - 9}" width="18" height="10" fill="#cfe0f1"/><text x="${W - padR - 148 - 18}" y="${ky}">النسبة ${UNIT[unit].per}${bScale > 1.001 ? ' (مكبّرة ×' + (+bScale.toFixed(1)) + ')' : ''}</text>`;
+    if (lgIn.length) s += `<line x1="${W - padR - 330}" x2="${W - padR - 356}" y1="${ky - 4}" y2="${ky - 4}" stroke="#2f9e44" stroke-width="2.5"/><text x="${W - padR - 362}" y="${ky}">الفعلي</text>`;
+    if (R.stops.merged.length) s += `<rect x="${W - padR - 430}" y="${ky - 9}" width="18" height="10" fill="rgba(192,57,43,.25)"/><text x="${W - padR - 436}" y="${ky}">توقف</text>`;
     s += '</g></svg>';
     return s;
   }
+  function curvePeriods(unit) { return R.projStart == null ? [] : R.periods(R.projStart, R.projEnd, unit); }
   function renderCurve() {
     const box = $('#curveBox');
-    const W = Math.max(900, box.clientWidth - 4), H = Math.max(460, Math.min(640, window.innerHeight - 260));
-    box.innerHTML = curveSVG(W, H, true) + monthTable();
+    const unit = $('#curveScale').value;
+    const m = curvePeriods(unit);
+    const W = Math.max(900, box.clientWidth - 4), H = Math.max(460, Math.min(640, window.innerHeight - 300));
+    box.innerHTML = curveSVG(W, H, true, m, unit) + periodTable(m, unit);
   }
-  function monthTable() {
-    const m = R.months; if (!m.length) return '';
-    const base = R.base;
-    return `<table class="rp" style="margin-top:8px;background:#fff"><tr><th style="width:110px">الشهر</th>${m.map(x => `<th class="mh">${S.MONTHS[x.m]}<br>${x.y}</th>`).join('')}</tr>` +
-      `<tr><td><b>الشهرية %</b></td>${m.map(x => `<td class="c">${x.pct.toFixed(1)}</td>`).join('')}</tr>` +
-      `<tr><td><b>التراكمية %</b></td>${m.map(x => `<td class="c"><b>${x.cum.toFixed(1)}</b></td>`).join('')}</tr>` +
-      (base ? `<tr><td><b>مليون د.ع</b></td>${m.map(x => `<td class="c">${S.money(x.cum / 100 * base / 1e6)}</td>`).join('')}</tr>` : '') + '</table>';
+  /* جدول النسب لكل فترة، مقسّم الى أجزاء متتالية حتى لا يتجاوز عرض الصفحة */
+  function periodTable(m, unit, perRow) {
+    if (!m || !m.length) return '';
+    const base = R.base, n = perRow || (unit === 'day' ? 31 : 24), dg = unit === 'day' ? 2 : 1;
+    let out = '';
+    for (let i = 0; i < m.length; i += n) {
+      const ch = m.slice(i, i + n);
+      out += `<table class="rp ptab" style="margin-top:8px;background:#fff"><tr><th style="width:110px">${UNIT[unit].col}</th>${ch.map(x => `<th class="mh">${esc(x.label)}<br>${esc(unit === 'day' || unit === 'week' ? x.top.split(' ')[0] + ' ' + String(x.y).slice(2) : x.top)}</th>`).join('')}${n > ch.length && i ? `<th colspan="${n - ch.length}" style="background:#fff;border:none"></th>` : ''}</tr>` +
+        `<tr><td><b>النسبة ${UNIT[unit].per} %</b></td>${ch.map(x => `<td class="c">${x.pct.toFixed(dg)}</td>`).join('')}</tr>` +
+        `<tr><td><b>التراكمية %</b></td>${ch.map(x => `<td class="c"><b>${x.cum.toFixed(1)}</b></td>`).join('')}</tr>` +
+        (base ? `<tr><td><b>مليون د.ع</b></td>${ch.map(x => `<td class="c">${S.money(x.cum / 100 * base / 1e6)}</td>`).join('')}</tr>` : '') + '</table>';
+    }
+    return out;
   }
 
   /* --- التقرير --- */
@@ -736,7 +765,9 @@
     if (showCurve) {
       const W = paper === 'A4' ? 1040 : 1500, H = paper === 'A4' ? 380 : 560;
       const notes = autoNotes().concat(String(P.notes || '').split('\n').map(x => x.trim()).filter(Boolean));
-      html += `<div class="page ${paper} pbreak">${header('المنحني S — النسبة المخططة التراكمية')}<div style="margin-top:10px;text-align:center">${curveSVG(W, H, true)}</div>${monthTable()}` +
+      const cm = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);   // المنحني يتبع تقسيم التقرير ونطاقه
+      const rng = ranged ? ` (${S.fmtDate(ra)} — ${S.fmtDate(rb)})` : '';
+      html += `<div class="page ${paper} pbreak">${header('المنحني S — النسبة المخططة التراكمية ' + { day: 'يومياً', week: 'أسبوعياً', month: 'شهرياً', quarter: 'فصلياً' }[unit] + rng)}<div style="margin-top:10px;text-align:center">${curveSVG(W, H, true, cm, unit)}</div>${periodTable(cm, unit, paper === 'A4' ? (unit === 'day' ? 24 : 18) : undefined)}` +
         (notes.length ? `<div class="notes"><b>ملاحظات:</b><ol>${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '') + sigs + '</div>';
     }
     $('#report').innerHTML = html;

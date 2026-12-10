@@ -100,11 +100,21 @@ app.whenReady().then(async () => {
     if (wk.join() !== '26/07,02/08,09/08') fail('رأس الأسابيع ' + wk);
     await js(`document.querySelector('#zoom').value='day'; document.querySelector('#zoom').dispatchEvent(new Event('change'))`);
     await wait(200); await shot('10-day');
+    // المنحني يتبع التقسيم
+    await js(`__ps.switchTab('curve')`); await wait(200);
+    const cw = await js(`[document.querySelector('#curveScale').value, document.querySelectorAll('#curveBox polyline')[0].getAttribute('points').split(' ').length, document.querySelectorAll('#curveBox table.ptab').length, document.querySelector('#curveBox table.ptab tr td b').textContent]`);
+    if (cw[0] !== 'day' || cw[1] < 480 || cw[2] < 15 || !/اليومية/.test(cw[3])) fail('المنحني اليومي ' + cw);
+    await js(`{ const q=document.querySelector('#curveScale'); q.value='week'; q.dispatchEvent(new Event('change')) }`); await wait(200);
+    const cwk = await js(`[document.querySelector('#zoom').value, document.querySelectorAll('#curveBox polyline')[0].getAttribute('points').split(' ').length]`);
+    if (cwk[0] !== 'week' || cwk[1] < 70 || cwk[1] > 85) fail('المنحني الأسبوعي ' + cwk);
+    await shot('12-curve-week');
     // التقرير أسبوعياً لنطاق محدد
     await js(`__ps.switchTab('report'); { const q=s=>document.querySelector(s); q('#repScale').value='week'; q('#repFrom').value='2026-09-01'; q('#repTo').value='2026-12-15'; q('#repTo').dispatchEvent(new Event('change')) }`);
     await wait(300); await shot('11-report-week');
     const rw = await js(`[document.querySelectorAll('#report table.rp thead tr:nth-child(2) th').length, document.querySelectorAll('#report table.rp tbody tr:not(.tot)').length]`);
     if (rw[0] < 15 || rw[0] > 17 || rw[1] >= 92) fail('التقرير الأسبوعي ' + rw);
+    const rc = await js(`[document.querySelectorAll('#report svg polyline')[0].getAttribute('points').split(' ').length, document.querySelector('#report .page.pbreak h1').textContent]`);
+    if (rc[0] < 15 || rc[0] > 18 || !/أسبوعياً/.test(rc[1])) fail('منحني التقرير الأسبوعي ' + rc);
     await js(`window.api.pdfTest({file:${JSON.stringify(path.join(OUT, 'report-week.pdf'))},size:'A3',landscape:true})`);
     await js(`{ const q=s=>document.querySelector(s); q('#repScale').value='month'; q('#repFrom').value=''; q('#repTo').value=''; q('#repTo').dispatchEvent(new Event('change')) }`);
     // حفظ وفتح

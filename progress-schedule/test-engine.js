@@ -306,4 +306,19 @@ t('الجدول السريع الذكي: تسلسل هندسي وعلاقات SS
   assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order);
   assert.ok(at('دفن').end >= at('حفريات').end && at('اسفلت رابط').end >= at('طبقة سب بيس').end);
 });
-console.log(`\n${n} اختبارات ناجحة`);
+(async () => {
+  // استيراد جدول كميات من Word: جدولان (فاصل صفحة) بعناوين مكررة وخلايا مدمجة ثم سطر مجموع
+  const buf = await require('./tools/mk-sample-docx.js')();
+  const sh = await require('./docx.js').readDocxTables(buf);
+  const r = require('./app/boq.js').parse(sh);
+  const it = r.items.filter(x => !x.heading), hd = r.items.filter(x => x.heading);
+  assert.strictEqual(sh.length, 1);
+  assert.deepStrictEqual(hd.map(x => x.name), ['الباب الأول — الأعمال الترابية', 'الباب الثاني — أعمال الطرق']);
+  assert.strictEqual(it.length, 6); assert.strictEqual(r.total, 149e6);
+  assert.deepStrictEqual(it.map(x => x.unit), ['م3', 'م3', 'م2', 'م2', 'م.ط', 'م.ط']);
+  assert.strictEqual(it[3].qty, 5000); assert.strictEqual(it[3].rate, 12000);
+  assert.ok(it.every(x => x.level === 1));
+  await assert.rejects(require('./docx.js').readDocxTables(Buffer.from('not a zip')));
+  n++; console.log('✔', 'استيراد جدول الكميات من ملف Word');
+  console.log(`\n${n} اختبارات ناجحة`);
+})().catch(e => { console.error(e); process.exit(1); });

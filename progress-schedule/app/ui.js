@@ -1321,7 +1321,7 @@
     const b = BOQ.parse(r.sheets);
     const nI = b.items.filter(x => !x.heading).length, nG = b.items.filter(x => x.heading).length;
     if (!nI) {
-      await ask('لم يُعثر في الملف على جدول كميات.', ['موافق'], 'يجب أن يحوي سطر عناوين فيه «وصف الفقرة» ومعه «الكمية» أو «سعر الوحدة» أو «المبلغ»، ويُفضّل «التسلسل» و«الوحدة». العناوين بالعربية أو الإنجليزية (Description, Unit, Qty, Rate, Amount).');
+      await ask('لم يُعثر في الملف على جدول كميات.', ['موافق'], 'يجب أن يحوي سطر عناوين فيه «وصف الفقرة» ومعه «الكمية» أو «سعر الوحدة» أو «المبلغ»، ويُفضّل «التسلسل» و«الوحدة». العناوين بالعربية أو الإنجليزية (Description, Unit, Qty, Rate, Amount). في Word يجب أن يكون الجدول جدولاً حقيقياً (إدراج ← جدول) وليس نصاً بمسافات.');
       return;
     }
     const head = EN() ? `Bill of quantities: ${nI} items${nG ? ' in ' + nG + ' sections' : ''} — total ${S.money(b.total)} ${CUR().sym}` : `جدول الكميات: ${nI} فقرة${nG ? ' في ' + nG + ' باب' : ''} — المجموع ${S.money(b.total)} ${CUR().sym}`;

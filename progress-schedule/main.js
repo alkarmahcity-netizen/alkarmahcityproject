@@ -13,6 +13,8 @@ const EXT = 'psj';
 /* لغة الواجهة (تضبطها النافذة) لعناوين نوافذ النظام */
 let LANG = 'ar';
 const TXT = {
+  'استيراد الفقرات والكميات (Excel أو Word)': 'Import activities and quantities (Excel or Word)', 'لا توجد جداول في ملف Word.': 'There are no tables in the Word file.',
+  'ملفات Word القديمة (.doc) غير مدعومة: افتح الملف في Word واحفظه بصيغة .docx ثم استورده.': 'Old Word files (.doc) are not supported: open the file in Word, save it as .docx, then import it.', 'تعذّر قراءة ملف Word: ': 'Could not read the Word file: ',
   'جدول تقدم عمل': 'Progress schedule', 'فتح جدول تقدم عمل': 'Open progress schedule', 'حفظ جدول تقدم العمل': 'Save progress schedule',
   'جدول تقدم العمل': 'Progress schedule', 'تصدير PDF': 'Export PDF', 'استيراد الفقرات من Excel': 'Import from Excel', 'تصدير Excel': 'Export Excel',
   'تعذّر فتح الملف: ': 'Could not open the file: ', 'تعذّر الحفظ: ': 'Could not save: ', 'تعذّر إنشاء PDF: ': 'Could not create the PDF: ',
@@ -110,9 +112,17 @@ ipcMain.handle('print', () => new Promise(res => win.webContents.print({ printBa
 /* Excel */
 ipcMain.handle('xlsx:import', async (_e, f) => {
   if (!f) {
-    const r = await dialog.showOpenDialog(win, { title: T('استيراد الفقرات من Excel'), filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }], properties: ['openFile'] });
+    const r = await dialog.showOpenDialog(win, { title: T('استيراد الفقرات والكميات (Excel أو Word)'), filters: [{ name: 'Excel / Word', extensions: ['xlsx', 'xls', 'csv', 'docx', 'doc'] }, { name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }, { name: 'Word', extensions: ['docx', 'doc'] }], properties: ['openFile'] });
     if (r.canceled || !r.filePaths[0]) return null;
     f = r.filePaths[0];
+  }
+  if (/\.doc$/i.test(f)) return { error: T('ملفات Word القديمة (.doc) غير مدعومة: افتح الملف في Word واحفظه بصيغة .docx ثم استورده.') };
+  if (/\.docx$/i.test(f)) {
+    try {
+      const sheets = await require('./docx.js').readDocxTables(fs.readFileSync(f));
+      if (!sheets.length) return { error: T('لا توجد جداول في ملف Word.') };
+      return { sheets };
+    } catch (e) { return { error: T('تعذّر قراءة ملف Word: ') + e.message }; }
   }
   try {
     const XLSX = require('xlsx');

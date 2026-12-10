@@ -75,6 +75,7 @@
       const has = v => !isNaN(v) && v !== 0;
       if (!name) { if (code && !isNum(code) && !has(q) && !has(a)) name = code; else continue; }  // سطر ترقيم الأعمدة أو مجموع بلا وصف
       if (TOTAL.test(nrm(name)) || isNum(name)) continue;
+      if (K.name.test(nrm(name)) && (K.qty.test(nrm(g('qty'))) || K.unit.test(nrm(g('unit'))) || K.amount.test(nrm(g('amount'))))) continue;   // عنوان الجدول مكرر في صفحة لاحقة
       if (has(q) || has(a) || has(p)) {
         if (pre && name.length <= 40) name = pre + ' — ' + name;
         const qty = has(q) ? q : '', rate = has(p) ? p : '';

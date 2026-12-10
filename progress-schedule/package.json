@@ -1,7 +1,7 @@
 {
   "name": "progress-schedule",
   "productName": "Engineering Hand Tools Tracking & Progress Schedule",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "برنامج إعداد جداول تقدم العمل للمشاريع: الفقرات والمدد والمخطط الزمني (Gantt) والتوقفات والمدد الإضافية والمنحني S",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
     "xlsx": "0.18.5"
   },
   "devDependencies": {
@@ -27,6 +28,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "docx.js",
       "app/**",
       "build/icon.png",
       "samples/**",

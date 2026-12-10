@@ -215,6 +215,15 @@ app.whenReady().then(async () => {
       const qs = await js(`[__ps.P.duration, __ps.R.links.length, JSON.stringify(__ps.P.tasks.filter(t=>!t.preds||!t.preds.length).map(t=>t.name)), Math.max(...__ps.R.leaves.map(r=>r.end)) - __ps.R.contract.start + 1, document.querySelector('#quickDlg').classList.contains('on')]`);
       if (qs[0] !== 120 || qs[1] < 4 || !/حفريات/.test(qs[2]) || /دفن/.test(qs[2]) || Math.abs(qs[3] - 108) > 3 || qs[4]) fail('الجدول السريع ' + qs);
       await shot('20-quick');
+      // استيراد جدول الكميات من ملف Word (جدولان بعنوان مكرر وخلايا مدمجة)
+      const wf = path.join(OUT, 'boq.docx'); fs.writeFileSync(wf, await require('./tools/mk-sample-docx.js')());
+      await js(`__ps.importBoq(${JSON.stringify(wf)})`); await wait(300);
+      const wq = await js(`[__ps.P.tasks.length, __ps.P.tasks.map(t=>t.level).join(''), __ps.R.sumItems, __ps.P.tasks[2].unit, __ps.P.tasks[2].qty]`);
+      if (wq[0] !== 8 || wq[1] !== '01101111' || wq[2] !== 149e6 || wq[3] !== 'م3' || wq[4] !== 2000) fail('استيراد Word ' + wq);
+      await shot('21-boq-word');
+      const df = path.join(OUT, 'old.doc'); fs.writeFileSync(df, 'x');
+      const de = await js(`window.api.xlsxImport(${JSON.stringify(df)})`);
+      if (!de || !/docx/.test(de.error || '')) fail('ملف doc القديم ' + JSON.stringify(de));
     }
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));

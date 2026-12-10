@@ -1,9 +1,11 @@
 // ينشئ برنامج التثبيت (Setup) من dist/win-unpacked بـ NSIS مباشرة (بلا wine): npm run build:setup
 // 1) يضع الأيقونة ومعلومات الإصدار والناشر داخل ProgressSchedule.exe (resedit)
-// 2) يكتب سكربت NSIS ويشغّل makensis ← dist/EngineeringHandTools-ProgressSchedule-<ver>-Setup.exe
+// 2) يوقّعه إن وُجدت PS_SIGN_PFX و PS_SIGN_PASS (tools/sign-file.js)، وكذلك Uninstall.exe والـ Setup
+// 3) يكتب سكربت NSIS ويشغّل makensis ← dist/EngineeringHandTools-ProgressSchedule-<ver>-Setup.exe
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const pkg = require(path.join(ROOT, 'package.json'));
+const signer = require('./sign-file.js');
 const DIR = path.join(ROOT, 'dist', 'win-unpacked');
 const EXE = path.join(DIR, 'ProgressSchedule.exe');
 const ICO = path.join(ROOT, 'build', 'icon.ico');
@@ -40,7 +42,9 @@ function nsi() {
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 !include "MUI2.nsh"
-Name "${q(NAME)}"
+${signer.enabled() ? `!finalize 'node "${path.join(__dirname, 'sign-file.js')}" "%1"'
+!uninstfinalize 'node "${path.join(__dirname, 'sign-file.js')}" "%1"'
+` : ''}Name "${q(NAME)}"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\\Programs\\EngineeringHandTools-ProgressSchedule"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
@@ -141,6 +145,7 @@ function dirSize(d) {
 (async () => {
   if (!fs.existsSync(EXE)) throw new Error('شغّل أولاً: electron-builder --win dir --x64');
   await stamp();
+  if (signer.sign(EXE)) console.log('✔ signed ProgressSchedule.exe');
   const f = path.join(ROOT, 'dist', 'setup.nsi');
   fs.writeFileSync(f, '﻿' + nsi());
   execFileSync('makensis', ['-V2', f], { stdio: 'inherit' });

@@ -119,5 +119,6 @@ npm start                    # تشغيل
 npm test                     # اختبارات المحرك + اختبار الواجهة الكامل (يحتاج xvfb على لينكس؛ أضف --no-sandbox عند التشغيل كـ root)
 npm run build:win            # dist/ProgressSchedule-<ver>-Windows-x64.exe (ملف محمول لا يحتاج تثبيت)
 npm run build:setup          # dist/EngineeringHandTools-ProgressSchedule-<ver>-Setup.exe (برنامج تثبيت: اختصارات، ربط ملفات .psj، إزالة من لوحة التحكم؛ يحتاج makensis)
+# توقيع رقمي (اختياري): PS_SIGN_PFX=<ملف.pfx> PS_SIGN_PASS=<كلمة السر> npm run build:setup — يوقّع البرنامج والإزالة والـ Setup (osslsigncode). المفتاح لا يوضع في المستودع.
 ```
 الملفات: `main.js` (النافذة، الحفظ، PDF، Excel)، `app/schedule.js` (محرك الحساب)، `app/ui.js` (الواجهة)، `tools/make-sample.js` (يبني ملف المثال).

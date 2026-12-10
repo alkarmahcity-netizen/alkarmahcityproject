@@ -5,7 +5,10 @@ const path = require('path');
 const fs = require('fs');
 
 app.commandLine.appendSwitch('lang', 'en-GB');   // حقول التاريخ يوم/شهر/سنة
-if (process.env.PS_USERDATA) app.setPath('userData', process.env.PS_USERDATA);
+const APP_NAME = 'Engineering Hand Tools Tracking & Progress Schedule';
+app.setName(APP_NAME);
+// مجلد الإعدادات يبقى كما في الإصدارات السابقة (الملفات الأخيرة، الإعدادات الافتراضية)
+app.setPath('userData', process.env.PS_USERDATA || path.join(app.getPath('appData'), 'جداول تقدم العمل'));
 const EXT = 'psj';
 /* لغة الواجهة (تضبطها النافذة) لعناوين نوافذ النظام */
 let LANG = 'ar';
@@ -37,7 +40,7 @@ function atomicWrite(f, text) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 880, minWidth: 1000, minHeight: 640,
-    title: 'جداول تقدم العمل', icon: path.join(__dirname, 'build', 'icon.png'),
+    title: APP_NAME, icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
@@ -117,6 +120,52 @@ ipcMain.handle('xlsx:import', async (_e, f) => {
     return { sheets: wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(r => r.map(v => v instanceof Date ? { date: v.toISOString() } : v)) })) };
   } catch (e) { return { error: T('تعذّر قراءة ملف Excel: ') + e.message }; }
 });
+/* كتابة ملف Excel منسّق (ExcelJS): ألوان المخطط الزمني، دمج الخلايا، الصور، اتجاه الورقة، إعداد الطباعة */
+async function writeBook(file, sheets) {
+  const ExcelJS = require('exceljs');
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Engineering Hand Tools Tracking & Progress Schedule';
+  const rtl = LANG !== 'en';
+  const argb = h => 'FF' + String(h).replace('#', '').toUpperCase();
+  const thin = { style: 'thin', color: { argb: 'FFB7C4D3' } };
+  for (const s of sheets) {
+    const head = s.head;
+    const ws = wb.addWorksheet(String(s.name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31), {
+      views: [Object.assign({ rightToLeft: rtl, showGridLines: !s.report }, s.freeze ? { state: 'frozen', xSplit: s.freeze.c, ySplit: s.freeze.r } : head != null ? { state: 'frozen', ySplit: head + 1 } : {})],
+      pageSetup: s.print ? { orientation: 'landscape', paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } : undefined
+    });
+    (s.cols || []).forEach((w, j) => { ws.getColumn(j + 1).width = w; });
+    (s.rows || []).forEach((row, i) => {
+      if (!row) return;
+      const R = ws.getRow(i + 1);
+      for (let j = 0; j < row.length; j++) { const v = row[j]; if (v !== '' && v != null) R.getCell(j + 1).value = v; }
+    });
+    Object.entries(s.rowH || {}).forEach(([r, h]) => { ws.getRow(+r + 1).height = h; });
+    // التنسيق: تجميع خصائص كل خلية ثم تطبيقها مرة واحدة
+    const acc = new Map();
+    const add = (r, c, st) => { const k = r + ',' + c; acc.set(k, Object.assign(acc.get(k) || {}, st)); };
+    if (head != null && !s.report) {
+      const w = (s.rows[head] || []).length;
+      for (let c = 0; c < w; c++) add(head, c, { fill: '#1f4e79', color: '#ffffff', bold: 1, h: 'center', wrap: 1, border: 1 });
+    }
+    for (const [r1, c1, r2, c2, st] of s.fmt || []) for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) add(r, c, st);
+    for (const [k, st] of acc) {
+      const [r, c] = k.split(',').map(Number);
+      const cell = ws.getCell(r + 1, c + 1);
+      if (st.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(st.fill) } };
+      if (st.bold || st.color || st.size) cell.font = { name: 'Arial', bold: !!st.bold, size: st.size || 10, color: st.color ? { argb: argb(st.color) } : undefined };
+      cell.alignment = { vertical: 'middle', horizontal: st.h, wrapText: !!st.wrap, textRotation: st.rot || undefined, indent: st.indent || undefined, readingOrder: rtl ? 'rtl' : 'ltr' };
+      if (st.border) cell.border = { top: thin, left: thin, bottom: thin, right: thin };
+      if (st.nf) cell.numFmt = st.nf;
+    }
+    for (const [r1, c1, r2, c2] of s.merges || []) { try { ws.mergeCells(r1 + 1, c1 + 1, r2 + 1, c2 + 1); } catch (_) {} }
+    for (const im of s.images || []) {
+      const id = wb.addImage({ base64: im.png, extension: 'png' });
+      ws.addImage(id, { tl: { col: im.c, row: im.r }, ext: { width: im.w, height: im.h } });
+    }
+  }
+  await wb.xlsx.writeFile(file);
+}
 ipcMain.handle('xlsx:export', async (_e, { sheets, suggest, file }) => {
   if (!file) {
     const r = await dialog.showSaveDialog(win, { title: T('تصدير Excel'), filters: [{ name: 'Excel', extensions: ['xlsx'] }], defaultPath: (suggest || T('جدول تقدم العمل')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80) + '.xlsx' });
@@ -124,16 +173,7 @@ ipcMain.handle('xlsx:export', async (_e, { sheets, suggest, file }) => {
     file = r.filePath;
   }
   try {
-    const XLSX = require('xlsx');
-    const wb = XLSX.utils.book_new();
-    wb.Workbook = { Views: [{ RTL: LANG !== 'en' }] };
-    for (const s of sheets) {
-      const ws = XLSX.utils.aoa_to_sheet(s.rows);
-      if (s.cols) ws['!cols'] = s.cols.map(w => ({ wch: w }));
-      if (s.merges) ws['!merges'] = s.merges;
-      XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
-    }
-    XLSX.writeFile(wb, file);
+    await writeBook(file, sheets);
     if (!process.env.PS_TEST) shell.openPath(file);
     return { path: file };
   } catch (e) { return { error: T('تعذّر تصدير Excel: ') + e.message }; }

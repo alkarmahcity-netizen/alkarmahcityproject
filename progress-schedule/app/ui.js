@@ -81,7 +81,7 @@
     dirty = v;
     const n = filePath ? filePath.split(/[\\/]/).pop() : 'مشروع جديد (غير محفوظ)';
     $('#fname').textContent = '— ' + n + (dirty ? ' •' : '');
-    document.title = (dirty ? '• ' : '') + I18N.tr(n) + ' — ' + I18N.tr('جداول تقدم العمل');
+    document.title = (dirty ? '• ' : '') + I18N.tr(n) + ' — Engineering Hand Tools Tracking & Progress Schedule';
     if (api.recoveryPut) api.recoveryPut(dirty ? { path: filePath, data: P, at: Date.now() } : null);
   }
   function doUndo() { if (!undo.length) return; redo.push(snapshot()); P = JSON.parse(undo.pop()); setDirty(true); renderAll(); }
@@ -1366,6 +1366,169 @@
   }
   /* في الوضع الإنجليزي تُترجم أسماء الأوراق والنصوص الثابتة */
   const trSheets = list => (EN() ? list.map(x => ({ ...x, name: I18N.tr(x.name), rows: x.rows.map(r => r.map(c => (typeof c === 'string' ? I18N.tr(c) : c))) })) : list);
+  /* ---------- Excel مرسوم مثل ملف PDF: الجدول + المخطط الزمني بخلايا ملونة + المنحني S صورة ---------- */
+  function svgPng(svg, W, H, scale) {
+    scale = scale || 2;
+    if (EN()) svg = svg.replace(/>([^<>]*[؀-ۿ][^<>]*)</g, (_, t) => '>' + I18N.tr(t) + '<');
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.scale(scale, scale); g.drawImage(img, 0, 0, W, H);
+        res(c.toDataURL('image/png').split(',')[1]);
+      };
+      img.onerror = () => res(null);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  const XC = { blue: '#2e75b6', light: '#9dc3e6', group: '#1b2b3c', crit: '#d9534f', done: '#2f9e44', stop: '#f8d7d3', head: '#1f4e79', grpRow: '#dde9f6', tot: '#eef3f8', status: '#c0392b', line: '#b7c4d3' };
+  function reportXlsx() {
+    const unit = $('#repScale').value || 'month';
+    const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
+    const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
+    let T = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    if (T.length > 400) T = T.slice(0, 400);
+    const n = T.length, c = R.contract, sym = CUR().sym, dec = CUR().dec;
+    const showAct = R.leaves.some(r => S.num(r.t.actual) > 0);
+    const crit = R.links.length > 0;
+    const dcols = [['ت', 6], ['الفقرة', 46], ['الوحدة', 7], ['الكمية', 10], [`المبلغ (${sym})`, 15], ['الوزن %', 8], ['البداية', 11], ['النهاية', 11], ['المدة', 6]];
+    if (showAct) dcols.push(['المنجز %', 8]);
+    const dc = dcols.length, NC = dc + n, last = NC - 1;
+    const pw = unit === 'day' ? 2.6 : unit === 'week' ? 3.4 : unit === 'month' ? 5.2 : 7;
+    const rows = [], merges = [], fmt = [], rowH = {};
+    const put = (r, cc, v) => { while (rows.length <= r) rows.push([]); rows[r][cc] = v; };
+    const merge = (r1, c1, r2, c2) => { if (r2 > r1 || c2 > c1) merges.push([r1, c1, r2, c2]); };
+    const st = (r1, c1, r2, c2, s) => fmt.push([r1, c1, r2, c2, s]);
+    // الترويسة
+    const L = Math.max(last, 8);
+    put(0, 0, P.title || 'جدول تقدم العمل المخطط'); merge(0, 0, 0, L); st(0, 0, 0, 0, { bold: 1, size: 16, h: 'center', color: XC.head }); rowH[0] = 26;
+    put(1, 0, P.name || ''); merge(1, 0, 1, L); st(1, 0, 1, 0, { bold: 1, size: 13, h: 'center' }); rowH[1] = 22;
+    const org = [P.org1, P.org2, P.org3].filter(Boolean).join(' — ');
+    const meta = [P.company ? 'الشركة المنفذة: ' + P.company : '', 'تاريخ المباشرة: ' + S.fmtDate(c.start), 'تاريخ الانتهاء: ' + S.fmtDate(c.end), P.engineer ? 'المهندس المقيم: ' + P.engineer : ''].filter(Boolean);
+    put(2, 0, org); merge(2, 0, 2, Math.min(dc - 1, L)); st(2, 0, 2, 0, { bold: 1, color: '#33475b' });
+    if (L > dc) { put(2, dc, meta.join('   •   ')); merge(2, dc, 2, L); st(2, dc, 2, dc, { h: 'center' }); }
+    else put(3, 0, meta.join('   •   '));
+    const strip = ['مدة العقد: ' + c.formula];
+    if (S.num(P.contractAmount)) strip.push('مبلغ العقد الأصلي: ' + S.money(P.contractAmount) + ' ' + sym);
+    if (S.num(P.revisedAmount)) strip.push((P.revisedLabel || 'الكلفة بعد التغيير') + ': ' + S.money(P.revisedAmount) + ' ' + sym);
+    if (R.statusDay != null) strip.push('تاريخ الموقف: ' + S.fmtDate(R.statusDay), 'نسبة الإنجاز المخططة حتى تاريخ الموقف: ' + pct(R.plannedStatus) + '%');
+    if (showAct) strip.push('نسبة الإنجاز الفعلية: ' + pct(R.actualStatus) + '%');
+    if (c.stopDays) strip.push('أيام التوقف: ' + c.stopDays);
+    const sr = L > dc ? 3 : 4;
+    put(sr, 0, strip.join('   •   ')); merge(sr, 0, sr, L); st(sr, 0, sr, 0, { h: 'center', fill: XC.tot, wrap: 1 }); rowH[sr] = 30;
+    // عناوين الجدول
+    const h1 = sr + 2, h2 = h1 + 1;
+    dcols.forEach(([t], k) => { put(h1, k, t); merge(h1, k, h2, k); });
+    const tops = [];
+    T.forEach((p, k) => { const l = tops[tops.length - 1]; if (l && l.top === p.top) l.e = k; else tops.push({ top: p.top, s: k, e: k }); });
+    tops.forEach(t => { put(h1, dc + t.s, t.top); merge(h1, dc + t.s, h1, dc + t.e); });
+    T.forEach((p, k) => put(h2, dc + k, p.label));
+    st(h1, 0, h2, last, { fill: XC.head, color: '#ffffff', bold: 1, h: 'center', wrap: 1, border: 1 });
+    const rot = n > 30 || unit === 'day' || unit === 'week';
+    if (rot) { st(h2, dc, h2, last, { rot: 90 }); rowH[h2] = unit === 'day' ? 26 : 40; }
+    const sp = R.statusDay != null ? T.findIndex(p => R.statusDay >= p.start && R.statusDay <= p.end) : -1;
+    if (sp >= 0) st(h2, dc + sp, h2, dc + sp, { fill: XC.status });
+    // الصفوف
+    let r = h2 + 1;
+    const body0 = r;
+    const stopCov = p => R.stops.merged.reduce((t, s) => t + Math.max(0, Math.min(s.b, p.end) - Math.max(s.a, p.start) + 1), 0);
+    for (const row of R.rows) {
+      const g = row.group, t = row.t;
+      const v = [row.code, t.name || '', g ? '' : t.unit || '', g || t.qty === '' || t.qty == null ? '' : S.num(t.qty), row.amount || '', +(row.weight * 100).toFixed(2),
+        S.fmtDate(row.start), S.fmtDate(row.end), row.start == null ? '' : row.milestone ? 0 : row.dur];
+      if (showAct) v.push(g ? (row.weight ? +row.actual.toFixed(1) : '') : (t.actual === '' || t.actual == null ? '' : S.num(t.actual)));
+      v.forEach((x, k) => put(r, k, x));
+      st(r, 0, r, dc - 1, { border: 1 });
+      st(r, 1, r, 1, { indent: Math.min(6, row.level * 2) });
+      st(r, 3, r, 3, { nf: '#,##0.###' }); st(r, 4, r, 4, { nf: dec ? '#,##0.' + '0'.repeat(dec) : '#,##0' }); st(r, 5, r, 5, { nf: '0.00' });
+      st(r, 0, r, 0, { h: 'center' }); st(r, 6, r, 8, { h: 'center' });
+      if (g) st(r, 0, r, dc - 1, { fill: XC.grpRow, bold: 1 });
+      if (n) {
+        st(r, dc, r, last, { border: 1 });
+        if (row.start != null) {
+          const segs = S.segments(row.start, row.end, R.stops.merged);
+          const doneEnd = !g && S.num(t.actual) > 0 ? row.start + (row.end - row.start + 1) * S.num(t.actual) / 100 : null;
+          T.forEach((p, k) => {
+            if (row.milestone) { if (row.start >= p.start && row.start <= p.end) { put(r, dc + k, '◆'); st(r, dc + k, r, dc + k, { color: '#c0392b', h: 'center', bold: 1 }); } return; }
+            const cov = segs.reduce((s2, [a, b]) => s2 + Math.max(0, Math.min(b, p.end) - Math.max(a, p.start) + 1), 0);
+            if (cov > 0) {
+              const col = g ? XC.group : doneEnd != null && p.start < doneEnd ? XC.done : crit && row.critical ? XC.crit : row.amount ? XC.blue : XC.light;
+              st(r, dc + k, r, dc + k, { fill: col });
+            } else if (row.start <= p.end && row.end >= p.start && stopCov(p)) st(r, dc + k, r, dc + k, { fill: XC.stop });
+          });
+        }
+      }
+      r++;
+    }
+    // النسب لكل فترة
+    const uName = { day: 'اليومية', week: 'الأسبوعية', month: 'الشهرية', quarter: 'الفصلية' }[unit];
+    if (n) {
+      put(r, 0, `النسبة المخططة ${uName} %`); merge(r, 0, r, dc - 1);
+      T.forEach((p, k) => put(r, dc + k, +p.pct.toFixed(unit === 'day' ? 2 : 1)));
+      put(r + 1, 0, 'النسبة المخططة التراكمية %'); merge(r + 1, 0, r + 1, dc - 1);
+      T.forEach((p, k) => put(r + 1, dc + k, +p.cum.toFixed(1)));
+      st(r, 0, r + 1, last, { fill: XC.tot, bold: 1, border: 1, h: 'center' });
+      if (rot) { st(r, dc, r + 1, last, { rot: 90 }); rowH[r] = rowH[r + 1] = 34; }
+      r += 2;
+    }
+    // الدليل
+    r++;
+    put(r, 1, 'الدليل:'); st(r, 1, r, 1, { bold: 1 }); r++;
+    const leg = [[XC.blue, 'فقرة مسعّرة'], [XC.light, 'نشاط غير مسعّر'], [XC.group, 'مجموعة']];
+    if (crit) leg.push([XC.crit, 'مسار حرج']);
+    if (showAct) leg.push([XC.done, 'المنجز']);
+    if (R.stops.merged.length) leg.push([XC.stop, 'توقف']);
+    if (sp >= 0) leg.push([XC.status, 'تاريخ الموقف']);
+    leg.forEach(([col, txt]) => { st(r, 0, r, 0, { fill: col, border: 1 }); put(r, 1, txt); r++; });
+    put(r, 0, '◆'); st(r, 0, r, 0, { color: '#c0392b', h: 'center', bold: 1 }); put(r, 1, 'حدث رئيسي'); r += 2;
+    // التواقيع
+    const sig = [['المهندس المقيم', P.engineer], ['ممثل الشركة المنفذة', P.companyRep], ['رئيس لجنة المتابعة', P.committeeHead]];
+    const third = Math.max(1, Math.floor((L + 1) / 3));
+    sig.forEach(([a, b], k) => { const c1 = k * third, c2 = k === 2 ? L : (k + 1) * third - 1; put(r, c1, a + (b ? '\n' + b : '')); merge(r, c1, r, c2); st(r, c1, r, c1, { h: 'center', bold: 1, wrap: 1 }); });
+    rowH[r] = 34;
+    return {
+      name: 'جدول التقدم', rows, merges, fmt, rowH, report: 1, print: 1, freeze: { r: h2 + 1, c: 2 },
+      cols: dcols.map(x => x[1]).concat(T.map(() => pw)), body0
+    };
+  }
+  async function curveXlsx() {
+    const unit = $('#repScale').value || 'month';
+    const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
+    const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
+    const m = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    if (!m.length) return null;
+    const W = 1300, H = 520;
+    const png = await svgPng(curveSVG(W, H, true, m, unit), W, H, 2);
+    const rows = [], merges = [], fmt = [], rowH = {};
+    const put = (r, c, v) => { while (rows.length <= r) rows.push([]); rows[r][c] = v; };
+    const ttl = 'المنحني S — النسبة المخططة التراكمية ' + { day: 'يومياً', week: 'أسبوعياً', month: 'شهرياً', quarter: 'فصلياً' }[unit];
+    put(0, 0, ttl); merges.push([0, 0, 0, 13]); fmt.push([0, 0, 0, 0, { bold: 1, size: 15, h: 'center', color: XC.head }]); rowH[0] = 24;
+    put(1, 0, P.name || ''); merges.push([1, 0, 1, 13]); fmt.push([1, 0, 1, 0, { bold: 1, size: 12, h: 'center' }]);
+    let r = 3 + Math.ceil(H / 20) + 2;   // تحت الصورة
+    const sym = CUR().sym, base = R.base;
+    const hdr = [UNIT[unit].col, 'من', 'الى', `النسبة ${UNIT[unit].per} %`, 'النسبة التراكمية %'].concat(base ? [`المبلغ التراكمي (${sym})`] : []);
+    hdr.forEach((x, k) => put(r, k, x));
+    fmt.push([r, 0, r, hdr.length - 1, { fill: XC.head, color: '#ffffff', bold: 1, h: 'center', wrap: 1, border: 1 }]); rowH[r] = 30;
+    r++;
+    const r0 = r;
+    for (const p of m) {
+      [p.label + (unit === 'month' || unit === 'quarter' ? ' ' + p.y : ''), S.fmtDate(p.start), S.fmtDate(p.end), +p.pct.toFixed(unit === 'day' ? 3 : 2), +p.cum.toFixed(2)].concat(base ? [Math.round(p.cum / 100 * base)] : []).forEach((x, k) => put(r, k, x));
+      r++;
+    }
+    fmt.push([r0, 0, r - 1, hdr.length - 1, { border: 1, h: 'center' }]);
+    if (base) fmt.push([r0, 5, r - 1, 5, { nf: '#,##0' }]);
+    const notes = autoNotes().concat(String(P.notes || '').split('\n').map(x => x.trim()).filter(Boolean));
+    if (notes.length) {
+      r++; put(r, 0, 'ملاحظات:'); fmt.push([r, 0, r, 0, { bold: 1 }]); r++;
+      notes.forEach((x, k) => { put(r, 0, (k + 1) + '. ' + x); merges.push([r, 0, r, 13]); fmt.push([r, 0, r, 0, { wrap: 1 }]); rowH[r] = x.length > 150 ? 32 : 18; r++; });
+    }
+    return { name: 'المنحني S', rows, merges, fmt, rowH, report: 1, print: 1, cols: [16, 12, 12, 14, 16, 22, 8, 8, 8, 8, 8, 8, 8, 8], images: png ? [{ png, r: 3, c: 0, w: W, h: H }] : [] };
+  }
+  async function excelBook() {
+    const rep = trSheets([reportXlsx()])[0];
+    const cur = await curveXlsx();
+    return [rep].concat(cur ? trSheets([cur]) : [], exportSheets());
+  }
   function exportSheets() {
     const c = R.contract;
     const info = [[P.org1 || ''], [P.title || 'جدول تقدم العمل'], [P.name || ''], ['الشركة المنفذة', P.company || ''], ['المهندس المقيم', P.engineer || ''],
@@ -1380,10 +1543,10 @@
       .concat(P.stops.map(s => { const a = S.toDay(s.from), b = S.toDay(s.to); return [S.fmtDate(a), S.fmtDate(b), a != null && b != null ? b - a + 1 : '', s.reason || '', s.ref || '']; }))
       .concat([[], ['مدة العقد', c.formula], ['تاريخ الانتهاء', S.fmtDate(c.end)]]);
     return trSheets([
-      { name: 'جدول التقدم', rows: info.concat([hdr], rows), cols: [6, 60, 9, 11, 16, 9, 12, 12, 7, 18, 22, 8, 9] },
-      { name: 'النسب الشهرية', rows: months, cols: [12, 8, 16, 18, 22] },
+      { name: 'الفقرات', rows: info.concat([hdr], rows), cols: [6, 60, 9, 11, 16, 9, 12, 12, 7, 18, 22, 8, 9], head: info.length },
+      { name: 'النسب الشهرية', rows: months, cols: [12, 8, 16, 18, 22], head: 0 },
       ...(R.projStart != null ? ['week', 'day'].map(u => ({ name: u === 'week' ? 'النسب الأسبوعية' : 'النسب اليومية', cols: [12, 12, 16, 18],
-        rows: [['من', 'الى', 'النسبة %', 'النسبة التراكمية %']].concat(R.periods(R.projStart, R.projEnd, u).map(x => [S.fmtDate(x.start), S.fmtDate(x.end), +x.pct.toFixed(3), +x.cum.toFixed(2)])) })) : []),
+        head: 0, rows: [['من', 'الى', 'النسبة %', 'النسبة التراكمية %']].concat(R.periods(R.projStart, R.projEnd, u).map(x => [S.fmtDate(x.start), S.fmtDate(x.end), +x.pct.toFixed(3), +x.cum.toFixed(2)])) })) : []),
       { name: 'المدد والتوقفات', rows: dur, cols: [14, 40, 12, 30, 24, 18] }
     ]);
   }
@@ -1411,7 +1574,7 @@
       case 'importXlsx': importXlsx(); break;
       case 'importBoq': importBoq(); break;
       case 'inputXlsx': { const r = await api.xlsxExport({ sheets: inputSheets(), suggest: (P.name || 'جدول تقدم العمل') + ' - ملف الإدخال' }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ أُنشئ ملف الإدخال — املأه ثم «استيراد Excel»', 4000); break; }
-      case 'exportXlsx': { const r = await api.xlsxExport({ sheets: exportSheets(), suggest: P.name }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ تم التصدير'); break; }
+      case 'exportXlsx': { const r = await api.xlsxExport({ sheets: await excelBook(), suggest: P.name }); if (r && r.error) ask(r.error, ['موافق']); else if (r) toast('✔ تم التصدير'); break; }
       case 'pdf': case 'print': {
         const prev = tab; switchTab('report');
         await new Promise(r => setTimeout(r, 80));
@@ -1475,6 +1638,7 @@
 
   /* للاختبارات */
   window.__psSheets = () => exportSheets();
+  window.__psBook = () => excelBook();
   window.__psInput = () => inputSheets();
   window.__ps = { get P() { return P; }, get R() { return R; }, load, act, switchTab, commit, importXlsx, importBoq, parseSheet, select: i => { sel = i; }, get dirty() { return dirty; } };
 

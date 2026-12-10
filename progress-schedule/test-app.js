@@ -86,8 +86,15 @@ app.whenReady().then(async () => {
     await js(`window.api.pdfTest({file:${JSON.stringify(path.join(OUT, 'report-A4.pdf'))},size:'A4',landscape:true})`);
     // Excel: تصدير ثم استيراد
     const xf = path.join(OUT, 'export.xlsx');
-    await js(`window.api.xlsxExport({ sheets: window.__psSheets(), file: ${JSON.stringify(xf)} })`);
-    if (!fs.existsSync(xf)) fail('لم يُنشأ ملف Excel');
+    const xr = await js(`window.__psBook().then(sheets => window.api.xlsxExport({ sheets, file: ${JSON.stringify(xf)} }))`);
+    if (!fs.existsSync(xf)) fail('لم يُنشأ ملف Excel ' + JSON.stringify(xr));
+    {
+      const ExcelJS = require('exceljs'), wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(xf);
+      const names = wb.worksheets.map(w => w.name), ws = wb.worksheets[0];
+      let blue = 0, grp = 0; ws.eachRow(r => r.eachCell({ includeEmpty: true }, c => { const f = c.fill && c.fill.fgColor && c.fill.fgColor.argb; if (f === 'FF2E75B6') blue++; if (f === 'FF1B2B3C') grp++; }));
+      const imgs = wb.worksheets[1].getImages().length;
+      if (names.slice(0, 3).join('|') !== 'جدول التقدم|المنحني S|الفقرات' || blue < 60 || grp < 12 || imgs !== 1 || !ws.views[0].rightToLeft) fail('Excel المرسوم ' + JSON.stringify([names, blue, grp, imgs]));
+    }
     await js(`__ps.load({tasks:[]}, null)`);
     await js(`__ps.importXlsx(${JSON.stringify(xf)})`);
     await wait(200);

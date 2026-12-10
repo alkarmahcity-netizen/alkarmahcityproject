@@ -94,8 +94,11 @@ app.whenReady().then(async () => {
     await wait(200);
     const after = await js(`JSON.stringify([__ps.R.contract.formula, __ps.R.plannedStatus.toFixed(2), __ps.P.stops.length, __ps.R.links.length, __ps.P.currency, __ps.P.country, __ps.P.tasks[8].cons])`);
     if (before !== after) fail('ملف الإدخال الإنجليزي\n' + before + '\n' + after);
-    const ex = await js(`window.__psSheets()`);
-    const arEx = ex.flatMap(x => [x.name].concat(...x.rows)).filter(c => typeof c === 'string' && /[؀-ۿ]/.test(c));
+    const ex = await js(`window.__psBook().then(b => b.map(x => ({ name: x.name, rows: x.rows.map(r => (r || []).filter(v => v != null)), images: (x.images || []).length })))`);
+    if (ex[0].name !== 'Progress schedule' || ex[1].name !== 'S-curve' || ex[1].images !== 1) fail('Excel المرسوم بالإنجليزية ' + ex.slice(0, 2).map(x => x.name));
+    const arEx = ex.flatMap(x => [x.name].concat(...x.rows)).filter(c => typeof c === 'string' && /[؀-ۿ]/.test(c) && !/محافظة|مكتب|دائرة/.test(c));
+    { const xf = path.join(OUT, 'export-en.xlsx'); await js(`window.__psBook().then(sheets => window.api.xlsxExport({ sheets, file: ${JSON.stringify(xf)} }))`);
+      const ExcelJS = require('exceljs'), wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(xf); if (wb.worksheets[0].views[0].rightToLeft) fail('اتجاه Excel الإنجليزي'); }
     if (arEx.length) fail('خلايا عربية في التصدير الإنجليزي: ' + arEx.slice(0, 10).join(' | '));
     await js(`__ps.switchTab('report')`); await wait(300);
     await js(`window.api.pdfTest({file:${JSON.stringify(path.join(OUT, 'report-en.pdf'))},size:'A3',landscape:true})`);

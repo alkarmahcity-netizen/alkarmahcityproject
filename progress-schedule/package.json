@@ -1,7 +1,7 @@
 {
   "name": "progress-schedule",
-  "productName": "جداول تقدم العمل",
-  "version": "1.6.0",
+  "productName": "Engineering Hand Tools Tracking & Progress Schedule",
+  "version": "1.7.0",
   "description": "برنامج إعداد جداول تقدم العمل للمشاريع: الفقرات والمدد والمخطط الزمني (Gantt) والتوقفات والمدد الإضافية والمنحني S",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",
@@ -11,6 +11,7 @@
     "build:win": "electron-builder --win portable --x64"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "xlsx": "0.18.5"
   },
   "devDependencies": {
@@ -19,14 +20,33 @@
   },
   "build": {
     "appId": "iq.anbar.engineering.progress-schedule",
-    "directories": { "output": "dist", "buildResources": "buildres" },
-    "files": ["main.js", "preload.js", "app/**", "build/icon.png", "samples/**", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "buildres"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**",
+      "build/icon.png",
+      "samples/**",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png",
       "signAndEditExecutable": false
     },
-    "portable": { "artifactName": "ProgressSchedule-${version}-Windows-x64.exe" },
+    "portable": {
+      "artifactName": "EngineeringHandTools-ProgressSchedule-${version}-Windows-x64.exe"
+    },
     "executableName": "ProgressSchedule",
     "compression": "maximum"
   }

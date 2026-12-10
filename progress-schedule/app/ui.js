@@ -220,12 +220,15 @@
       const top = tr.offsetTop - headH;
       h += `<div class="g-row ${r.group ? 'grp' : ''} ${r.i === sel ? 'sel' : ''}" data-i="${r.i}" style="top:${top}px;height:${tr.offsetHeight}px">`;
       if (r.start != null) {
-        if (r.group) h += `<div class="bar-g" style="right:${x(r.start)}px;width:${(r.end - r.start + 1) * px}px"></div>`;
+        if (r.group) h += S.segments(r.start, r.end, R.stops.merged).map(([a, b]) => `<div class="bar-g" style="right:${x(a)}px;width:${(b - a + 1) * px}px"></div>`).join('');
         else if (r.milestone) h += `<div class="mile" style="right:${x(r.start) + px / 2}px" title="${esc(r.t.name)} ${S.fmtDate(r.start)}"></div>`;
         else {
           if (showBase && (r.shifted || r.stretched)) h += `<div class="bar-base" style="right:${x(r.baseStart)}px;width:${r.work * px}px" title="الموقع الأصلي"></div>`;
           const done = r.actual ? `<div class="done" style="width:${r.actual}%"></div>` : '';
-          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${r.stretched ? 'stretch' : ''}" data-bar="${r.i}" style="right:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم)${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;اسحب للتحريك، اسحب الطرف الأيسر لتغيير المدة">${done}</div>`;
+          // الشريط حاوية شفافة (للسحب)، وأجزاء العمل داخلها مقطوعة عند التوقف
+          const segs = S.segments(r.start, r.end, R.stops.merged);
+          const parts = segs.map(([a, b]) => `<i class="seg" style="right:${(a - r.start) * px}px;width:${Math.max(2, (b - a + 1) * px)}px"></i>`).join('');
+          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''}" data-bar="${r.i}" style="right:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;اسحب للتحريك، اسحب الطرف الأيسر لتغيير المدة">${parts}${done}</div>`;
         }
         const lx = x(r.end + 1) + 4;
         if (!r.group && px >= 2.5) h += `<div class="g-label" style="right:${lx}px">${esc((r.t.name || '').slice(0, 40))}</div>`;
@@ -399,9 +402,9 @@
       const n = a != null && b != null && b >= a ? b - a + 1 : '';
       return `<tr data-i="${i}"><td class="n">${i + 1}</td><td><input type="date" data-s="from" value="${esc(s.from)}"></td><td><input type="date" data-s="to" value="${esc(s.to)}"></td>` +
         `<td class="n">${n === '' ? '<span style="color:#c0392b">؟</span>' : n}</td><td><input data-s="reason" value="${esc(s.reason)}" placeholder="مثال: الظروف الجوية / عدم تسليم الموقع"></td>` +
-        `<td><input data-s="ref" value="${esc(s.ref)}" placeholder="العدد ... في ..."></td><td class="n"><input type="checkbox" data-s="shift" ${s.shift !== false ? 'checked' : ''}></td>` +
+        `<td><input data-s="ref" value="${esc(s.ref)}" placeholder="العدد ... في ..."></td>` +
         `<td><button data-del-stop="${i}" class="danger">🗑</button></td></tr>`;
-    }).join('') || '<tr><td colspan="8" class="n" style="padding:16px">لا توجد فترات توقف</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="n" style="padding:16px">لا توجد فترات توقف</td></tr>';
     const c = R.contract;
     $('#stopsSummary').innerHTML = `مجموع أيام التوقف: <b>${c.stopDays}</b> يوم — مدة العقد: <b>${esc(c.formula)}</b> — تاريخ الانتهاء: <b>${S.fmtDate(c.end)}</b>` +
       (R.stops.list.length < P.stops.length ? ' — <span style="color:#c0392b">فترات ناقصة التاريخ أو مقلوبة لا تُحتسب</span>' : '');
@@ -409,7 +412,7 @@
   $('#stopsTbl').addEventListener('change', e => {
     const el = e.target, k = el.dataset.s; if (!k) return;
     const i = +el.closest('tr').dataset.i;
-    commit(() => { P.stops[i][k] = el.type === 'checkbox' ? el.checked : el.value; });
+    commit(() => { P.stops[i][k] = el.value; });
   });
   $('#stopsTbl').addEventListener('click', async e => {
     const b = e.target.closest('[data-del-stop]'); if (!b) return;
@@ -536,7 +539,7 @@
     }
     if (R.stops.list.length) {
       const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null).map(x => `من ${S.fmtDate(S.toDay(x.from))} الى ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} يوماً${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
-      out.push(`فترات التوقف: ${st.join('؛ ')}. أيام التوقف لا يُحتسب فيها عمل وأُضيفت الى مدة العقد (${c.stopDays} يوماً) ليصبح تاريخ الانتهاء ${S.fmtDate(c.end)}.`);
+      out.push(`فترات التوقف: ${st.join('؛ ')}. التوقف قاطع لكل الأعمال، وزحفت الفقرات اللاحقة بعدد أيامه، وأُضيفت أيامه الى مدة العقد (${c.stopDays} يوماً) ليصبح تاريخ الانتهاء ${S.fmtDate(c.end)}.`);
     }
     return out;
   }
@@ -576,10 +579,10 @@
       let bar = '';
       if (r.start != null && T.length) {
         const a = pos(r.start), b = pos(r.end + 1);
-        if (g) bar = `<div class="rb g" style="right:${a * 100}%;width:${(b - a) * 100}%"></div>`;
+        if (g) bar = S.segments(r.start, r.end, R.stops.merged).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb g" style="right:${pa * 100}%;width:${(pb - pa) * 100}%"></div>`; }).join('');
         else if (r.milestone) bar = `<div class="rm" style="right:${pos(r.start) * 100}%"></div>`;
         else {
-          bar = `<div class="rb ${r.amount ? '' : 'u'}" style="right:${a * 100}%;width:${Math.max(0.15, (b - a) * 100)}%"></div>`;
+          bar = S.segments(r.start, r.end, R.stops.merged).map(([sa, sb]) => { const pa = pos(sa), pb = pos(sb + 1); return `<div class="rb ${r.amount ? '' : 'u'}" style="right:${pa * 100}%;width:${Math.max(0.15, (pb - pa) * 100)}%"></div>`; }).join('');
           if (showAct && S.num(t.actual) > 0) bar += `<div class="rb done" style="right:${a * 100}%;width:${(b - a) * S.num(t.actual)}%"></div>`;
         }
       }
@@ -717,8 +720,8 @@
       r.amount || '', +(r.weight * 100).toFixed(2), S.fmtDate(r.start), S.fmtDate(r.end), r.start == null ? '' : r.milestone ? 0 : r.dur, r.group ? +r.actual.toFixed(1) : (r.t.actual === '' ? '' : S.num(r.t.actual))]);
     const months = [['الشهر', 'السنة', 'النسبة الشهرية %', 'النسبة التراكمية %', 'المبلغ التراكمي (دينار)']].concat(R.months.map(m => [S.MONTHS[m.m], m.y, +m.pct.toFixed(2), +m.cum.toFixed(2), Math.round(m.cum / 100 * R.base)]));
     const dur = [['المدد الإضافية'], ['الرمز', 'النوع / السبب', 'المدة (يوم)', 'الكتاب']].concat(P.extensions.map(x => [x.label || '', x.reason || '', S.num(x.days), x.ref || '']))
-      .concat([[], ['فترات التوقف'], ['من', 'الى', 'الأيام', 'السبب', 'الكتاب', 'ترحيل الفقرات اللاحقة']])
-      .concat(P.stops.map(s => { const a = S.toDay(s.from), b = S.toDay(s.to); return [S.fmtDate(a), S.fmtDate(b), a != null && b != null ? b - a + 1 : '', s.reason || '', s.ref || '', s.shift !== false ? 'نعم' : 'لا']; }))
+      .concat([[], ['فترات التوقف'], ['من', 'الى', 'الأيام', 'السبب', 'الكتاب']])
+      .concat(P.stops.map(s => { const a = S.toDay(s.from), b = S.toDay(s.to); return [S.fmtDate(a), S.fmtDate(b), a != null && b != null ? b - a + 1 : '', s.reason || '', s.ref || '']; }))
       .concat([[], ['مدة العقد', c.formula], ['تاريخ الانتهاء', S.fmtDate(c.end)]]);
     return [
       { name: 'جدول التقدم', rows: info.concat([hdr], rows), cols: [6, 60, 9, 11, 16, 9, 12, 12, 7, 9] },
@@ -747,7 +750,7 @@
         if (prev !== 'report') switchTab(prev);
         break;
       }
-      case 'addStop': commit(() => P.stops.push({ from: '', to: '', reason: '', ref: '', shift: true })); setTimeout(() => { const el = $$('#stopsTbl input[data-s="from"]').pop(); if (el) el.focus(); }, 0); break;
+      case 'addStop': commit(() => P.stops.push({ from: '', to: '', reason: '', ref: '' })); setTimeout(() => { const el = $$('#stopsTbl input[data-s="from"]').pop(); if (el) el.focus(); }, 0); break;
       case 'addExt': commit(() => P.extensions.push({ label: 'م.إ ' + (P.extensions.length + 1), reason: '', days: '', ref: '' })); setTimeout(() => { const el = $$('#extTbl input[data-x="days"]').pop(); if (el) el.focus(); }, 0); break;
       case 'addLog': commit(() => P.progressLog.push({ date: P.statusDate || '', pct: '', note: '' })); break;
       case 'logNow': {

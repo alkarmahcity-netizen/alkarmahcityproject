@@ -95,7 +95,10 @@ legend { font-weight: 700; color: var(--blue); padding: 0 6px; }
 .bar-t { position: absolute; top: 7px; height: 12px; background: var(--blue2); border-radius: 2px; z-index: 3; cursor: grab; }
 .bar-t.unpriced { background: #9dc3e6; }
 .bar-t .done { position: absolute; top: 3px; bottom: 3px; right: 0; background: #2f9e44; border-radius: 1px; }
-.bar-t.stretch { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.35) 4px 8px); }
+.bar-t { background: transparent !important; }
+.bar-t .seg { position: absolute; top: 0; bottom: 0; background: var(--blue2); border-radius: 2px; }
+.bar-t.unpriced .seg { background: #9dc3e6; }
+.bar-t.cut::before { content: ""; position: absolute; top: 5px; left: 0; right: 0; border-top: 1px dotted #7d8b99; }
 .bar-g { position: absolute; top: 9px; height: 7px; background: #1b2b3c; z-index: 3; }
 .bar-g::before, .bar-g::after { content: ""; position: absolute; top: 0; border: 5px solid transparent; border-top-color: #1b2b3c; }
 .bar-g::before { right: -5px; } .bar-g::after { left: -5px; }

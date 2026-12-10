@@ -43,14 +43,18 @@ t('التوقف القاطع: تمدد الفقرة العابرة وترحيل 
   assert.strictEqual(r.plannedAt(S.toDay('2026-02-20')).toFixed(1), '100.0');
 });
 
-t('التوقف دون ترحيل: الفقرات اللاحقة لا تتحرك', () => {
+t('التوقف قاطع دائماً ويُزحف ما بعده (حتى لو حمل الملف علامة قديمة shift:false)، والشريط مقطوع', () => {
   const p = { startDate: '2026-01-01', duration: 100, tasks: [
     { level: 0, name: 'b', start: '2026-02-01', dur: 10, amount: 1 },
-    { level: 0, name: 'c', start: '2026-01-12', dur: 5, amount: 1 }
+    { level: 0, name: 'c', start: '2026-01-12', dur: 5, amount: 1 },
+    { level: 0, name: 'a', start: '2026-01-05', dur: 10, amount: 1 }
   ], stops: [{ from: '2026-01-10', to: '2026-01-19', shift: false }] };
   const r = S.compute(p);
-  assert.strictEqual(S.fmtDate(r.rows[0].start), '01/02/2026');
-  assert.strictEqual(S.fmtDate(r.rows[1].start), '20/01/2026');
+  assert.strictEqual(S.fmtDate(r.rows[0].start), '11/02/2026');
+  assert.strictEqual(S.fmtDate(r.rows[1].start), '22/01/2026');
+  const a = r.rows[2];
+  assert.strictEqual(S.fmtDate(a.end), '24/01/2026');   // 5 أيام قبل التوقف + 5 بعده
+  assert.deepStrictEqual(S.segments(a.start, a.end, r.stops.merged).map(x => x.map(S.fmtDate)), [['05/01/2026', '09/01/2026'], ['20/01/2026', '24/01/2026']]);
 });
 
 t('توقفات متداخلة تُدمج ولا تُحسب مرتين', () => {

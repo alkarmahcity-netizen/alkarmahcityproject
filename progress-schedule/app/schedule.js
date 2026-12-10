@@ -2,7 +2,7 @@
    - التواريخ تُخزَّن نصاً "YYYY-MM-DD" وتُحسب داخلياً بالأيام (عدد صحيح منذ 1970، توقيت UTC فلا تتأثر بالتوقيت الصيفي).
    - مدة الفقرة بالأيام التقويمية شاملة يوم البداية: النهاية = البداية + المدة - 1 (المدة 0 = حدث رئيسي).
    - التوقف قاطع: أيامه لا يُعمل فيها. الفقرة التي تعبر التوقف تتمدد بعدد أيامه، والتي تبدأ داخله تبدأ بعد انتهائه،
-     وإذا كان «ترحيل الفقرات اللاحقة» مفعلاً تتأخر كل فقرة تبدأ بعد بداية التوقف بعدد أيامه (يبقى الجدول الأصلي كما أُدخل).
+     وكل فقرة تبدأ بعد بداية التوقف تزحف بعدد أيامه (يبقى الجدول الأصلي كما أُدخل).
    - الوزن = مبلغ الفقرة ÷ مجموع مبالغ الفقرات (أو مبلغ العقد حسب الإعداد)، والتوزيع خطي على أيام العمل الفعلية لكل فقرة.
    يعمل في الواجهة وفي node (للاختبارات). */
 (function (root, factory) {
@@ -38,7 +38,8 @@
 
   /* التوقفات بصيغة أيام، مرتبة ومدمجة عند التداخل (للعدّ)، مع الإبقاء على علامة الترحيل لكل توقف */
   function normStops(stops) {
-    const list = (stops || []).map(s => ({ a: toDay(s.from), b: toDay(s.to), shift: s.shift !== false }))
+    // التوقف قاطع لكل الأعمال ويرحّل كل الفقرات التي تبدأ بعد بدايته (دائماً)
+    const list = (stops || []).map(s => ({ a: toDay(s.from), b: toDay(s.to) }))
       .filter(s => s.a != null && s.b != null && s.b >= s.a).sort((x, y) => x.a - y.a);
     const merged = [];
     for (const s of list) {
@@ -74,10 +75,23 @@
   /* بداية الفقرة بعد ترحيل التوقفات (المدخلة على الجدول الأصلي) */
   function shiftStart(d, st) {
     let cur = d;
-    for (const s of st.list) if (s.shift && cur >= s.a) cur += (s.b - s.a + 1);
+    for (const s of st.list) if (cur >= s.a) cur += (s.b - s.a + 1);
     let s;
     while ((s = inStop(cur, st.merged))) cur = s.b + 1;
     return cur;
+  }
+
+  /* أجزاء العمل الفعلية للمدى [a,b] بعد قطع أيام التوقف (لرسم الشريط مقطوعاً) */
+  function segments(a, b, merged) {
+    const out = []; let cur = a;
+    for (const s of merged) {
+      if (s.b < cur) continue;
+      if (s.a > b) break;
+      if (s.a > cur) out.push([cur, s.a - 1]);
+      cur = s.b + 1;
+    }
+    if (cur <= b) out.push([cur, b]);
+    return out;
   }
 
   /* الترقيم الآلي والهيكل: كل فقرة لها level (0 = مجموعة رئيسية...). المجموعة = فقرة تليها فقرات بمستوى أعمق */
@@ -237,5 +251,5 @@
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
   const money = v => Math.round(num(v)).toLocaleString('en-US');
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, normStops, workDays, addWork, shiftStart, structure, MONTHS };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS };
 });

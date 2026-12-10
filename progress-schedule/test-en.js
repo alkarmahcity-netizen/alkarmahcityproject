@@ -52,6 +52,17 @@ app.whenReady().then(async () => {
     (await arabicLeft()).forEach(x => missing.add('pop | ' + x));
     await shot('en-pop'); await js(`document.querySelector('#cpX').click()`);
     for (const z of ['week', 'day', 'quarter', 'month']) { await js(`__ps.switchTab('tasks'); { const q=document.querySelector('#zoom'); q.value='${z}'; q.dispatchEvent(new Event('change')) }`); await wait(150); (await arabicLeft()).forEach(x => missing.add(z + ' | ' + x)); }
+    // لوحة الفحص ونافذة المشروع الجديد وتقويم العمل بالإنجليزية
+    await js(`__ps.commit(()=>{__ps.P.calendar.on=true;__ps.P.calendar.holidays=[{date:'2026-01-06',to:'',name:'Army Day'}]}); document.querySelector('#warnBtn').click(); document.querySelector('#chkPanel').classList.add('on'); document.querySelector('#seqAlert').classList.remove('hidden')`); await wait(200);
+    (await arabicLeft()).forEach(x => missing.add('checks | ' + x));
+    await shot('en-checks');
+    await js(`document.querySelector('#chkClose').click(); document.querySelector('#seqAlert').classList.add('hidden'); __ps.switchTab('info'); document.querySelector('#calSet').scrollIntoView()`); await wait(200);
+    (await arabicLeft()).forEach(x => missing.add('cal | ' + x));
+    await shot('en-cal');
+    await js(`document.querySelector('#newDlg').classList.add('on')`); await wait(150);
+    (await arabicLeft()).forEach(x => missing.add('new | ' + x));
+    await shot('en-new');
+    await js(`document.querySelector('#newDlg').classList.remove('on'); __ps.commit(()=>{__ps.P.calendar.on=false;__ps.P.calendar.holidays=[]}); __ps.switchTab('tasks')`);
     const mis = await js(`[...I18N.MISSED]`);
     mis.forEach(x => missing.add('missed | ' + x));
     if (missing.size) { fs.writeFileSync(path.join(OUT, 'missing.txt'), [...missing].join('\n')); fail(missing.size + ' نص بلا ترجمة:\n' + [...missing].slice(0, 80).join('\n')); }

@@ -76,6 +76,18 @@
         <label id="curOther" class="hidden">رمز العملة <input data-f="currencySymbol" placeholder="مثال: ريال"></label>
         <div class="hint">الدولة تحدد أسماء الأشهر وبداية الأسبوع وأيام العطلة في المخطط، والعملة الافتراضية. المدد تبقى بالأيام التقويمية.</div>
       </fieldset>
+      <fieldset class="full" id="calSet"><legend>تقويم العمل: أيام العمل في الأسبوع والعطل الرسمية</legend>
+        <label class="chk"><input type="checkbox" id="calOn"> تفعيل تقويم العمل — مدد الفقرات تُحسب بأيام العمل، وأيام الاستراحة والعطل لا تُحتسب منها</label>
+        <div class="calrow"><span>أيام العمل في الأسبوع:</span> <span id="calWeek" class="calweek"></span> <span id="calWkN" class="mute"></span></div>
+        <div class="calrow">
+          <button type="button" data-act="addHol">➕ إضافة عطلة</button>
+          <button type="button" data-act="offHol">📅 إضافة العطل الرسمية لسنة</button> <select id="holYear"></select>
+          <button type="button" data-act="calDefault" title="تُستعمل أيام العمل هذه لكل مشروع جديد">💾 حفظ أيام العمل كافتراضي</button>
+          <button type="button" data-act="clearHol" class="danger">🗑 حذف كل العطل</button>
+        </div>
+        <table id="holTbl" class="list"><thead><tr><th>ت</th><th>من تاريخ</th><th>الى تاريخ (اختياري)</th><th>الأيام</th><th>العطلة</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="hint">العطل الهجرية تُقترح بتقويم أم القرى وقد تختلف يوماً عن الإعلان الرسمي حسب رؤية الهلال — عدّلها عند الحاجة، ومدة العقد تبقى بالأيام التقويمية</div>
+      </fieldset>
       <fieldset class="full"><legend>ملاحظات تُطبع أسفل المنحني (كل سطر ملاحظة)</legend>
         <textarea data-f="notes" rows="5"></textarea>
       </fieldset>
@@ -101,8 +113,10 @@
       <label class="chk"><input type="checkbox" id="showCrit" checked> المسار الحرج</label>
       <label class="chk"><input type="checkbox" id="showBase" checked> الموقع الأصلي للفقرات المرحّلة</label>
       <span class="grow"></span>
-      <span id="warnBtn" class="warn hidden"></span>
+      <span id="calInfo" class="calinfo hidden"></span>
+      <span id="warnBtn" class="warn hidden" title="فحص الجدول: أخطاء تسلسل الفقرات والعلاقات والتنبيهات"></span>
     </div>
+    <div id="seqAlert" class="hidden"><span class="sa-ic">⚠</span><span class="sa-msg" data-nt></span><span class="sa-btns"><button data-sa="fix" class="primary">🔧 إصلاح</button><button data-sa="go">انتقال</button><button data-sa="ign">تجاهل</button><button data-sa="all">كل الملاحظات</button><button data-sa="x" title="إخفاء">✕</button></span></div>
     <div class="split">
       <div id="gridPane" class="pane">
         <table id="grid">
@@ -125,7 +139,7 @@
   <section id="tab-stops" class="tab noprint">
     <div class="bar"><button data-act="addStop">＋ إضافة فترة توقف</button></div>
     <table class="list" id="stopsTbl">
-      <thead><tr><th>#</th><th>من تاريخ</th><th>الى تاريخ</th><th>الأيام</th><th>السبب</th><th>رقم الكتاب وتاريخه</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>من تاريخ</th><th>الى تاريخ</th><th>الأيام</th><th>سبب التوقف (مطلوب للاعتماد)</th><th>رقم الكتاب وتاريخه</th><th></th></tr></thead>
       <tbody></tbody>
     </table>
     <div class="hint">التوقف قاطع لأي عمل: لا يُحسب في أيامه عمل لأي فقرة. الفقرة الجارية وقت التوقف تنقطع وتكمل بعده بالمدة المتبقية، وكل الفقرات التي تبدأ بعد بداية التوقف تزحف بعدد أيامه.
@@ -182,10 +196,29 @@
 </main>
 
 <footer id="status" class="noprint"></footer>
+<aside id="chkPanel" class="noprint">
+  <div class="cp-head"><b>فحص الجدول</b> <span id="chkCount" class="mute"></span><span class="grow"></span><button id="chkClose" title="إغلاق">✕</button></div>
+  <div id="chkList"></div>
+  <div class="cp-foot"><button id="chkReset" class="hidden">إظهار الملاحظات المتجاهلة</button> <span class="mute">الفحص ذكي ويعتمد أسماء الفقرات: «تجاهل» إذا كان التسلسل مقصوداً.</span></div>
+</aside>
+<div id="newDlg" class="modal noprint"><div class="box">
+  <h3>مشروع جديد — إعدادات قبل البدء</h3>
+  <label>اسم المشروع <input id="nd-name"></label>
+  <label>الدولة <select id="nd-country"></select></label>
+  <label>تاريخ المباشرة <input type="date" id="nd-start"></label>
+  <label>مدة العقد (يوم) <input type="number" min="1" id="nd-dur" value="180"></label>
+  <div class="calrow"><span>أيام العمل في الأسبوع:</span> <span id="nd-week" class="calweek"></span></div>
+  <label class="chk"><input type="checkbox" id="nd-cal" checked> احتساب مدد الفقرات بأيام العمل (أيام الاستراحة والعطل لا تُحتسب)</label>
+  <label class="chk"><input type="checkbox" id="nd-hol" checked> إضافة العطل الرسمية للدولة لسنوات المشروع</label>
+  <div class="hint">يمكن تعديل أيام العمل والعطل لاحقاً من «بيانات المشروع» ← تقويم العمل.</div>
+  <div class="btns"><button id="nd-ok" class="primary">إنشاء المشروع</button> <button id="nd-cancel">إلغاء</button></div>
+</div></div>
 <div id="toast" class="noprint"></div>
 <script src="i18n.js"></script>
 <script src="i18n-en.js"></script>
 <script src="schedule.js"></script>
+<script src="holidays.js"></script>
+<script src="logic.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

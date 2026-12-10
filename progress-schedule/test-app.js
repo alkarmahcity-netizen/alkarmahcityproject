@@ -134,11 +134,62 @@ app.whenReady().then(async () => {
     if (rc[0] < 15 || rc[0] > 18 || !/أسبوعياً/.test(rc[1])) fail('منحني التقرير الأسبوعي ' + rc);
     await js(`window.api.pdfTest({file:${JSON.stringify(path.join(OUT, 'report-week.pdf'))},size:'A3',landscape:true})`);
     await js(`{ const q=s=>document.querySelector(s); q('#repScale').value='month'; q('#repFrom').value=''; q('#repTo').value=''; q('#repTo').dispatchEvent(new Event('change')) }`);
+    // توقف بلا سبب: غير معتمد ولا يُحتسب
+    await js(`__ps.switchTab('stops'); __ps.act('addStop')`); await wait(100);
+    const f0 = await js(`__ps.R.contract.formula`);
+    await js(`(()=>{const set=(k,v)=>{const tr=[...document.querySelectorAll('#stopsTbl tbody tr')].pop();const el=tr.querySelector('[data-s="'+k+'"]');el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))};set('from','2026-08-01');set('to','2026-08-10')})()`);
+    const pend = await js(`[__ps.R.contract.formula, __ps.R.stops.pending.length, !!document.querySelector('#stopsTbl tr.pend .badge-no'), document.querySelector('#stopsSummary').innerText, __ps.R.warnings.some(w=>/غير معتمد/.test(w.msg))]`);
+    if (pend[0] !== f0 || pend[1] !== 1 || !pend[2] || !/غير معتمدة/.test(pend[3]) || !pend[4]) fail('التوقف بلا سبب ' + pend);
+    await shot('13-stop-pending');
+    await js(`__ps.commit(()=>__ps.P.stops.pop())`);
+    // فحص التسلسل: تقديم الدفن على الحفريات يُظهر تنبيهاً فورياً، والإصلاح يزيله
+    await js(`__ps.switchTab('tasks')`); await wait(150);
+    const i22 = await js(`__ps.P.tasks.findIndex(t => /^الدفن/.test(t.name))`);
+    await js(`__ps.commit(()=>{const t=__ps.P.tasks[${i22}];t.start='2025-08-20';t.preds=[];delete t.cons})`);
+    await wait(150);
+    const al1 = await js(`[document.querySelector('#seqAlert').classList.contains('hidden'), document.querySelector('#seqAlert .sa-msg').textContent, !!document.querySelector('#grid tr[data-i="${i22}"] td.c-code.flag'), document.querySelector('#warnBtn').textContent, !!document.querySelector('#gantt .bar-t.flag')]`);
+    if (al1[0] || !/خطأ تسلسل: الفقرة 2.2/.test(al1[1]) || !al1[2] || !/ملاحظة/.test(al1[3]) || !al1[4]) fail('التنبيه الفوري لخطأ التسلسل ' + al1);
+    await shot('14-seq-alert');
+    await js(`document.querySelector('#seqAlert [data-sa="fix"]').click()`); await wait(150);
+    const al2 = await js(`[document.querySelector('#seqAlert').classList.contains('hidden'), JSON.stringify(__ps.P.tasks[${i22}].preds), document.querySelectorAll('#grid td.c-code.flag').length]`);
+    if (!al2[0] || !/"type":"SS","lag":15/.test(al2[1]) || al2[2]) fail('الإصلاح ' + al2);
+    // لوحة الفحص: التجاهل
+    await js(`__ps.act('undo')`); await wait(100);
+    await js(`document.querySelector('#warnBtn').click()`); await wait(150);
+    const pn = await js(`[document.querySelector('#chkPanel').classList.contains('on'), document.querySelectorAll('#chkList .ck.warn').length, document.querySelector('#chkList').innerText]`);
+    if (!pn[0] || pn[1] !== 1 || !/أخطاء تسلسل/.test(pn[2])) fail('لوحة الفحص ' + pn);
+    await shot('15-checks');
+    await js(`document.querySelector('#chkList [data-ck-ign]').click()`); await wait(100);
+    const ig = await js(`[__ps.P.ignoreChecks.length, document.querySelectorAll('#chkList .ck.warn').length, document.querySelector('#chkReset').classList.contains('hidden')]`);
+    if (ig[0] !== 1 || ig[1] !== 0 || ig[2]) fail('التجاهل ' + ig);
+    await js(`document.querySelector('#chkClose').click(); __ps.act('undo'); __ps.act('undo')`);
+    if (await js(`__ps.P.tasks[${i22}].start`) === '2025-08-20') fail('التراجع عن تغيير التسلسل');
+    // تقويم العمل: التفعيل والعطل الرسمية
+    await js(`__ps.switchTab('info')`); await wait(150);
+    const pe0 = await js(`__ps.R.projEnd`);
+    await js(`(()=>{const c=document.querySelector('#calOn');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await js(`{ const y=document.querySelector('#holYear'); y.value='2026'; } __ps.act('offHol')`); await wait(150);
+    const cl = await js(`[__ps.R.cal.on && __ps.R.leaves.some(r => !r.milestone && r.offDays > 0), __ps.P.calendar.holidays.length, document.querySelectorAll('#holTbl tbody tr[data-i]').length, __ps.R.projEnd, document.querySelectorAll('#calWeek input').length, document.querySelector('#calInfo').textContent, __ps.R.contract.formula]`);
+    if (!cl[0] || cl[1] < 10 || cl[2] !== cl[1] || cl[4] !== 7 || !/6 أيام عمل/.test(cl[5]) || cl[6] !== f0) fail('تقويم العمل ' + cl);
+    await js(`document.querySelector('#calSet').scrollIntoView()`);
+    await shot('16-calendar');
+    await js(`__ps.switchTab('tasks'); { const q=document.querySelector('#zoom'); q.value='day'; q.dispatchEvent(new Event('change')) }`); await wait(200);
+    if (!(await js(`document.querySelectorAll('#gantt .g-hol').length`))) fail('العطل في المخطط اليومي');
+    await js(`{ const q=document.querySelector('#zoom'); q.value='month'; q.dispatchEvent(new Event('change')) } __ps.commit(()=>{__ps.P.calendar.on=false})`);
     // حفظ وفتح
     const pf = path.join(OUT, 'saved.psj');
     await js(`window.api.save({path:${JSON.stringify(pf)}, data:__ps.P})`);
     const back = await js(`window.api.open(${JSON.stringify(pf)})`);
     if (!back || back.data.tasks.length !== 92) fail('الحفظ والفتح');
+    // مشروع جديد: نافذة الإعدادات قبل البدء (أيام العمل والعطل)
+    await js(`__ps.load(${sample}, null)`); await wait(200);
+    await js(`__ps.act('new'); 0`); await wait(200);
+    if (!(await js(`document.querySelector('#newDlg').classList.contains('on')`))) fail('نافذة مشروع جديد');
+    await js(`(()=>{const q=s=>document.querySelector(s);q('#nd-name').value='مشروع اختبار';q('#nd-start').value='2027-01-03';q('#nd-dur').value='200';const th=q('#nd-week input[data-nw="4"]');th.checked=false;th.dispatchEvent(new Event('change',{bubbles:true}));q('#nd-ok').click()})()`);
+    await wait(300);
+    const nd = await js(`[__ps.P.name, __ps.P.startDate, __ps.P.duration, JSON.stringify(__ps.P.calendar.work), __ps.P.calendar.on, __ps.P.calendar.holidays.length, document.querySelector('#newDlg').classList.contains('on')]`);
+    if (nd[0] !== 'مشروع اختبار' || nd[1] !== '2027-01-03' || nd[2] !== 200 || nd[3] !== '[true,true,true,true,false,false,true]' || !nd[4] || nd[5] < 10 || nd[6]) fail('مشروع جديد ' + nd);
+    await shot('17-new');
     const errs = global.__psErrors.filter(e => !/^ASK:/.test(e));
     if (errs.length) fail('أخطاء في الواجهة:\n' + errs.join('\n'));
     console.log('✔ كل اختبارات الواجهة ناجحة —', OUT);

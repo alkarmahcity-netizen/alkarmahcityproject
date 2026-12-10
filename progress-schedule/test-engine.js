@@ -27,7 +27,7 @@ t('التوقف القاطع: تمدد الفقرة العابرة وترحيل 
     { level: 1, name: 'a', start: '2026-01-01', dur: 20, amount: 100 },   // تعبر التوقف
     { level: 1, name: 'b', start: '2026-02-01', dur: 10, amount: 100 },   // بعد التوقف
     { level: 1, name: 'c', start: '2026-01-12', dur: 5, amount: 0 }       // تبدأ داخل التوقف
-  ], stops: [{ from: '2026-01-10', to: '2026-01-19', shift: true }] };
+  ], stops: [{ from: '2026-01-10', to: '2026-01-19', shift: true, reason: 'x' }] };
   const r = S.compute(p);
   const [_, a, b, c] = r.rows;
   assert.strictEqual(S.fmtDate(a.end), '30/01/2026');       // 20 يوم عمل + 10 توقف
@@ -48,7 +48,7 @@ t('التوقف قاطع دائماً ويُزحف ما بعده (حتى لو ح
     { level: 0, name: 'b', start: '2026-02-01', dur: 10, amount: 1 },
     { level: 0, name: 'c', start: '2026-01-12', dur: 5, amount: 1 },
     { level: 0, name: 'a', start: '2026-01-05', dur: 10, amount: 1 }
-  ], stops: [{ from: '2026-01-10', to: '2026-01-19', shift: false }] };
+  ], stops: [{ from: '2026-01-10', to: '2026-01-19', shift: false, reason: 'x' }] };
   const r = S.compute(p);
   assert.strictEqual(S.fmtDate(r.rows[0].start), '11/02/2026');
   assert.strictEqual(S.fmtDate(r.rows[1].start), '22/01/2026');
@@ -58,7 +58,7 @@ t('التوقف قاطع دائماً ويُزحف ما بعده (حتى لو ح
 });
 
 t('توقفات متداخلة تُدمج ولا تُحسب مرتين', () => {
-  const st = S.normStops([{ from: '2026-01-10', to: '2026-01-20' }, { from: '2026-01-15', to: '2026-01-25' }]);
+  const st = S.normStops([{ from: '2026-01-10', to: '2026-01-20', reason: 'a' }, { from: '2026-01-15', to: '2026-01-25', reason: 'b' }]);
   assert.strictEqual(st.merged.length, 1);
   assert.strictEqual(S.workDays(S.toDay('2026-01-01'), S.toDay('2026-01-31'), st.merged), 31 - 16);
 });
@@ -106,7 +106,7 @@ t('الربط مع التوقف: العلاقة بأيام العمل والتو
   const p = { startDate: '2026-01-01', duration: 100, tasks: [
     { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
     { id: 2, level: 0, name: 'B', dur: 5, amount: 1, preds: [{ id: 1, type: 'FS', lag: 2 }] }
-  ], stops: [{ from: '2026-01-05', to: '2026-01-14' }] };
+  ], stops: [{ from: '2026-01-05', to: '2026-01-14', reason: 'x' }] };
   const r = S.compute(p);
   assert.strictEqual(S.fmtDate(r.rows[0].end), '20/01/2026');
   assert.strictEqual(S.fmtDate(r.rows[1].start), '23/01/2026');
@@ -169,7 +169,7 @@ t('قيود التواريخ: لا تبدأ قبل / لا تنتهي قبل / ت
   const r2 = run(1, { type: 'SNLT', date: '2026-01-25' });
   assert.ok(!r2.rows[1].consBroken && r2.rows[1].float === 14);   // آخر بداية 25/1 مقابل 11/1
   // قيد داخل فترة توقف: البداية لأول يوم عمل بعدها
-  const p = base(); p.tasks[2].cons = { type: 'SNET', date: '2026-03-05' }; p.stops = [{ from: '2026-03-01', to: '2026-03-10' }];
+  const p = base(); p.tasks[2].cons = { type: 'SNET', date: '2026-03-05' }; p.stops = [{ from: '2026-03-01', to: '2026-03-10', reason: 'x' }];
   assert.strictEqual(S.fmtDate(S.compute(p).rows[2].start), '11/03/2026');
 });
 
@@ -189,5 +189,75 @@ t('كتابة وقراءة نص القيد', () => {
   assert.strictEqual(S.parseCons(''), null);
   assert.strictEqual(S.parseCons('قبل 01/03/2026'), undefined);
   assert.strictEqual(S.consText({ type: 'MFO', date: '2026-02-10' }), 'تنتهي في 10/02/2026');
+});
+t('التوقف بلا سبب لا يُعتمد ويظهر تنبيه', () => {
+  const p = { startDate: '2026-01-01', duration: 100, tasks: [{ id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 20, amount: 1 }],
+    stops: [{ from: '2026-01-05', to: '2026-01-09', reason: '  ' }] };
+  let r = S.compute(p);
+  assert.strictEqual(S.fmtDate(r.rows[0].end), '20/01/2026');
+  assert.strictEqual(r.contract.stopDays, 0);
+  assert.ok(r.warnings.some(w => w.stop === 0 && /اذكر سبب التوقف/.test(w.msg)));
+  p.stops[0].reason = 'عدم توفر التخصيص';
+  r = S.compute(p);
+  assert.strictEqual(S.fmtDate(r.rows[0].end), '25/01/2026');
+  assert.ok(!r.warnings.some(w => w.stop != null));
+});
+
+t('تقويم العمل: أيام الأسبوع والعطل تُستبعد من مدد الفقرات ولا تغيّر مدة العقد', () => {
+  // الجمعة عطلة (العراق)، وعطلة رسمية 6/1/2026
+  const cal = { on: true, work: [1, 1, 1, 1, 1, 0, 1], holidays: [{ date: '2026-01-06', name: 'عيد الجيش' }] };
+  const p = { startDate: '2026-01-01', duration: 100, calendar: cal, tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },          // الخميس 1/1
+    { id: 2, level: 0, name: 'B', start: '2026-01-01', dur: 3, amount: 1, preds: [{ id: 1 }] },
+    { id: 3, level: 0, name: 'C', start: '2026-01-02', dur: 1, amount: 1 }] };        // الجمعة ← السبت
+  const r = S.compute(p);
+  // 10 أيام عمل: 1،3،4،5،7،8،10،11،12،13 (تُستبعد الجمعتان 2 و9 والعطلة 6)
+  assert.strictEqual(S.fmtDate(r.rows[0].end), '13/01/2026');
+  assert.strictEqual(r.rows[0].dur, 13); assert.strictEqual(r.rows[0].stretched, 0); assert.strictEqual(r.rows[0].offDays, 3);
+  assert.strictEqual(S.fmtDate(r.rows[1].start), '14/01/2026');   // الأربعاء
+  assert.strictEqual(S.fmtDate(r.rows[1].end), '17/01/2026');     // يتخطى الجمعة 16
+  assert.strictEqual(S.fmtDate(r.rows[2].start), '03/01/2026');
+  assert.strictEqual(S.fmtDate(r.contract.end), S.fmtDate(S.toDay('2026-01-01') + 100));
+  assert.strictEqual(r.cal.work(S.toDay('2026-01-01'), S.toDay('2026-01-10')), 7);
+  // التوزيع على أيام العمل فقط: 13/1 = 100% للفقرة A
+  assert.ok(Math.abs(r.plannedAt(S.toDay('2026-01-13')) - 200 / 3) < 1e-9);   // A و C كاملتان
+  assert.ok(Math.abs(r.plannedAt(S.toDay('2026-01-02')) - (100 / 3) / 10) < 1e-9);   // الجمعة 2/1: يوم عمل واحد من 10 للفقرة A
+  // التقويم المعطّل لا يغيّر شيئاً
+  p.calendar.on = false;
+  assert.strictEqual(S.fmtDate(S.compute(p).rows[0].end), '10/01/2026');
+});
+t('فحص التسلسل الذكي: لا ملاحظات على جدول الكرمة السليم، وتنبيه عند تقديم الدفن على الحفريات مع إصلاح', () => {
+  const L = require('./app/logic.js');
+  assert.deepStrictEqual(L.check(S.compute(karma), karma, 'ar'), []);
+  assert.deepStrictEqual(L.catsOf('أنبوب سقي 2 انج بولي اثيلين'), ['irrig']);
+  assert.deepStrictEqual(L.catsOf('شجرة البيزيا لبخ ارتفاع 3 م'), ['plant']);
+  assert.deepStrictEqual(L.catsOf('Excavation for foundations'), ['exc']);
+  const p = clone(karma);
+  const i21 = p.tasks.findIndex(t => /^الحفريات/.test(t.name)), i22 = p.tasks.findIndex(t => /^الدفن/.test(t.name));
+  p.tasks[i22].start = '2025-08-20';
+  let iss = L.check(S.compute(p), p, 'ar');
+  assert.strictEqual(iss.length, 1);
+  assert.ok(/خطأ تسلسل: الفقرة 2.2 «الدفن.*قبل بدء: الحفريات — الفقرة 2.1 .*، الأنابيب والمجاري — الفقرة 3.1/.test(iss[0].msg), iss[0].msg);
+  const i31 = p.tasks.findIndex(t => /^مد أنبوب UPVC/.test(t.name));
+  assert.deepStrictEqual(iss[0].fix, { kind: 'link', from: p.tasks[i31].id, to: p.tasks[i22].id, type: 'SS', lag: 15 });
+  assert.ok(/Sequence: 2.2 .*before: excavation — 2.1/.test(L.check(S.compute(p), p, 'en')[0].msg));
+  // تطبيق الإصلاح يزيل التنبيه
+  p.tasks[i22].preds = [{ id: iss[0].fix.from, type: 'SS', lag: 15 }];
+  assert.deepStrictEqual(L.check(S.compute(p), p, 'ar'), []);
+  // التجاهل
+  p.tasks[i22].preds = []; p.ignoreChecks = [iss[0].key];
+  assert.deepStrictEqual(L.check(S.compute(p), p, 'ar'), []);
+});
+
+t('فحص بنية العلاقات: تأخير سالب وعلاقة زائدة', () => {
+  const L = require('./app/logic.js');
+  const p = { startDate: '2026-01-01', duration: 100, tasks: [
+    { id: 1, level: 0, name: 'A', start: '2026-01-01', dur: 10, amount: 1 },
+    { id: 2, level: 0, name: 'B', start: '2026-01-01', dur: 10, amount: 1, preds: [{ id: 1 }] },
+    { id: 3, level: 0, name: 'C', start: '2026-01-01', dur: 10, amount: 1, preds: [{ id: 2 }, { id: 1 }] },
+    { id: 4, level: 0, name: 'D', start: '2026-01-01', dur: 10, amount: 1, preds: [{ id: 3, type: 'FS', lag: -3 }] }] };
+  const iss = L.check(S.compute(p), p, 'ar');
+  assert.ok(iss.some(x => x.key === 'redundant:1>3' && x.fix.kind === 'unlink'));
+  assert.ok(iss.some(x => x.key === 'lead:3>4' && /تأخير سالب/.test(x.msg)));
 });
 console.log(`\n${n} اختبارات ناجحة`);

@@ -43,15 +43,18 @@
   /* التوقفات بصيغة أيام، مرتبة ومدمجة عند التداخل (للعدّ)، مع الإبقاء على علامة الترحيل لكل توقف */
   function normStops(stops) {
     // التوقف قاطع لكل الأعمال ويرحّل كل الفقرات التي تبدأ بعد بدايته (دائماً)
-    const list = (stops || []).map(s => ({ a: toDay(s.from), b: toDay(s.to) }))
-      .filter(s => s.a != null && s.b != null && s.b >= s.a).sort((x, y) => x.a - y.a);
+    // التوقف لا يُعتمد إلا بذكر سببه: المدخل بلا سبب يبقى «معلّقاً» (pending) ولا يدخل في الحساب
+    const all = (stops || []).map((s, i) => ({ a: toDay(s.from), b: toDay(s.to), i, why: String((s && s.reason) || '').trim() }))
+      .filter(s => s.a != null && s.b != null && s.b >= s.a);
+    const pending = all.filter(s => !s.why);
+    const list = all.filter(s => s.why).sort((x, y) => x.a - y.a);
     const merged = [];
     for (const s of list) {
       const last = merged[merged.length - 1];
       if (last && s.a <= last.b + 1) last.b = Math.max(last.b, s.b);
       else merged.push({ a: s.a, b: s.b });
     }
-    return { list, merged };
+    return { list, merged, pending };
   }
   const inStop = (d, merged) => { for (const s of merged) { if (d < s.a) return null; if (d <= s.b) return s; } return null; };
   /* عدد أيام العمل (غير المتوقفة) في المدى [a,b] */
@@ -161,6 +164,21 @@
       formula: (parts.length > 1 ? parts.join(' + ') + ' = ' : '') + grand + (EN() ? ' days' : ' يوماً') };
   }
 
+  /* تقويم العمل: أيام الأسبوع (حسب getUTCDay: الأحد 0 … السبت 6) والعطل الرسمية.
+     عند تفعيله تُحسب مدد الفقرات والتأخير بأيام العمل، ولا تؤثر العطل في مدة العقد (أيام تقويمية) */
+  const dowOf = d => (((d % 7) + 7) % 7 + 4) % 7;   // 1/1/1970 خميس
+  function calendarOf(p, st) {
+    const c = (p && p.calendar) || {};
+    let wk = Array.isArray(c.work) && c.work.length === 7 ? c.work.map(Boolean) : [true, true, true, true, true, false, true];
+    if (!wk.some(Boolean)) wk = [true, true, true, true, true, true, true];
+    const on = !!c.on;
+    const hol = new Map();
+    if (on) for (const h of c.holidays || []) { const a = toDay(h.date), b = h.to ? toDay(h.to) : a; if (a != null && b != null) for (let d = a; d <= b && d - a < 60; d++) hol.set(d, h.name || ''); }
+    const nonWork = d => on && (!wk[dowOf(d)] || hol.has(d));
+    const off = d => !!inStop(d, st.merged) || nonWork(d);
+    return { on, wk, hol, nonWork, off };
+  }
+
   /* الحساب الكامل للمشروع */
   function compute(p) {
     const tasks = p.tasks || [];
@@ -178,8 +196,13 @@
     for (const x of st.merged) ref = ref == null ? x.a : Math.min(ref, x.a);
     if (toDay(p.startDate) != null) ref = ref == null ? toDay(p.startDate) : Math.min(ref, toDay(p.startDate));
     const T0 = (ref == null ? 0 : ref) - 3000;
-    const W = d => { let n = d - T0; for (const x of st.merged) { if (x.a > d) break; n -= Math.min(d, x.b) - x.a + 1; } return n; };   // d يوم عمل
-    const D = i => { let d = T0 + i; for (const x of st.merged) { if (x.a <= d) d += x.b - x.a + 1; else break; } return d; };
+    // فهرس أيام العمل (تُستبعد أيام التوقف، وأيام العطل عند تفعيل التقويم): cum[k] = عدد أيام العمل في [T0, T0+k-1]
+    const cal = calendarOf(p, st);
+    const cum = [0], days = [];
+    const grow = k => { while (cum.length - 1 <= k) { const j = cum.length - 1, d = T0 + j, w = !cal.off(d); cum.push(cum[j] + (w ? 1 : 0)); if (w) days.push(d); } };
+    const W = d => { const k = d - T0; if (k < 0) return k; grow(k); return cum[k + 1] - 1; };   // يوم العمل d ← ترتيبه؛ يوم العطلة ← ترتيب آخر يوم عمل قبله
+    const D = i => { while (days.length <= i) grow(cum.length + 500); return days[Math.max(0, i)]; };
+    cal.work = (a, b) => (b < a ? 0 : W(b) - W(a) + (cal.off(a) ? 0 : 1));   // أيام العمل في [a,b]
     const LINK = /^(FS|SS|FF|SF)$/;
     for (const r of rows) {
       if (r.group) continue;
@@ -213,7 +236,7 @@
     /* قيود التواريخ (مثل بريمافيرا): تاريخ القيد يوم فعلي لا يُرحَّل مع التوقفات.
        قيد البداية يُقرّب الى أول يوم عمل بعده، وقيد النهاية الى آخر يوم عمل قبله */
     const Wb = d => W(d);                                         // يوم التوقف ← آخر يوم عمل قبله
-    const Wf = d => (inStop(d, st.merged) ? W(d) + 1 : W(d));     // يوم التوقف ← أول يوم عمل بعده
+    const Wf = d => (cal.off(d) ? W(d) + 1 : W(d));     // يوم التوقف أو العطلة ← أول يوم عمل بعده
     for (const r of rows) {
       if (r.group) continue;
       const c = r.t.cons, d = c && CONS[c.type] ? toDay(c.date) : null;
@@ -234,7 +257,7 @@
         }
         r.driven = true;
       } else if (r.baseStart != null) {
-        es = W(shiftStart(r.baseStart, st));
+        es = Wf(shiftStart(r.baseStart, st));
       }
       const c = r.cons;
       if (c) {
@@ -251,7 +274,8 @@
       r.start = D(es); r.end = D(r.ef);
       r.shifted = !r.driven && !r.consMoved && r.start !== r.baseStart;
       r.dur = r.milestone ? 0 : r.end - r.start + 1;
-      r.stretched = r.milestone ? 0 : r.dur - r.work;
+      r.stretched = r.milestone ? 0 : (r.end - r.start + 1) - workDays(r.start, r.end, st.merged);   // أيام التوقف داخل الفقرة
+      r.offDays = r.milestone ? 0 : r.dur - r.work - r.stretched;                                     // العطل داخلها
     }
     // المسار الحرج: الحساب العكسي من نهاية المشروع، والفائض الكلي بأيام العمل
     let fin = null;
@@ -296,7 +320,7 @@
       }
       r.amount = amt; r.start = a; r.end = b;
       r.dur = a == null ? 0 : b - a + 1;
-      r.work = a == null ? 0 : workDays(a, b, st.merged);
+      r.work = a == null ? 0 : cal.work(a, b);
     }
     const leaves = rows.filter(r => !r.group);
     const sumItems = leaves.reduce((a, r) => a + r.amount, 0);
@@ -315,7 +339,7 @@
     }
     const totalWeight = leaves.reduce((a, r) => a + r.weight, 0);
     const links = []; for (const r of leaves) for (const L of r.preds) links.push(L);
-    const res = { rows, leaves, links, cycles, stops: st, contract, sumItems, base, totalWeight, projStart, projEnd };
+    const res = { rows, leaves, links, cycles, stops: st, cal, contract, sumItems, base, totalWeight, projStart, projEnd };
     res.plannedAt = d => plannedAt(res, d);
     res.months = monthly(res);
     res.periods = (a, b, unit) => periodPlan(res, periods(a, b, unit));
@@ -334,7 +358,7 @@
       if (d >= r.end) { v += r.weight; continue; }
       if (d < r.start) continue;
       const tot = r.work || 1;
-      v += r.weight * workDays(r.start, d, res.stops.merged) / tot;
+      v += r.weight * res.cal.work(r.start, d) / tot;
     }
     return v * 100;
   }
@@ -402,6 +426,7 @@
       else if (ce != null && r.end > ce) w.push({ i: r.i, msg: en ? `${it} finishes ${fmtDate(r.end)}, after the contract end ${fmtDate(ce)}` : `${it} تنتهي ${fmtDate(r.end)} بعد انتهاء مدة العقد ${fmtDate(ce)}` });
       if (res.contract.start != null && r.start != null && r.start < res.contract.start) w.push({ i: r.i, msg: en ? `${it} starts before the commencement date` : `${it} تبدأ قبل تاريخ المباشرة` });
     }
+    for (const s of res.stops.pending) w.push({ i: -1, stop: s.i, msg: en ? `Suspension ${fmtDate(s.a)} — ${fmtDate(s.b)} is not counted: enter the reason for the suspension to approve it` : `التوقف من ${fmtDate(s.a)} الى ${fmtDate(s.b)} غير معتمد: اذكر سبب التوقف لكي يُعتمد ويُحتسب` });
     if (p.weightBase === 'contract' && Math.abs(res.totalWeight - 1) > 0.0005 && res.base > 0)
       w.push({ i: -1, msg: en ? `Total activity weights ${(res.totalWeight * 100).toFixed(2)}% (base: contract amount) — the curve will not reach 100%` : `مجموع أوزان الفقرات ${(res.totalWeight * 100).toFixed(2)}% (الأساس مبلغ العقد) — المنحني لن يصل 100%` });
     return w;
@@ -434,5 +459,5 @@
   /* نص المدة: 360 + 43 (أ.ت 1) ... */
   const money = (v, dec) => { const d = dec == null ? LOC.dec : dec; return num(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
-  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, CONS, consText, parseCons, periods, formatPreds, parsePreds, normStops, segments, workDays, addWork, shiftStart, structure, MONTHS, LOC, setLocale, CONS_EN, consName };
+  return { toDay, fromDay, fmtDate, ymd, monthStart, num, money, compute, CONS, consText, parseCons, periods, formatPreds, parsePreds, normStops, calendarOf, dowOf, segments, workDays, addWork, shiftStart, structure, MONTHS, LOC, setLocale, CONS_EN, consName };
 });

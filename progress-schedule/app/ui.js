@@ -19,6 +19,7 @@
   }
 
   let P = null, R = null, filePath = null, dirty = false, sel = -1, tab = 'tasks';
+  let ISS = [], FLAG = new Map(), alertIss = null, CKL = [];
   const undo = [], redo = [];
   const collapsed = new Set();
   let nextId = 1;
@@ -33,7 +34,8 @@
       country: d.country || 'IQ', currency: d.currency || I18N.country(d.country || 'IQ').cur,
       name: '', company: '', engineer: d.engineer || '', companyRep: '', committeeHead: d.committeeHead || '', contractNo: '',
       startDate: today, duration: 180, countStartDay: false, contractAmount: '', revisedAmount: '', revisedLabel: '',
-      statusDate: today, weightBase: 'items', extensions: [], stops: [], progressLog: [], notes: '',
+      statusDate: today, weightBase: 'items', extensions: [], stops: [], progressLog: [], notes: '', ignoreChecks: [],
+      calendar: { on: !!(d.calendar && d.calendar.on), work: (d.calendar && Array.isArray(d.calendar.work) && d.calendar.work.length === 7) ? d.calendar.work.slice() : defWeek(d.country || 'IQ'), holidays: [] },
       tasks: [
         { id: 1, level: 0, name: EN() ? 'Preliminary works' : 'الأعمال التحضيرية' },
         { id: 2, level: 1, name: EN() ? 'Commencement and site handover' : 'المباشرة وتسليم الموقع', unit: '', qty: '', amount: '', start: today, dur: 0, actual: '' },
@@ -46,7 +48,10 @@
     const out = Object.assign({}, b, p);
     if (!p.country) out.country = 'IQ';   // الملفات القديمة: العراق بالدينار
     if (!p.currency) out.currency = I18N.country(out.country).cur;
-    ['extensions', 'stops', 'progressLog', 'tasks'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    if (!p.calendar || typeof p.calendar !== 'object') out.calendar = { on: false, work: defWeek(out.country), holidays: [] };   // الملفات القديمة: بلا تقويم
+    if (!Array.isArray(out.calendar.holidays)) out.calendar.holidays = [];
+    if (!Array.isArray(out.calendar.work) || out.calendar.work.length !== 7) out.calendar.work = defWeek(out.country);
+    ['extensions', 'stops', 'progressLog', 'tasks', 'ignoreChecks'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     nextId = 1;
     out.tasks.forEach(t => { if (!t.id) t.id = 0; nextId = Math.max(nextId, t.id + 1); });
     out.tasks.forEach(t => { if (!t.id) t.id = nextId++; });
@@ -55,17 +60,22 @@
   function load(p, path) {
     P = normalize(p); filePath = path || null; dirty = false; sel = -1;
     undo.length = 0; redo.length = 0; collapsed.clear();
+    hideAlert();
     renderAll();
+    const n = ISS.filter(x => x.sev === 'warn').length;
+    if (n) setTimeout(() => toast(EN() ? `⚠ ${n} sequence/logic problems found — click the ⚠ button for details and fixes` : `⚠ وُجد ${n} خطأ في تسلسل الفقرات أو العلاقات — انقر زر ⚠ للتفاصيل والإصلاح`, 5000), 300);
   }
   function snapshot() { return JSON.stringify(P); }
   /* كل تعديل يمر من هنا: لقطة للتراجع، إعادة حساب، رسم */
   function commit(fn, opts) {
     const before = snapshot();
+    const prevKeys = new Set(ISS.map(x => x.key));
     fn();
     if (snapshot() === before) { if (!opts || !opts.quiet) render(); return; }
     undo.push(before); if (undo.length > 200) undo.shift(); redo.length = 0;
     setDirty(true);
     render();
+    if (!opts || !opts.noAlert) liveAlert(prevKeys);
   }
   function setDirty(v) {
     dirty = v;
@@ -87,6 +97,10 @@
   function render() {
     applyLocale();
     R = S.compute(P);
+    ISS = window.Logic ? Logic.check(R, P, I18N.lang) : [];
+    FLAG = new Map();
+    for (const x of ISS) if (x.sev === 'warn' && x.i != null && x.i >= 0) { if (!FLAG.has(x.i)) FLAG.set(x.i, []); FLAG.get(x.i).push(x); }
+    if (alertIss && !ISS.some(x => x.key === alertIss.key)) hideAlert();
     renderStatus();
     $('#nStops').textContent = P.stops.length || '';
     $('#nExt').textContent = P.extensions.length || '';
@@ -96,7 +110,8 @@
     else if (tab === 'actual') renderActual();
     else if (tab === 'curve') renderCurve();
     else if (tab === 'report') renderReport();
-    else if (tab === 'info') renderInfoSummary();
+    else if (tab === 'info') { renderInfoSummary(); renderCal(); }
+    if ($('#chkPanel').classList.contains('on')) renderChecks();
     setDirty(dirty);
   }
   function renderStatus() {
@@ -114,8 +129,17 @@
     if (R.links.length) parts.push(`العلاقات: <b>${R.links.length}</b> — المسار الحرج: <b>${R.leaves.filter(r => r.critical && r.preds.length + r.succs.length > 0).length}</b> فقرة`);
     $('#status').innerHTML = parts.map(x => `<span>${x}</span>`).join('');
     const w = $('#warnBtn');
-    w.classList.toggle('hidden', !R.warnings.length);
-    w.textContent = `⚠ ${R.warnings.length} تنبيه`;
+    const nAll = R.warnings.length + ISS.length, nBad = R.warnings.length + ISS.filter(x => x.sev === 'warn').length;
+    w.classList.toggle('hidden', !nAll);
+    w.classList.toggle('bad', nBad > 0);
+    w.textContent = EN() ? `⚠ ${nAll} check${nAll > 1 ? 's' : ''}` : `⚠ ${nAll} ملاحظة`;
+    const ci = $('#calInfo');
+    ci.classList.toggle('hidden', !R.cal.on);
+    if (R.cal.on) {
+      const nw = R.cal.wk.filter(Boolean).length, nh = (P.calendar.holidays || []).length;
+      ci.textContent = EN() ? `📅 ${nw} working days/week — ${nh} holidays` : `📅 ${nw} أيام عمل/أسبوع — ${nh} عطلة`;
+      ci.title = EN() ? 'Work calendar (Project data)' : 'تقويم العمل (بيانات المشروع)';
+    }
   }
 
   /* --- بيانات المشروع --- */
@@ -128,6 +152,7 @@
       else el.value = v == null ? '' : v;
     });
     renderInfoSummary();
+    renderCal();
   }
   function renderInfoSummary() {
     const c = R ? R.contract : null; if (!c) return;
@@ -140,7 +165,7 @@
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.classList.contains('money')) { v = v.replace(/[^\d.]/g, ''); v = v === '' ? '' : +v; }
     if (el.type === 'number') v = v === '' ? '' : +v;
-    commit(() => { P[k] = v; if (k === 'country') P.currency = I18N.country(v).cur; });
+    commit(() => { P[k] = v; if (k === 'country') { P.currency = I18N.country(v).cur; if (!cal().on) cal().work = defWeek(v); } });
     if (k === 'country' || k === 'currency') renderInfo();
     if (/^(org1|org2|org3|engineer|committeeHead|country|currency)$/.test(k)) {
       const d = JSON.parse(localStorage.getItem('psDefaults') || '{}'); d[k] = v; localStorage.setItem('psDefaults', JSON.stringify(d));
@@ -169,6 +194,198 @@
     setDirty(dirty);
     if (tab === 'report') renderReport();
   }
+
+  /* ---------- تقويم العمل: أيام العمل في الأسبوع والعطل ---------- */
+  const DOW = { ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+  function defWeek(country) { const we = I18N.country(country).weekend || [5]; return [0, 1, 2, 3, 4, 5, 6].map(d => !we.includes(d)); }
+  function cal() {
+    if (!P.calendar || typeof P.calendar !== 'object') P.calendar = { on: false, work: defWeek(P.country), holidays: [] };
+    if (!Array.isArray(P.calendar.holidays)) P.calendar.holidays = [];
+    return P.calendar;
+  }
+  function weekHtml(work, attr, country) {
+    const ws = I18N.country(country || (P && P.country)).weekStart || 0;
+    const names = EN() ? DOW.en : DOW.ar;
+    return [0, 1, 2, 3, 4, 5, 6].map(k => (ws + k) % 7).map(d =>
+      `<label class="${work[d] ? 'on' : 'off'}" title="${work[d] ? 'يوم عمل' : 'عطلة أسبوعية'}"><input type="checkbox" ${attr}="${d}" ${work[d] ? 'checked' : ''}>${names[d]}</label>`).join('');
+  }
+  const projYears = () => {
+    const a = S.toDay(P.startDate), b = R && R.contract && R.contract.end != null ? R.contract.end : a;
+    if (a == null) { const y = new Date().getUTCFullYear(); return [y, y + 1]; }
+    const out = []; for (let y = S.ymd(a).y; y <= S.ymd(Math.max(a, b)).y + 1; y++) out.push(y); return out;
+  };
+  function renderCal() {
+    if (!P || !R) return;
+    const c = cal();
+    const act = document.activeElement, keep = act && act.dataset && act.dataset.h && act.closest('#holTbl') ? { i: act.closest('tr').dataset.i, k: act.dataset.h } : null;
+    $('#calOn').checked = !!c.on;
+    $('#calSet').classList.toggle('dim', !c.on);
+    $('#calWeek').innerHTML = weekHtml(c.work, 'data-wd');
+    const nw = c.work.filter(Boolean).length;
+    $('#calWkN').textContent = EN() ? `(${nw} working days a week)` : `(${nw} أيام عمل في الأسبوع)`;
+    const ys = projYears(), ySel = $('#holYear'), yv = +ySel.value;
+    ySel.innerHTML = ys.map(y => `<option>${y}</option>`).join('');
+    ySel.value = ys.includes(yv) ? yv : ys[0];
+    $('#holTbl tbody').innerHTML = c.holidays.map((h, i) => {
+      const a = S.toDay(h.date), b = h.to ? S.toDay(h.to) : a;
+      const n = a != null && b != null && b >= a ? b - a + 1 : '';
+      return `<tr data-i="${i}"><td class="n">${i + 1}</td><td><input type="date" data-h="date" value="${esc(h.date)}"></td><td><input type="date" data-h="to" value="${esc(h.to || '')}"></td>` +
+        `<td class="n">${n === '' ? '<span style="color:#c0392b">؟</span>' : n}</td><td><input data-h="name" value="${esc(h.name)}" placeholder="اسم العطلة"></td><td><button type="button" data-del-hol="${i}" class="danger">🗑</button></td></tr>`;
+    }).join('') || `<tr><td colspan="6" class="n" style="padding:10px">لا توجد عطل — أضفها يدوياً أو بزر «إضافة العطل الرسمية»</td></tr>`;
+    if (keep) { const el = $(`#holTbl tr[data-i="${keep.i}"] [data-h="${keep.k}"]`); if (el) el.focus(); }
+  }
+  function addOfficial(years) {
+    if (!window.Holidays) return;
+    let add = [];
+    for (const y of years) add = add.concat(Holidays.forYear(P.country, y, I18N.lang));
+    const have = new Set(cal().holidays.map(h => h.date));
+    add = add.filter(h => !have.has(h.date));
+    const wasOn = cal().on;
+    commit(() => { const c = cal(); c.holidays = c.holidays.concat(add).sort((x, y) => String(x.date).localeCompare(String(y.date))); c.on = true; });
+    toast(add.length ? (EN() ? `✔ ${add.length} official holidays added for ${years.join(', ')}${wasOn ? '' : ' — work calendar enabled'}` : `✔ أُضيفت ${add.length} عطلة رسمية لسنة ${years.join('، ')}${wasOn ? '' : ' — وفُعّل تقويم العمل'}`) : (EN() ? 'No new holidays to add' : 'لا توجد عطل جديدة للإضافة'), 4000);
+  }
+  $('#calOn').addEventListener('change', e => commit(() => { cal().on = e.target.checked; }));
+  $('#calWeek').addEventListener('change', e => {
+    const d = e.target.dataset.wd; if (d == null) return;
+    const on = e.target.checked;
+    if (!on && cal().work.filter(Boolean).length <= 1) { e.target.checked = true; toast('يجب أن يبقى يوم عمل واحد على الأقل'); return; }
+    commit(() => { cal().work[+d] = on; });
+  });
+  $('#holTbl').addEventListener('change', e => {
+    const k = e.target.dataset.h; if (!k) return;
+    const i = +e.target.closest('tr').dataset.i, v = e.target.value;
+    commit(() => { const h = cal().holidays[i]; h[k] = v; if (k === 'date' && h.to && S.toDay(h.to) < S.toDay(v)) h.to = ''; });
+  });
+  $('#holTbl').addEventListener('click', e => { const b = e.target.closest('[data-del-hol]'); if (b) commit(() => cal().holidays.splice(+b.dataset.delHol, 1)); });
+  document.addEventListener('change', e => { const l = e.target.closest && e.target.closest('.calweek label'); if (l) { l.classList.toggle('on', e.target.checked); l.classList.toggle('off', !e.target.checked); } });
+
+  /* نافذة «مشروع جديد»: أيام العمل والعطل قبل بداية أي مشروع */
+  function newDialog() {
+    return new Promise(done => {
+      const d = JSON.parse(localStorage.getItem('psDefaults') || '{}');
+      const dlg = $('#newDlg'), cs = $('#nd-country');
+      cs.innerHTML = I18N.COUNTRIES.map(c => `<option value="${c.id}">${esc(EN() ? c.en : c.ar)}</option>`).join('');
+      cs.value = d.country || 'IQ';
+      let week = d.calendar && Array.isArray(d.calendar.work) && d.calendar.work.length === 7 ? d.calendar.work.slice() : defWeek(cs.value), touched = !!(d.calendar && d.calendar.work);
+      const drawWeek = () => { $('#nd-week').innerHTML = weekHtml(week, 'data-nw', cs.value); };
+      drawWeek();
+      $('#nd-name').value = '';
+      $('#nd-start').value = S.fromDay(Math.floor(Date.now() / 86400000));
+      $('#nd-dur').value = 180;
+      $('#nd-cal').checked = !d.calendar || d.calendar.on !== false;
+      $('#nd-hol').checked = true;
+      const onCountry = () => { if (!touched) week = defWeek(cs.value); drawWeek(); };
+      const onWeek = e => {
+        const k = e.target.dataset.nw; if (k == null) return;
+        if (!e.target.checked && week.filter(Boolean).length <= 1) { e.target.checked = true; return; }
+        week[+k] = e.target.checked; touched = true;
+      };
+      const finish = ok => {
+        dlg.classList.remove('on');
+        cs.removeEventListener('change', onCountry); $('#nd-week').removeEventListener('change', onWeek);
+        $('#nd-ok').onclick = $('#nd-cancel').onclick = null; dlg.onkeydown = null;
+        if (!ok) return done(null);
+        const p = blank();
+        const start = $('#nd-start').value || p.startDate, dur = Math.max(1, +$('#nd-dur').value || 180);
+        Object.assign(p, { name: $('#nd-name').value.trim(), country: cs.value, currency: I18N.country(cs.value).cur, startDate: start, statusDate: start, duration: dur });
+        p.tasks.forEach(t => { if (t.start) t.start = start; });
+        const on = $('#nd-cal').checked;
+        p.calendar = { on, work: week.slice(), holidays: [] };
+        if ($('#nd-hol').checked && window.Holidays) {
+          const a = S.toDay(start), y0 = S.ymd(a).y, y1 = S.ymd(a + Math.round(dur * 1.5)).y;
+          for (let y = y0; y <= y1; y++) p.calendar.holidays = p.calendar.holidays.concat(Holidays.forYear(cs.value, y, I18N.lang));
+          p.calendar.on = true;
+        }
+        const dd = JSON.parse(localStorage.getItem('psDefaults') || '{}');
+        dd.country = cs.value; dd.currency = p.currency; dd.calendar = { on: p.calendar.on, work: week.slice() };
+        localStorage.setItem('psDefaults', JSON.stringify(dd));
+        done(p);
+      };
+      cs.addEventListener('change', onCountry); $('#nd-week').addEventListener('change', onWeek);
+      $('#nd-ok').onclick = () => finish(true); $('#nd-cancel').onclick = () => finish(false);
+      dlg.onkeydown = e => { if (e.key === 'Escape') finish(false); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') finish(true); };
+      dlg.classList.add('on');
+      setTimeout(() => $('#nd-name').focus(), 0);
+    });
+  }
+
+  /* ---------- فحص الجدول: لوحة الملاحظات، والتنبيه الفوري عند خطأ التسلسل ---------- */
+  function openChecks() { $('#chkPanel').classList.add('on'); renderChecks(); }
+  function renderChecks() {
+    const eng = R.warnings.map((w, k) => ({ key: 'eng:' + k, sev: 'eng', i: w.i, stop: w.stop, msg: w.msg }));
+    const warn = ISS.filter(x => x.sev === 'warn'), info = ISS.filter(x => x.sev === 'info');
+    CKL = [];
+    const card = x => {
+      const k = CKL.push(x) - 1;
+      const canGo = (x.i != null && x.i >= 0) || x.stop != null;
+      return `<div class="ck ${x.sev}"><div data-nt>${esc(x.msg)}</div>${x.hint ? `<div class="ck-h" data-nt>💡 ${esc(x.hint)}</div>` : ''}` +
+        `<div class="ck-b">${canGo ? `<button data-ck-go="${k}">انتقال</button>` : ''}${x.fix ? `<button data-ck-fix="${k}" class="primary">🔧 ${x.fix.kind === 'unlink' ? 'حذف العلاقة' : 'إصلاح'}</button>` : ''}${x.sev !== 'eng' ? `<button data-ck-ign="${k}">تجاهل</button>` : ''}</div></div>`;
+    };
+    let h = '';
+    if (warn.length) h += `<div class="ck-sec">أخطاء تسلسل الفقرات والعلاقات (${warn.length})</div>` + warn.map(card).join('');
+    if (eng.length) h += `<div class="ck-sec">تنبيهات الحساب (${eng.length})</div>` + eng.map(card).join('');
+    if (info.length) h += `<div class="ck-sec">ملاحظات لتحسين الجدول (${info.length})</div>` + info.map(card).join('');
+    if (!h) h = '<div class="ck info">✔ لا توجد ملاحظات — تسلسل الفقرات سليم</div>';
+    $('#chkList').innerHTML = h;
+    const nAll = warn.length + eng.length + info.length;
+    $('#chkCount').textContent = EN() ? `(${nAll})` : `(${nAll})`;
+    const ni = (P.ignoreChecks || []).length;
+    $('#chkReset').classList.toggle('hidden', !ni);
+    $('#chkReset').textContent = EN() ? `Show ignored checks (${ni})` : `إظهار الملاحظات المتجاهلة (${ni})`;
+  }
+  function goIssue(x) {
+    if (x.stop != null) {
+      switchTab('stops');
+      setTimeout(() => { const el = $(`#stopsTbl tr[data-i="${x.stop}"] [data-s="reason"]`); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 0);
+      return;
+    }
+    if (x.i == null || x.i < 0) return;
+    if (tab !== 'tasks') switchTab('tasks');
+    if (!visibleRows().some(r => r.i === x.i)) { collapsed.clear(); render(); }
+    sel = -1; selectRow(x.i);
+    const tr = $(`#grid tr[data-i="${x.i}"]`); if (tr) tr.scrollIntoView({ block: 'center' });
+  }
+  function fixIssue(x) {
+    const f = x.fix; if (!f) return;
+    const to = P.tasks.find(t => t.id === f.to); if (!to) return;
+    commit(() => {
+      const rest = (to.preds || []).filter(l => l.id !== f.from);
+      to.preds = f.kind === 'link' ? rest.concat([{ id: f.from, type: f.type, lag: f.lag }]) : rest;
+    }, { noAlert: true });
+    const a = codeOfId(f.from), b = codeOfId(f.to);
+    toast(f.kind === 'link' ? (EN() ? `✔ Linked ${b} ← ${a} (${f.type}${f.lag ? '+' + f.lag : ''})` : `✔ رُبطت ${b} ← ${a} بعلاقة ${f.type}${f.lag ? '+' + f.lag : ''}`) : (EN() ? `✔ Link ${b} ← ${a} removed` : `✔ حُذفت العلاقة ${b} ← ${a}`), 3500);
+  }
+  function ignoreIssue(x) { commit(() => { P.ignoreChecks = (P.ignoreChecks || []).concat([x.key]); }, { noAlert: true }); }
+  $('#chkList').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, x = CKL[+(d.ckGo || d.ckFix || d.ckIgn)]; if (!x) return;
+    if (d.ckGo != null) goIssue(x); else if (d.ckFix != null) fixIssue(x); else if (d.ckIgn != null) ignoreIssue(x);
+  });
+  $('#chkClose').addEventListener('click', () => $('#chkPanel').classList.remove('on'));
+  $('#chkReset').addEventListener('click', () => commit(() => { P.ignoreChecks = []; }, { noAlert: true }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#chkPanel').classList.contains('on') && !$('#newDlg').classList.contains('on')) $('#chkPanel').classList.remove('on'); });
+
+  // تنبيه فوري: إذا أدخل التعديل الأخير خطأ تسلسل جديداً
+  function liveAlert(prev) {
+    const nw = ISS.filter(x => x.sev === 'warn' && /^(seq|lead):/.test(x.key) && !prev.has(x.key));
+    if (nw.length) showAlert(nw[0]);
+  }
+  function showAlert(x) {
+    alertIss = x;
+    $('#seqAlert .sa-msg').textContent = x.msg + (x.hint ? '  ' + x.hint : '');
+    $('#seqAlert [data-sa="fix"]').classList.toggle('hidden', !x.fix);
+    $('#seqAlert').classList.remove('hidden');
+  }
+  function hideAlert() { alertIss = null; $('#seqAlert').classList.add('hidden'); }
+  $('#seqAlert').addEventListener('click', e => {
+    const b = e.target.closest('[data-sa]'); if (!b || !alertIss) return;
+    const x = alertIss, a = b.dataset.sa;
+    if (a === 'fix') { hideAlert(); fixIssue(x); }
+    else if (a === 'go') goIssue(x);
+    else if (a === 'ign') { hideAlert(); ignoreIssue(x); }
+    else if (a === 'all') openChecks();
+    else hideAlert();
+  });
 
   /* --- الفقرات --- */
   function visibleRows() {
@@ -207,11 +424,13 @@
         `<td class="ro">${r.dur || ''}</td><td class="ro">${S.fmtDate(r.end)}</td><td></td><td></td><td></td><td class="ro">${r.weight && r.actual ? pct(r.actual) : ''}</td></tr>`;
     }
     const predTxt = S.formatPreds(t.preds, id => codeOfId(id));
+    const fg = FLAG.get(r.i);
+    const codeTd = fg ? `<td class="c-code flag" data-flag="${r.i}" title="${esc(fg.map(x => x.msg).join('\n'))}">${r.code}<span class="fl">⚠</span></td>` : `<td class="c-code">${r.code}</td>`;
     const fl = r.float == null ? '' : r.float;
     const flCls = r.float != null && r.float <= 0 ? ' crit-t' : '';
     const sh = r.consMoved ? `<span class="shift" title="التاريخ المدخل ${S.fmtDate(r.baseStart)} — نُقلت الى ${S.fmtDate(r.start)} بسبب القيد">📌</span>` : r.shifted ? `<span class="shift" title="الموعد الأصلي ${S.fmtDate(r.baseStart)} — رُحّلت الى ${S.fmtDate(r.start)} بسبب التوقف">↶</span>` : '';
     const st = r.stretched ? `<span class="shift" title="تمددت ${r.stretched} يوماً بسبب التوقف (أيام العمل ${r.work})">+${r.stretched}</span>` : '';
-    return `<tr data-i="${r.i}" class="${cls}"><td class="c-code">${r.code}</td>${name}` +
+    return `<tr data-i="${r.i}" class="${cls}">${codeTd}${name}` +
       `<td><input data-k="unit" value="${esc(t.unit)}"></td>` +
       `<td class="num"><input data-k="qty" value="${esc(fmtNum(t.qty))}"></td>` +
       `<td class="num"><input data-k="amount" value="${t.amount === '' || t.amount == null ? '' : S.money(t.amount)}"></td>` +
@@ -271,7 +490,11 @@
     }
     h += `</div><div class="g-body" style="width:${W}px;height:${bodyH}px">`;
     for (const p of per) {
-      if (scale() === 'day' && CTRY().weekend.includes(new Date(p.start * 86400000).getUTCDay())) h += `<div class="g-fri" style="inset-inline-start:${x(p.start)}px;width:${px}px"></div>`;
+      if (scale() === 'day') {
+        const d = p.start, hol = R.cal.on && R.cal.hol.has(d);
+        if (hol) h += `<div class="g-hol" style="inset-inline-start:${x(d)}px;width:${px}px" title="${esc(R.cal.hol.get(d) || (EN() ? 'Holiday' : 'عطلة'))}"></div>`;
+        else if (R.cal.on ? R.cal.nonWork(d) : CTRY().weekend.includes(S.dowOf(d))) h += `<div class="g-fri" style="inset-inline-start:${x(d)}px;width:${px}px"></div>`;
+      }
       h += `<div class="g-grid ${per.length > 1 && S.ymd(p.end + 1).d === 1 ? 'mo' : ''}" style="inset-inline-start:${x(p.end + 1)}px"></div>`;
     }
     for (const s of R.stops.merged) h += `<div class="g-stop" style="inset-inline-start:${x(s.a)}px;width:${(s.b - s.a + 1) * px}px" title="توقف ${S.fmtDate(s.a)} — ${S.fmtDate(s.b)}"><span>توقف ${s.b - s.a + 1} يوم</span></div>`;
@@ -291,7 +514,7 @@
           // الشريط حاوية شفافة (للسحب)، وأجزاء العمل داخلها مقطوعة عند التوقف
           const segs = S.segments(r.start, r.end, R.stops.merged);
           const parts = segs.map(([a, b]) => `<i class="seg" style="inset-inline-start:${(a - r.start) * px}px;width:${Math.max(2, (b - a + 1) * px)}px"></i>`).join('');
-          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''} ${crit && r.critical ? 'crit' : ''}" data-bar="${r.i}" style="inset-inline-start:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;${r.float != null ? '&#10;الفائض ' + r.float + ' يوم' + (r.critical ? ' (حرجة)' : '') : ''}&#10;${r.driven ? 'مرتبطة بفقرات سابقة — ' : 'اسحب للتحريك، '}اسحب الطرف الأيسر لتغيير المدة، واسحب الدائرة الى فقرة أخرى لربطها">${parts}${done}<span class="lk" data-lk="${r.i}"></span></div>`;
+          h += `<div class="bar-t ${r.amount ? '' : 'unpriced'} ${segs.length > 1 ? 'cut' : ''} ${crit && r.critical ? 'crit' : ''} ${FLAG.has(r.i) ? 'flag' : ''}" data-bar="${r.i}" style="inset-inline-start:${x(r.start)}px;width:${Math.max(2, (r.end - r.start + 1) * px)}px" title="${esc(r.t.name)}&#10;${S.fmtDate(r.start)} ← ${S.fmtDate(r.end)} (${r.dur} يوم${r.stretched ? '، منها ' + r.stretched + ' يوم توقف' : ''})${r.offDays > 0 ? '&#10;أيام العطل ضمنها: ' + r.offDays : ''}${r.actual ? '&#10;المنجز ' + r.actual + '%' : ''}&#10;${r.float != null ? '&#10;الفائض ' + r.float + ' يوم' + (r.critical ? ' (حرجة)' : '') : ''}&#10;${r.driven ? 'مرتبطة بفقرات سابقة — ' : 'اسحب للتحريك، '}اسحب الطرف الأيسر لتغيير المدة، واسحب الدائرة الى فقرة أخرى لربطها">${parts}${done}<span class="lk" data-lk="${r.i}"></span></div>`;
         }
         if (r.cons) {
           const sc = /^(SNET|SNLT|MSO)$/.test(r.cons.type), cx = sc ? x(r.cons.day) : x(r.cons.day + 1);
@@ -340,6 +563,8 @@
   grid.addEventListener('click', e => {
     const tw = e.target.closest('[data-tw]');
     if (tw) { const id = +tw.dataset.tw; collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); render(); return; }
+    const fc = e.target.closest('[data-flag]');
+    if (fc) { selectRow(+fc.dataset.flag); return openChecks(); }
     const cc = e.target.closest('[data-cons]');
     if (cc) { selectRow(+cc.dataset.cons); return consEditor(+cc.dataset.cons, cc); }
     const tr = e.target.closest('tr[data-i]'); if (tr) selectRow(+tr.dataset.i);
@@ -393,7 +618,7 @@
         const r = R.rows[i]; const d = S.toDay(v);
         if (d == null || r.start == null) return;
         if (d < r.start) { toast('تاريخ النهاية قبل البداية'); return; }
-        t.dur = S.workDays(r.start, d, R.stops.merged);
+        t.dur = R.cal.work(r.start, d);
       } else t[k] = v;
     });
   });
@@ -478,7 +703,7 @@
       if (!dd) return;
       const t = P.tasks[i];
       commit(() => {
-        if (resize) { const ne = Math.max(r.start, r.end + dd); t.dur = S.workDays(r.start, ne, R.stops.merged); }
+        if (resize) { const ne = Math.max(r.start, r.end + dd); t.dur = R.cal.work(r.start, ne); }
         else t.start = S.fromDay(r.baseStart + dd);
       });
     };
@@ -587,14 +812,17 @@
     $('#stopsTbl tbody').innerHTML = P.stops.map((s, i) => {
       const a = S.toDay(s.from), b = S.toDay(s.to);
       const n = a != null && b != null && b >= a ? b - a + 1 : '';
-      return `<tr data-i="${i}"><td class="n">${i + 1}</td><td><input type="date" data-s="from" value="${esc(s.from)}"></td><td><input type="date" data-s="to" value="${esc(s.to)}"></td>` +
-        `<td class="n">${n === '' ? '<span style="color:#c0392b">؟</span>' : n}</td><td><input data-s="reason" value="${esc(s.reason)}" placeholder="مثال: الظروف الجوية / عدم تسليم الموقع"></td>` +
+      const ok = !!String(s.reason || '').trim(), pend = n !== '' && !ok;
+      const badge = n === '' ? '' : ok ? '<span class="badge-ok" title="محتسب في المدة والجدول">معتمد</span>' : '<span class="badge-no" title="لا يُحتسب حتى يُذكر سبب التوقف">غير معتمد</span>';
+      return `<tr data-i="${i}" class="${pend ? 'pend' : ''}"><td class="n">${i + 1}</td><td><input type="date" data-s="from" value="${esc(s.from)}"></td><td><input type="date" data-s="to" value="${esc(s.to)}"></td>` +
+        `<td class="n">${n === '' ? '<span style="color:#c0392b">؟</span>' : n}</td><td><div style="display:flex;gap:5px;align-items:center"><input data-s="reason" class="req" value="${esc(s.reason)}" placeholder="مطلوب — اذكر سبب التوقف لكي يُعتمد (مثال: الظروف الجوية)">${badge}</div></td>` +
         `<td><input data-s="ref" value="${esc(s.ref)}" placeholder="العدد ... في ..."></td>` +
         `<td><button data-del-stop="${i}" class="danger">🗑</button></td></tr>`;
     }).join('') || '<tr><td colspan="7" class="n" style="padding:16px">لا توجد فترات توقف</td></tr>';
     const c = R.contract;
     $('#stopsSummary').innerHTML = `مجموع أيام التوقف: <b>${c.stopDays}</b> يوم — مدة العقد: <b>${esc(c.formula)}</b> — تاريخ الانتهاء: <b>${S.fmtDate(c.end)}</b>` +
-      (R.stops.list.length < P.stops.length ? ' — <span style="color:#c0392b">فترات ناقصة التاريخ أو مقلوبة لا تُحتسب</span>' : '');
+      (R.stops.pending.length ? ` — <span style="color:#c0392b">⚠ ${R.stops.pending.length} فترة غير معتمدة: لا تُحتسب حتى يُذكر سبب التوقف</span>` : '') +
+      (R.stops.list.length + R.stops.pending.length < P.stops.length ? ' — <span style="color:#c0392b">فترات ناقصة التاريخ أو مقلوبة لا تُحتسب</span>' : '');
   }
   $('#stopsTbl').addEventListener('change', e => {
     const el = e.target, k = el.dataset.s; if (!k) return;
@@ -771,7 +999,7 @@
         out.push(s + '.');
       }
       if (R.stops.list.length) {
-        const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null).map(x => `from ${S.fmtDate(S.toDay(x.from))} to ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} days${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
+        const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null && String(x.reason || '').trim()).map(x => `from ${S.fmtDate(S.toDay(x.from))} to ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} days${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
         out.push(`Suspension periods: ${st.join('; ')}. A suspension stops all work; later activities were shifted by its days, which were added to the contract duration (${c.stopDays} days), giving a completion date of ${S.fmtDate(c.end)}.`);
       }
       return out;
@@ -783,7 +1011,7 @@
       out.push(s + '.');
     }
     if (R.stops.list.length) {
-      const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null).map(x => `من ${S.fmtDate(S.toDay(x.from))} الى ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} يوماً${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
+      const st = P.stops.filter(x => S.toDay(x.from) != null && S.toDay(x.to) != null && String(x.reason || '').trim()).map(x => `من ${S.fmtDate(S.toDay(x.from))} الى ${S.fmtDate(S.toDay(x.to))} (${S.toDay(x.to) - S.toDay(x.from) + 1} يوماً${x.reason ? ' — ' + x.reason : ''}${x.ref ? ' — ' + x.ref : ''})`);
       out.push(`فترات التوقف: ${st.join('؛ ')}. التوقف قاطع لكل الأعمال، وزحفت الفقرات اللاحقة بعدد أيامه، وأُضيفت أيامه الى مدة العقد (${c.stopDays} يوماً) ليصبح تاريخ الانتهاء ${S.fmtDate(c.end)}.`);
     }
     return out;
@@ -1131,7 +1359,16 @@
   async function act(a) {
     switch (a) {
       case 'lang': setLang(EN() ? 'ar' : 'en'); break;
-      case 'new': if (await guard()) { load(blank(), null); switchTab('info'); } break;
+      case 'new': if (await guard()) { const p = await newDialog(); if (p) { load(p, null); switchTab('info'); } } break;
+      case 'addHol': commit(() => { cal().holidays.push({ date: '', to: '', name: '' }); }); setTimeout(() => { const el = $$('#holTbl input[data-h="date"]').pop(); if (el) el.focus(); }, 0); break;
+      case 'offHol': addOfficial([+$('#holYear').value]); break;
+      case 'clearHol': if (cal().holidays.length && await ask('حذف كل العطل من التقويم؟', ['حذف', 'إلغاء']) === 0) commit(() => { cal().holidays = []; }); break;
+      case 'calDefault': {
+        const d = JSON.parse(localStorage.getItem('psDefaults') || '{}');
+        d.calendar = { on: !!cal().on, work: cal().work.slice() }; localStorage.setItem('psDefaults', JSON.stringify(d));
+        toast('✔ حُفظت أيام العمل كإعداد افتراضي للمشاريع الجديدة'); break;
+      }
+      case 'checks': openChecks(); break;
       case 'open': openFile(); break;
       case 'recent': showRecent(); break;
       case 'save': save(false); break;
@@ -1166,7 +1403,8 @@
     }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { e.preventDefault(); act(b.dataset.act); } });
-  $('#warnBtn').addEventListener('click', () => ask('تنبيهات الجدول', ['موافق'], R.warnings.map(w => '• ' + w.msg).slice(0, 40).join('\n')));
+  $('#warnBtn').addEventListener('click', () => openChecks());
+  $('#calInfo').addEventListener('click', () => { switchTab('info'); setTimeout(() => $('#calSet').scrollIntoView({ block: 'start' }), 0); });
 
   function switchTab(t) {
     tab = t;

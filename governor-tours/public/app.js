@@ -318,6 +318,8 @@ async function startApp() {
   render();
   if (S.data.features.whatsapp) { pollWa(); setInterval(pollWa, 10e3); }
   if (S.mode !== 'local') setInterval(syncCheck, 8e3);
+  const nr = noReplyGroups();
+  if (nr.length) setTimeout(() => toast(`🔔 ${nr.length} جهة لم تُجب على التوجيه منذ أكثر من ${remindDays()} أيام — اضغط الجرس أعلى الشاشة لتذكيرها`), 800);
 }
 
 /* ── المزامنة بين المستخدمين ───────────────────── */
@@ -350,6 +352,7 @@ function render(keepScroll) {
   const fresh = v.cloneNode(false);
   v.replaceWith(fresh);
   (views[view] || viewDashboard)(fresh, id);
+  updateRemindPill();
   if (scroll) { fresh.scrollTop = scroll.v; const w = $('.sheet-wrap', fresh); if (w) w.scrollTop = scroll.s; }
 }
 
@@ -419,7 +422,8 @@ function sendCellHTML(r) {
   const ref = r.ref ? `<span class="ref" title="رمز المتابعة: تكتبه الجهة في ردها">#${esc(r.ref)}</span>` : '';
   if (r.sent) {
     const via = { whatsapp: 'واتساب', link: 'رابط واتساب', manual: 'يدوي' }[r.sentVia] || '';
-    return `<button class="sent-badge" data-act="send" title="أُرسل إلى ${esc(r.sentTo || '')} بواسطة ${esc(r.sentBy || '')} (${via})">✓ تم الإرسال<small>${esc(fmtDateTime(r.sentAt).slice(0, 10))}</small></button>${ref}`;
+    const rem = r.reminderAt ? `<small class="remind-note" title="أُرسل تذكير للجهة ${r.reminderCount > 1 ? r.reminderCount + ' مرات' : ''}">🔔 ذُكِّرت${r.reminderCount > 1 ? ' ×' + r.reminderCount : ''} ${esc(fmtDateTime(r.reminderAt).slice(0, 10))}</small>` : '';
+    return `<button class="sent-badge" data-act="send" title="أُرسل إلى ${esc(r.sentTo || '')} بواسطة ${esc(r.sentBy || '')} (${via})">✓ تم الإرسال<small>${esc(fmtDateTime(r.sentAt).slice(0, 10))}</small></button>${rem}${ref}`;
   }
   return `<button class="send-btn" data-act="send" title="إرسال التوجيه للجهة">➤ إرسال</button><span class="unsent-flag">لم يُرسل</span>${ref}`;
 }
@@ -872,6 +876,9 @@ function viewDashboard(v) {
       <div class="stat unsent"><div class="n">${c.unsent}</div><div class="l">لم يُرسل للجهة بعد</div></div>
       <div class="stat none"><div class="n">${overdue.length}</div><div class="l">متأخر عن الموعد النهائي</div></div>
     </div>
+    ${(() => { const nr = noReplyGroups(); return nr.length ? `<div class="card remind-card"><h3>🔔 جهات لم تُجب منذ أكثر من ${remindDays()} أيام <span class="chip none">${nr.length}</span></h3>
+      ${nr.slice(0, 8).map((g) => `<div class="list-item"><strong>${esc(g.title)}</strong> <span class="small muted">— ${g.items.length} ${g.items.length > 1 ? 'حالات' : 'حالة'}، منذ ${g.days} يوم${g.reminders ? `، ذُكِّرت ${g.reminders} ${g.reminders > 1 ? 'مرات' : 'مرة'}` : ''}</span></div>`).join('')}
+      <div class="toolbar"><button class="btn primary" id="dashRemind">🔔 إرسال تذكير للجهات</button></div></div>` : ''; })()}
     <div class="dash-cols">
       <div class="card"><h3>حسب الجولة / الاجتماع</h3>
         ${sections.length ? sections.map((s) => { const k = counts(s.rows); return `<div class="section-row"><div><a href="${s.href}"><strong>${esc(s.label)}</strong></a> <span class="muted small">${fmtDate(s.sub)}</span>${stackHTML(k)}</div><div class="small muted">${k.done}/${k.total} منجز</div></div>`; }).join('') : '<div class="empty">لا توجد بيانات بعد. ابدأ بإضافة جولة.</div>'}
@@ -890,6 +897,8 @@ function viewDashboard(v) {
         ${overdue.length ? overdue.slice(0, 10).map(([col, r]) => `<div class="list-item"><a href="${link(col, r)}">${esc(label(col, r).slice(0, 90))}</a><div class="small muted">${esc(r.entityName || '')} — الموعد ${fmtDate(r.deadline)}</div></div>`).join('') : '<div class="empty">لا يوجد</div>'}
       </div>
     </div>`;
+  const dr = $('#dashRemind', v);
+  if (dr) dr.onclick = () => openReminders();
 }
 
 /* ══════════════════════════════════════════════════
@@ -1167,6 +1176,139 @@ function viewEntities(v) {
   }));
 }
 
+/* ══════════════════════════════════════════════════
+   التذكير: جهات لم تُجب خلال المدة المحددة
+   ══════════════════════════════════════════════════ */
+const ACT_COLS = ['tourRows', 'meetingItems', 'directives'];
+const plainDate = (d) => (d ? String(d).slice(0, 10).replace(/-/g, '/') : '');
+const remindDays = () => Math.max(1, Number(D().settings.reminderDays) || 3);
+
+/** الحالات المرسلة التي لم يصل عليها رد منذ آخر تواصل (إرسال أو تذكير) وتجاوزت المدة، مجمّعة حسب الجهة */
+function noReplyGroups() {
+  if (!S.data) return [];
+  const cut = Date.now() - remindDays() * 864e5;
+  const g = new Map();
+  for (const col of ACT_COLS) for (const r of D()[col] || []) {
+    if (!r.sent || r.status === 'done') continue;
+    const last = r.reminderAt && r.reminderAt > r.sentAt ? r.reminderAt : r.sentAt;
+    if (!last || new Date(last).getTime() > cut) continue;
+    if (r.replyAt && r.replyAt >= r.sentAt) continue; // ردّت الجهة على هذه الحالة
+    const e = entityById(r.entityId);
+    const phone = (e && e.phone) || r.sentTo || '';
+    const key = r.entityId || phoneKey(phone);
+    if (!key) continue;
+    if (!g.has(key)) g.set(key, { key, e, phone, title: e ? e.title + (e.person ? ' / ' + e.person : '') : r.entityName || phone, items: [] });
+    g.get(key).items.push({ col, r });
+  }
+  return [...g.values()].map((x) => {
+    const first = x.items.map((it) => it.r.sentAt).sort()[0];
+    return Object.assign(x, { first, days: Math.floor((Date.now() - new Date(first).getTime()) / 864e5), reminders: Math.max(...x.items.map((it) => it.r.reminderCount || 0)) });
+  }).sort((a, b) => a.first.localeCompare(b.first));
+}
+
+function updateRemindPill() {
+  const p = $('#remindPill');
+  if (!p) return;
+  const n = S.data ? noReplyGroups().length : 0;
+  p.hidden = !n;
+  $('#remindText').textContent = n ? `${n} لم تُجب` : '';
+}
+$('#remindPill').addEventListener('click', () => openReminders());
+
+/** نص رسالة التذكير لجهة واحدة (حالة أو عدة حالات) من قالب التذكير */
+function reminderText(g) {
+  const items = g.items;
+  const subj = (col, r) => { const x = vars(col, r); return [x['نوع_الطلب'], x['التوجيه']].filter(Boolean).join(' — ') + (x['الاسم'] ? ` (المواطن: ${x['الاسم']})` : ''); };
+  const one = items.length === 1;
+  const refs = items.map((it) => it.r.ref).filter(Boolean);
+  const v = Object.assign({}, vars(items[0].col, items[0].r), {
+    'الجهة': g.title,
+    'تاريخ_الإرسال': plainDate(g.first),
+    'الموضوع': one ? `${subj(items[0].col, items[0].r)}\n(${sourceLabel(items[0].col, items[0].r)})` : items.map((it, i) => `${i + 1}) ${it.r.ref ? '[' + it.r.ref + '] ' : ''}${subj(it.col, it.r)} — ${sourceLabel(it.col, it.r)}`).join('\n'),
+    'الرمز': refs.map((x) => '#' + x).join('، '),
+  });
+  let msg = fillTemplate(D().settings.reminderTemplate || '', v);
+  if (!one && refs.length) {
+    const ex = `(لعدة حالات اكتب رمز كل حالة ثم الرقم، مثال: ${refs[0]} 1 تم التنفيذ)`;
+    msg = /\n2 ←[^\n]*/.test(msg) ? msg.replace(/(\n2 ←[^\n]*)/, `$1\n${ex}`) : msg + '\n' + ex;
+  }
+  return msg;
+}
+
+/** نافذة التذكير: تُرسل رسالة ثانية لكل جهة لم تُجب (واتساب البرنامج أو رابط واتساب) */
+function openReminders(opts = {}) {
+  const groups = noReplyGroups();
+  if (!groups.length) { toast('لا توجد جهات متأخرة بالرد حالياً', 'ok'); return; }
+  const canWa = waReady() && maySend();
+  const m = modal({
+    title: `🔔 تذكير الجهات التي لم تُجب (أكثر من ${remindDays()} أيام)`,
+    wide: true,
+    body: `<p class="small muted" style="margin:0">تُرسل لكل جهة رسالة ثانية تذكّرها بالتوجيه السابق وتطلب الرد: <b>1</b> تم الإنجاز، <b>2</b> لم يتم الالتزام (مع السبب). يُقرأ ردها بـ«سحب الردود» وتتحدث الحالة.</p>
+      <table class="simple"><thead><tr><th><input type="checkbox" id="rAll" checked aria-label="تحديد الكل"></th><th>الجهة</th><th>الرقم</th><th>الحالات</th><th>أُرسل منذ</th><th>تذكيرات سابقة</th></tr></thead><tbody>
+      ${groups.map((g, i) => `<tr><td><input type="checkbox" class="rChk" data-i="${i}" ${g.phone ? 'checked' : 'disabled'}></td><td><a href="#" class="rPrev" data-i="${i}">${esc(g.title)}</a></td><td class="ltr">${g.phone ? esc(localPhone(g.phone)) : '<span style="color:var(--none)">بلا رقم</span>'}</td><td>${g.items.length}</td><td>${g.days} يوم</td><td>${g.reminders || '—'}</td></tr>`).join('')}</tbody></table>
+      <label class="field"><span>معاينة الرسالة — <b id="rPrevName"></b></span><textarea id="rText" class="msg" readonly style="min-height:200px"></textarea></label>
+      <label class="field">وسيلة الإرسال<select id="rVia"><option value="wa" ${canWa ? 'selected' : 'disabled'}>واتساب البرنامج (تلقائي)${canWa ? '' : ' — غير متصل'}</option><option value="link" ${canWa ? '' : 'selected'}>يدوياً عبر رابط واتساب (واحدة تلو الأخرى)</option></select></label>
+      <div id="rProg" hidden><div class="pbar"><b style="width:0"></b></div><p class="small muted" id="rStat"></p></div><div id="rStep"></div>`,
+    footer: `<button class="btn primary" id="rGo">🔔 إرسال التذكير</button><button class="btn" id="rStop" hidden>إيقاف</button><button class="btn" data-close>إغلاق</button>`,
+    onClose: () => { S.remindRunning = false; render(true); },
+  });
+  const show = (i) => { $('#rText', m.el).value = reminderText(groups[i]); $('#rPrevName', m.el).textContent = groups[i].title; };
+  show(0);
+  m.el.querySelectorAll('.rPrev').forEach((a) => a.onclick = (e) => { e.preventDefault(); show(+a.dataset.i); });
+  $('#rAll', m.el).onchange = (e) => m.el.querySelectorAll('.rChk:not(:disabled)').forEach((c) => { c.checked = e.target.checked; });
+  const go = run(async () => {
+    const sel = [...m.el.querySelectorAll('.rChk:checked')].map((c) => groups[+c.dataset.i]);
+    if (!sel.length) throw new Error('حدّد جهة واحدة على الأقل');
+    const via = $('#rVia', m.el).value;
+    S.remindRunning = true;
+    $('#rGo', m.el).hidden = true; $('#rStop', m.el).hidden = false; $('#rVia', m.el).disabled = true;
+    $('#rStop', m.el).onclick = () => { S.remindRunning = false; };
+    $('#rProg', m.el).hidden = false;
+    let done = 0, failed = 0;
+    const prog = (i) => { $('.pbar b', m.el).style.width = (i / sel.length) * 100 + '%'; $('#rStat', m.el).textContent = `تم ${done} من ${sel.length}${failed ? ` — فشل ${failed}` : ''}`; };
+    const save = async (g, v, text) => {
+      const r = await api('POST', '/api/remind', { items: g.items.map((it) => ({ col: it.col, id: it.r.id })), phone: g.phone, text, via: v });
+      for (const u of r.records) applyUpdated(u.col, [u]);
+    };
+    prog(0);
+    for (let i = 0; i < sel.length && S.remindRunning; i++) {
+      const g = sel[i]; const text = reminderText(g);
+      show(groups.indexOf(g));
+      if (via === 'wa') {
+        try { await save(g, 'whatsapp', text); done++; } catch (err) { failed++; toast(`${g.title}: ${err.message}`, 'bad'); if (!waReady()) break; }
+        prog(i + 1);
+        if (i < sel.length - 1) await new Promise((res) => setTimeout(res, (Number(D().settings.sendDelaySeconds) || 4) * 1000));
+      } else {
+        const step = $('#rStep', m.el);
+        const res = await new Promise((resolve) => {
+          step.innerHTML = `<div class="card"><strong>${i + 1}/${sel.length}: ${esc(g.title)}</strong> <span class="ltr">${esc(localPhone(g.phone))}</span>
+            <div class="toolbar"><button class="btn green" data-s="open">فتح في واتساب</button><button class="btn primary" data-s="ok">تم الإرسال، التالي</button><button class="btn" data-s="skip">تخطي</button></div></div>`;
+          step.onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'open') return openExternal(waLink(g.phone, text)); resolve(b.dataset.s); };
+        });
+        if (res === 'ok') { try { await save(g, 'link', text); done++; } catch (err) { failed++; toast(err.message, 'bad'); } }
+        prog(i + 1);
+      }
+    }
+    $('#rStep', m.el).innerHTML = '';
+    S.remindRunning = false;
+    $('#rStop', m.el).hidden = true;
+    toast(`أُرسل التذكير إلى ${done} جهة${failed ? ` — فشل ${failed}` : ''}`, failed ? 'bad' : 'ok');
+    updateRemindPill();
+  });
+  $('#rGo', m.el).onclick = go;
+  if (opts.autoStart && canWa) go();
+}
+
+/** عند اتصال واتساب: تُسحب الردود أولاً، ثم يُعرض (أو يُرسل تلقائياً) التذكير للجهات التي لم تُجب */
+async function onWaReady() {
+  const mode = D().settings.autoRemind || 'ask';
+  if (mode === 'off' || S.remindOffered || !maySend()) return;
+  S.remindOffered = true;
+  try { await api('POST', '/api/wa/pull-replies', {}); await loadData(); render(true); } catch {}
+  if (!noReplyGroups().length) return;
+  openReminders({ autoStart: mode === 'auto' });
+}
+
 /* ── استرداد جهات الاتصال (واتساب أو ملف VCF) إلى دليل الجهات ── */
 const toLatin = (x) => String(x || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 /** مفتاح موحّد للرقم (7xxxxxxxxx للعراقي) لمقارنة الأرقام المكررة */
@@ -1243,7 +1385,9 @@ function contactsPicker(title, list, after) {
 const WA_TEXT = { off: 'واتساب غير متصل', starting: 'جارٍ التشغيل...', qr: 'بانتظار مسح الرمز', ready: 'واتساب متصل', stopping: 'جارٍ الإغلاق...', error: 'خطأ في واتساب' };
 async function pollWa() {
   try {
+    const was = S.wa && S.wa.state;
     S.wa = await api('GET', '/api/wa/status');
+    if (was && was !== 'ready' && S.wa.state === 'ready') onWaReady();
     const p = $('#waPill');
     p.className = 'wa-pill ' + S.wa.state;
     $('#waText').textContent = WA_TEXT[S.wa.state] || S.wa.state;
@@ -1341,8 +1485,15 @@ async function viewSettings(v) {
           <label class="field">اسم الجهة المرسلة (يظهر أسفل الرسالة)<input id="setOrg" value="${esc(s.orgName)}"></label>
           ${F.multiUser ? `<label class="field">صلاحية الإرسال<select id="setUsersSend"><option value="1" ${s.usersMaySend ? 'selected' : ''}>كل المستخدمين يرسلون عند اتصال واتساب</option><option value="0" ${s.usersMaySend ? '' : 'selected'}>الأدمن فقط</option></select></label>` : ''}
           <label class="field">ردود الجهات<select id="setReply"><option value="1" ${s.replyCodes !== false ? 'selected' : ''}>إضافة رمز المتابعة وطريقة الرد (1 منجز، 2 مستمر، 3 بدون إجراء) للرسائل</option><option value="0" ${s.replyCodes === false ? 'selected' : ''}>بدون رمز متابعة</option></select></label>
+          <label class="field">مدة انتظار رد الجهة قبل التذكير (يوم)<input type="number" id="setRemDays" min="1" max="60" value="${esc(s.reminderDays || 3)}"></label>
+          <label class="field">عند فتح واتساب وتوجد جهات لم تُجب<select id="setAutoRem">${[['ask', 'اعرض قائمة التذكير لأوافق عليها'], ['auto', 'أرسل التذكير تلقائياً'], ['off', 'لا شيء (التذكير يدوي من الجرس)']].map(([k, l]) => `<option value="${k}" ${(s.autoRemind || 'ask') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field">شكل رسالة واتساب<select id="setCard"><option value="1" ${s.sendAsCard !== false ? 'selected' : ''}>بطاقة توجيه مصوّرة بشعار المحافظة مع تعليق بالرمز</option><option value="0" ${s.sendAsCard === false ? 'selected' : ''}>نص فقط</option></select></label>
         </div><div class="toolbar"><button class="btn primary" id="saveWa">حفظ</button>${F.whatsapp ? '<button class="btn" id="openWa">فتح لوحة واتساب</button>' : ''}</div>
+      </div>
+      <div class="card"><h3>قالب رسالة التذكير</h3>
+        <p class="small muted">تُرسل للجهة التي لم تُجب خلال المدة المحددة. المتغيرات: {الجهة} {تاريخ_الإرسال} {الموضوع} {الرمز} {المصدر} {الجهة_المرسلة}. بعد التذكير يعني رد الجهة بـ 2 «لم يتم الالتزام» فتصبح الحالة «بدون إجراء».</p>
+        <textarea id="setRemTpl" class="msg" style="width:100%;min-height:200px">${esc(s.reminderTemplate || '')}</textarea>
+        <div class="toolbar"><button class="btn primary" id="saveRemTpl">حفظ القالب</button><button class="btn" id="resetRemTpl">استعادة القالب الافتراضي</button></div>
       </div>
       <div class="card"><h3>قالب رسالة التوجيه</h3>
         <p class="small muted">المتغيرات: {المصدر} {الجهة} {الاسم} {الهاتف} {نوع_الطلب} {التوجيه} {الموعد} {الملاحظات} {التاريخ} {الجهة_المرسلة} {الرمز} {طريقة_الرد}. الأسطر الفارغة تُحذف تلقائياً.</p>
@@ -1418,10 +1569,16 @@ function adminSettings(v, s, F) {
     if (F.multiUser) patch.usersMaySend = $('#setUsersSend', v).value === '1';
     if ($('#setReply', v)) patch.replyCodes = $('#setReply', v).value === '1';
     if ($('#setCard', v)) patch.sendAsCard = $('#setCard', v).value === '1';
+    patch.reminderDays = $('#setRemDays', v).value;
+    patch.autoRemind = $('#setAutoRem', v).value;
     return saveSettings(patch);
   });
   if ($('#openWa', v)) $('#openWa', v).onclick = () => openWaPanel();
   $('#saveTpl', v).onclick = run(() => saveSettings({ messageTemplate: $('#setTpl', v).value }));
+  if ($('#saveRemTpl', v)) {
+    $('#saveRemTpl', v).onclick = run(() => saveSettings({ reminderTemplate: $('#setRemTpl', v).value }));
+    $('#resetRemTpl', v).onclick = run(async () => { await saveSettings({ resetReminderTemplate: true }); $('#setRemTpl', v).value = D().settings.reminderTemplate; });
+  }
   $('#resetTpl', v).onclick = run(async () => { await saveSettings({ resetTemplate: true }); $('#setTpl', v).value = D().settings.messageTemplate; });
   $('#bkDown', v).onclick = run(() => download('/api/backup', 'backup.json'));
   const restore = (mode) => run(async () => {

@@ -270,3 +270,9 @@ table.simple th { background: #f3f6f9; color: var(--muted); font-size: 13px; }
 .cp-row.dup { opacity: .55; cursor: default; }
 .cp-row .cp-name { flex: 1; font-weight: 600; }
 .cp-row .cp-phone { color: #44566c; }
+
+/* التذكير */
+.remind-pill { background: #fff3d6; color: #7a560f; border: 1px solid #e6c98a; border-radius: 20px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.remind-pill:hover { background: #ffe9b3; }
+.remind-note { display: block; font-size: 11px; color: #8a6514; margin-top: 2px; }
+.remind-card { border-inline-start: 5px solid var(--gold, #c0912f); margin-bottom: 14px; }

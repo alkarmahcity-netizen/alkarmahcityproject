@@ -301,6 +301,29 @@
       };
     }
 
+    // ── التذكير: جهات لم تُجب خلال المدة المحددة ──
+    // items: [{ col, id }] لجهة واحدة؛ via: whatsapp (يُرسل من البرنامج) أو link/manual (تأشير فقط)
+    on('POST', '/api/remind', async ({ body, user }) => {
+      const b = body || {};
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 200)
+        .map((x) => x && ACTIONABLE.includes(x.col) && { col: x.col, rec: store.get(x.col, x.id) }).filter((x) => x && x.rec);
+      if (!items.length) fail(404, 'غير موجود');
+      const via = ['whatsapp', 'link', 'manual'].includes(b.via) ? b.via : 'manual';
+      const target = b.phone || items[0].rec.sentTo || entityPhone(items[0].rec);
+      let to = displayPhone(target);
+      if (via === 'whatsapp') {
+        if (!wa) fail(400, 'واتساب متاح في برنامج الحاسبة فقط');
+        if (user.role !== 'admin' && !store.db.settings.usersMaySend) fail(403, 'الإرسال للأدمن فقط');
+        if (!b.text || !String(b.text).trim()) fail(400, 'نص التذكير فارغ');
+        if (!normalizeIraqPhone(target)) fail(400, 'لا يوجد رقم صالح للجهة');
+        try { const r = await wa.send(target, String(b.text).slice(0, 4000)); to = displayPhone(r.to); } catch (e) { fail(400, e.message); }
+      }
+      const now = new Date().toISOString();
+      const records = items.map(({ col, rec }) => Object.assign({ col }, store.update(col, rec.id, { reminderAt: now, reminderCount: (rec.reminderCount || 0) + 1, reminderBy: user.username, reminderVia: via, reminderTo: to })));
+      store.log(user.username, 'تذكير جهة', `${items[0].rec.entityName || to} (${items.length})`);
+      return { ok: true, records };
+    });
+
     // ── ردود الجهات ─────────────────────────
     // الصفوف المرسلة مجمّعة حسب رقم الجهة الذي أُرسلت إليه
     function sentGroups(days) {
@@ -326,7 +349,7 @@
         out.checked++;
         seen.add(m.id);
         const cands = g.items.filter((it) => it.rec.sentAt <= m.at);
-        const res = parseReply(m.body, m.quoted, cands.map((it) => it.rec));
+        const res = parseReply(m.body, m.quoted, cands.map((it) => it.rec), m.at);
         if (!res.targets.length) { out.unmatched.push({ entity, phone: displayPhone(g.phone), text: m.body, at: m.at, reason: res.reason }); continue; }
         for (const t of res.targets) {
           const it = cands.find((x) => x.rec === t.rec);
@@ -394,6 +417,10 @@
       if (b.resetTemplate) s.messageTemplate = defaultSettings().messageTemplate;
       if (typeof b.replyCodes === 'boolean') s.replyCodes = b.replyCodes;
       if (typeof b.sendAsCard === 'boolean') s.sendAsCard = b.sendAsCard;
+      if (b.reminderDays !== undefined) s.reminderDays = Math.min(60, Math.max(1, Math.round(Number(b.reminderDays)) || 3));
+      if (['ask', 'auto', 'off'].includes(b.autoRemind)) s.autoRemind = b.autoRemind;
+      if (typeof b.reminderTemplate === 'string') s.reminderTemplate = b.reminderTemplate.slice(0, 3000);
+      if (b.resetReminderTemplate) s.reminderTemplate = defaultSettings().reminderTemplate;
       store.touch();
       return s;
     });
@@ -486,13 +513,17 @@
   const normText = (t) => String(t || '').replace(/[٠-٩۰-۹]/g, (d) => AR_DIGITS[d]).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '');
   const NUM_STATUS = { 1: 'done', 2: 'progress', 3: 'none' };
   const WORD_STATUS = [
-    [/(^|[^\p{L}])(لم يتم|لم ينجز|بدون اجراء|لا يوجد اجراء)/u, 'none'],
+    [/(^|[^\p{L}])(لم يلتزم|لم نلتزم|غير ملتزم|لم يتم|لم ينجز|بدون اجراء|لا يوجد اجراء)/u, 'none'],
     [/(^|[^\p{L}])(منجز|انجز|انجزت|تم الانجاز|تم التنفيذ|اكتمل|مكتمل)/u, 'done'],
     [/(^|[^\p{L}])(مستمر|قيد العمل|قيد التنفيذ|جاري|جار العمل)/u, 'progress'],
   ];
-  function statusIn(seg) {
+  /** رقم الحالة في بداية المقطع. بعد رسالة التذكير يعني الرقم 2 «لم يلتزم» (بدون إجراء) */
+  function statusIn(seg, rec, at) {
     const m = seg.match(/^\s*[-:.,،)\]]*\s*([123])(?!\d)/);
-    if (m) return NUM_STATUS[m[1]];
+    if (m) {
+      if (m[1] === '2' && rec && rec.reminderAt && (!at || at >= rec.reminderAt)) return 'none';
+      return NUM_STATUS[m[1]];
+    }
     for (const [re, st] of WORD_STATUS) if (re.test(seg)) return st;
     return '';
   }
@@ -500,7 +531,7 @@
    * text: نص الرد، quoted: نص الرسالة التي رُدّ عليها (إن وُجد)، recs: الصفوف المرسلة لهذه الجهة.
    * يعيد { targets: [{ rec, status }], reason }
    */
-  function parseReply(text, quoted, recs) {
+  function parseReply(text, quoted, recs, at) {
     const t = normText(text);
     const up = t.toUpperCase();
     const byRef = new Map(recs.filter((r) => r.ref).map((r) => [r.ref.toUpperCase(), r]));
@@ -511,19 +542,19 @@
     while ((m = codeRe.exec(up))) if (byRef.has(m[1])) hits.push({ ref: m[1], end: m.index + m[0].length });
     if (hits.length) {
       return {
-        targets: hits.map((h, i) => ({ rec: byRef.get(h.ref), status: statusIn(t.slice(h.end, i + 1 < hits.length ? hits[i + 1].end - hits[i + 1].ref.length : undefined)) })),
+        targets: hits.map((h, i) => ({ rec: byRef.get(h.ref), status: statusIn(t.slice(h.end, i + 1 < hits.length ? hits[i + 1].end - hits[i + 1].ref.length : undefined), byRef.get(h.ref), at) })),
         reason: '',
       };
     }
-    const status = statusIn(t);
+    const status = (rec) => statusIn(t, rec, at);
     // ٢) رد على رسالة التوجيه نفسها: الرموز الموجودة في الرسالة المقتبسة
     const q = normText(quoted).toUpperCase();
     const qRefs = [];
     while ((m = codeRe.exec(q))) if (byRef.has(m[1]) && !qRefs.includes(m[1])) qRefs.push(m[1]);
-    if (qRefs.length) return { targets: qRefs.map((r) => ({ rec: byRef.get(r), status })), reason: '' };
+    if (qRefs.length) return { targets: qRefs.map((r) => ({ rec: byRef.get(r), status: status(byRef.get(r)) })), reason: '' };
     // ٣) جهة لها توجيه واحد مفتوح فقط
     const open = recs.filter((r) => r.status !== 'done');
-    if (open.length === 1 && (status || t.trim())) return { targets: [{ rec: open[0], status }], reason: '' };
+    if (open.length === 1 && t.trim()) return { targets: [{ rec: open[0], status: status(open[0]) }], reason: '' };
     return { targets: [], reason: recs.length ? 'لم يُذكر رمز المتابعة وللجهة أكثر من توجيه' : 'لا توجد توجيهات مرسلة لهذه الجهة' };
   }
 

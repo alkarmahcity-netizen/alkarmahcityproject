@@ -73,3 +73,43 @@ test('رد يصل والجلسة مفتوحة يُسجَّل فوراً', async 
   const again = await api.ingestReply('9647800000014', { id: 'live1', body: '2', at: new Date().toISOString() });
   assert.strictEqual(again.checked, 0);
 });
+
+test('التذكير: يُرسل للجهة ويُسجَّل، وبعده الرد بـ 2 يعني «لم يتم الالتزام»', async () => {
+  const store = new Store(null);
+  const ent = store.insert('entities', { title: 'مدير بلدية هيت', phone: '07800000015' });
+  const old = new Date(Date.now() - 5 * 864e5).toISOString();
+  const d1 = store.insert('directives', { text: 'رفع الأنقاض', entityId: ent.id, entityName: ent.title, status: 'none', sent: true, sentTo: '07800000015', sentAt: old });
+  const d2 = store.insert('directives', { text: 'إنارة الشارع', entityId: ent.id, entityName: ent.title, status: 'none', sent: true, sentTo: '07800000015', sentAt: old });
+  const sent = [];
+  const wa = { send: async (to, text) => { sent.push({ to, text }); return { to: '9647800000015' }; } };
+  const api = createApi(store, { wa });
+  const admin = { username: 'admin', role: 'admin' };
+  assert.match(store.db.settings.reminderTemplate, /\{الجهة\}/);
+  assert.strictEqual(store.db.settings.reminderDays, 3);
+
+  const r = await api.handle({ method: 'POST', path: '/api/remind', query: {}, body: { items: [{ col: 'directives', id: d1.id }, { col: 'directives', id: d2.id }], via: 'whatsapp', text: 'تذكير تجريبي' }, user: admin });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].to, '07800000015');
+  assert.strictEqual(r.json.records.length, 2);
+  const after = store.get('directives', d1.id);
+  assert.strictEqual(after.reminderCount, 1);
+  assert.ok(after.reminderAt);
+  // تذكير ثانٍ يدوي يزيد العداد
+  await api.handle({ method: 'POST', path: '/api/remind', query: {}, body: { items: [{ col: 'directives', id: d1.id }], via: 'link' }, user: admin });
+  assert.strictEqual(store.get('directives', d1.id).reminderCount, 2);
+  assert.strictEqual(store.get('directives', d1.id).reminderVia, 'link');
+  // نص فارغ عبر واتساب مرفوض
+  assert.strictEqual((await api.handle({ method: 'POST', path: '/api/remind', query: {}, body: { items: [{ col: 'directives', id: d1.id }], via: 'whatsapp', text: ' ' }, user: admin })).status, 400);
+  // مستخدم عادي لا يرسل عبر واتساب ما لم يُسمح له
+  store.db.settings.usersMaySend = false;
+  assert.strictEqual((await api.handle({ method: 'POST', path: '/api/remind', query: {}, body: { items: [{ col: 'directives', id: d1.id }], via: 'whatsapp', text: 'x' }, user: { username: 'u', role: 'user' } })).status, 403);
+
+  // بعد التذكير: «2» = لم يتم الالتزام، وقبله «2» = قيد الإنجاز
+  const rem = store.get('directives', d1.id);
+  const later = new Date(Date.now() + 1000).toISOString();
+  assert.strictEqual(parseReply(`${rem.ref} 2 لا توجد آليات`, '', [rem], later).targets[0].status, 'none');
+  assert.strictEqual(parseReply(`${rem.ref} 2 بانتظار`, '', [rem], old).targets[0].status, 'progress');
+  assert.strictEqual(parseReply(`${rem.ref} لم يلتزم المقاول`, '', [rem], later).targets[0].status, 'none');
+  assert.strictEqual(parseReply(`${rem.ref} 1 تم`, '', [rem], later).targets[0].status, 'done');
+});

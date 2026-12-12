@@ -12702,7 +12702,7 @@ const PO=()=>{const o=Object.assign({},PO_DEF,DB.settings.po||{});try{if(LTM&&!(
   o.toMm=Math.min(30,Math.max(3,+(o.toMm!=null?o.toMm:5)||5));return o;};   /* «الى /» أو «(أمر إداري)» ← تحت العدد والتاريخ والترويسة: 3–30 ملم */
 const _fi={};function fontInstalled(name){if(EMB[name]||SAVED.has(name))return true;if(name in _fi)return _fi[name];const c=document.createElement('canvas').getContext('2d'),t='جاسم محمد عسل نائب المحافظ';
   const w=f=>{c.font='700 40px '+f;return c.measureText(t).width;};return (_fi[name]=['serif','monospace','sans-serif'].some(b=>Math.abs(w(`'${name}',${b}`)-w(b))>0.5));}
-const CLOSINGS=['...لطفاً','للتفضل بالاطلاع ... مع التقدير','للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير','للتفضل بالاطلاع والتوجيه ... مع التقدير','مع التقدير'];
+const CLOSINGS=['...لطفاً','للتفضل بالاطلاع ... مع التقدير','للتفضل بالاطلاع واتخاذ ما يلزم ... مع التقدير','للتفضل بالاطلاع والتوجيه ... مع التقدير','للتفضل بالاطلاع وأمركم ... مع التقدير','هذا ولكم الامر بما تنسبوه ... مع التقدير','مع التقدير'];
 const DEF_CC=['مجلس محافظة الأنبار / للتفضل بالاطلاع مع التقدير.','مكتب السيد المحافظ المحترم للتفضل بالاطلاع مع التقدير.','مكتب السيد نائب المحافظ للشؤون الفنية / للتفضل بالاطلاع مع التقدير.','مكتب السيد معاون المحافظ للشؤون الفنية / للتفضل بالاطلاع مع التقدير.','قسم الشؤون الهندسية / للتفضل بالاطلاع.','قسم العقود الحكومية / للتفضل بالاطلاع.','قسم الشؤون المالية / للتفضل بالاطلاع.','لجنة المتابعة لمشاريع (          ) / لاتخاذ ما يلزم ...لطفاً.','الشركة المنفذة / لطفاً.','الاضبارة.','الصادرة.'];
 /* لجان القسم الهندسي (قائمة منسدلة للجهة الرافعة للمطالعة ولـ«صورة عنه إلى»)، وتُحفظ أي لجنة جديدة تُكتب */
 const DEF_COMMS=['المتابعة لمشاريع قضاء الكرمة','المتابعة','أوامر الغيار','المدد الإضافية والتوقفات','تدقيق السلف','الاستلام الأولي','الاستلام النهائي','إطلاق التأمينات','الذرعة للأعمال المخفية','الكشف الموقعي'];
@@ -12817,7 +12817,8 @@ function newRecord(type){const S=settings(),sg=S.signs[0]||{name:'',title:''};re
   no:'',date:'',to:'',tos:[],subject:'',body:'',attach:'',after:'',closing:CLOSINGS[0],closingCustom:'',
   sign:{hon:sg.hon||'',name:sg.name,title:sg.title,date:''},signers:[],tables:[],cc:S.cc.map(t=>({t,on:false})),
   memo:{margin:true,marginTitle:'هامش السيد نائب المحافظ للشؤون الفنية',committee:'',raise:'لجنة'},greet:'',box:{kind:'',text:''},entry:{name:DB.settings.entryName||'',date:today()}};}
-function migrate(r){const b=newRecord(r&&r.type),m=Object.assign(b,r||{});if(m.type==='asph')m.asph=asphMig(m.asph);m.entry=Object.assign({name:'',date:''},m.entry||{});m.sign=Object.assign(newRecord().sign,m.sign||{});m.memo=Object.assign(newRecord().memo,m.memo||{});
+function migrate(r){const b=newRecord(r&&r.type),hadE=!!(r&&r.entry),m=Object.assign(b,r||{});if(!hadE)m.entry={name:'',date:''};   /* كتاب قديم بلا «مدخل البيانات»: لا يُكتب عليه اسم مستخدم هذه الحاسبة (كان يظهر باسم من فتحه على حاسبة أخرى) */
+  if(m.type==='asph')m.asph=asphMig(m.asph);m.entry=Object.assign({name:'',date:''},m.entry||{});m.sign=Object.assign(newRecord().sign,m.sign||{});m.memo=Object.assign(newRecord().memo,m.memo||{});
   if(!Array.isArray(m.cc))m.cc=[];m.cc=m.cc.filter(x=>x&&x.t).map(x=>({t:String(x.t),on:!!x.on}));
   m.box=Object.assign({kind:'',text:''},m.box||{});m.greet=String(m.greet||'');
   m.tos=(Array.isArray(m.tos)?m.tos:[]).map(x=>String(x==null?'':x));m.after=String(m.after||'');
@@ -13251,6 +13252,8 @@ let COMS=null;
 function comList(){if(COMS)return COMS;const set=new Set();
   try{const t=DESK&&DESK.regLoad&&DESK.regLoad();if(t){const d=JSON.parse(t);Object.keys(d.parts||{}).forEach(k=>{if(d.parts[k]&&!d.parts[k].removed&&k)set.add(k);});(d.projects||[]).forEach(p=>{const c=String(p&&p.committee||'').trim();if(c)set.add(c);});}}catch(_){}
   DB.records.forEach(r=>{if(r.lcom)set.add(r.lcom);});COMS=[...set].filter(x=>x&&x!=='الموقف').sort((a,b)=>a.localeCompare(b,'ar'));setTimeout(()=>{COMS=null;},30000);return COMS;}
+/* الكتاب المنسوخ من قالب أو من كتاب آخر: مدخل البيانات هو مستخدم هذه الحاسبة الآن وتاريخ اليوم — لا اسم صاحب القالب/الأصل */
+const myEntry=n=>{n.entry={name:DB.settings.entryName||'',date:today()};return n;};
 const comStamp=n=>{if(LTM){n.lcom=LTM.com;return n;}if(HF.com&&HF.com!=='__none__'&&!n.lcom)n.lcom=HF.com;return n;};
 function searchRecords(q){const terms=parseQuery(q);let L=DB.records.filter(r=>!r.tpl);
   if(HF.com)L=L.filter(r=>HF.com==='__none__'?!r.lcom:r.lcom===HF.com);
@@ -13271,20 +13274,30 @@ function webNote(){if(DESK)return '';const S=settings(),last=S.lastBackup||'',da
 let lastTyping=0;['input','keydown','compositionupdate','paste'].forEach(ev=>document.addEventListener(ev,()=>{lastTyping=Date.now();},true));
 window.__ltIdle=()=>{lastTyping=0;};   /* للاختبار */
 const typingNow=()=>{const a=document.activeElement;return Date.now()-lastTyping<60000||!!(a&&a!==document.body&&main.contains(a)&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable));};
+/* تعارض: الكتاب نفسه عُدّل على حاسبتين. كانت نسخة من يكتب تُحفظ فوق الأخرى فتضيع تعديلات الحاسبة الثانية بلا أثر.
+   الآن تُحفظ النسخة الواصلة كتاباً مستقلاً «نسخة من حاسبة أخرى» (مسودة) فلا يضيع شيء. طباعة أو ختم فقط (نفس المحتوى) تُدمج بلا نسخة */
+const CONFSEEN={};let CONFMSG='';
+const lCore=r=>{const x=Object.assign({},r);['updated','out','outs','v','status'].forEach(k=>delete x[k]);return JSON.stringify(x);};
+function keepOther(cur,f){if(!cur||!f)return;const k=f.id+':'+(+f.updated||0);if(CONFSEEN[k])return;CONFSEEN[k]=1;
+  if(lCore(cur)===lCore(f)){if(f.out&&(!cur.out||(f.out.at||'')>(cur.out.at||''))){cur.out=f.out;cur.outs=f.outs;}if(f.status==='sent')cur.status='sent';return;}
+  const cp=migrate(JSON.parse(JSON.stringify(f)));cp.id=uid();cp.conflictOf=f.id;cp.status='draft';delete cp.out;delete cp.outs;cp.updated=Date.now();
+  cp.subject='(نسخة من حاسبة أخرى) '+(f.subject||'');DB.records.push(cp);clearTimeout(saveT);saveT=setTimeout(persist,400);
+  CONFMSG='عُدّل هذا الكتاب على حاسبة أخرى أثناء كتابتك — بقيت نسختك هنا، وحُفظت نسخة الحاسبة الأخرى في قائمة الكتب باسم «(نسخة من حاسبة أخرى)» فلا يضيع شيء.';}
 window.__syncReload=function(){const id=curId,v=view,cur=id&&DB.records.find(x=>x.id===id),curU=cur?(+cur.updated||0):0;load();
   let newer=false;
   if(cur){const i=DB.records.findIndex(x=>x.id===id),f=DB.records[i];newer=!!f&&(+f.updated||0)>curU;
+    if(newer&&v==='edit'&&typingNow())keepOther(cur,f);
     if(!f||!newer||(v==='edit'&&typingNow())){if(i>=0)DB.records[i]=cur;else DB.records.push(cur);}}   /* الكتاب المفتوح يبقى الكائن نفسه في المحرر */
   if(v==='edit'&&DB.records.find(x=>x.id===id)){
     if(newer&&!typingNow())openRec(id);
-    else if(newer)flash('وصلت نسخة أحدث من هذا الكتاب من حاسبة أخرى — بقيت نسختك التي تكتب فيها، وتُحفظ هي.');
+    else if(newer)flash(CONFMSG||'وصلت نسخة أحدث من هذا الكتاب من حاسبة أخرى — بقيت نسختك التي تكتب فيها.');CONFMSG='';
     /* لا تغيير على الكتاب المفتوح: لا يُعاد بناء المحرر، فيبقى المؤشر والكتابة كما هما */
   }else if(v==='home')renderHome();};
 function renderHome(){view='home';curId=null;settings();if(DB.settings.lastOpen){DB.settings.lastOpen='';clearTimeout(saveT);saveT=setTimeout(persist,400);}const q=homeQ;
-  const all=DB.records.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)),tpls=all.filter(r=>r.tpl),recs=all.filter(r=>!r.tpl&&(!HF.com||(HF.com==='__none__'?!r.lcom:r.lcom===HF.com)));
+  const all=DB.records.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)),tpls=all.filter(r=>r.tpl),recs=all.filter(r=>!r.tpl&&(!HF.com||(HF.com==='__none__'?!r.lcom:r.lcom===HF.com))),hidN=HF.com?all.filter(r=>!r.tpl).length-recs.length:0;
   main.innerHTML=`<div class="home">${webNote()}<div class="intro"><div><h1>${LTM?esc(LTM.title):'المخاطبات والمطالعات'}</h1><p>${LTM?`مطالعات ${esc(LTM.com)} بمحرر مطالعة برنامج المخاطبات نفسه وإعداداته (الخطوط والأحجام، المسافات، التمطيط، «صورة عنه إلى»، العلامة المائية). تُحفظ في ملف بيانات اللجنة وتُزامن مع حاسباتها. `:''}كتب رسمية ومطالعات بترويسة القسم الهندسي: «الى /» و«م /» في الوسط بخط غامق، متن متساوي الأسطر بالتمطيط العربي، تدقيق لغوي، مرفقات، خاتمة، توقيع، و«صورة عنه إلى» باختيار الجهات. طباعة وPDF وWord.</p></div>
     <div class="stats"><div><b>${A(recs.length)}</b><span>كتاب ومطالعة</span></div><div><b>${A(recs.filter(r=>r.status==='sent').length)}</b><span>صادر</span></div><div><b>${A(tpls.length)}</b><span>قالب</span></div></div>
-    <div class="row-actions">${LTM?`<button class="btn primary" data-act="new" data-t="memo">+ مطالعة جديدة</button><button class="btn" data-act="ltback">→ رجوع إلى ${esc(LTM.parentTitle)}</button>`:`<button class="btn primary" data-act="new" data-t="letter">+ كتاب رسمي</button><button class="btn primary" data-act="new" data-t="memo">+ مطالعة</button><button class="btn primary" data-act="new" data-t="order">+ أمر إداري</button><button class="btn primary" data-act="new" data-t="note" title="مذكرة داخلية من مدير القسم إلى اللجان والشعب">+ مذكرة</button><button class="btn primary" data-act="new" data-t="asph" title="قرار لجنة تدقيق طلبات تجهيز مادة الاسفلت (40-50)">+ قرار لجنة الاسفلت</button><select id="hfCom" class="btn sm" title="عرض كتب ومطالعات وأوامر لجنة واحدة فقط (الكتاب الجديد يُسجَّل لهذه اللجنة)"><option value="">كل اللجان</option>${comList().map(c=>`<option value="${esc(c)}" ${HF.com===c?'selected':''}>لجنة ${esc(c)} فقط</option>`).join('')}${HF.com&&HF.com!=='__none__'&&!comList().includes(HF.com)?`<option value="${esc(HF.com)}" selected>لجنة ${esc(HF.com)} فقط</option>`:''}<option value="__none__" ${HF.com==='__none__'?'selected':''}>غير محددة اللجنة</option></select>`}
+    <div class="row-actions">${LTM?`<button class="btn primary" data-act="new" data-t="memo">+ مطالعة جديدة</button><button class="btn" data-act="ltback">→ رجوع إلى ${esc(LTM.parentTitle)}</button>`:`<button class="btn primary" data-act="new" data-t="letter">+ كتاب رسمي</button><button class="btn primary" data-act="new" data-t="memo">+ مطالعة</button><button class="btn primary" data-act="new" data-t="order">+ أمر إداري</button><button class="btn primary" data-act="new" data-t="note" title="مذكرة داخلية من مدير القسم إلى اللجان والشعب">+ مذكرة</button><button class="btn primary" data-act="new" data-t="asph" title="قرار لجنة تدقيق طلبات تجهيز مادة الاسفلت (40-50)">+ قرار لجنة الاسفلت</button><select id="hfCom" class="btn sm" title="عرض كتب ومطالعات وأوامر لجنة واحدة فقط (الكتاب الجديد يُسجَّل لهذه اللجنة)"><option value="">كل اللجان</option>${comList().map(c=>`<option value="${esc(c)}" ${HF.com===c?'selected':''}>لجنة ${esc(c)} فقط</option>`).join('')}${HF.com&&HF.com!=='__none__'&&!comList().includes(HF.com)?`<option value="${esc(HF.com)}" selected>لجنة ${esc(HF.com)} فقط</option>`:''}<option value="__none__" ${HF.com==='__none__'?'selected':''}>غير محددة اللجنة</option></select>${hidN?`<button class="btn sm" data-act="hfall" style="color:#b42318;border-color:#b42318" title="الكتب مسجّلة للجان أخرى ولا تظهر مع هذا الاختيار — لم تُحذف">⚠ ${A(hidN)} غير ظاهر (لجان أخرى) — عرض الكل</button>`:''}`}
       <button class="btn sm primary" data-act="verify" style="background:#14532d">☑ التحقق من كتاب (QR)</button><button class="btn sm" data-act="lexcheck" title="تدقيق أي نص بالمعجم الإداري العراقي بلا إنترنت">🧾 تدقيق نص</button><button class="btn sm" data-act="backup" title="كل الكتب والقوالب والقاموس الخاص وقوائم الجهات والتواقيع في ملف واحد">💾 حفظ الأرشيف (JSON)</button><button class="btn sm" data-act="restore" title="يفتح ملف كتاب أو أرشيف محفوظ ويضيفه إلى البرنامج">📂 فتح ملف JSON</button><input type="file" id="rsF" accept=".json" hidden>${DESK?'<button class="btn sm" data-act="datadir">مجلد البيانات</button>':''}</div></div>
 
     <div class="sbox"><div class="q"><input type="search" id="hq" placeholder="🔍 ابحث في الكتب والقوالب: كلمة في المتن، أو اسم الكتاب، أو الجهة، أو العدد..." value="${esc(q)}" autocomplete="off"></div>
@@ -13778,8 +13791,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
       if(b.dataset.t==='note'){n.to='';n.tos=[];n.closing='custom';n.closingCustom='للعمل بموجبه ... مع التقدير';n.sign=Object.assign({date:''},headSign());}
       if(b.dataset.t==='order'){showOrderChooser();break;}if(b.dataset.t==='asph')asphInit(n);DB.records.push(comStamp(n));persist();openRec(n.id);break;}
     case 'open':e.stopPropagation();openRec(b.dataset.id);break;
-    case 'fromtpl':{const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.tpl=false;n.status='draft';n.no='';n.date='';n.sign.date='';n.updated=Date.now();DB.records.push(comStamp(n));persist();openRec(n.id);break;}
-    case 'dup':{e.stopPropagation();const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.status='draft';n.no='';n.date='';n.updated=Date.now();delete n.out;delete n.outs;delete n.from;delete n.fromOut;DB.records.push(comStamp(n));persist();openRec(n.id);break;}
+    case 'hfall':HF.com='';try{localStorage.setItem('lt_hfCom','');}catch(_){}renderHome();break;
+    case 'fromtpl':{const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.tpl=false;n.status='draft';n.no='';n.date='';n.sign.date='';n.updated=Date.now();myEntry(n);DB.records.push(comStamp(n));persist();openRec(n.id);break;}
+    case 'dup':{e.stopPropagation();const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const n=migrate(JSON.parse(JSON.stringify(t)));n.id=uid();n.status='draft';n.no='';n.date='';n.updated=Date.now();delete n.out;delete n.outs;delete n.from;delete n.fromOut;myEntry(n);DB.records.push(comStamp(n));persist();openRec(n.id);break;}
     case 'delrec':{e.stopPropagation();const t=DB.records.find(x=>x.id===b.dataset.id);if(t&&confirm(`حذف «${t.subject||'بلا موضوع'}»؟`)){DB.records=DB.records.filter(x=>x!==t);persist();renderHome();}break;}
     case 'home':rememberTo(r);persist();renderHome();break;
     case 'hmore':HLIM+=200;paintList();break;

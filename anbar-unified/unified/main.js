@@ -53,7 +53,9 @@ const APPS = {
   /* مطالعات اللجنة داخل المدد وداخل أوامر التغيير: محرر مطالعة المخاطبات نفسه (app/lt.html بوضع اللجنة) بملف بيانات مستقل،
      ويُفتح بكلمة سر اللجنة الأم (parent) لا بكلمة سر مستقلة */
   dm: { title: 'مطالعات لجنة المدد', file: 'app/lt.html', query: { ltm: 'dm' }, data: 'DurationsMemos-Data.json', parent: 'du' },
-  cm: { title: 'مطالعات لجنة أوامر التغيير', file: 'app/lt.html', query: { ltm: 'cm' }, data: 'ChangeOrderMemos-Data.json', parent: 'co' }
+  cm: { title: 'مطالعات لجنة أوامر التغيير', file: 'app/lt.html', query: { ltm: 'cm' }, data: 'ChangeOrderMemos-Data.json', parent: 'co' },
+  /* الحضور والدوام: حسابات اللجان (اسم مستخدم وكلمة سر) وحضور منتسبيها اليومي وطلبات الواجب والإجازة وقرار مدير القسم — البيانات في att-dept.json */
+  at: { title: 'الحضور والدوام', file: 'app/at.html', data: 'Attendance-Data.json' }
 };
 const AUTHID = id => (APPS[id] && APPS[id].parent) || id;   // مطالعات اللجنة تتبع قفل اللجنة الأم
 let win = null, dataDir = null, current = 'home', acProc = null, acStarting = Promise.resolve();
@@ -181,7 +183,7 @@ function authTable() {
   try { const j = JSON.parse(fs.readFileSync(authFile(), 'utf8')); for (const k of Object.keys(j)) { if (k === 'master') continue; if (j[k] === null) delete o[k]; else if (typeof j[k] === 'string') o[k] = j[k]; } } catch (_) {}
   return (authCache = o);
 }
-const needsAuth = id => AUTHID(id) === 'zc' || !!authTable()[AUTHID(id)];   // zc: محمي دائماً (كلمة سر المدير حتى تُعيَّن له كلمة خاصة)
+const needsAuth = id => AUTHID(id) !== 'at' && (AUTHID(id) === 'zc' || !!authTable()[AUTHID(id)]);   // zc: محمي دائماً (كلمة سر المدير حتى تُعيَّن له كلمة خاصة)   // at: يفتح للجميع ويطلب في صفحته دخول المدير أو حساب اللجنة   // zc: محمي دائماً (كلمة سر المدير حتى تُعيَّن له كلمة خاصة)
 const isOpen = id => !needsAuth(id) || unlocked.has(AUTHID(id));
 function saveAuthOverride(id, hash) {
   let j = {}; try { j = JSON.parse(fs.readFileSync(authFile(), 'utf8')); } catch (_) {}
@@ -277,7 +279,7 @@ function autoJsonScan() {
     if (L.some(x => x.fresh || x.newer) && win && !win.isDestroyed()) win.webContents.send('jsonimp:found', L); }, +process.env.UNI_JSONSCAN_DELAY || 4000);
 }
 ipcMain.handle('audit:login', (_e, sys) => audit.note(String(sys || ''), 'login', sys ? 'دخول إلى النظام' : 'تغيير اسم المعدِّل').then(() => true).catch(() => false));
-ipcMain.on('auth:info', e => { e.returnValue = Object.keys(APPS).filter(id => !APPS[id].parent).map(id => ({ id, title: APPS[id].title, locked: needsAuth(id), open: isOpen(id) })); });
+ipcMain.on('auth:info', e => { e.returnValue = Object.keys(APPS).filter(id => !APPS[id].parent && id !== 'at').map(id => ({ id, title: APPS[id].title, locked: needsAuth(id), open: isOpen(id) })); });
 
 /* ---------------- سجل التعديلات ---------------- */
 ipcMain.handle('audit:setWho', (_e, name) => audit.setWho(name));
@@ -473,6 +475,8 @@ ipcMain.handle('pl:import', async () => {
   let buf; try { buf = fs.readFileSync(f); } catch (e) { return { error: 'تعذّر فتح الملف: ' + e.message }; }
   let m; try { m = await planWork({ op: 'parse', buf, label: path.basename(f) }); } catch (e) { return { error: String(e.message || e) }; }
   const rec = { id: 'plan', updated: Date.now(), file: path.basename(f), importedAt: new Date().toISOString(), by: audit.who() || '', model: m.model };
+  /* 2.20.11: «الموقف المالي» المستورد يبقى بعد إعادة استيراد ملف التخطيط (يُتحقق من اسم المكوّن عند التطبيق) */
+  try { const t0 = readData('pl'); const o0 = t0 ? JSON.parse(t0) : null; const r0 = o0 && Array.isArray(o0.records) ? o0.records.find(x => x && x.id === 'plan') : null; if (r0 && r0.fin) rec.fin = r0.fin; } catch (_) {}
   atomicWrite(dataFile('pl'), JSON.stringify({ app: 'anbar-planning', version: 1, records: [rec] }));
   /* الملف المنظَّم لا يحل محل الملف الأصلي المحفوظ (يلزم الأصل لتصدير «ملف التخطيط المحدَّث») */
   try { fs.mkdirSync(path.dirname(planSrc()), { recursive: true }); fs.writeFileSync(m.model.clean ? path.join(path.dirname(planSrc()), 'plan-clean.xlsx') : planSrc(), buf); } catch (_) {}
@@ -480,6 +484,13 @@ ipcMain.handle('pl:import', async () => {
   audit.note('pl', 'import', `استيراد ملف التخطيط «${path.basename(f)}»: ${m.model.projects.length} مشروعاً تخطيطياً، ${m.model.comps.length} مكوّناً`).catch(() => {});
   return { ok: true, file: rec.file, projects: m.model.projects.length, comps: m.model.comps.length, clean: !!m.model.clean, hasOriginal: fs.existsSync(planSrc()) };
 });
+/* 2.20.11: «💰 تغذية مالية من Excel» لمكوّنات ملف التخطيط (بما فيها المشاريع خارج الموقف العام): تُحفظ مع سجل التخطيط وتُزامَن معه.
+   الأرقام لا تُكتب في ملف التخطيط المحفوظ نفسه — تُطبَّق عند العرض والتصدير (الأكبر يُعتمد). */
+ipcMain.handle('pl:finSet', (_e, fin) => { try { const t = readData('pl'); const o = t ? JSON.parse(t) : null; const r = o && Array.isArray(o.records) ? o.records.find(x => x && x.id === 'plan') : null; if (!r) return { error: 'استورد ملف التخطيط أولاً' };
+  if (fin && typeof fin === 'object' && fin.by && typeof fin.by === 'object') r.fin = { src: String(fin.src || ''), at: String(fin.at || ''), by: fin.by }; else delete r.fin;
+  r.updated = Date.now(); atomicWrite(dataFile('pl'), JSON.stringify(o)); if (sync) sync.changed(); planNote();
+  audit.note('pl', 'fin', r.fin ? `تغذية مالية لملف التخطيط من «${r.fin.src}»: ${Object.keys(r.fin.by).length} مكوّناً` : 'إزالة التغذية المالية لملف التخطيط').catch(() => {});
+  return { ok: true, n: r.fin ? Object.keys(r.fin.by).length : 0 }; } catch (e) { return { error: String(e.message || e) }; } });
 /* «🔍 مقارنة ملفين وإخراج ملف مصحَّح»: الملف العام (الأول) + الملف المعدَّل (الثاني) ← الملف العام مصحَّحاً + «تدقيق المقارنة» (في عامل خلفي) */
 let cmpState = null;
 ipcMain.handle('pl:cmpOpen', async (_e, projects) => {
@@ -1356,7 +1367,7 @@ async function acEval(code) {
 }
 function appliedHook(ds) {
   try {
-    if (['co', 'du', 'ad', 'in', 'lt', 'fu', 'ar', 'dm', 'cm', 'fv', 'mr', 'zc'].includes(ds) && views[ds]) views[ds].webContents.executeJavaScript('window.__syncReload&&window.__syncReload()').catch(() => {});
+    if (['co', 'du', 'ad', 'in', 'lt', 'fu', 'ar', 'dm', 'cm', 'fv', 'mr', 'zc', 'at'].includes(ds) && views[ds]) views[ds].webContents.executeJavaScript('window.__syncReload&&window.__syncReload()').catch(() => {});
     if (LINK_SYS.includes(ds) && !views[ds]) refreshLinksSoon(ds);   /* بيانات وصلت والنظام غير محمّل: يُحدَّث ملخص الموقف في الخلفية */
     if (ds === 'ac' && views.ac && current !== 'ac') views.ac.webContents.reload();
     if (ds === 'arf' && views.ar) views.ar.webContents.executeJavaScript('window.__filesArrived&&window.__filesArrived()').catch(() => {});
@@ -1364,6 +1375,7 @@ function appliedHook(ds) {
     if (['ad', 'co', 'du'].includes(ds)) flow.reconcile(ds, false).catch(() => {}).then(flowNotify);
     if (ds === 'wf' || ds === 'wfa') flowNotify();
     if (ds === 'pl') planNote();
+    if (ds === 'at') atAlertsSoon();
   } catch (_) {}
 }
 /* ---------------- لوحة سير المعاملات (السلف · أوامر التغيير · المدد) ---------------- */
@@ -1582,6 +1594,100 @@ ipcMain.handle('zc:decide', async (e, p) => { if (!fromZc(e)) return { error: '�
 ipcMain.handle('du:fromCo', (e, p) => (fromView(e, 'co') ? viewCall('du', '__duFromCo', p) : { error: 'غير مسموح' }));          // أوامر التغيير ← المدد (طلب مدة)
 ipcMain.handle('zc:open', async (e, key) => { if (!fromView(e, 'du')) return false; await go('zc'); if (isOpen('zc')) viewCall('zc', '__zcOpen', key); return true; });
 
+/* ---------------- الحضور والدوام (attendance.js) ----------------
+   على الشبكة الداخلية: ملف Attendance-Data.json يتزامن مع حاسبة القسم كبقية الأنظمة. التبويب يفتح للجميع، وفي صفحته:
+   دخول مدير القسم (كلمة سر المدير) يرى كل اللجان ويقرر، أو دخول اللجنة (اسم مستخدمها وكلمة سرها) يرى لجنته فقط.
+   الدخول يُحفظ في unlocked ('at:mgr' أو 'at:c:<لجنة>') فيُقفل مع القفل التلقائي بعد عدم النشاط. */
+let atS = null;
+const attStore = () => (atS = atS || require('./attendance').createStore({ read: () => readData('at'), write: t => { atomicWrite(dataFile('at'), t); if (sync) sync.changed(); } }));
+const atRole = () => { for (const k of unlocked) { if (k === 'at:mgr') return { role: 'mgr' }; if (k.startsWith('at:c:')) return { role: 'com', cid: k.slice(5) }; } return { role: '' }; };
+const atClear = () => { for (const k of [...unlocked]) if (k.startsWith('at:')) unlocked.delete(k); };
+const fromAt = e => fromView(e, 'at');
+const atMgr = e => fromAt(e) && atRole().role === 'mgr';
+const atCom = e => { if (!fromAt(e)) return ''; const r = atRole(); return r.role === 'com' ? r.cid : ''; };
+const atSyncInfo = () => { try { const st = sync && sync.state ? sync.state() : null; return st ? { mode: st.mode, ok: st.ok, last: st.last, error: st.error || '' } : { mode: 'off' }; } catch (_) { return { mode: 'off' }; } };
+ipcMain.handle('at:who', (e, boot) => { if (!fromAt(e)) return null; const r = atRole(); const c = r.cid ? attStore().one(r.cid) : null;
+  const jump = boot && r.role === 'mgr' && Date.now() - atJump < 180000; if (jump) atJump = 0; return Object.assign(r, { name: c ? c.name : '', sync: atSyncInfo(), jump }); });
+ipcMain.handle('at:loginMgr', (e, pw) => { if (!fromAt(e)) return false; const r = checkMaster(pw); if (r === true) { atClear(); unlocked.add('at:mgr'); touchActivity(); atMarkPc('mgr'); audit.note('at', 'login', 'دخول مدير القسم الى الحضور والدوام').catch(() => {}); } return r; });
+let atFail = { n: 0, until: 0 };
+ipcMain.handle('at:login', (e, user, pw) => { if (!fromAt(e)) return false; if (Date.now() < atFail.until) return 'wait';
+  const cid = attStore().login(user, pw); if (!cid) { if (++atFail.n >= 5) atFail = { n: 0, until: Date.now() + 30000 }; return false; }
+  atFail = { n: 0, until: 0 }; atClear(); unlocked.add('at:c:' + cid); touchActivity(); atMarkPc(cid); return true; });
+ipcMain.handle('at:logout', e => { if (fromAt(e)) atClear(); return true; });
+ipcMain.handle('at:list', e => (atMgr(e) ? { coms: attStore().list(), sync: atSyncInfo() } : null));
+ipcMain.handle('at:data', e => { if (atMgr(e)) return attStore().all(); const cid = atCom(e); return cid ? attStore().one(cid) : null; });
+ipcMain.handle('at:setCom', (e, id, p) => { if (!atMgr(e)) return { error: 'غير مسموح' }; const r = attStore().setCom(id, p);
+  if (r && r.ok) audit.note('at', 'account', (p && p.del ? 'حذف لجنة من الحضور والدوام: ' : p && p.pw ? 'تعيين اسم المستخدم وكلمة السر للجنة: ' : 'تعديل لجنة: ') + ((p && p.name) || id || '')).catch(() => {}); return r; });
+ipcMain.handle('at:decide', (e, id, reqId, ok, note) => { if (!atMgr(e)) return { error: 'غير مسموح' }; const r = attStore().decide(id, reqId, ok, note, audit.who() || 'مدير القسم'); atAlertsSoon();
+  if (r && r.ok) audit.note('at', 'decide', (ok ? 'موافقة' : 'عدم موافقة') + ' مدير القسم على طلب (' + reqId + ')').catch(() => {}); return r; });
+ipcMain.handle('at:staff', (e, list) => { const cid = atCom(e); return cid ? attStore().setStaff(cid, list) : { error: 'غير مسموح' }; });
+ipcMain.handle('at:day', (e, day, map) => { const cid = atCom(e); return cid ? attStore().setDay(cid, day, map) : { error: 'غير مسموح' }; });
+ipcMain.handle('at:req', (e, p) => { const cid = atCom(e); const r = cid ? attStore().request(cid, p) : { error: 'غير مسموح' }; atAlertsSoon(); return r; });
+ipcMain.handle('at:cancel', (e, id) => { const cid = atCom(e); return cid ? attStore().cancel(cid, id) : { error: 'غير مسموح' }; });
+ipcMain.handle('at:sync', async e => { if (!fromAt(e) || !atRole().role) return { error: 'غير مسموح' }; try { if (sync && sync.syncNow) await sync.syncNow(); else if (sync) sync.changed(); } catch (_) {} return atSyncInfo(); });
+/* بطاقات التنبيه في الواجهة الرئيسية (أي تبويب مفتوح):
+   - حاسبة مدير القسم (حاسبة القسم، أو حاسبة دخل منها المدير الى الحضور): «رئيس لجنة … قدّم واجباً للمنتسب … ليوم …»
+   - حاسبة اللجنة (دخلت منها اللجنة): «وافق / لم يوافق مدير القسم على واجب …» مع طباعة ورقة الواجب (10 سم) للحفظ الورقي
+   ما اطّلع عليه المستخدم («تم الاطلاع») يُحفظ في prefs.atSeen فلا يعود */
+let atJump = 0, atAlT = null;
+function atPrefs(f) { const p = prefs(); f(p); atomicWrite(prefsFile(), JSON.stringify(p)); }
+function atMarkPc(who) { try { const p = prefs(); if (who === 'mgr' ? p.atMgrPc : (p.atComs || []).includes(who)) return; atPrefs(p2 => { if (who === 'mgr') p2.atMgrPc = 1; else p2.atComs = [...new Set((p2.atComs || []).concat(who))].slice(-20); }); } catch (_) {} }
+const atIsMgrPc = () => { if (prefs().atMgrPc) return true; try { const st = sync && sync.state ? sync.state() : null; return !!(st && st.mode === 'server'); } catch (_) { return false; } };
+function atAlertList() {
+  if (VIEWER) return [];
+  const p = prefs(), seen = new Set(p.atSeen || []), mgr = atIsMgrPc(), mine = new Set(p.atComs || []); if (!mgr && !mine.size) return [];
+  const coms = attStore().all().coms, out = [], today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), y = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
+  const AS = require('./atslip');
+  Object.values(coms).forEach(c => Object.keys(c.reqs || {}).forEach(id => { const r = c.reqs[id]; if (r.del) return; const d = (c.dec || {})[id], e = (c.staff || []).find(x => x.id === r.emp) || {};
+    const base = { cid: c.id, com: c.name, rid: id, type: r.type, emp: e.name || '', title: e.title || '', from: r.from, to: r.to || r.from, reason: r.reason, place: r.place, lkind: r.kind, late: AS.late(r) };
+    if (mgr && !d && (r.to || r.from) >= y && !seen.has('q:' + id)) out.push(Object.assign({ k: 'q:' + id, ak: 'req', at: r.at }, base));
+    if (mine.has(c.id) && d && Date.now() - (d.at || 0) < 7 * 864e5) { const k = 'd:' + id + ':' + (d.ok ? 1 : 0) + ':' + (d.at || 0); if (!seen.has(k)) out.push(Object.assign({ k, ak: 'dec', ok: d.ok, note: d.note, at: d.at }, base)); } }));
+  return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function atAlertsSend() { atAlT = null; let L = []; try { if (!ZCAPP) L = atAlertList(); } catch (e) { logError('at-alerts', String(e && e.message || e)); } atAlertWin(L); }
+/* البطاقات في نافذة صغيرة بلا إطار مثبّتة أسفل يسار النافذة الرئيسية — فوق أي نظام مفتوح (التبويبات BrowserView تغطي واجهة النافذة نفسها).
+   تُنشأ فقط عند وجود تنبيه وتُغلق حين لا يبقى شيء */
+let atAW = null, atAL = [];
+const AW_W = 410;
+function atAlertPos() { try { if (!atAW || atAW.isDestroyed() || !win || win.isDestroyed()) return; const b = win.getContentBounds(), h = atAW.getSize()[1]; atAW.setPosition(b.x + 14, Math.max(b.y, b.y + b.height - FOOT - h - 10)); } catch (_) {} }
+function atAlertWin(L) {
+  atAL = L;
+  if (!L.length || !win || win.isDestroyed()) { if (atAW && !atAW.isDestroyed()) atAW.destroy(); atAW = null; return; }
+  if (atAW && !atAW.isDestroyed()) { atAW.webContents.send('at:alerts', L); try { if (atAW.isVisible()) atAW.moveTop(); } catch (_) {} return; }
+  atAW = new BrowserWindow({ parent: win, frame: false, backgroundColor: '#efe6d0', hasShadow: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, show: false, width: AW_W, height: 120,
+    webPreferences: { preload: path.join(__dirname, 'atalert-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  atAW.setMenu(null); atAW.loadFile(path.join(__dirname, 'shell', 'atalert.html'));
+  atAW.webContents.once('did-finish-load', () => { try { atAW.webContents.send('at:alerts', atAL); } catch (_) {} });
+  atAW.on('closed', () => { atAW = null; });
+  if (atAlertPos.w !== win) { atAlertPos.w = win; win.on('move', atAlertPos); win.on('resize', atAlertPos); win.on('focus', () => { try { if (atAW && !atAW.isDestroyed() && atAW.isVisible()) atAW.moveTop(); } catch (_) {} }); }
+}
+const fromAlert = e => !!(atAW && !atAW.isDestroyed() && e.sender === atAW.webContents);
+ipcMain.on('at:alertSize', (e, h) => { if (!fromAlert(e)) return; atAW.setSize(AW_W, Math.min(640, Math.max(60, Math.round(+h) || 60))); atAlertPos(); if (!atAW.isVisible()) atAW.showInactive(); });
+function atAlertsSoon() { if (!atAlT) atAlT = setTimeout(atAlertsSend, 400); }
+ipcMain.handle('at:seen', (e, keys) => { if (!fromAlert(e) || !Array.isArray(keys)) return false; atPrefs(p => { p.atSeen = [...new Set((p.atSeen || []).concat(keys.map(String)))].slice(-600); }); atAlertsSoon(); return true; });
+ipcMain.handle('at:open', async e => { if (!fromAlert(e)) return false; atJump = Date.now(); try { await go('at'); } catch (_) {} if (views.at) views.at.webContents.executeJavaScript('window.__atJump&&window.__atJump()').catch(() => {}); return true; });
+/* طباعة ورقة الواجب: من صفحة الحضور (المدير، أو اللجنة لطلباتها) أو من بطاقة التنبيه على حاسبة اللجنة/المدير */
+let atSlipN = 0;
+ipcMain.handle('at:slip', async (e, cid, rid) => {
+  const r = atRole(), okAt = fromAt(e) && (r.role === 'mgr' || (r.role === 'com' && r.cid === cid)), okSh = fromAlert(e) && (atIsMgrPc() || (prefs().atComs || []).includes(cid));
+  if (!okAt && !okSh) return { error: 'غير مسموح' };
+  const com = attStore().all().coms[cid]; const html = com && require('./atslip').slipHtml(com, String(rid || ''));
+  if (!html) return { error: 'لا يُطبع الطلب قبل قرار مدير القسم' };
+  const tmp = path.join(app.getPath('temp'), 'anbar-slip-' + Date.now() + '.html');
+  const w = new BrowserWindow({ show: false, width: 800, height: 400, skipTaskbar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false, backgroundThrottling: false } });
+  try {
+    fs.writeFileSync(tmp, html, 'utf8'); await w.loadFile(tmp); await new Promise(res => setTimeout(res, 200));
+    const SZ = { width: 210000, height: 100000 };
+    const pdf = () => w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: SZ, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    audit.note('at', 'slip', 'طباعة ورقة ' + (com.reqs[rid].type === 'd' ? 'واجب' : 'إجازة') + ' — ' + com.name).catch(() => {});
+    if (process.env.UNI_TEST_SAVE_DIR) { fs.writeFileSync(path.join(process.env.UNI_TEST_SAVE_DIR, `slip-${++atSlipN}.pdf`), await pdf()); fs.writeFileSync(path.join(process.env.UNI_TEST_SAVE_DIR, `slip-${atSlipN}.html`), html); return { ok: true }; }
+    const st = await new Promise(res => w.webContents.print({ silent: false, printBackground: true, pageSize: SZ, margins: { marginType: 'none' } }, (ok, why) => res(ok ? 'ok' : (/cancel/i.test(why || '') ? 'cancel' : 'error'))));
+    if (st !== 'error') return { ok: st === 'ok', cancel: st === 'cancel' };
+    const f = path.join(app.getPath('temp'), 'ورقة-واجب-' + Date.now() + '.pdf'); fs.writeFileSync(f, await pdf()); shell.openPath(f); return { ok: true, pdf: true };
+  } catch (err) { return { error: String(err && err.message || err) }; }
+  finally { setTimeout(() => { try { w.destroy(); } catch (_) {} try { fs.unlinkSync(tmp); } catch (_) {} }, 120000); }
+});
+
 /* ---------------- نسخة الاطلاع (viewer.js) ---------------- */
 /* حاسبة القسم: نشر ملف الاطلاع المشفّر على Drive القسم وتحديثه تلقائياً (كل 10 دقائق إن تغيّر الموقف أو التخطيط أو الصور) */
 function adIndexNow() { try { const o = JSON.parse(readData('ad') || '{}'), recs = [];
@@ -1686,6 +1792,8 @@ function startSync() {
     /* ربط Drive المشترك: حاسبة القسم تعرضه (إن فعّله المدير)، وحاسبة اللجنة غير المربوطة تأخذه */
     gdOffer: quick => { if (!prefs().gdShare) return quick ? false : null; try { if (!gdEnsure().status().connected) return quick ? false : null; } catch (_) { return quick ? false : null; } return quick ? true : gdEnsure().shareOut(); },
     gdWant: () => { try { return !gdEnsure().status().connected; } catch (_) { return false; } },
+    /* القناة الاحتياطية عبر الانترنت: في حاسبة القسم تعمل إذا فعّل المدير «مشاركة الربط مع حاسبات اللجان»؛ وفي حاسبة اللجنة إذا وصلها الربط */
+    relayDrive: mode => { if (VIEWER) return null; const g = gdEnsure(); if (!g.status().connected) return null; if (mode === 'server' && !prefs().gdShare) return null; return g; },
     gdTake: o => { const ok = gdEnsure().shareIn(o); if (ok) audit.note('', 'gdrive', 'ربط Google Drive وصل من حاسبة القسم عبر المزامنة: ' + (o.email || '')).catch(() => {}); return ok; },
     /* رابط ورمز التقارير الشهرية: حاسبة القسم تعرضهما (إن فعّل المدير المشاركة)، والحاسبة التي ليس فيها إعداد — أو أخذته سابقاً بالمشاركة وتغيّر — تأخذهما */
     mrOffer: quick => { const p = prefs(); if (p.mrShare === false || !p.mrUrl || !p.mrCode) return quick ? 0 : null;   /* حاسبة القسم تشارك الرابط والرمز تلقائياً (إلا إن أوقفها المدير) */ return quick ? (+p.mrShareAt || 1) : { url: p.mrUrl, code: p.mrCode, at: +p.mrShareAt || 1 }; },
@@ -1738,6 +1846,7 @@ function createWindow() {
   });
   win.webContents.on('dom-ready', () => { win.webContents.__glassKey = null; applyGlass(win.webContents); });
   win.loadFile(path.join(__dirname, 'shell', 'index.html'));
+  win.webContents.on('did-finish-load', () => setTimeout(() => { try { atAlertsSoon(); } catch (_) {} }, 1500));
   /* فيديو البداية: يُعرض قبل الواجهة (تُحمَّل الواجهة خلفه)، ثم تظهر الواجهة عند انتهائه أو تخطيه؛ ويُلغى من خياره في الفيديو */
   let ready = false, introOver = !showIntro();
   const reveal = () => { if (ready && introOver && win && !win.isDestroyed() && !win.isVisible()) { win.maximize(); win.show(); } };
@@ -1819,7 +1928,7 @@ else {
     if (prefs().wfWeb) flowWebStart();
     try { vwPub().start(); } catch (e) { logError('viewer', String(e && e.message || e)); }
     try { zcDept().start(); } catch (e) { logError('zc-remote', String(e && e.message || e)); }
-    global.__uni = { fontCss, ensureView, zcDept, unlocked, manualWin: () => manualWin, openManual, manualPath, sync: () => sync, go, views, flow, unloadView, refreshLinks, linksAt, get viewLeft() { return viewLeft; }, get flowWin() { return flowWin; }, get win() { return win; }, APPS, layout, get current() { return current; } };
+    global.__uni = { fontCss, ensureView, zcDept, attStore, unlocked, manualWin: () => manualWin, openManual, manualPath, sync: () => sync, go, views, flow, unloadView, refreshLinks, linksAt, get viewLeft() { return viewLeft; }, get flowWin() { return flowWin; }, get win() { return win; }, APPS, layout, get current() { return current; } };
   });
   app.on('before-quit', () => { try { if (sync) sync.stop(); } catch (_) {} flowWebStop(); stopAcceptance(); });
   app.on('window-all-closed', () => app.quit());

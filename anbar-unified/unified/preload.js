@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld('desktop', {
   syncMode: () => ipcRenderer.sendSync('sync:mode'),
   archExportFn: (title, items) => ipcRenderer.invoke('arch:exportFn', title, items),
   archPurge: keep => ipcRenderer.invoke('arch:purge', keep),
+  /* الحضور والدوام (تبويب واحد: دخول مدير القسم أو دخول اللجنة) */
+  atWho: boot => ipcRenderer.invoke('at:who', !!boot), atSlip: (cid, rid) => ipcRenderer.invoke('at:slip', cid, rid), atLogin: (u, p) => ipcRenderer.invoke('at:login', u, p), atLoginMgr: pw => ipcRenderer.invoke('at:loginMgr', pw), atLogout: () => ipcRenderer.invoke('at:logout'),
+  atList: () => ipcRenderer.invoke('at:list'), atData: () => ipcRenderer.invoke('at:data'), atSetCom: (id, p) => ipcRenderer.invoke('at:setCom', id, p), atDecide: (id, rq, ok, note) => ipcRenderer.invoke('at:decide', id, rq, ok, note),
+  atStaff: list => ipcRenderer.invoke('at:staff', list), atDay: (d, m) => ipcRenderer.invoke('at:day', d, m), atReq: p => ipcRenderer.invoke('at:req', p), atCancel: id => ipcRenderer.invoke('at:cancel', id), atSync: () => ipcRenderer.invoke('at:sync'),
   /* التقارير الشهرية لدوائر المقيم */
   mrCfg: set => ipcRenderer.invoke('mr:cfg', set), mrShare: (on, pw) => ipcRenderer.invoke('mr:share', on, pw), mrPull: () => ipcRenderer.invoke('mr:pull'), mrPdf: rec => ipcRenderer.invoke('mr:pdf', rec), mrLocal: list => ipcRenderer.invoke('mr:local', list)
 });

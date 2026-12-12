@@ -19,7 +19,7 @@ const STOP=new Set(['مشروع','شركه','للمقاولات','المقاول
 const toks=s=>new Set(T(s).split(' ').map(w=>w.replace(/^ال(?=..)/,'')).filter(w=>w.length>1&&!STOP.has(w)&&!STOP.has('ال'+w)));
 const jac=(A,B)=>{if(!A.size||!B.size)return 0;let n=0;A.forEach(x=>{if(B.has(x))n++;});return n/(A.size+B.size-n);};
 const dig=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').replace(/^0+/,'');
-let R=null,M=null,mKey='',ui={q:'',plan:'',st:'',dist:'',min:'',ours:false,open:new Set(),limit:150};
+let R=null,M=null,mKey='',ui={q:'',plan:'',st:'',dist:'',min:'',src:'',ours:false,open:new Set(),limit:150};
 const stK=s=>{s=String(s||'');if(/منجز/.test(s)&&!/غير منجز/.test(s))return 'ok';if(/متوقف|توقف|سحب/.test(s))return 'bad';if(/متلك/.test(s))return 'warn2';if(/فسخ/.test(s))return 'cut';if(/مكون (مقسم|مدمج)/.test(s))return 'split';if(/مستمر|قيد|متاخر|متأخر|ضمن/.test(s))return 'blue';return 'none';};
 const STL={ok:'منجز',blue:'مستمر',warn2:'متلكئ',bad:'متوقف',cut:'فسخ عقد',split:'مكوّن مقسّم / مدمج',none:'غير محدد'};
 const STC={ok:'#2f8a45',blue:'#2563a8',warn2:'#c2570c',bad:'#c0392b',cut:'#7a2e2e',split:'#8a6d1f',none:'#8a968f'};
@@ -40,6 +40,7 @@ function view(){const m=model();if(!m||!window.AnbarReg)return m;const sig=liveS
   const S=AnbarReg.state(),byFn=new Map((S.projects||[]).map(p=>[String(p.fileNo),p])),U=new Map();updates().forEach(u=>U.set(u.key,u));
   const comps=m.comps.map(c=>{const u=U.get(c.key);if(!u)return c;const p=byFn.get(String(u.fn))||{},o=Object.assign({},c,u.set);
     if(num(p.orig)>0)o.contract=num(p.orig);if(num(p.total)>0)o.contractAfter=num(p.total);if(num(p.changeCost)>0)o.coSumH=num(p.changeCost);
+    {const fv=finOf(c);if(fv)FIN_K.forEach(k=>{if(+fv[k]>0&&+fv[k]>(has(o[k])?num(o[k]):0)+0.5)o[k]=+fv[k];});}
     o._live=Object.keys(u.set).filter(k=>k!=='updated'&&String(u.set[k])!==String(c[k]==null?'':c[k]));o._fn=u.fn;return o;});
   V=Object.assign({},m,{comps,_src:m});vKey=sig;return V;}
 
@@ -128,7 +129,11 @@ function s2Rows(){const m=view(),mm=matchAll()||{byComp:{},byFn:{},why:{}};if(!m
   S.projects.forEach(p0=>{const fn=String(p0.fileNo);if(mm.byFn[fn])return;const f=(window.AnbarReg&&AnbarReg.fundCanon?AnbarReg.fundCanon(p0.fund||''):p0.fund)||p0.fund;if(!isS2Fund(f))return;
     const w=mm.why[fn]||{k:'none'};out.push({src:w.k==='none'?'sit':'held',w,fn,p:OV(p0),c:null});});
   const ORD={held:0,sit:1,both:2,file:3};out.sort((a,b)=>ORD[a.src]-ORD[b.src]);   // ما يحتاج انتباهاً أولاً
-  return out.filter(r=>{const x=r.c||{},p=r.p||{};const t=T([x.name,x.company,x.contractNo,p.name,p.contractor,p.contractNo,r.fn,x.district,p.district].join(' '));return !q||t.includes(q);});}
+  /* 2.20.9: فلاتر قسم المنافذ وإعادة الاستقرار كما في الخطة: التمويل، الحالة، القضاء، مكوّنات لجاننا، والمصدر */
+  return out.filter(r=>{const x=r.c||{},p=r.p||{};const t=T([x.name,x.company,x.contractNo,p.name,p.contractor,p.contractNo,r.fn,x.district,p.district].join(' '));
+    return (!q||t.includes(q))&&(!ui.plan||s2Fund(r)===ui.plan)&&(!ui.st||stK(s2St(r))===ui.st)&&(!ui.dist||s2Dist(r)===ui.dist)&&(!ui.ours||r.fn)&&(!ui.src||r.src===ui.src);});}
+const fcan=f=>{try{return (window.AnbarReg&&AnbarReg.fundCanon?AnbarReg.fundCanon(f||''):f)||f||'';}catch(_){return f||'';}},s2Fund=r=>fcan((r.c&&r.c.fund)||s2Label(r.p&&r.p.fund)),s2St=r=>(r.p&&r.p.status)||(r.c&&r.c.status)||'',s2Dist=r=>String((r.c&&r.c.district)||(r.p&&r.p.district)||'').trim();
+const S2SRC={both:'ملف + موقف',file:'الملف فقط',sit:'الموقف فقط',held:'للتأكيد'};
 function s2View(){const L=s2Rows(),FV=finVis(),n={both:0,file:0,sit:0,held:0};L.forEach(r=>n[r.src]++);
   const SRC={both:['ملف + موقف','#2563a8','مرتبط: يُملأ ما ينقصه من الموقف والاستلام والمدد'],file:['الملف فقط','#8a968f','غير موجود في الموقف العام'],sit:['الموقف فقط','#c2570c','يُضاف صفاً جديداً في «موقف الخطة التشغيلية»'],held:['للتأكيد','#b42318','يشبه مكوّناً آخر في الملف — لا يُضاف تلقائياً']};
   const pc=v=>has(v)?Math.round(num(v)*10)/10+'%':'—';
@@ -146,11 +151,15 @@ function body(){return ui.sec==='s2'?s2View():tree();}
 function render(){
   const pg=$('pg-pl');if(!pg||pg.hidden)return;const m=view();
   $('plState').innerHTML=!window.desktop||!window.desktop.plan?'غير متاح في هذه النسخة':m?`${m.clean?'«الملف المنظَّم»: ':'الملف: '}<b>${esc(R.file)}</b> — استُورد ${esc(dmy(String(R.importedAt||'').slice(0,10)))}${R.by?' بواسطة '+esc(R.by):''} — ${m.projects.length} مشروعاً تخطيطياً، ${m.comps.length} مكوّناً${(()=>{const mm=matchAll();const n=mm?Object.keys(mm.byComp).length:0;return n?` — <b style="color:#2563a8">${n} مكوّناً مرتبطاً بالموقف العام تُعرض قيمه من الموقف وتتحدث معه</b>`:'';})()}${R.hasSource?'':' — <span style="color:#b42318">الملف الأصلي ليس على هذه الحاسبة: سيُطلب عند التصدير</span>'}`:'لم يُستورد ملف التخطيط بعد. اضغط «📥 استيراد ملف التخطيط».';
-  $('plExp').disabled=!m;if($('plOp'))$('plOp').disabled=!m;
+  $('plExp').disabled=!m;if($('plOp'))$('plOp').disabled=!m;if($('plXl'))$('plXl').disabled=!m;
   if(!m){$('plKpis').innerHTML='';$('plCharts').innerHTML='';$('plTree').innerHTML='';return;}
   $('plKpis').innerHTML=kpis();$('plCharts').innerHTML=charts();
-  const vals=f=>[...new Set(m.comps.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-  opts('plPlan',vals(c=>c.fund),'كل أنواع التمويل',ui.plan);opts('plDist',vals(c=>String(c.district||'').trim()),'كل الأقضية',ui.dist);opts('plMin',vals(c=>c.ministry),'كل الوزارات',ui.min);
+  const S2=ui.sec==='s2',srt=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'ar')),vals=f=>srt(m.comps.map(f));
+  if(S2){const all=(()=>{const k={q:ui.q,plan:ui.plan,st:ui.st,dist:ui.dist,ours:ui.ours,src:ui.src};Object.assign(ui,{q:'',plan:'',st:'',dist:'',ours:false,src:''});try{return s2Rows();}finally{Object.assign(ui,k);}})();
+    opts('plPlan',srt(all.map(s2Fund)),'كل أنواع التمويل',ui.plan);opts('plDist',srt(all.map(s2Dist)),'كل الأقضية',ui.dist);}
+  else{opts('plPlan',vals(c=>c.fund),'كل أنواع التمويل',ui.plan);opts('plDist',vals(c=>String(c.district||'').trim()),'كل الأقضية',ui.dist);opts('plMin',vals(c=>c.ministry),'كل الوزارات',ui.min);}
+  if($('plMin'))$('plMin').hidden=S2;if($('plSrc')){$('plSrc').hidden=!S2;$('plSrc').innerHTML='<option value="">كل المصادر</option>'+Object.keys(S2SRC).map(k=>`<option value="${k}"${ui.src===k?' selected':''}>${S2SRC[k]}</option>`).join('');}
+  if($('plXl'))$('plXl').disabled=!m;
   $('plTree').innerHTML=body();try{document.querySelectorAll('[data-plsec]').forEach(b=>b.classList.toggle('pri',b.dataset.plsec===(ui.sec||'main')));}catch(_){}}
 async function doImport(){const r=await window.desktop.plan.import();if(!r)return;if(r.error){alert(r.error);return;}await load();render();
   const mm=matchAll();if(window.flash)window.flash(`استُورد ${r.clean?'«الملف المنظَّم»':'ملف التخطيط'}: ${r.projects} مشروعاً تخطيطياً، ${r.comps} مكوّناً — ${mm?Object.keys(mm.byFn).length:0} مشروعاً من الموقف ارتبط به${r.clean&&!r.hasOriginal?' (لتصدير ملف التخطيط الأصلي محدَّثاً سيُطلب منك الملف الأصلي مرة واحدة)':''}`);try{window.SitRender&&window.SitRender();}catch(_){}}
@@ -162,6 +171,16 @@ function advBest(p,c,k){if(!p)return null;let m={};try{m=(window.AnbarReg&&Anbar
   const L=[[sit,'الموقف العام'],[fin,'ملف الحسابات'+(m.finSrc?' «'+m.finSrc+'»':'')]].filter(x=>x[0]!=null);if(!L.length)return null;
   const best=L.reduce((a,b)=>b[0]>a[0]?b:a);if(cur!=null&&cur>=best[0])return null;return best;}
 window.PlanAdvBest=advBest;
+/* 2.20.11: «💰 تغذية مالية (Excel)» — أرقام ملف الموقف المالي لكل مكوّن (R.fin.by[مفتاح المكوّن]) ومنها مكوّنات خارج الموقف العام.
+   يُعتمد الرقم الأكبر: لا يُكتب رقم المالية إن كان رقم ملف التخطيط أو الموقف العام أكبر أو مساوياً. يتحقق من اسم المكوّن (ملف تخطيط أُعيد استيراده). */
+const FIN_K=['contract','contractAfter','approved','spent','advRaised','advPaid'];
+function finOf(c){const F=R&&R.fin;if(!F||!F.by||!c)return null;const x=F.by[c.key];if(!x||!x.v)return null;if(x.nm&&flat(x.nm)!==flat(c.name)&&dice(flat(x.nm),flat(c.name))<0.85)return null;return x.v;}
+function finMerge(list){const m=model();if(!m||!R||!R.fin)return list;const by=new Map(list.map(u=>[u.key,u])),lab='الموقف المالي'+(R.fin.src?' «'+R.fin.src+'»':'');
+  m.comps.forEach(c=>{const v=finOf(c);if(!v)return;let u=by.get(c.key);const add=!u;if(add)u={sheet:c.sheet,row:c.row,key:c.key,fn:'',label:`${c.name} (من الموقف المالي)`,set:{},src:{}};
+    FIN_K.forEach(k=>{const fv=+v[k];if(!(fv>0))return;const cur=Math.max(has(c[k])&&isFinite(num(c[k]))?num(c[k]):0,typeof u.set[k]==='number'?u.set[k]:0);if(fv<=cur+0.5)return;
+      u.set[k]=fv;(u.src=u.src||{})[k]=lab;(u.force=u.force||[]).push(k);});
+    if(add&&Object.keys(u.set).length){list.push(u);by.set(c.key,u);}});
+  return list;}
 /* حقول التحديث لكل مكوّن من مشاريعنا (من الموقف العام وملخصات الأنظمة) */
 const stMain={ok:'منجز',bad:'متوقف',warn2:'متلكئ',blue:'مستمر'},stS2={ok:'العمل منجز',bad:'متوقف',warn2:'متلكئ',blue:'مستمر'};
 function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=AnbarReg.state(),today=new Date().toISOString().slice(0,10);
@@ -180,7 +199,7 @@ function updates(){const m=model(),mm=matchAll();if(!m||!mm)return [];const S=An
     {const sp=stopP(fn);if(sp)put('stopDays',AnbarStops.total(sp));}
     if(c.kind==='main')put('updated',today);
     out.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set});});
-  return out;}
+  return finMerge(out);}
 /* ===== «موقف الخطة التشغيلية»: مصادر النواقص — الموقف العام، ثم شهادات الاستلام، ثم نظام المدد؛ ومشاريع المنافذ وإعادة الاستقرار من الموقف غير الموجودة في الملف ===== */
 const isS2Fund=f=>/منافذ|استقرار/.test(String(f||''));
 const s2Label=f=>/استقرار/.test(String(f||''))?'اعادة استقرار':'منافذ حدودية';
@@ -219,7 +238,7 @@ function opData(acRecs){const m=model(),mm=matchAll();if(!m||!mm)return null;con
     if(k){set.status=(kind==='s2'?stS2:stMain)[k];if(kind==='main'){set.status2=set.status;src.status2=src.status;}}
     if(kind==='main'){set.updated=today;src.updated='تاريخ التصدير';}
     return {set,src};}
-  const updates=[];Object.entries(mm.byFn).forEach(([fn,h])=>{const p=byFnP[fn];if(!p)return;const c=h.c,f=fields(p,S.links[fn]||{},c.kind,c);updates.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set:f.set,src:f.src});});
+  const updates=[];Object.entries(mm.byFn).forEach(([fn,h])=>{const p=byFnP[fn];if(!p)return;const c=h.c,f=fields(p,S.links[fn]||{},c.kind,c);updates.push({sheet:c.sheet,row:c.row,key:c.key,fn,label:`${c.name} (اضبارة ${fn})`,set:f.set,src:f.src});});finMerge(updates);
   /* مشاريع المنافذ وإعادة الاستقرار في الموقف وليست في الملف (لا تُضاف المشكوك فيها: تشبه مكوّنين أو مكوّناً مربوطاً بغيرها) */
   const s2Sheet=Object.keys(m.sheets).find(n=>m.sheets[n].kind==='s2');const appends=[],held=[];
   if(s2Sheet)P.forEach(p=>{const fn=String(p.fileNo);if(mm.byFn[fn]||!isS2Fund((window.AnbarReg&&AnbarReg.fundCanon?AnbarReg.fundCanon(p.fund||''):p.fund)||p.fund))return;
@@ -287,16 +306,41 @@ async function doExport(){const u=updates();
   if(window.flash)window.flash(`حُفظ ملف التخطيط المحدَّث: ${r.changed} خلية في ${r.rows} مكوّناً${r.skipped?` — ${r.skipped} خلية معادلة (رابط) لم تُمس`:''}`);
   try{if(window.desktop.showFile&&confirm(`حُفظ الملف:\n${r.file}\n\n${r.changed} خلية حُدّثت (ملوّنة بالأصفر) في ${r.rows} مكوّناً، وورقة «التغييرات» فيها القديم والجديد.${r.dash&&r.dash.added&&r.dash.added.length?`\nأُضيفت: ${r.dash.added.join(' و')}${r.dash.locked?' (مقفلة بكلمة سر المدير)':''}.`:''}\n\nفتح مجلد الملف؟`))window.desktop.showFile(r.file);}catch(_){}}
 
+/* 2.20.9: «📊 تصدير Excel»: ورقة «الخطة» (المشروع التخطيطي ثم مكوّناته) وورقة «المنافذ وإعادة الاستقرار» — بالفلاتر الظاهرة الآن.
+   المبالغ تُحجب إن كانت محجوبة في البرنامج (قفل المبالغ المالية). لا يمس ملف التخطيط ولا الموقف العام. */
+function xlBook(){const X=window.XLW&&XLW.S;if(!X)return null;const m=view(),mm=matchAll()||{byComp:{}},FV=finVis(),today=new Date().toLocaleDateString('en-GB');
+  const N=v=>has(v)&&isFinite(num(v))?{v:num(v),s:X.int}:null,Pc=v=>has(v)?{v:Math.round(num(v)*10)/10,s:X.pct}:null,Tx=v=>v===''||v==null?null:{v:String(v),s:X.txt},M=v=>FV?N(v):(has(v)?{v:'🔒',s:X.txt}:null);
+  const stopOf=fn=>{const p=stopP(fn);return p?AnbarStops.total(p):null;};
+  const filt=(ui.sec==='s2'?'المنافذ وإعادة الاستقرار':'الخطة')+': '+[ui.q&&'بحث: '+ui.q,ui.plan&&'التمويل: '+ui.plan,ui.st&&'الحالة: '+STL[ui.st],ui.dist&&'القضاء: '+ui.dist,ui.min&&ui.sec!=='s2'&&'الوزارة: '+ui.min,ui.ours&&'مكوّنات لجاننا فقط',ui.src&&ui.sec==='s2'&&'المصدر: '+S2SRC[ui.src]].filter(Boolean).join(' — ')||'بلا تصفية (الكل)';const fOf=nm=>(nm==='s2')===(sv==='s2')?filt:'كامل (بلا تصفية)';
+  const sheet=(name,title,H,W,body,tab)=>{const nc=H.length,L=XLW.colL(nc-1),blank=n=>Array.from({length:n-1},()=>({s:X.title}));
+    const rows=[[{v:'محافظة الأنبار — قسم الشؤون الهندسية',s:X.title},...blank(nc)],[{v:title,s:X.org}],[{v:'التصفية: '+fOf(tab)+' — '+today,s:X.sub}],H.map(h=>({v:h,s:X.head}))].concat(body);
+    return {name,cols:W,rows,merges:[`A1:${L}1`,`A2:${L}2`,`A3:${L}3`],freeze:4,titles:4,filter:`A4:${L}4`,heights:{1:28,2:24,4:34},footer:'إعداد قسم الشؤون الهندسية — ديوان محافظة الانبار — '+today,tab:tab==='s2'?'B08A2E':'1F5F36',zoom:90};};
+  const sv=ui.sec,keep=Object.assign({},ui),CLR={q:'',plan:'',st:'',dist:'',min:'',src:'',ours:false};let main=[],s2=[];
+  const as=sec=>{Object.assign(ui,sec===sv?{plan:keep.plan,st:keep.st,dist:keep.dist,min:keep.min,src:keep.src,ours:keep.ours,q:keep.q}:CLR);ui.sec=sec;};   /* التصفية الظاهرة على القسم الحالي، والقسم الآخر كاملاً */
+  try{as('main');const H=['ت','المشروع التخطيطي','الترميز','الوزارة','المكوّن','الشركة','رقم العقد','الاضبارة','التمويل','الجهة المستفيدة','القضاء','الحالة','المخطط %','الإنجاز الفني %','مبلغ العقد / الكلفة','الكلفة المصادقة','المصروف','السلف المرفوعة','السلف المصروفة','مدة التوقف (يوم)','المهندس المقيم'];
+    let i=0;const body=[];filtered().forEach(({p,comps})=>comps.filter(c=>c.kind!=='s2').forEach(c=>{const o=mm.byComp[c.key];body.push([{v:++i,s:X.int},Tx(p.name),Tx(codeOf(p)),Tx(c.ministry||p.ministry),Tx(c.name),Tx(c.company),Tx(c.contractNo),Tx(o&&o.fn),Tx(c.fund||p.plan),Tx(c.directorate),Tx(String(c.district||'').trim()),Tx(c.status),Pc(c.planPct),Pc(c.actPct),M(c.contractAfter||c.contract),M(c.approved),M(c.spent),M(c.advRaised),M(c.advPaid),N(stopOf(o&&o.fn)),Tx(c.resident)]);}));
+    main=sheet('الخطة','مشاريع الخطة ومكوّناتها (ملف لجنة تحديث الخطة، حيّ مع الموقف العام)',H,[5,36,13,20,44,26,10,9,16,24,12,14,9,9,16,16,16,16,16,10,20],body,'main');
+    as('s2');const H2=['ت','المصدر','الاضبارة','اسم المشروع','الشركة','رقم العقد','التمويل','القضاء','الجهة المستفيدة','الحالة','المخطط %','الإنجاز الفني %','مبلغ العقد','مبلغ العقد بعد أوامر التغيير','السلف المرفوعة','السلف المصروفة','مدة التوقف (يوم)','المهندس المقيم'];
+    const b2=s2Rows().map((r,k)=>{const c=r.c||{},p=r.p||{};return [{v:k+1,s:X.int},Tx(S2SRC[r.src]),Tx(r.fn),Tx(c.name||p.name),Tx(c.company||p.contractor),Tx(c.contractNo||p.contractNo),Tx(s2Fund(r)),Tx(s2Dist(r)),Tx(c.directorate||p.sector),Tx(s2St(r)),Pc(has(p.planPct)?p.planPct:c.planPct),Pc(has(p.actualPct)?p.actualPct:c.actPct),M(has(c.contract)?c.contract:p.orig),M(has(c.contractAfter)?c.contractAfter:p.total),M(has(c.advRaised)?c.advRaised:p.advRaised),M(has(c.advPaid)?c.advPaid:p.advPaid),N(stopOf(r.fn)),Tx(c.resident||p.resident)];});
+    s2=sheet('المنافذ وإعادة الاستقرار','مشاريع المنافذ الحدودية وإعادة الاستقرار (ملف التخطيط + الموقف العام)',H2,[5,13,9,48,28,10,16,12,24,14,9,9,16,18,16,16,10,20],b2,'s2');}
+  finally{Object.assign(ui,{plan:keep.plan,st:keep.st,dist:keep.dist,min:keep.min,src:keep.src,ours:keep.ours,q:keep.q});ui.sec=sv;}
+  const first=ui.sec==='s2'?[s2,main]:[main,s2];
+  return {buf:XLW.book(first,{title:'مشاريع التخطيط',author:'قسم الشؤون الهندسية — محافظة الأنبار'}),n:[main.rows.length-4,s2.rows.length-4]};}
+async function doXl(){if(!model()){alert('استورد ملف التخطيط أولاً');return;}const b=xlBook();if(!b){alert('تعذّر إنشاء ملف Excel');return;}
+  const name='مشاريع التخطيط والمنافذ-'+new Date().toISOString().slice(0,10)+'.xlsx';
+  if(window.desktop&&window.desktop.saveFile){const r=await window.desktop.saveFile(name,b.buf);if(r==='ok'&&window.flash)window.flash(`حُفظ ملف Excel: الخطة ${b.n[0]} مكوّناً، المنافذ وإعادة الاستقرار ${b.n[1]} مشروعاً`);else if(r==='error'&&window.flash)window.flash('تعذّر حفظ الملف',true);}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b.buf]));a.download=name;a.click();}}
 /* الأحداث */
 document.addEventListener('click',e=>{const pg=$('pg-pl');if(!pg||pg.hidden)return;
   const p=e.target.closest('[data-plk]');if(p&&!e.target.closest('button')){const k=p.dataset.plk;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);$('plTree').innerHTML=body();return;}
   const o=e.target.closest('[data-plopen]');if(o){window.desktop.go('sit').then(()=>setTimeout(()=>{try{window.SitOpen&&window.SitOpen(o.dataset.plopen);}catch(_){}},250));return;}
   if(e.target.closest('[data-plmore]')){ui.limit+=150;$('plTree').innerHTML=body();}
-  const sb=e.target.closest('[data-plsec]');if(sb){ui.sec=sb.dataset.plsec;ui.limit=150;render();return;}
+  const sb=e.target.closest('[data-plsec]');if(sb){if(ui.sec!==sb.dataset.plsec){ui.plan='';ui.dist='';ui.min='';ui.src='';}ui.sec=sb.dataset.plsec;ui.limit=150;render();return;}
   if(e.target.closest('[data-plgaps]')){e.preventDefault();gapsDlg();}});
 function wire(){if(!$('plImp'))return;$('plImp').onclick=doImport;$('plExp').onclick=doExport;if($('plOp'))$('plOp').onclick=doOpExport;if($('plClean'))$('plClean').onclick=doClean;
   $('plQ').addEventListener('input',()=>{ui.q=$('plQ').value;ui.limit=150;$('plTree').innerHTML=body();});
-  [['plPlan','plan'],['plSt','st'],['plDist','dist'],['plMin','min']].forEach(([id,k])=>$(id).addEventListener('change',()=>{ui[k]=$(id).value;ui.limit=150;$('plTree').innerHTML=body();}));
+  if($('plXl'))$('plXl').onclick=doXl;
+  [['plPlan','plan'],['plSt','st'],['plDist','dist'],['plMin','min'],['plSrc','src']].filter(([id])=>$(id)).forEach(([id,k])=>$(id).addEventListener('change',()=>{ui[k]=$(id).value;ui.limit=150;$('plTree').innerHTML=body();}));
   $('plOurs').addEventListener('change',()=>{ui.ours=$('plOurs').checked;ui.limit=150;$('plTree').innerHTML=body();});
   $('plSt').innerHTML='<option value="">كل الحالات</option>'+Object.keys(STL).map(k=>`<option value="${k}">${STL[k]}</option>`).join('');}
 wire();
@@ -310,6 +354,6 @@ let apSent='';function pushAp(){try{if(!window.desktop||!window.desktop.plan||!w
     if(v>0)o[fn]={v,src:has(c.approved)?'المكوّن':'المشروع التخطيطي',name:c.name||'',proj:pr.name||''};});
   const j=JSON.stringify(o);if(j!==apSent){apSent=j;window.desktop.plan.apSet(o);}}catch(_){}}
 setInterval(pushAp,8000);
-window.PlanLink={load,apply,section,matchAll,updates,model,view,render,gaps,data:()=>R,opData};
+window.PlanLink={finOf,FIN_K,load,apply,section,matchAll,updates,model,view,render,gaps,data:()=>R,opData,xlBook,s2Rows,ui};
 load().then(()=>{try{window.SitRender&&window.SitRender();}catch(_){}pushAp();});
 })();

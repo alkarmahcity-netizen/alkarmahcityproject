@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>تنبيهات الحضور والدوام</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#efe6d0;overflow:hidden}
+html{border:1px solid #a88a4a;height:100%}
+body{font:13px/1.55 Tahoma,'Segoe UI',Arial,sans-serif;color:#2a241a;direction:rtl;padding:6px}
+#w{display:flex;flex-direction:column;gap:8px}
+.c{background:#fffdf7;border:1px solid #d9c9a3;border-inline-start:6px solid #a16207;border-radius:10px;padding:9px 12px 10px;box-shadow:0 1px 3px rgba(60,40,5,.18);animation:in .25s ease-out}
+.c.ok{border-inline-start-color:#166534}.c.no{border-inline-start-color:#b42318}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.t{font-weight:700;color:#7c4a03;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.c.ok .t{color:#166534}.c.no .t{color:#b42318}
+.t small{font-weight:400;color:#6b6252;font-size:11px;white-space:nowrap}
+.b{margin:4px 0 7px}.b b{color:#3d2a05}
+.m{color:#6b6252;font-size:12px}
+.lt{color:#b42318;font-weight:700;font-size:12px}
+.a{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:12.5px;cursor:pointer;border-radius:6px;border:1px solid #a16207;background:#fff;color:#7c4a03;padding:3px 11px}
+button.p{background:#a16207;color:#fff}
+.c.ok button.p{background:#166534;border-color:#166534}
+button:disabled{opacity:.55;cursor:default}
+.more{text-align:center;font-size:12px;color:#fff;background:rgba(60,40,5,.75);border-radius:8px;padding:3px 8px;align-self:flex-start}
+.x{border:0;background:none;color:#8a7a5a;font-size:15px;padding:0 2px;line-height:1}
+</style>
+</head>
+<body>
+<div id="w"></div>
+<script>
+const A = window.atAlert, W = document.getElementById('w'), MAX = 4;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DMY = d => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
+const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const loc = t => { const x = t ? new Date(t) : new Date(); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const rel = d => { const t = loc(); return d === t ? 'اليوم' : d === add(t, 1) ? 'غداً' : d === add(t, 2) ? 'بعد غد' : ''; };
+const when = a => { const r = rel(a.from), w = WD[new Date(a.from + 'T00:00:00').getDay()];
+  return (r ? r + ' ' : '') + w + ' ' + DMY(a.from) + (a.to && a.to !== a.from ? ' الى ' + DMY(a.to) : ''); };
+const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' د' : m < 1440 ? 'قبل ' + Math.round(m / 60) + ' س' : DMY(loc(t)); };
+let L = [];
+function card(a) {
+  const what = a.type === 'd' ? 'واجباً رسمياً' : 'إجازة' + (a.lkind ? ' ' + esc(a.lkind) : '');
+  const emp = `<b>${esc(a.emp || '—')}</b>${a.title ? ' <span class="m">(' + esc(a.title) + ')</span>' : ''}`;
+  const det = a.type === 'd' ? `<div class="m">${esc(a.reason)}${a.place ? ' — المكان: ' + esc(a.place) : ''}</div>` : a.reason ? `<div class="m">${esc(a.reason)}</div>` : '';
+  if (a.ak === 'req') return `<div class="c" data-k="${esc(a.k)}"><div class="t">📋 طلب ${a.type === 'd' ? 'واجب رسمي' : 'إجازة'} بانتظار قرارك<small>${ago(a.at)} <button class="x" data-seen title="إخفاء">✕</button></small></div>
+    <div class="b">رئيس <b>${esc(a.com)}</b> قدّم ${what} للمنتسب ${emp} ليوم <b>${when(a)}</b>${det}${a.late ? '<div class="lt">⚠ لم يُقدَّم مسبقاً (قُدِّم في يوم الواجب أو بعده)</div>' : ''}</div>
+    <div class="a"><button class="p" data-open>فتح الطلبات للموافقة</button><button data-seen>تم الاطلاع</button></div></div>`;
+  return `<div class="c ${a.ok ? 'ok' : 'no'}" data-k="${esc(a.k)}"><div class="t">${a.ok ? '✔ وافق مدير القسم' : '✖ لم يوافق مدير القسم'}<small>${ago(a.at)} <button class="x" data-seen title="إخفاء">✕</button></small></div>
+    <div class="b">${a.type === 'd' ? 'الواجب الرسمي' : 'الإجازة'} للمنتسب ${emp} — ${esc(a.com)} — ليوم <b>${when(a)}</b>${det}${a.note ? '<div class="m">ملاحظة المدير: ' + esc(a.note) + '</div>' : ''}</div>
+    <div class="a"><button class="p" data-slip="${esc(a.cid)}|${esc(a.rid)}">🖨 طباعة ورقة ${a.type === 'd' ? 'الواجب' : 'الإجازة'} (10 سم)</button><button data-seen>تم الاطلاع</button></div></div>`;
+}
+function render() {
+  const v = L.slice(0, MAX);
+  W.innerHTML = (L.length > MAX ? `<div class="more">+${L.length - MAX} تنبيهات أخرى</div>` : '') + v.map(card).join('');
+  requestAnimationFrame(() => A.size(W.offsetHeight + 14));
+}
+A.on(l => { L = Array.isArray(l) ? l : []; render(); });
+W.addEventListener('click', async e => {
+  const c = e.target.closest('.c'); if (!c) return; const k = c.dataset.k, a = L.find(x => x.k === k) || {};
+  if (e.target.closest('[data-seen]')) { L = L.filter(x => x.k !== k); render(); return A.seen([k]); }
+  if (e.target.closest('[data-open]')) return A.open();
+  const s = e.target.closest('[data-slip]'); if (s) { s.disabled = true; const [cid, rid] = s.dataset.slip.split('|'); const r = await A.slip(cid, rid); s.disabled = false;
+    if (r && r.error) { alert(r.error); return; } if (r && r.ok) { L = L.filter(x => x.k !== k); render(); A.seen([k]); } }
+});
+</script>
+</body>
+</html>

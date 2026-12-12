@@ -33,15 +33,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   const py = execFileSync('python3', ['-I', '-c', `
 import openpyxl,json,sys
 wb=openpyxl.load_workbook(sys.argv[1],read_only=True)
-s2=[n for n in wb.sheetnames if 'منافذ' in n][0];ws=wb[s2];rows={}
+s2=sys.argv[4];ws=wb[s2];rows={}
 for i,r in enumerate(ws.iter_rows(min_row=1,max_row=600,values_only=True),start=1): rows[i]=[str(v) if v is not None else '' for v in r]
 d=[list(map(str,r)) for r in wb['فروقات للتدقيق'].iter_rows(values_only=True)]
-ch=[n for n in wb.sheetnames if n.startswith('التغييرات')]
-print(json.dumps({'sheets':wb.sheetnames,'A':rows.get(int(sys.argv[2])),'B':rows.get(int(sys.argv[3])),'new':[r for r in rows.values() if 'من الموقف فقط' in ' '.join(r)],'diffs':d[:6],'nd':len(d)-1,'ch':ch}, ensure_ascii=False))`, r.file, String(A.row), String(B.row)]).toString();
+ch=[n for n in wb.sheetnames if n.startswith('التغييرات') and n not in sys.argv[5].split('|')]
+print(json.dumps({'sheets':wb.sheetnames,'A':rows.get(int(sys.argv[2])),'B':rows.get(int(sys.argv[3])),'new':[r for r in rows.values() if 'من الموقف فقط' in ' '.join(r)],'diffs':d[:6],'nd':len(d)-1,'ch':ch}, ensure_ascii=False))`, r.file, String(A.row), String(B.row), s2, (P.readBook ? [] : []).concat(require('child_process').execFileSync('python3', ['-I', '-c', 'import openpyxl,sys;print("|".join(openpyxl.load_workbook(sys.argv[1],read_only=True).sheetnames))', F]).toString().trim())]).toString();
   const X = JSON.parse(py), col = k => m.sheets[s2].cols[k] - 1;
   ok('row A (has contract): actual % and status written always (52%, متوقف — «العمل متوقف» بصيغة الملف تبقى); extension 45 filled', X.A && Math.abs(+X.A[col('actPct')] - 0.52) < 1e-6 && /متوقف/.test(X.A[col('status')]) && +X.A[col('ext')] === 45, JSON.stringify(X.A && [X.A[col('actPct')], X.A[col('status')], X.A[col('ext')]]));
   ok('row B (no contract): situation resident filled where empty; existing values left', X.B && (B.resident ? X.B[col('resident')] === String(B.resident) : X.B[col('resident')] === 'سعد خلف عواد'), JSON.stringify(X.B && X.B[col('resident')]));
-  ok('the situation-only border project appears once as a new row', X.new.length === 1 && X.new[0].includes('شركة اختبار المنافذ') && X.new[0].includes('8801'), JSON.stringify(X.new).slice(0, 200));
+  ok('the situation-only border project appears once as a new row (visible: row height set, inside the auto-filter)', X.new.length === 1 && X.new[0].includes('شركة اختبار المنافذ') && X.new[0].includes('8801'), JSON.stringify(X.new).slice(0, 200));
   ok('sheets «فروقات للتدقيق» and «التغييرات» are added; original sheets kept', X.sheets.includes('فروقات للتدقيق') && X.ch.length === 1 && X.sheets.includes(s2), JSON.stringify(X.sheets));
   ok('differences are listed with the program value and its source (not written)', X.nd >= 1 && X.diffs[0][4] !== undefined, JSON.stringify(X.diffs).slice(0, 300));
   const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));

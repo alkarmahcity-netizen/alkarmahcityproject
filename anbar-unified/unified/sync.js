@@ -11,9 +11,9 @@ const os = require('os');
 const crypto = require('crypto');
 const dgram = require('dgram');
 
-const JSON_KEYS = { fv: 'records', mr: 'records', co: 'records', ad: 'records', du: 'recs', in: 'records', lt: 'records', fu: 'records', dm: 'records', cm: 'records', zc: 'recs', ar: 'records', wf: 'records', pl: 'records', wfa: 'records' };
-const DS_AR = { co: 'أوامر التغيير', du: 'المدد والتوقف', ad: 'السلف', in: 'إطلاق التأمينات', lt: 'المخاطبات', fu: 'مطالعات أوامر التغيير', dm: 'مطالعات لجنة المدد', cm: 'مطالعات لجنة أوامر التغيير', zc: 'اللجنة المركزية', fv: 'تقرير الزيارة', mr: 'التقارير الشهرية', ar: 'الأرشيف', arf: 'مرفقات الأرشيف', reg: 'الموقف العام', pph: 'صور المشاريع', ac: 'الاستلام', wf: 'سير المعاملات', pl: 'ملف التخطيط', wfa: 'مرفقات سير المعاملات' };
-const ALL = ['co', 'du', 'ad', 'in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'reg', 'pph', 'ac', 'wf', 'pl', 'wfa'];   // pph: صور المشاريع (بعد سجل الموقف الذي يذكرها)   // wf: لوحة سير المعاملات
+const JSON_KEYS = { at: 'records', fv: 'records', mr: 'records', co: 'records', ad: 'records', du: 'recs', in: 'records', lt: 'records', fu: 'records', dm: 'records', cm: 'records', zc: 'recs', ar: 'records', wf: 'records', pl: 'records', wfa: 'records' };
+const DS_AR = { at: 'الحضور والدوام', co: 'أوامر التغيير', du: 'المدد والتوقف', ad: 'السلف', in: 'إطلاق التأمينات', lt: 'المخاطبات', fu: 'مطالعات أوامر التغيير', dm: 'مطالعات لجنة المدد', cm: 'مطالعات لجنة أوامر التغيير', zc: 'اللجنة المركزية', fv: 'تقرير الزيارة', mr: 'التقارير الشهرية', ar: 'الأرشيف', arf: 'مرفقات الأرشيف', reg: 'الموقف العام', pph: 'صور المشاريع', ac: 'الاستلام', wf: 'سير المعاملات', pl: 'ملف التخطيط', wfa: 'مرفقات سير المعاملات' };
+const ALL = ['co', 'du', 'ad', 'in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'reg', 'pph', 'ac', 'wf', 'pl', 'wfa', 'at'];   // at: الحضور والدوام   // pph: صور المشاريع (بعد سجل الموقف الذي يذكرها)   // wf: لوحة سير المعاملات
 const AC_TYPES = { pac: ['pac_records_v1', 'pac_counter_v1'], pap: ['pap_records_v1', 'pap_counter_v1'], fac: ['fac_records_v1', 'fac_counter_v1'], fpa: ['fpa_records_v1', 'fpa_counter_v1'], rac: ['rac_records_v1', 'rac_counter_v1'] };
 /* «الاستلام (واقع حال)» (rac) نوع أُضيف لاحقاً: يُتبادل فقط بين حاسبتين تعرفانه (ping.acx / body.acx)؛
    مع حاسبة بإصدار أقدم تُحذف محاضره من المقارنة فلا تصلها ولا تُعطّل مزامنة الاستلام فيها */
@@ -88,6 +88,9 @@ module.exports = function createSync(ctx) {
       const cur = map.get(r.id);
       if (ds === 'ar' && cur && !r.type && !cur.type) {   // الأرشيف: دمج التوزيع والاستلام والمرفقات من الجهازين بدل أن يغلب أحدهما الآخر
         const m = mergeArch(cur, r); if (m) { map.set(r.id, m); changed++; } continue;
+      }
+      if (ds === 'at' && cur && r.t === 'day' && cur.t === 'day') {   // الحضور: يوم اللجنة يُدمج منتسباً منتسباً (لجنة بأكثر من حاسبة)
+        const m = require('./attendance').mergeDay(cur, r); if (m) { map.set(r.id, m); changed++; } continue;
       }
       if (!cur || (+r.updated || 0) > (+cur.updated || 0)) { map.set(r.id, r); changed++; }
     }
@@ -190,7 +193,7 @@ module.exports = function createSync(ctx) {
      الآن يُحفظ كل جزء يصل، وتكمل الدورة التالية من حيث توقفت */
   const ARF_MAX = 100 * 1024 * 1024, ARF_CHUNK = 2 * 1024 * 1024, ARF_BATCH = 6 * 1024 * 1024;
   const PART = /^\.part-(\d+)-(.+)$/;
-  const okKey = k => /^[A-Za-z0-9_-]{1,40}\/[^\\/:*?"<>|]{1,180}$/.test(k) && !k.includes('..');
+  const okKey = k => /^[A-Za-z0-9_-]{1,40}\/[^\\/:*?"<>|]{1,180}$/.test(k) && !/\/\.{1,2}$/.test(k);   // يُرفض «.» و«..» اسماً كاملاً فقط؛ اسم مثل «كتاب 12..pdf» كان يُرفض فلا يصل مرفقه أبداً
   function arfDigest() {
     const ids = {}, have = {}, root = ctx.archDir ? ctx.archDir() : null; if (!root) return { ids, tomb: {}, have };
     try { for (const rec of fs.readdirSync(root)) { const d = path.join(root, rec); if (!fs.statSync(d).isDirectory()) continue;
@@ -253,6 +256,10 @@ module.exports = function createSync(ctx) {
     return { give, need, tombGive };
   }
 
+  /* القناة الاحتياطية عبر الانترنت (relay.js): تعمل فقط إن وفّرت الحاسبة ربط Drive (ctx.relayDrive) — وإلا لا أثر لها */
+  const relay = require('./relay')({ drive: () => { try { return ctx.relayDrive ? ctx.relayDrive(cfg.mode) : null; } catch (_) { return null; } }, key: () => String(cfg.key || '') + '|' + String(cfg.secret || ''),
+    dataDir: ctx.dataDir, readData: ctx.readData, stamp: ds => (ctx.stamp ? ctx.stamp(ds) : ''), JSON_KEYS, tombs: () => tombs, apply: (ds, items, tin) => API.apply(ds, items, tin), arScope: b => arScope(b),
+    archDir: () => (ctx.archDir ? ctx.archDir() : null), archCred: () => (ctx.archCred ? ctx.archCred() : null), applied: ds => ctx.applied(ds), log: m => ctx.log && ctx.log(m), devName: () => cfg.name || os.hostname(), notify: () => push() });
   /* ---------- صلاحيات الأرشيف: كل لجنة تستلم صندوقها فقط ----------
      العميل يرسل صندوقه (box) وبصمة كلمة سره (tok)؛ الخادم يقارنها بسجل auth_<box> في ملف الأرشيف.
      القسم (dept) بكلمة سر صحيحة يرى كل شيء، وقبل أن يضع القسم كلمة سره يبقى الأرشيف مفتوحاً للجميع (مرحلة الإعداد). */
@@ -298,9 +305,9 @@ module.exports = function createSync(ctx) {
         { const um = req.method === 'GET' && String(req.url || '').match(/^\/sync\/update\/(info|file)$/);   // التحديث من حاسبة القسم
           if (um) { if (cfg.mode === 'server' && ctx.updater) return ctx.updater.serve(um[1], res); return send(404, { error: 'none' }); } }
         notePeer(req);
-        const m = req.url.match(/^\/sync\/(ping|gd|mrc|(co|du|ad|in|lt|fu|dm|cm|zc|fv|mr|ar|arf|reg|pph|ac|wf|pl|wfa)\/(digest|push))$/);
+        const m = req.url.match(/^\/sync\/(ping|gd|mrc|(co|du|ad|in|lt|fu|dm|cm|zc|fv|mr|ar|arf|reg|pph|ac|wf|pl|wfa|at)\/(digest|push))$/);
         if (!m) return send(404, { error: 'nf' });
-        if (m[1] === 'ping') return send(200, { ok: true, time: Date.now(), name: cfg.name || os.hostname(), sets: ALL, ver: String(ctx.version || ''), gd: !!(ctx.gdOffer && ctx.gdOffer(true)), mrc: (ctx.mrOffer && ctx.mrOffer(true)) || 0, acx: AC_X });
+        if (m[1] === 'ping') return send(200, { ok: true, time: Date.now(), name: cfg.name || os.hostname(), sets: ALL, ver: String(ctx.version || ''), rl: relay.info().on && relay.folder() ? relay.folder() : undefined, gd: !!(ctx.gdOffer && ctx.gdOffer(true)), mrc: (ctx.mrOffer && ctx.mrOffer(true)) || 0, acx: AC_X });
         if (m[1] === 'mrc') { const o = ctx.mrOffer ? ctx.mrOffer(false) : null; if (!o) return send(404, { error: 'none' }); return send(200, { v: gdSeal(o) }); }   // رابط ورمز التقارير الشهرية (إن فعّل المدير مشاركتهما)
         if (m[1] === 'gd') { const o = ctx.gdOffer ? await ctx.gdOffer(false) : null; if (!o) return send(404, { error: 'none' }); return send(200, { v: gdSeal(o) }); }
         const ds = m[2], act = m[3];
@@ -316,10 +323,11 @@ module.exports = function createSync(ctx) {
           const d = diff(mine, theirs); if (sc) d.need = d.need.filter(id => sc.allowIn(recOf(ds, id)));
           if (Object.keys(theirs.tomb).length) { const n = await API.apply(ds, [], theirs.tomb); if (n) ctx.applied(ds); }
           const items = d.give.length ? await API.get(ds, d.give, body.have ? { have: body.have } : null) : [];
-          return send(200, myHave ? { items, tomb: d.tombGive, want: d.need, have: myHave } : { items, tomb: d.tombGive, want: d.need });
+          const bad = sc && sc.box && sc.box !== 'dept' && !sc.valid && ds === 'ar' && !!(body.box) ? 1 : 0;   // صندوق بكلمة سر لا تطابق حاسبة القسم: لا يصله شيء — يُبلَّغ بدل الصمت
+          const out = myHave ? { items, tomb: d.tombGive, want: d.need, have: myHave } : { items, tomb: d.tombGive, want: d.need }; if (bad) out.bad = 1; return send(200, out);
         }
         const inItems = sc ? (body.items || []).filter(it => it && sc.allowIn(recOf(ds, it.id))) : (body.items || []);
-        const n = await API.apply(ds, inItems, body.tomb || {}); if (n) ctx.applied(ds);
+        const n = await API.apply(ds, inItems, body.tomb || {}); if (n) { ctx.applied(ds); if (ds === 'arf') relay.touch(); }
         return send(200, { ok: true, applied: n });
       } catch (e) { return send(500, { error: String(e && e.message || e) }); }
     });
@@ -453,10 +461,10 @@ module.exports = function createSync(ctx) {
       try { ping = await call('/sync/ping', {}); } catch (e) { if (!isAuto() || /مفتاح/.test(e.message)) throw e; if (!(await ensureFound(true))) throw new Error('لم يُعثر على حاسبة القسم في الشبكة — تأكد أنها مشغّلة وأن رمز القسم نفسه'); ping = await call('/sync/ping', {}); } state.skew = Math.round((ping.time - Date.now() + (Date.now() - t0) / 2) / 1000); state.peers = 1; state.serverVer = String(ping.ver || ''); state.serverName = String(ping.name || '');
       try { await gdPull(ping); } catch (_) {}
       try { await mrPull(ping); } catch (_) {}
-      let dsErr = null, dsOk = 0, dsWarn = [];   /* خطأ في مجموعة واحدة لا يوقف مزامنة باقي المجموعات (كان يوقف الجولة كلها) */
+      let dsErr = null, dsOk = 0, dsWarn = [], arBad = false;   /* خطأ في مجموعة واحدة لا يوقف مزامنة باقي المجموعات (كان يوقف الجولة كلها) */
       for (const ds of ALL) { try {
         if (ds === 'ac' && !ctx.acAvailable()) continue;
-        if (['in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'pph', 'wf', 'pl', 'wfa'].includes(ds) && !(ping.sets || []).includes(ds)) continue;   // خادم أقدم لا يعرف هذه المجموعة   // خادم أو سحابة بإصدار أقدم لا يعرف «إطلاق التأمينات»
+        if (['in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'pph', 'wf', 'pl', 'wfa', 'at'].includes(ds) && !(ping.sets || []).includes(ds)) continue;   // خادم أقدم لا يعرف هذه المجموعة   // خادم أو سحابة بإصدار أقدم لا يعرف «إطلاق التأمينات»
         const rv = ping.revs ? (ping.revs[ds] || 0) : undefined;
         // مرفقات الأرشيف: تتكرر الجولة ما دام هناك ما يُنقل (أجزاء ملف كبير أو دفعات متتالية)، حتى 40 جولة
         for (let round = 0; round < (ds === 'arf' || ds === 'pph' ? 40 : 1); round++) {
@@ -465,7 +473,7 @@ module.exports = function createSync(ctx) {
           if (round === 0 && rv !== undefined && lastRev[ds] === rv && lastSig[ds] === sig) break;   // لا تغيير محلياً ولا على السحابة: لا حاجة للمقارنة
           const cred = (ds === 'ar' || ds === 'arf') && ctx.archCred ? (ctx.archCred() || {}) : null;
           const r = await call(`/sync/${ds}/digest`, cred ? { ...mine, box: cred.box, tok: cred.tok } : mine);
-          let n = 0, sent = 0;
+          let n = 0, sent = 0; if (ds === 'ar' && r.bad) arBad = true;
           if ((r.items && r.items.length) || (r.tomb && Object.keys(r.tomb).length)) n += await API.apply(ds, (r.items || []).map(it => ({ ...it, v: dec(it.v) })), r.tomb || {});
           if (r.want && r.want.length) { const items = (await API.get(ds, r.want, r.have ? { have: r.have } : null)).map(it => ({ ...it, v: enc(it.v) })); sent = items.length; if (sent) await call(`/sync/${ds}/push`, cred ? { items, tomb: {}, box: cred.box, tok: cred.tok } : { items, tomb: {} }); }
           if (n) { applied += n; ctx.applied(ds); }
@@ -477,10 +485,11 @@ module.exports = function createSync(ctx) {
         dsErr = dsErr || (ds + ': ' + (e.message || e)); dsWarn.push((DS_AR[ds] || ds) + ': ' + (e.message || e)); delete lastRev[ds]; } }
       /* الاتصال قائم وبقية المجموعات تمت: لا يُعرض «غير متصل» بسبب مجموعة واحدة — يظهر «متصل» مع تنبيه باسم المجموعة وسببها، وتُعاد محاولتها في الدورة التالية */
       if (dsErr && !dsOk) throw new Error(dsErr);
+      if (arBad) dsWarn.push('الأرشيف: كلمة سر صندوق هذه الحاسبة لا تطابق ما في حاسبة القسم (غُيّرت؟) — لن تصل الكتب حتى تخرج من الأرشيف وتدخل بكلمة السر الحالية');
       if (dsWarn.length) { try { ctx.log && ctx.log('تعذّرت مزامنة: ' + dsWarn.join(' | ')); } catch (_) {} }
       state.warn = dsWarn.join(' | ');
       if (failN) { try { ctx.log && ctx.log(`عادت المزامنة بعد ${failN} محاولة فاشلة`); } catch (_) {} }
-      failN = 0; clearTimeout(retryT);
+      failN = 0; clearTimeout(retryT); relay.lanOk(); relay.setFolder(ping.rl); state.relay = null;
       state.ok = true; state.error = ''; state.last = Date.now(); state.applied += applied;
       try { const u = parseServer(); if (ctx.onSynced && u && !u.tls) ctx.onSynced({ base: `http://${u.hostname}:${u.port}${u.base || ''}`, key: cfg.key, serverVer: state.serverVer || '' }); } catch (_) {}
     } catch (e) { const msg = e.message || String(e); failN++;
@@ -489,10 +498,12 @@ module.exports = function createSync(ctx) {
       const hard = /مفتاح|كلمة سر|403|401/.test(msg);
       if (hard || failN >= 2 || !state.last) { state.ok = false; state.error = msg; }
       clearTimeout(retryT); if (!hard && cfg.mode === 'client') retryT = setTimeout(syncOnce, failN >= 2 ? 20000 : 10000);
+      /* حاسبة القسم غير متاحة عبر الشبكة الداخلية: تبادل عبر الانترنت (مرة كل دقيقة على الأكثر، ولا ينتظر انتهاءه) */
+      if (!hard && cfg.mode === 'client' && !isCloud() && failN >= (+process.env.UNI_RELAY_AFTER || 2)) relay.clientTick().then(r => { const I = relay.info(); state.relay = I.mode === 'client' ? { ok: I.ok, at: I.at, err: I.err, got: I.got, sent: I.sent } : null; if (r && r.got) state.applied += r.got; push(); }).catch(() => {});
       for (const k of Object.keys(lastRev)) delete lastRev[k]; }
     busy = false; push();
   }
-  const push = () => ctx.onState({ ...state, cloud: isCloud(), mode: cfg.mode, addresses: addresses(), port: cfg.port || DEFAULT_PORT, name: cfg.name, auto: isAuto() });
+  const push = () => ctx.onState({ ...state, rlSrv: cfg.mode === 'server' ? relay.info() : null, cloud: isCloud(), mode: cfg.mode, addresses: addresses(), port: cfg.port || DEFAULT_PORT, name: cfg.name, auto: isAuto() });
   function addresses() {
     const out = []; const ni = os.networkInterfaces();
     for (const k of Object.keys(ni)) for (const a of ni[k] || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
@@ -504,6 +515,7 @@ module.exports = function createSync(ctx) {
     stopServer(); if (timer) { clearInterval(timer); timer = null; } failN = 0; clearTimeout(retryT);
     state.mode = cfg.mode; state.ok = null; state.error = ''; state.warn = '';
     stopBeacon();
+    relay.stop(); if (cfg.mode === 'server' && cfg.key && ctx.relayDrive) relay.startServer();
     if (cfg.mode === 'server') { if (!cfg.key) { state.ok = false; state.error = 'عيّن رمز القسم أولاً'; } else { startServer(); startBeacon(); } }
     else if (cfg.mode === 'client') { timer = setInterval(syncOnce, 50000); /* كل 50 ثانية، وبعد كل حفظ بثلاث ثوانٍ لتصل التعديلات سريعاً */ setTimeout(syncOnce, 800); }
     push();
@@ -520,8 +532,8 @@ module.exports = function createSync(ctx) {
     // يُستدعى بعد أي حفظ محلي: مزامنة قريبة
     changed() { if (cfg.mode !== 'client') return; clearTimeout(kick); kick = setTimeout(syncOnce, 3000); },
     state: () => ({ ...state, mode: cfg.mode, addresses: addresses(), port: cfg.port || DEFAULT_PORT, name: cfg.name, auto: isAuto() }),
-    stop() { stopServer(); stopBeacon(); if (timer) clearInterval(timer); clearTimeout(retryT); },
-    discover: key => discover(1800, key),
+    stop() { relay.stop(); stopServer(); stopBeacon(); if (timer) clearInterval(timer); clearTimeout(retryT); },
+    discover: key => discover(1800, key), relayInfo: () => relay.info(), _relay: relay,
     isTomb: (ds, id) => !!(tombs[ds] && tombs[ds][id]),
     scanLan: key => scanLan(key, cfg.port || DEFAULT_PORT),
     peers: () => ({ self: { name: cfg.name || os.hostname(), mode: cfg.mode, ver: String(ctx.version || ''), last: state.last, ok: state.ok, error: state.error, serverVer: state.serverVer || '', serverName: state.serverName || state.foundName || '' },

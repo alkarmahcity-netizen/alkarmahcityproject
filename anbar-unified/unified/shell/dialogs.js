@@ -38,7 +38,8 @@ $('pwOk').onclick=async()=>{if($('pwSys').value==='master'){const m=await window
   if(r==='ok'){closeOv('pwOv');flash('تم حفظ كلمة السر');}else $('pwE').textContent=r==='wrong'?'كلمة السر الحالية غير صحيحة':r==='wait'?'محاولات كثيرة، انتظر 30 ثانية':'تعذّر الحفظ';};
 let syncSt=null;
 function syLabel(st){if(!st||st.mode==='off')return ['#9aa','المزامنة معطّلة'];
-  if(st.mode==='server')return st.ok===false?['#c0392b','حاسبة القسم: '+st.error]:['#2f8a45','حاسبة القسم تعمل — الحاسبات الأخرى تجدها تلقائياً'];
+  if(st.mode==='server')return st.ok===false?['#c0392b','حاسبة القسم: '+st.error]:['#2f8a45','حاسبة القسم تعمل — الحاسبات الأخرى تجدها تلقائياً'+(st.rlSrv&&st.rlSrv.on?(st.rlSrv.ok===false?' · القناة الاحتياطية عبر الانترنت: '+st.rlSrv.err:' · القناة الاحتياطية عبر الانترنت تعمل'):'')];
+  if(st.ok===false&&st.relay&&st.relay.ok&&st.relay.at)return ['#d19a1a','لا اتصال بحاسبة القسم عبر الشبكة الداخلية — المزامنة تعمل عبر الانترنت (احتياطي) · آخر تبادل '+new Date(st.relay.at).toLocaleTimeString('ar-IQ')];
   if(st.ok===false)return ['#c0392b','غير متصل: '+st.error];if(!st.last)return ['#d19a1a','جارٍ البحث عن حاسبة القسم والاتصال...'];
   if(st.warn)return ['#d19a1a','متصل'+(st.foundName?' بحاسبة القسم «'+st.foundName+'»':'')+' — تعذّرت مزامنة '+st.warn+' (تُعاد المحاولة تلقائياً)'];
   return ['#2f8a45','متصل'+(st.found?' بحاسبة القسم'+(st.foundName?' «'+st.foundName+'»':'')+' ('+st.found.split(':')[0]+')':'')+' — آخر مزامنة '+new Date(st.last).toLocaleTimeString('ar-IQ')+(Math.abs(st.skew)>120?' — تنبيه: ساعة هذا الجهاز تختلف عن الخادم بـ '+Math.round(Math.abs(st.skew)/60)+' دقيقة، اضبط الوقت':'')];}

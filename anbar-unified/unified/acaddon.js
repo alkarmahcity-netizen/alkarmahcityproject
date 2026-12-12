@@ -35,13 +35,18 @@
      «ممثل لجنة المتابعة» ← «تأييد ممثل لجنة المتابعة»، و«مصادقة الجهة المستفيدة من المشروع» ← مع «(الاسم والتوقيع والختم)».
      يُستبدل في نص HTML قبل وضعه في الصفحة (القياس والتقسيم إلى صفحات ثم الصفحات نفسها) فيُحسب الطول بالنص الجديد.
      العنوان المطبوع فقط — خانات الإدخال والبيانات المحفوظة ورمز QR والعدّاد كما هي. */
-  const SIG_FIX = s => s.indexOf('<b>ممثل لجنة المتابعة') < 0 && s.indexOf('<b>مصادقة الجهة المستفيدة من المشروع') < 0 ? s
+  /* 2.22.1: «المدد الإضافية والتوقفات» في سطر مستقل بعرض الجدول (كما في الاستلام النهائي) بدل نصف السطر بجانب «المدة التعاقدية» — كانت تأخذ مساحة طولية */
+  const EXT_RE = /<tr><td class="k">المدة التعاقدية:-<\/td><td class="c">([\s\S]*?)<\/td><td class="k2">المدد الإضافية والتوقفات:-<\/td><td style="([^"]*)">([\s\S]*?)<\/td><\/tr>/g;
+  const EXT_FIX = s => s.indexOf('<td class="k2">المدد الإضافية والتوقفات:-') < 0 ? s
+    : s.replace(EXT_RE, (_, dur, st, ext) => '<tr><td class="k">المدة التعاقدية:-</td><td colspan="3">' + dur + '</td></tr><tr><td class="k">المدد الإضافية والتوقفات:-</td><td colspan="3" style="' + st + '">' + ext + '</td></tr>');
+  const SIG_FIX = s => SIG_FIX0(EXT_FIX(s));
+  const SIG_FIX0 = s => s.indexOf('<b>ممثل لجنة المتابعة') < 0 && s.indexOf('<b>مصادقة الجهة المستفيدة من المشروع') < 0 ? s
     : s.replace(/<b>ممثل لجنة المتابعة<\/b>/g, '<b>تأييد ممثل لجنة المتابعة</b>')
       .replace(/<b>مصادقة الجهة المستفيدة من المشروع(?: <small([^>]*)>\([^)<]*\)<\/small>)?<\/b>/g, (_, st) => '<b>مصادقة الجهة المستفيدة من المشروع <small' + (st || ' style="font-weight:400;color:#333"') + '>(الاسم والتوقيع والختم)</small></b>');
   try { const P = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
     if (P && P.set && !Element.prototype.__acSig) { Object.defineProperty(Element.prototype, '__acSig', { value: 1 });
       Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: P.enumerable, get: P.get, set(v) { P.set.call(this, typeof v === 'string' ? SIG_FIX(v) : v); } }); }
-    if ([...document.querySelectorAll('.appr')].some(e => SIG_FIX(e.innerHTML) !== e.innerHTML)) { try { if (typeof render === 'function') render(); } catch (_) {}   // ما رُسم قبل الحقن: يُعاد الرسم فيُعاد التقسيم
+    if ([...document.querySelectorAll('.appr')].some(e => SIG_FIX(e.innerHTML) !== e.innerHTML) || [...document.querySelectorAll('td.k2')].some(e => /المدد الإضافية والتوقفات/.test(e.textContent))) { try { if (typeof render === 'function') render(); } catch (_) {}   // ما رُسم قبل الحقن: يُعاد الرسم فيُعاد التقسيم
       document.querySelectorAll('.appr').forEach(e => { const h = e.innerHTML, n = SIG_FIX(h); if (n !== h) e.innerHTML = n; }); }
   } catch (_) {}
   window.__acSigFix = SIG_FIX;

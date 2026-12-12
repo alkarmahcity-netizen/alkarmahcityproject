@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحضور والدوام</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#f5f1e8;color:#2a241a;font:14px/1.6 Tahoma,'Segoe UI',Arial,sans-serif;direction:rtl}
+[hidden],.hide{display:none!important}
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#5a3a06,#a16207)}
+.box{width:min(440px,92vw);background:#fff;border-radius:16px;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center}
+.box h1{font-size:20px;margin:0 0 2px;color:#7c4a03}.box p{margin:4px 0 12px;color:#6b6252;font-size:13px}
+.box input{width:100%;padding:10px;border:1px solid #c9bfa9;border-radius:10px;font-size:15px;margin:5px 0;text-align:center}
+.box button{width:100%;padding:11px;border:0;border-radius:10px;background:#7c4a03;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px}
+.box .lnk{background:none;color:#7c4a03;font-weight:400;font-size:13px;text-decoration:underline;width:auto;margin-top:12px}
+.gerr{color:#b42318;min-height:20px;font-size:13px;margin-top:6px}
+#bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 14px;background:#7c4a03;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#bar b{font-size:15px}
+#bar .st{margin-inline-start:auto;font-size:12px;opacity:.92}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid #a16207;background:#fff;color:#7c4a03;padding:4px 12px}
+#bar button,#bar input{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.5)}
+#bar button.on{background:#fff;color:#7c4a03}
+button.pri{background:#a16207;color:#fff}
+button.ok{background:#166534;color:#fff;border-color:#166534}
+button.no{background:#b42318;color:#fff;border-color:#b42318}
+button.sm{padding:1px 8px;font-size:12px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;border:1px solid #c9bfa9;border-radius:5px;padding:4px 8px;background:#fff;min-width:0}
+main{padding:12px 14px 30px;max-width:1500px;margin:0 auto}
+.card{background:#fff;border:1px solid #ddd3bf;border-radius:7px;padding:12px 14px;margin-bottom:12px}
+.card h4{margin:0 0 8px;color:#7c4a03;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid #ddd3bf;border-radius:7px;padding:10px 14px}
+.kpi b{display:block;font-size:26px;line-height:1.2;color:#7c4a03}
+.kpi span{font-size:12px;color:#6b6252}
+.kpi.g b{color:#166534}.kpi.r b{color:#b42318}.kpi.bl b{color:#1e40af}.kpi.y b{color:#a16207}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tw{overflow-x:auto}
+details.com{background:#fff;border:1px solid #ddd3bf;border-radius:7px;margin-bottom:8px}
+details.com>summary{cursor:pointer;padding:8px 12px;font-weight:700;color:#5a3a06;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+details.com>div{padding:0 12px 12px}
+.chip{font-size:12px;font-weight:400;color:#6b6252}
+.warn{background:#fff7e6;border:1px solid #f0c36d;color:#7a4b00;border-radius:6px;padding:8px 12px;margin-bottom:10px}
+.err{color:#b42318;font-size:12px}
+table.acc{border-collapse:collapse;width:100%;min-width:900px}
+table.acc th,table.acc td{border-bottom:1px solid #eee5d3;padding:6px 8px;text-align:right;vertical-align:middle}
+table.acc th{background:#efe7d4;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid #c9bfa9;border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-inline-start:1px solid #c9bfa9;padding:3px 12px;background:#fff;color:#2a241a}
+.seg button:first-child{border-inline-start:0}
+.seg button.on.p{background:#166534;color:#fff}.seg button.on.a{background:#b42318;color:#fff}.seg button.on.d{background:#1e40af;color:#fff}.seg button.on.l{background:#a16207;color:#fff}
+.rqf{background:#fbf7ee;border:1px dashed #c9bfa9;border-radius:6px;padding:8px;margin-top:6px}
+</style>
+</head>
+<body>
+<!-- الدخول -->
+<div class="gate" id="gate" hidden><div class="box">
+  <h1>🕘 الحضور والدوام</h1><p>قسم الشؤون الهندسية — دخول اللجنة باسم المستخدم وكلمة السر التي عيّنها مدير القسم.</p>
+  <form id="fCom"><input id="lu" placeholder="اسم المستخدم" autocomplete="username" style="direction:ltr"><input id="lp" type="password" placeholder="كلمة السر" autocomplete="current-password"><button>دخول اللجنة</button></form>
+  <form id="fMgr" hidden><p>دخول مدير القسم بكلمة سر المدير.</p><input id="mp" type="password" placeholder="كلمة سر المدير"><button>دخول المدير</button></form>
+  <button class="lnk" id="toMgr">دخول مدير القسم</button>
+  <div class="gerr" id="gerr"></div></div></div>
+
+<div id="ui" hidden>
+<div id="bar">
+  <b>🕘 <span id="who">الحضور والدوام</span></b>
+  <span id="mgrTabs"><button data-tab="day" class="on">الحضور اليومي</button> <button data-tab="req">الطلبات <span id="pendN"></span></button> <button data-tab="acc">اللجان والحسابات</button> <button data-tab="rep">التقارير الأسبوعية والشهرية</button></span>
+  <span id="comTabs"><button data-tab="cday" class="on">الحضور اليومي</button> <button data-tab="staff">المنتسبون</button> <button data-tab="creq">الطلبات</button> <button data-tab="rep">التقارير</button></span>
+  <input type="date" id="day">
+  <button id="bPrint" data-act="print">🖨 طباعة تقرير اليوم</button>
+  <button id="bSync" title="إرسال واستلام التعديلات مع حاسبة القسم الآن (تتم تلقائياً كل دقيقة تقريباً)">⟳ مزامنة</button>
+  <button id="bOut">خروج</button>
+  <span class="st" id="st"></span>
+</div>
+<main>
+  <div id="syWarn" class="warn hide"></div>
+  <!-- مدير القسم -->
+  <section id="tab-day">
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h4>ملخص اللجان <span class="chip" id="dayLbl"></span></h4><div class="tw" id="sum"></div></div>
+    <div id="coms"></div>
+  </section>
+  <section id="tab-req" class="hide">
+    <div class="card"><h4>طلبات الواجب الرسمي والإجازة
+      <select id="rqF"><option value="p">بانتظار القرار</option><option value="all">كل الطلبات</option></select></h4>
+      <div class="tw" id="reqs"></div></div>
+  </section>
+  <section id="tab-acc" class="hide">
+    <div class="card"><h4>حسابات اللجان</h4>
+      <p class="chip" style="margin:0 0 8px">لكل لجنة اسم مستخدم وكلمة سر (6 أحرف أو أكثر) يدخل بهما رئيس اللجنة في هذا التبويب على حاسبته (البرنامج نفسه، على شبكة القسم).
+      كلمة السر لا تُحفظ نصاً (هاش مملّح فقط)، وتصل الحسابات الى حاسبات اللجان بمزامنة الشبكة الداخلية.</p>
+      <div class="tw"><table class="acc"><thead><tr><th>اللجنة</th><th>اسم المستخدم</th><th>كلمة السر</th><th>الحالة</th><th></th></tr></thead><tbody id="accB"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><input id="newName" placeholder="اسم لجنة جديدة" style="width:260px"><button class="pri" id="bAdd">+ إضافة لجنة</button></div>
+    </div>
+  </section>
+  <section id="tab-rep" class="hide"><div class="card"><h4>تقرير الحضور والواجبات والإجازات لكل منتسب
+      <span class="seg" id="pK"><button data-k="w" class="on p">أسبوعي</button><button data-k="m">شهري</button><button data-k="c">مدة محددة</button></span>
+      من <input type="date" id="pF"> الى <input type="date" id="pT"> <select id="pC"></select>
+      <button class="pri sm" id="pPrint">🖨 طباعة التقرير</button></h4>
+      <div class="chip" id="pLbl" style="margin-bottom:6px"></div>
+      <div class="kpis" id="pKp"></div><div class="tw" id="pTab"></div></div></section>
+  <!-- اللجنة -->
+  <section id="tab-cday" class="hide"><div class="card"><h4>حضور يوم <span id="dLbl"></span> <button class="sm pri" id="allP">الكل حاضر</button>
+    <span class="chip">الواجب الرسمي والإجازة يُرسلان طلباً الى مدير القسم ويظهر قراره هنا.</span></h4><div class="tw" id="dayT"></div></div></section>
+  <section id="tab-staff" class="hide"><div class="card"><h4>منتسبو اللجنة</h4>
+    <table class="acc"><thead><tr><th>ت</th><th>الاسم</th><th>العنوان الوظيفي</th><th>غير مشمول بالدوام</th><th></th></tr></thead><tbody id="stB"></tbody></table>
+    <div class="row" style="margin-top:8px"><button id="sAdd">+ منتسب</button><button class="pri" id="sSave">حفظ المنتسبين</button><span class="chip" id="sMsg"></span></div></div></section>
+  <section id="tab-creq" class="hide">
+    <div class="card"><h4>طلب مسبق الى مدير القسم <span class="chip">الواجب الرسمي يُقدَّم قبل يومه (اليوم لواجب الغد) — بعد موافقة المدير يظهر المنتسب «واجب رسمي (معتمد)» في حضور ذلك اليوم تلقائياً</span></h4>
+      <div class="row"><select id="aE"></select><select id="aT"><option value="d">واجب رسمي</option><option value="l">إجازة</option></select>
+        من <input type="date" id="aF"> الى <input type="date" id="aTo">
+        <select id="aK" class="hide"><option>اعتيادية</option><option>مرضية</option><option>زمنية</option><option>أخرى</option></select>
+        <input id="aR" placeholder="سبب الواجب (إلزامي)" style="width:240px"><input id="aP" placeholder="المكان / الجهة" style="width:170px">
+        <button class="pri" id="aGo">إرسال الى مدير القسم</button><span class="err" id="aErr"></span></div></div>
+    <div class="card"><h4>الطلبات المرسلة الى مدير القسم</h4><div class="tw" id="reqT"></div></div></section>
+</main>
+</div>
+<script src="atrep.js"></script>
+<script>
+const D = window.desktop, $ = id => document.getElementById(id), R = window.AtRep, esc = R.esc;
+let WHO = { role: '' }, tab = 'day', DATA = { coms: {} }, LIST = [], C = null, open = null;
+const MSG = { wait: 'محاولات كثيرة — انتظر نصف دقيقة ثم أعد', wrong: 'كلمة السر غير صحيحة' };
+$('day').value = R.today();
+const ago = t => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' دقيقة' : m < 1440 ? 'قبل ' + Math.round(m / 60) + ' ساعة' : R.DMY(new Date(t).toISOString().slice(0, 10)); };
+const day = () => $('day').value || R.today();
+
+async function boot() {
+  WHO = (await D.atWho(true)) || { role: '' };
+  if (!WHO.role) { $('gate').hidden = false; $('ui').hidden = true; $('fCom').hidden = false; $('fMgr').hidden = true; $('toMgr').hidden = false; $('gerr').textContent = ''; setTimeout(() => $('lu').focus(), 30); return; }
+  $('gate').hidden = true; $('ui').hidden = false;
+  const mgr = WHO.role === 'mgr'; $('mgrTabs').hidden = !mgr; $('comTabs').hidden = mgr;
+  $('who').textContent = mgr ? 'الحضور والدوام — مدير القسم' : WHO.name;
+  setTab(mgr ? (WHO.jump ? 'req' : 'day') : 'cday'); await load();
+}
+/* من بطاقة التنبيه في الواجهة الرئيسية: «فتح الطلبات للموافقة» */
+window.__atJump = () => { if (WHO.role === 'mgr') { open = null; $('rqF').value = 'p'; setTab('req'); load(); } };
+function syncLine(s) {
+  s = s || {}; const w = $('syWarn');
+  if (s.mode === 'off') { w.textContent = 'مزامنة الشبكة الداخلية غير مفعّلة على هذه الحاسبة — لن تصل البيانات الى حاسبة القسم. فعّلها من «🔄 المزامنة» في الواجهة الرئيسية.'; w.classList.remove('hide'); }
+  else if (s.ok === false && s.error) { w.textContent = 'تعذّر الاتصال بحاسبة القسم الآن: ' + s.error + ' — التعديلات محفوظة على هذه الحاسبة وتُرسل تلقائياً عند عودة الاتصال.'; w.classList.remove('hide'); }
+  else w.classList.add('hide');
+  return s.mode === 'server' ? 'هذه حاسبة القسم' : s.last ? 'آخر مزامنة ' + ago(s.last) : '';
+}
+async function load() {
+  if (WHO.role === 'mgr') {
+    const l = await D.atList(); if (!l) return boot(); LIST = l.coms; DATA = (await D.atData()) || { coms: {} };
+    $('st').textContent = syncLine(l.sync);
+    let pend = 0; Object.values(DATA.coms).forEach(c => Object.keys(c.reqs || {}).forEach(k => { if (!c.reqs[k].del && !(c.dec || {})[k]) pend++; }));
+    $('pendN').textContent = pend ? '(' + pend + ')' : '';
+  } else {
+    C = await D.atData(); if (!C) return boot(); const w = await D.atWho(); $('st').textContent = syncLine(w && w.sync);
+  }
+  render();
+}
+function setTab(t) { tab = t; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  ['day', 'req', 'acc', 'rep', 'cday', 'staff', 'creq'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t)); $('bPrint').classList.toggle('hide', !['day', 'cday'].includes(t)); }
+function render() { ({ day: renderDay, req: renderReq, acc: renderAcc, rep: renderRep, cday: renderCDay, staff: renderStaff, creq: renderCReq })[tab](); }
+
+/* ---------- مدير القسم ---------- */
+const comsArr = () => LIST.map(c => DATA.coms[c.id]).filter(Boolean);
+const active = () => comsArr().filter(c => (c.staff || []).length);
+function renderDay() {
+  const d = day(), cs = active();
+  const T = { n: 0, p: 0, a: 0, d: 0, l: 0, '': 0, pend: 0 }; cs.forEach(c => { const k = R.counts(c, d); Object.keys(T).forEach(x => T[x] += k[x]); });
+  $('kpis').innerHTML = [['المنتسبون', T.n, ''], ['حاضر', T.p, 'g'], ['غائب', T.a, 'r'], ['واجب رسمي', T.d, 'bl'], ['إجازة', T.l, 'y'], ['لم يُسجَّل', T[''], ''], ['بانتظار القرار', T.pend, 'y']]
+    .map(([t, v, c]) => `<div class="kpi ${c}"><b>${v}</b><span>${t}</span></div>`).join('');
+  $('dayLbl').textContent = R.dayName(d) + ' ' + R.DMY(d);
+  $('sum').innerHTML = cs.length ? R.sumTable(cs, d) : '<p class="chip">لا توجد بيانات بعد — عيّن حسابات اللجان من «اللجان والحسابات»، وتُدخل كل لجنة منتسبيها من حاسبتها.</p>';
+  $('coms').innerHTML = cs.map(c => { const k = R.counts(c, d);
+    return `<details class="com"><summary>${esc(c.name)} <span class="chip">حاضر ${k.p} من ${k.n}${k.pend ? ' — ' + k.pend + ' بانتظار القرار' : ''} — آخر تحديث من اللجنة ${ago(c.inAt)}</span>
+      <button class="sm" data-pc="${c.id}">🖨 طباعة</button></summary><div class="tw">${R.comTable(c, d)}</div></details>`; }).join('');
+}
+function renderReq() {
+  const all = $('rqF').value === 'all', rows = [];
+  comsArr().forEach(c => Object.keys(c.reqs || {}).forEach(k => { const r = c.reqs[k]; if (r.del) return; const dd = (c.dec || {})[k]; if (!all && dd) return;
+    rows.push({ c, k, r, d: dd, e: (c.staff || []).find(x => x.id === r.emp) || {} }); }));
+  rows.sort((a, b) => (!!a.d - !!b.d) || (b.r.at - a.r.at));
+  $('reqs').innerHTML = rows.length ? `<table class="acc"><thead><tr><th>اللجنة</th><th>المنتسب</th><th>النوع</th><th>التاريخ</th><th>السبب / التفاصيل</th><th>القرار</th></tr></thead><tbody>` + rows.map(({ c, k, r, d, e }) =>
+    `<tr><td>${esc(c.name)}</td><td>${esc(e.name || '—')}<div class="chip">${esc(e.title || '')}</div></td><td>${r.type === 'd' ? 'واجب رسمي' : 'إجازة' + (r.kind ? ' ' + esc(r.kind) : '')}</td>
+     <td style="white-space:nowrap">${R.DMY(r.from)}${r.to && r.to !== r.from ? ' — ' + R.DMY(r.to) : ''}${lateTag(r)}</td><td>${esc(r.reason)}${r.place ? '<div class="chip">المكان: ' + esc(r.place) + '</div>' : ''}</td>
+     <td>${d ? `<span class="dc ${d.ok ? 'ok' : 'no'}">${d.ok ? 'موافق' : 'غير موافق'}</span>${d.note ? '<div class="chip">' + esc(d.note) + '</div>' : ''}<div class="chip">${esc(d.by || '')} ${ago(d.at)}</div> <button class="sm" data-re="${c.id}|${k}">تغيير</button> <button class="sm" data-sl="${c.id}|${k}" title="ورقة بارتفاع 10 سم للحفظ الورقي">🖨 ورقة ${r.type === 'd' ? 'الواجب' : 'الإجازة'}</button>`
+       : `<div class="row"><input placeholder="ملاحظة (اختياري)" id="n_${k}" style="width:170px"><button class="sm ok" data-dc="${c.id}|${k}|1">موافق</button><button class="sm no" data-dc="${c.id}|${k}|0">غير موافق</button></div>`}</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="chip">' + (all ? 'لا توجد طلبات.' : 'لا توجد طلبات بانتظار القرار.') + '</p>';
+}
+function renderAcc() {
+  $('accB').innerHTML = LIST.map(c => `<tr data-id="${c.id}"><td><input class="nm" value="${esc(c.name)}" style="width:230px"></td>
+    <td><input class="us" value="${esc(c.user)}" placeholder="مثال: haditha" style="width:140px;direction:ltr"></td>
+    <td><input class="pw" type="password" placeholder="${c.hasPw ? '•••••• (اتركها لعدم التغيير)' : 'كلمة سر جديدة'}" style="width:190px"></td>
+    <td>${c.hasPw ? '<b style="color:#166534">الحساب جاهز</b>' : '<span class="chip">بلا حساب</span>'}${c.staffN ? `<div class="chip">${c.staffN} منتسباً — آخر تحديث ${ago(c.inAt)}</div>` : ''}</td>
+    <td style="white-space:nowrap"><button class="sm pri" data-sv>حفظ</button> <button class="sm no" data-dl>حذف</button></td></tr>`).join('');
+}
+
+/* ---------- اللجنة ---------- */
+function renderCDay() {
+  const d = day(), L = C.staff.filter(x => !x.off); $('dLbl').textContent = R.dayName(d) + ' ' + R.DMY(d);
+  if (!L.length) { $('dayT').innerHTML = '<p class="chip">أدخل منتسبي اللجنة أولاً من «المنتسبون».</p>'; return; }
+  $('dayT').innerHTML = '<table class="acc"><thead><tr><th>ت</th><th>الاسم</th><th>الحالة</th><th>الطلب وقرار مدير القسم</th></tr></thead><tbody>' + L.map((e, i) => { const s = R.status(C, d, e.id);
+    const seg = ['p', 'a', 'd', 'l'].map(k => `<button class="${k}${s.s === k ? ' on' : ''}" data-s="${k}" data-e="${e.id}">${R.ST[k]}</button>`).join('');
+    const rq = s.req ? `${R.reqText(s.req)}<br><span class="dc ${s.dec ? (s.dec.ok ? 'ok' : 'no') : 'pd'}">${s.decLabel}</span>${s.dec && s.dec.note ? ' — ' + esc(s.dec.note) : ''}${!s.dec ? ` <button class="sm" data-cx="${s.req.id}">إلغاء الطلب</button>` : ''}` : '';
+    return `<tr><td>${i + 1}</td><td>${esc(e.name)}<div class="chip">${esc(e.title)}</div></td><td><span class="seg">${seg}</span>${open && open.emp === e.id ? formHtml(open) : ''}</td><td>${rq}</td></tr>`; }).join('') + '</tbody></table>';
+}
+const formHtml = o => `<div class="rqf">${o.type === 'd'
+  ? `<div class="row"><b>واجب رسمي</b> من <input type="date" id="fF" value="${o.from}"> الى <input type="date" id="fT" value="${o.from}"><input id="fR" placeholder="سبب الواجب (إلزامي)" style="width:240px"><input id="fP" placeholder="المكان / الجهة" style="width:170px"></div>${o.from <= R.today() ? '<div class="chip" style="color:#b42318">تنبيه: الواجب يُقدَّم قبل يومه — هذا الطلب سيظهر لمدير القسم «لم يُقدَّم مسبقاً». لواجب الغد غيّر التاريخ أو استعمل «الطلبات».</div>' : ''}`
+  : `<div class="row"><b>إجازة</b><select id="fK"><option>اعتيادية</option><option>مرضية</option><option>زمنية</option><option>أخرى</option></select> من <input type="date" id="fF" value="${o.from}"> الى <input type="date" id="fT" value="${o.from}"><input id="fR" placeholder="ملاحظة (اختياري)" style="width:200px"></div>`}
+  <div class="row" style="margin-top:6px"><button class="sm pri" id="fGo">إرسال الى مدير القسم</button><button class="sm" id="fNo">إلغاء</button><span class="err" id="fE"></span></div></div>`;
+function renderStaff() {
+  $('stB').innerHTML = C.staff.map((e, i) => `<tr data-id="${esc(e.id)}"><td>${i + 1}</td><td><input class="n" value="${esc(e.name)}" style="width:260px"></td><td><input class="t" value="${esc(e.title)}" style="width:220px"></td>
+    <td><input type="checkbox" class="o" ${e.off ? 'checked' : ''}></td><td><button class="sm no" data-rm>حذف</button></td></tr>`).join('');
+}
+function renderCReq() {
+  const L = C.staff.filter(x => !x.off), keep = $('aE').value;
+  $('aE').innerHTML = '<option value="">— المنتسب —</option>' + L.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join(''); if (keep) $('aE').value = keep;
+  if (!$('aF').value) { $('aF').value = $('aTo').value = R.addD(R.today(), 1); }
+  const rows = Object.keys(C.reqs).map(k => Object.assign({ id: k }, C.reqs[k])).filter(r => !r.del).sort((a, b) => b.at - a.at);
+  $('reqT').innerHTML = rows.length ? '<table class="acc"><thead><tr><th>المنتسب</th><th>الطلب</th><th>التاريخ</th><th>قرار مدير القسم</th><th></th></tr></thead><tbody>' + rows.map(r => { const e = C.staff.find(x => x.id === r.emp) || {}, d = C.dec[r.id];
+    return `<tr><td>${esc(e.name || '—')}</td><td>${R.reqText(r)}</td><td style="white-space:nowrap">${R.DMY(r.from)}${r.to && r.to !== r.from ? ' — ' + R.DMY(r.to) : ''}${lateTag(r)}</td>
+      <td>${d ? `<span class="dc ${d.ok ? 'ok' : 'no'}">${d.ok ? 'موافق' : 'غير موافق'}</span>${d.note ? ' — ' + esc(d.note) : ''}` : '<span class="dc pd">بانتظار موافقة مدير القسم</span>'}</td>
+      <td>${d ? `<button class="sm pri" data-sl="${C.id}|${r.id}" title="ورقة بارتفاع 10 سم للحفظ الورقي">🖨 ورقة ${r.type === 'd' ? 'الواجب' : 'الإجازة'}</button>` : `<button class="sm" data-cx="${r.id}">إلغاء</button>`}</td></tr>`; }).join('') + '</tbody></table>' : '<p class="chip">لا توجد طلبات.</p>';
+}
+
+const lateTag = r => R.late(r) ? '<div class="dc no" title="أُرسل الطلب في يوم الواجب أو بعده">لم يُقدَّم مسبقاً</div>' : '';
+/* ---------- التقارير الأسبوعية والشهرية ---------- */
+let pk = 'w';
+function repComs() { if (WHO.role !== 'mgr') return [C]; const v = $('pC').value; return v ? [DATA.coms[v]].filter(Boolean) : active(); }
+function renderRep() {
+  if (WHO.role === 'mgr') { const v = $('pC').value; $('pC').classList.remove('hide'); $('pC').innerHTML = '<option value="">كل اللجان (الكادر الهندسي للقسم)</option>' + active().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''); $('pC').value = v; }
+  else $('pC').classList.add('hide');
+  document.querySelectorAll('#pK button').forEach(b => b.className = b.dataset.k === pk ? 'on p' : '');
+  if (pk !== 'c' || !$('pF').value || !$('pT').value) { const P = R.period(pk === 'c' ? 'w' : pk, day()); $('pF').value = P.from; $('pT').value = P.to; }
+  $('pF').disabled = $('pT').disabled = pk !== 'c';
+  let f = $('pF').value, t = $('pT').value; if (t < f) [f, t] = [t, f];
+  const cs = repComs(); $('pLbl').textContent = (pk === 'm' ? 'تقرير شهري' : pk === 'w' ? 'تقرير أسبوعي (السبت — الجمعة)' : 'تقرير لمدة محددة') + ': من ' + R.DMY(f) + ' الى ' + R.DMY(t) + ' — «لم تُسجَّل» تحسب أيام الدوام (الأحد — الخميس) حتى اليوم فقط';
+  const T = { p: 0, a: 0, d: 0, dp: 0, l: 0, n: 0, e: 0 }; cs.forEach(c => (c.staff || []).filter(x => !x.off).forEach(e => { const k = R.empStats(c, e.id, f, t); T.e++; ['p', 'a', 'd', 'l', 'n'].forEach(x => T[x] += k[x]); T.dp += k.dp; }));
+  $('pKp').innerHTML = [['المنتسبون', T.e, ''], ['أيام حضور', T.p, 'g'], ['أيام غياب', T.a, 'r'], ['أيام واجب معتمد', T.d, 'bl'], ['واجب بانتظار القرار', T.dp, 'y'], ['أيام إجازة', T.l, 'y'], ['أيام لم تُسجَّل', T.n, '']]
+    .map(([a, v, c]) => `<div class="kpi ${c}"><b>${v}</b><span>${a}</span></div>`).join('');
+  $('pTab').innerHTML = cs.length ? R.periodTable(cs, f, t, { oneCom: WHO.role !== 'mgr' }) : '<p class="chip">لا توجد بيانات بعد.</p>';
+}
+$('pK').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; pk = b.dataset.k; renderRep(); });
+$('pF').onchange = $('pT').onchange = $('pC').onchange = renderRep;
+$('pPrint').onclick = () => { let f = $('pF').value, t = $('pT').value; if (t < f) [f, t] = [t, f]; const cs = repComs(); if (!cs.length) return alert('لا توجد بيانات حضور بعد');
+  R.printPeriod(cs, f, t, pk === 'm' ? 'تقرير الحضور الشهري' : pk === 'w' ? 'تقرير الحضور الأسبوعي' : 'تقرير الحضور', WHO.role === 'mgr' && cs.length > 1); };
+/* الطلب المسبق من تبويب «الطلبات» (اللجنة) */
+$('aT').onchange = () => { const d = $('aT').value === 'd'; $('aK').classList.toggle('hide', d); $('aP').classList.toggle('hide', !d); $('aR').placeholder = d ? 'سبب الواجب (إلزامي)' : 'ملاحظة (اختياري)'; };
+$('aF').onchange = () => { if (!$('aTo').value || $('aTo').value < $('aF').value) $('aTo').value = $('aF').value; };
+$('aGo').onclick = async () => { $('aErr').textContent = ''; const ty = $('aT').value;
+  if (!$('aE').value) return $('aErr').textContent = 'اختر المنتسب';
+  if (ty === 'd' && $('aF').value <= R.today() && !confirm('الواجب يُقدَّم قبل يومه — تاريخ هذا الواجب اليوم أو قبله وسيظهر لمدير القسم «لم يُقدَّم مسبقاً». إرسال على أي حال؟')) return;
+  const r = await D.atReq({ type: ty, emp: $('aE').value, from: $('aF').value, to: $('aTo').value, reason: $('aR').value, place: ty === 'd' ? $('aP').value : '', kind: ty === 'l' ? $('aK').value : '' });
+  if (r && r.error) return $('aErr').textContent = r.error;
+  $('aR').value = $('aP').value = ''; $('aF').value = $('aTo').value = R.addD(R.today(), 1); after(r); };
+
+async function slipClick(e) { const b = e.target.closest('[data-sl]'); if (!b) return false; e.preventDefault(); b.disabled = true;
+  try { const [cid, rid] = b.dataset.sl.split('|'); const r = await D.atSlip(cid, rid); if (r && r.error) alert(r.error); } finally { b.disabled = false; } return true; }
+/* ---------- الأحداث ---------- */
+async function after(r) { if (r && r.error) alert(r.error); await load(); }
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { open = null; setTab(b.dataset.tab); load(); });
+$('day').onchange = () => { open = null; render(); }; $('rqF').onchange = render;
+$('bSync').onclick = async () => { $('bSync').disabled = true; $('st').textContent = 'جارٍ المزامنة…'; try { await D.atSync(); } finally { $('bSync').disabled = false; load(); } };
+$('bOut').onclick = async () => { await D.atLogout(); boot(); };
+$('bPrint').onclick = () => { if (WHO.role === 'mgr') { const cs = active(); if (!cs.length) return alert('لا توجد بيانات حضور بعد'); R.print(cs, day(), true); } else R.print([C], day(), false); };
+$('coms').addEventListener('click', e => { const b = e.target.closest('[data-pc]'); if (!b) return; e.preventDefault(); R.print([DATA.coms[b.dataset.pc]], day(), false); });
+$('reqs').addEventListener('click', async e => {
+  if (await slipClick(e)) return;
+  const b = e.target.closest('[data-dc]'), re = e.target.closest('[data-re]');
+  if (re) { const [cid, k] = re.dataset.re.split('|'); const ok = confirm('تغيير القرار الى «موافق»؟ (إلغاء = «غير موافق»)'); const note = prompt('ملاحظة (اختياري)', '') || ''; return after(await D.atDecide(cid, k, ok, note)); }
+  if (!b) return; const [cid, k, ok] = b.dataset.dc.split('|'); after(await D.atDecide(cid, k, ok === '1', ($('n_' + k) || {}).value || '')); });
+$('accB').addEventListener('click', async e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return; const id = tr.dataset.id, q = s => tr.querySelector(s);
+  if (e.target.matches('[data-sv]')) { const p = { name: q('.nm').value }; if (q('.us').value.trim()) p.user = q('.us').value.trim(); if (q('.pw').value) p.pw = q('.pw').value; after(await D.atSetCom(id, p)); }
+  else if (e.target.matches('[data-dl]')) { if (!confirm('حذف اللجنة «' + q('.nm').value + '» من الحضور والدوام؟')) return; after(await D.atSetCom(id, { del: true })); }
+});
+$('bAdd').onclick = async () => { const n = $('newName').value.trim(); if (!n) return; $('newName').value = ''; after(await D.atSetCom('', { name: n })); };
+$('dayT').addEventListener('click', async e => {
+  const s = e.target.closest('[data-s]'), cx = e.target.closest('[data-cx]');
+  if (cx) { if (confirm('إلغاء الطلب؟')) after(await D.atCancel(cx.dataset.cx)); return; }
+  if (e.target.id === 'fNo') { open = null; return render(); }
+  if (e.target.id === 'fGo') { const p = { type: open.type, emp: open.emp, from: $('fF').value, to: $('fT').value, reason: $('fR').value, place: ($('fP') || {}).value || '', kind: ($('fK') || {}).value || '' };
+    const r = await D.atReq(p); if (r && r.error) { $('fE').textContent = r.error; return; } open = null; return after(r); }
+  if (!s) return; const k = s.dataset.s, emp = s.dataset.e, cur = R.status(C, day(), emp);
+  if (cur.req && (k === 'p' || k === 'a')) return alert('لهذا اليوم طلب ' + cur.label + ' — ألغِ الطلب أولاً إن كان المنتسب ' + R.ST[k] + '.');
+  if (k === 'd' || k === 'l') { open = { type: k, emp, from: day() }; return render(); }
+  after(await D.atDay(day(), { [emp]: cur.s === k ? '' : k }));
+});
+$('allP').onclick = async () => { const m = {}; C.staff.filter(x => !x.off).forEach(e => { if (!R.status(C, day(), e.id).s) m[e.id] = 'p'; }); if (Object.keys(m).length) after(await D.atDay(day(), m)); };
+$('reqT').addEventListener('click', async e => { if (await slipClick(e)) return; const cx = e.target.closest('[data-cx]'); if (cx && confirm('إلغاء الطلب؟')) after(await D.atCancel(cx.dataset.cx)); });
+const readStaff = () => [...$('stB').querySelectorAll('tr')].map(tr => ({ id: tr.dataset.id, name: tr.querySelector('.n').value, title: tr.querySelector('.t').value, off: tr.querySelector('.o').checked }));
+$('sAdd').onclick = () => { C.staff = readStaff().concat([{ id: '', name: '', title: '' }]); renderStaff(); const ins = $('stB').querySelectorAll('.n'); ins[ins.length - 1].focus(); };
+$('stB').addEventListener('click', e => { if (e.target.matches('[data-rm]')) e.target.closest('tr').remove(); });
+$('sSave').onclick = async () => { const r = await D.atStaff(readStaff()); if (r && r.error) return alert(r.error); $('sMsg').textContent = 'حُفظ ✓'; setTimeout(() => $('sMsg').textContent = '', 1500); load(); };
+$('fCom').onsubmit = async e => { e.preventDefault(); const r = await D.atLogin($('lu').value, $('lp').value); if (r === true) { $('lp').value = ''; return boot(); } $('gerr').textContent = MSG[r] || 'اسم المستخدم أو كلمة السر غير صحيحة'; $('lp').select(); };
+$('fMgr').onsubmit = async e => { e.preventDefault(); const r = await D.atLoginMgr($('mp').value); if (r === true) { $('mp').value = ''; return boot(); } $('gerr').textContent = MSG[r] || MSG.wrong; $('mp').select(); };
+$('toMgr').onclick = () => { $('fCom').hidden = true; $('fMgr').hidden = false; $('toMgr').hidden = true; $('gerr').textContent = ''; $('mp').focus(); };
+/* بيانات وصلت بالمزامنة، أو قفل تلقائي بعد عدم النشاط */
+window.__syncReload = () => { if (!$('ui').hidden && !open && !document.activeElement.matches('input,textarea,select')) load(); };
+setInterval(async () => { const w = await D.atWho(); if (w && w.role !== WHO.role) boot(); }, 5000);
+boot();
+</script>
+</body>
+</html>

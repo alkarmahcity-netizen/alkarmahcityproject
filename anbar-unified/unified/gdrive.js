@@ -180,5 +180,32 @@ module.exports = function createDrive(ctx) {
     if (r.status !== 204 && r.status !== 200 && r.status !== 404) throw gerr(r, 'تعذّر حذف الملف من Drive');
     return true;
   }
-  return { status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash };
+  /* القناة الاحتياطية للمزامنة (relay.js): ملفات مشفّرة خاصة ببريد القسم في مجلد واحد — بلا مشاركة لأحد */
+  const RL = 'مزامنة-احتياطية-الشؤون-الهندسية';
+  const rlFolder = () => folder(RL);
+  async function rlList(parent) {
+    parent = parent || await folder(RL); if (!/^[A-Za-z0-9_-]{10,}$/.test(String(parent))) throw new Error('معرّف مجلد غير صحيح'); const out = []; let pt = '';
+    do { const q = encodeURIComponent(`'${parent}' in parents and trashed=false`);
+      const r = await req('GET', API + `/drive/v3/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime,size)${pt ? '&pageToken=' + encodeURIComponent(pt) : ''}`, { headers: await auth() });
+      if (r.status === 404) { const c = load(); if (c.folders) { delete c.folders[RL]; save(c); } throw new Error('مجلد المزامنة الاحتياطية غير موجود (حُذف؟) — سيُنشأ من جديد'); }
+      if (r.status !== 200 || !r.json) throw gerr(r, 'تعذّر قراءة مجلد المزامنة الاحتياطية');
+      for (const f of r.json.files || []) out.push({ id: f.id, name: f.name, modified: Date.parse(f.modifiedTime) || 0, size: +f.size || 0 });
+      pt = r.json.nextPageToken || ''; } while (pt);
+    return out;
+  }
+  async function rlPut(name, buf, id, parent) {
+    if (!id) { parent = parent || await folder(RL);
+      const r = await req('POST', API + '/drive/v3/files?fields=id', { headers: await auth(), body: { name: String(name).slice(0, 150), mimeType: 'application/octet-stream', parents: [parent] } });
+      if (r.status !== 200 || !r.json || !r.json.id) throw gerr(r, 'تعذّر إنشاء ملف المزامنة الاحتياطية'); id = r.json.id; }
+    const u = await req('PATCH', API + `/upload/drive/v3/files/${id}?uploadType=media&fields=id`, { headers: { ...(await auth()), 'Content-Type': 'application/octet-stream' }, body: buf });
+    if (u.status === 404) { const e = new Error('gone'); e.gone = true; throw e; }
+    if (u.status !== 200) throw gerr(u, 'تعذّر رفع ملف المزامنة الاحتياطية');
+    return id;
+  }
+  async function rlGet(id) { if (!/^[A-Za-z0-9_-]{10,}$/.test(String(id))) throw new Error('معرّف غير صحيح');
+    const r = await req('GET', API + `/drive/v3/files/${id}?alt=media`, { headers: await auth() });
+    if (r.status === 404) { const e = new Error('gone'); e.gone = true; throw e; }
+    if (r.status !== 200) throw gerr(r, 'تعذّر تنزيل ملف المزامنة الاحتياطية'); return r.raw || Buffer.from(r.text || '', 'utf8'); }
+  const rlDel = id => trash(id).catch(() => false);
+  return { status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash, rlFolder, rlList, rlPut, rlGet, rlDel };
 };

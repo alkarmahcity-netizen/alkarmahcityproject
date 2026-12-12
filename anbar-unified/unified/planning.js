@@ -48,7 +48,7 @@ const MAIN = [['seq', /^ت/], ['bab', /^الباب$/], ['qism', /^القسم$/],
 const S2 = [['seq', /^ت$/], ['fund', /^نوع التمويل/], ['contractNo', /^رقم العقد/], ['contractDate', /^تاريخ العقد/], ['district', /^القضاء/], ['name', /^اسم المشروع/], ['company', /^اسم الشركه/],
   ['dur', /^مده العقد/], ['ext', /^المده الاضافيه/], ['contract', /^مبلغ العقد$/], ['contractAfter', /^مبلغ العقد بعد اوامر/], ['advPromo', /^السلف المروجه/], ['spent', /^المصروف$/],
   ['advRaised', /^السلف المرفوعه/], ['advPaid', /^السلف المصروفه/], ['resident', /^المهندس المقيم/], ['phone', /^رقم الهاتف/], ['start', /^تاريخ المباشره/], ['end', /^تاريخ الانجاز/],
-  ['planPct', /^نسبه الانجاز المخطط/], ['actPct', /^نسبه الانجاز الفعلي/], ['phys', /^موقف المادي/], ['directorate', /^الجهه المستفيده/], ['notes', /^ملاحظات/], ['lat', /^الاحداثيات N/i], ['lng', /^الاحداثيات E/i], ['status', /^حاله المشروع/], ['stopDays', /^مده التوقف/]];
+  ['planPct', /^نسبه الانجاز المخطط/], ['actPct', /^نسبه الانجا[زر] (الفعلي|الفني)/], ['phys', /^موقف المادي/], ['directorate', /^الجهه المستفيده/], ['notes', /^ملاحظات/], ['lat', /^الاحداثيات N/i], ['lng', /^الاحداثيات E/i], ['status', /^حاله المشروع/], ['stopDays', /^مده التوقف/]];
 const DATES = new Set(['contractDate', 'start', 'end', 'updated']);
 const NUMS = new Set(['dur', 'ext', 'referral', 'contract', 'contractAfter', 'coSum', 'coCount', 'cost', 'advRaised', 'advPaid', 'planPct', 'tech', 'actPct', 'spent', 'supSpent', 'spentAll', 'commit', 'remain', 'advPromo', 'stopDays']);
 const PCTS = ['planPct', 'actPct', 'tech'];
@@ -255,7 +255,7 @@ function exportBook(buf, model, updates, opts = {}) {
         }
         const oldShown0 = !oldText ? '' : DATES.has(key) ? (dmyTxt(isoOf(oldText)) || oldText) : PCTS.includes(key) && oldNum != null ? (Math.round((meta.scale[key] === 'frac' && oldNum <= 1.5 ? oldNum * 100 : oldNum) * 100) / 100) + '%' : oldNum != null ? oldNum.toLocaleString('en-US') : oldText;
         const srcOf = (u.src && u.src[key]) || '';
-        if (FILL && oldText && !ALW.has(key)) { diffs.push({ sheet: sh.name, ref, row: u.row, label: u.label, field: meta.head[key] || key, old: oldShown0, neu: shown, src: srcOf }); continue; }
+        if (FILL && oldText && !ALW.has(key) && !(Array.isArray(u.force) && u.force.includes(key))) { diffs.push({ sheet: sh.name, ref, row: u.row, label: u.label, field: meta.head[key] || key, old: oldShown0, neu: shown, src: srcOf }); continue; }
         const na = Object.assign({}, ca); delete na.t; na.r = ref; if (opts.highlight !== false) na.s = hiStyle(ca.s || 0);
         const cellXml = xmlVal.n != null ? `<c${attrStr(na)}><v>${xmlVal.n}</v></c>` : `<c${attrStr(Object.assign(na, { t: 'inlineStr' }))}><is><t xml:space="preserve">${enc(xmlVal.s)}</t></is></c>`;
         if (cm) row.inner = row.inner.replace(cm[0], () => cellXml);
@@ -273,18 +273,24 @@ function exportBook(buf, model, updates, opts = {}) {
     if (ap.length) {
       let r = Math.max(0, ...model.comps.filter(c => c.sheet === sh.name).map(c => c.row)) + 1, seq = model.comps.filter(c => c.sheet === sh.name).length;
       const nameCol = meta.cols.name;
+      /* 2.20.9: الصف المضاف يُنسَّق كآخر مكوّن (ارتفاعه وأنماط خلاياه) ويُظهَر — في الأوراق التي تخفي الصفوف غير المحددة (zeroHeight) كان الصف الجديد بعد 300 مخفياً فلا يُرى */
+      const tplPi = idx.get(r - 1), tpl = tplPi != null ? parts[tplPi] : null, tplA = tpl ? attrsOf(tpl.a) : {}, tplS = {};
+      if (tpl) tpl.inner.replace(/<c\b[^>]*?\br="([A-Z]+)\d+"[^>]*?\bs="(\d+)"/g, (m, L, st) => { tplS[colN(L)] = st; return m; });
+      const zeroH = /<sheetFormatPr\b[^>]*\bzeroHeight="1"/.test(xml);
+      let lastAp = 0;
       for (const a of ap) {
         /* أول صف بعد آخر مكوّن خانة اسمه فارغة */
         for (;;) { const pi0 = idx.get(r); if (pi0 == null) break; const rw = parts[pi0], ref0 = colL(nameCol) + r, m0 = new RegExp(`<c\\b[^>]*?\\br="${ref0}"[^>]*?(?:\\/>|>([\\s\\S]*?)<\\/c>)`).exec(rw.inner); if (!m0 || !/<(v|is)\b/.test(m0[1] || '')) break; r++; }
         let pi = idx.get(r);
         if (pi == null) { const rowObj = { r, a: ` r="${r}"`, inner: '' }; let at = parts.length; for (let i = parts.length - 1; i >= 0; i--) { if (typeof parts[i] !== 'string') { if (parts[i].r < r) { at = i + 1; break; } at = i; } } parts.splice(at, 0, rowObj); idx.clear(); parts.forEach((p, i) => { if (typeof p !== 'string') idx.set(p.r, i); }); pi = idx.get(r); }
-        const row = parts[pi]; seq++;
+        const row = parts[pi]; seq++; lastAp = r;
+        { const ra = attrsOf(row.a); let ch = false; if (ra.hidden) { delete ra.hidden; ch = true; } if (!ra.ht && (zeroH || tplA.ht)) { ra.ht = tplA.ht || '30'; ra.customHeight = '1'; ch = true; } if (ch) row.a = attrStr(ra); }
         const set = Object.assign({ seq }, a.set);
         for (const [key, value] of Object.entries(set)) {
           const c = meta.cols[key]; if (!c || value == null || value === '') continue; const ref = colL(c) + r;
           const cm = new RegExp(`<c\\b([^>]*?\\br="${ref}"[^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/c>)`).exec(row.inner); const ci = cm ? (cm[2] || '') : '';
           if (cm && (/<f\b/.test(ci) || /<(v|is)\b/.test(ci))) continue;   // معادلة أو قيمة موجودة: لا تُمس
-          const ca = cm ? attrsOf(cm[1]) : { r: ref };
+          const ca = cm ? attrsOf(cm[1]) : { r: ref }; if (!ca.s && tplS[c]) ca.s = tplS[c];
           let xmlVal, shown;
           if (DATES.has(key)) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value)); shown = m ? `${+m[3]}/${+m[2]}/${m[1]}` : String(value); xmlVal = { s: shown }; }
           else if (PCTS.includes(key)) { const p = +value; if (!isFinite(p)) continue; xmlVal = { n: meta.scale[key] === 'frac' ? Math.round(p * 100) / 10000 : p }; shown = p + '%'; }
@@ -298,6 +304,8 @@ function exportBook(buf, model, updates, opts = {}) {
         }
         parts[pi] = row; r++;
       }
+      /* نطاق التصفية التلقائية يشمل الصفوف المضافة */
+      if (lastAp) xml = xml.replace(/(<autoFilter\b[^>]*?\bref=")([A-Z]+\d+):([A-Z]+)(\d+)"/, (m, p0, a0, c1, r1) => +r1 < lastAp ? `${p0}${a0}:${c1}${lastAp}"` : m);
     }
     const newSd = parts.map(p => typeof p === 'string' ? p : `<row${addedCol ? p.a.replace(/\sspans="[^"]*"/, '') : p.a}>${p.inner}</row>`).join('');
     xml = xml.replace(sd[0], () => sd[0].replace(sd[1], () => newSd));

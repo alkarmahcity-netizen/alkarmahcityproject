@@ -32,6 +32,7 @@
 @font-face{font-family:'Tajawal';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/Tajawal-700-latin.woff2) format('woff2');unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
 :root{--navy:#14304f;--navy2:#1f4e78;--gold:#b8913a;--bg:#eef1f5;--panel:#fff;--line:#d5dbe3;--text:#1b2533;--dim:#5d6b7d;--danger:#b23b2a;--ok:#1d7a46;--warn:#8a6100;--in:#fff8e1;
 --doc:'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif;--k:1;--itfs:14pt;--lhH:30mm;--lhk:1;--sigH:20mm;--sigk:1}
+.svr{display:flex;gap:8px;align-items:end;margin:6px 0}.svr label{flex:1}
 .rng{display:grid;grid-template-columns:1fr 46px 46px 70px;gap:6px;align-items:center;margin:6px 0}.rng span{font-size:14px}.rng output{text-align:center;font-weight:700;color:var(--navy2)}.rng button{min-height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:18px;font-weight:700}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
@@ -230,11 +231,11 @@ const KEY='anbar-salaf-db-v2';
 const api=window.anbar||null;  // present only in the Windows program
 
 /* ================= data ================= */
-const blankNames=()=>({CR:'',RE:'',S:['','','','',''],CH:'',M1:'',M2:''});
+const blankNames=()=>({CR:'',RE:'',S:['',''],CH:'',M1:'',M2:''});
 const blankExt=()=>({start:'',dur:'',end:'',actual:'',p1:'',p2:'',a1:'',a2:'',totalEnd:'',days:'',from:'',to:'',why:'',docs:'',rec:''});
 const newItem=(o={})=>Object.assign({id:uid(),name:'',unit:'',cq:'',price:'',np:'',note:''},o);
 const newLine=()=>({d:'',n:'',l:'',w:'',h:''});
-function newProject(name=''){return{id:uid(),name,company:'',contract:'',amount:'',names:blankNames(),items:[],advances:[],cos:[]}}
+function newProject(name=''){return{id:uid(),svFixed:1,name,company:'',contract:'',amount:'',names:blankNames(),items:[],advances:[],cos:[]}}
 function fromV1(o){const P=newProject(o.p?.name||'مشروع');Object.assign(P,{company:o.p?.company||'',contract:o.p?.contract||'',amount:o.p?.amount||''});
  if(o.names)P.names=Object.assign(blankNames(),o.names);
  const A={id:uid(),t:Date.now(),no:o.p?.aNo||'1',date:o.p?.aDate||'',final:o.p?.type==='final',coNo:'',lines:{},claim:{},ded:Object.assign({prev:'',ret:'5',tax:'',rec:'',pen:'',oth:''},o.ded||{}),showPrev:false};
@@ -245,6 +246,8 @@ function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&
  try{const o=JSON.parse(localStorage.getItem('anbar-salfa-app-v1')||'null');if(o&&o.items){const P=fromV1(o);return{v:2,projects:[P],cur:P.id}}}catch(e){}
  return{v:2,projects:[],cur:null}}
 let DB=load();
+function normP(p){if(!p.names)return p;if(!p.svFixed){const f=(p.names.S||[]).filter(x=>(x||'').trim());p.names.S=f.length?f:['',''];p.svFixed=1}return p}
+DB.projects.forEach(normP);
 const FONTS=[['Noto Naskh Arabic','نسخ (Noto Naskh)'],['Amiri','أميري'],['Lateef','لطيف'],['Cairo','القاهرة (Cairo)'],['Tajawal','تجوال'],['Traditional Arabic','Traditional Arabic (ويندوز)'],['Simplified Arabic','Simplified Arabic (ويندوز)'],['Sakkal Majalla','Sakkal Majalla (ويندوز)'],['Arial','Arial'],['Times New Roman','Times New Roman']];
 const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100};
 const ST=()=>DB.settings=Object.assign({},SDEF,DB.settings||{});
@@ -258,7 +261,7 @@ const itemById=(p,id)=>p.items.find(i=>i.id===id);
 
 function sampleProject(){const p=newProject('تأهيل وإكساء شارع الكرمة الرئيسي (مشروع تجريبي)');
  Object.assign(p,{company:'شركة الرافدين للمقاولات العامة',contract:'12 في 2026/03/01',amount:'850000000'});
- p.names={CR:'م. ياسر حميد',RE:'م. سيف عبد الكريم',S:['م. أحمد خالد','م. عمر سعد','','',''],CH:'م. خالد محمود',M1:'م. علي حسن',M2:'م. نور الدين جاسم'};
+ p.names={CR:'م. ياسر حميد',RE:'م. سيف عبد الكريم',S:['م. أحمد خالد','م. عمر سعد'],CH:'م. خالد محمود',M1:'م. علي حسن',M2:'م. نور الدين جاسم'};
  const I=[newItem({name:'حفريات ترابية للأسس بأعماق مختلفة مع رفع الأتربة الزائدة خارج الموقع',unit:'م٣',cq:'1200',price:'6000'}),
   newItem({name:'صب خرسانة مسلحة للأسس بنسبة 1:1.5:3 مع حديد التسليح والقوالب والمعالجة',unit:'م٣',cq:'300',price:'210000',np:'240000'}),
   newItem({name:'بناء بالطابوق الجمهوري فوق مستوى بادئ الرطوبة بمونة السمنت والرمل',unit:'م٣',cq:'200',price:'95000'}),
@@ -403,13 +406,17 @@ document.addEventListener('change',async e=>{if(e.target.id==='pSel'){DB.cur=e.t
  if(e.target.id==='fImp'){const f=e.target.files[0];e.target.value='';if(!f)return;try{importData(JSON.parse(await f.text()))}catch(x){say('الملف ليس ملف مشروع أو نسخة احتياطية صالحة.','err')}}});
 function importData(o){let list=[];
  if(o&&Array.isArray(o.projects))list=o.projects;else if(o&&o.items&&o.advances)list=[o];else if(o&&o.items&&o.p)list=[fromV1(o)];else throw 0;
- let rep=0;list.forEach(x=>{const i=DB.projects.findIndex(p=>p.id===x.id);if(i>=0){DB.projects[i]=x;rep++}else DB.projects.push(x)});
+ let rep=0;list.forEach(normP);list.forEach(x=>{const i=DB.projects.findIndex(p=>p.id===x.id);if(i>=0){DB.projects[i]=x;rep++}else DB.projects.push(x)});
  DB.cur=list[0].id;save();go({v:'home'});say(`استُورد ${list.length} مشروع${rep?` (استُبدل ${rep} موجود بنفس المعرّف)`:''}.`,'ok')}
 async function exportJSON(o,name){try{await saveFile(name,new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));}catch(e){fail(e)}}
 
 /* ================= project screen ================= */
 const F=(b,label,val,o={})=>`<label class="f ${o.cls||''}">${esc(label)}${o.ta?`<textarea data-b="${b}">${esc(val)}</textarea>`:`<input data-b="${b}" value="${esc(val)}" ${o.num?'inputmode="decimal"':''} ${o.ro?'readonly':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''}>`}</label>`;
-function namesHTML(p){const n=p.names;return`<div class="g2">${F('n:CR','ممثل الشركة المنفذة',n.CR)}${F('n:RE','المهندس المقيم',n.RE)}${n.S.map((s,k)=>F('ns:'+k,'المهندس المشرف '+(k+1),s)).join('')}</div>
+function namesHTML(p){return`<div class="namesBox">${namesInner(p)}</div>`}
+function namesInner(p){const n=p.names;return`<div class="g2">${F('n:CR','ممثل الشركة المنفذة',n.CR)}${F('n:RE','المهندس المقيم',n.RE)}</div>
+ <p class="hint" style="margin-top:10px"><b>المهندسون المشرفون (${n.S.length})</b> — لكل مشرف عمود في جدول التواقيع. الاسم الفارغ يترك مكانه للكتابة باليد.</p>
+ ${n.S.map((s,k)=>`<div class="svr"><label class="f">المهندس المشرف ${k+1}<input data-b="ns:${k}" value="${esc(s)}"></label><button type="button" class="btn2 del" data-sv="rm" data-i="${k}" aria-label="حذف المشرف ${k+1}">حذف</button></div>`).join('')}
+ <div class="tools"><button type="button" class="btn2 add" data-sv="add">+ إضافة مشرف</button></div>
  <p class="hint">لجنة السلفة النهائية — الترتيب من اليمين: ممثل الشركة، المهندس المقيم، عضو، عضو، رئيس اللجنة.</p>
  <div class="g3">${F('n:M1','عضو اللجنة',n.M1)}${F('n:M2','عضو اللجنة',n.M2)}${F('n:CH','رئيس اللجنة',n.CH)}</div>
  <p class="hint">تُطبع الأسماء في جدول التواقيع أسفل كل صفحة. الاسم الفارغ يبقى مكانه فارغاً ليُكتب باليد.</p>`}
@@ -440,6 +447,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-d
  else if(g==='doPaste'){const n=pasteItems(p,$('#pasteTa').value);save();renderProject();say(`أُضيفت ${n} فقرة.`,'ok')}});
 function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;p.items.push(newItem({name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()}));k++});return k}
 
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const p=P(),S=p.names.S;const i=+b.dataset.i;
+ if(b.dataset.sv==='add'){S.push('')}else{if(S[i]&&S[i].trim()&&!armed('sv'+i,'اضغط «حذف» مرة أخرى لحذف المشرف «'+S[i]+'».'))return;S.splice(i,1)}
+ save();$$('.namesBox').forEach(x=>x.innerHTML=namesInner(p));if(b.dataset.sv==='add'){const ins=$$(`.namesBox input[data-b="ns:${S.length-1}"]`);if(ins[0])ins[0].focus()}if(V.v==='ed')later()});
 /* ---------- bindings ---------- */
 function bind(b,v){const p=P();const [k,a,c,d,e]=b.split(':');const rec=curRec();
  if(k==='p')p[a]=v;else if(k==='n')p.names[a]=v;else if(k==='ns')p.names.S[+a]=v;
@@ -592,7 +602,7 @@ document.addEventListener('change',e=>{if(e.target.id==='fo'){filt.only=e.target
 function ctx(){const p=P(),rec=curRec(),isA=V.rec.t==='adv';return{p,rec,isA,final:isA&&rec.final,R:isA?calcAdvance(p,rec):calcCO(p,rec)}}
 function signers(X){const n=X.p.names;
  if(X.final)return[['ممثل الشركة المنفذة',n.CR],['المهندس المقيم',n.RE],['عضو اللجنة',n.M1],['عضو اللجنة',n.M2],['رئيس اللجنة',n.CH]];
- const sup=n.S.filter(s=>s.trim());const list=(sup.length?sup:['','','']).map(s=>['المهندس المشرف',s]);
+ const list=n.S.map(s=>['المهندس المشرف',s]);
  return[['ممثل الشركة المنفذة',n.CR],...list,['المهندس المقيم',n.RE]]}
 function infoRows(X){const p=X.p,r=X.rec;
  if(X.isA)return[['المشروع',p.name],['الشركة المنفذة',p.company],['رقم العقد وتاريخه',p.contract],['مبلغ العقد مع أوامر التغيير',fa(X.R.T.amount)],['تاريخ السلفة',r.date],['رقم السلفة',r.no],['رقم أمر التغيير',X.R.coNo]];

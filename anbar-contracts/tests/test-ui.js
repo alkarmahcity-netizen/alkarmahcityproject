@@ -356,7 +356,15 @@ const shots = process.argv[2] || '';
   assert.ok(await page.isVisible('#tdform label.need.req >> text=مطلوب للخطوة التالية'));
   await click('.guide .gchip >> text=رقم كتاب الإدراج');
   assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.k === 'listing.docNo'), 'النقر ينقل إلى الحقل');
-  assert.ok(await page.evaluate(() => document.querySelectorAll('#tdform details.sec[open]').length === 2), 'قسم الفتح والتحليل مطوي في مرحلة الإدراج');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#tdform details.sec[open]').length === 3 && !document.querySelector('#tdform details.sec[data-sec=an]').open), 'قسم الفتح والتحليل مطوي في مرحلة الإدراج');
+  // أسلوب التعاقد (م6 وم7 من تعليمات 1/2025): تغيير الأسلوب يعرض نصه ومبرراته وحقوله، ويُحفظ
+  await page.selectOption('#mtSel', 'direct_inv');
+  assert.ok(await page.isVisible('#mtBody >> text=م6/ثالثاً'));
+  assert.ok(await page.isVisible('#mtBody [data-k="procure.invited"]'));
+  await page.selectOption('#mtBody [data-k="procure.reason"]', 'd'); await page.fill('#mtBody [data-k="procure.invited"]', '2');
+  await click('[data-act=saveT]');
+  assert.ok(await page.isVisible('#mtBody >> text=/الدعوة المباشرة إلى ما لا يقل/'), 'تنبيه عدد المدعوين');
+  await page.selectOption('#mtSel', 'open'); await click('[data-act=saveT]');
   await shot('13-guide-listed');
   await click('[data-act=trans][data-to=tender]');
   await page.fill('#tform [data-k=docDate]', '2026-12-01');

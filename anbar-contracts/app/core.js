@@ -29,7 +29,7 @@
     site: { label: 'مباشرة بعد تسليم الموقع', field: 'siteDate', event: 'تسليم الموقع' },
     engineer: { label: 'مباشرة بعد مباشرة المهندس المقيم', field: 'engineerDate', event: 'مباشرة المهندس المقيم' }
   };
-  const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', direct_inv: 'دعوة مباشرة', direct: 'تعاقد مباشر' };   // OCDS: open / selective / limited / direct
+  const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', two_stage: 'مناقصة بمرحلتين', direct_inv: 'دعوة مباشرة', single: 'عطاء واحد (العرض الوحيد)', contest: 'أسلوب المسابقة', framework: 'اتفاق إطاري', direct: 'تعاقد مباشر' };   // م6 وم7 من تعليمات 1/2025 (التفاصيل في methods.js)   // OCDS: open / selective / limited / direct
 
   const STATUSES = {
     listed:     { label: 'مدرج (بانتظار الإعلان)', color: '#56708f', effect: 'أُدرج المشروع بكتاب جهة الإدراج، ويُعدّ الإعلان' },

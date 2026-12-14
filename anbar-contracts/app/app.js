@@ -1392,6 +1392,7 @@
     if (coDoubt($('#tform'), ['winner'], $('#tmsg'))) return;
     if (d.to === 'review' || d.to === 'pending') ck.warn = coFlagWarn(data.winner, d.to === 'review' ? 'رفع التوصية بالإحالة عليها' : 'المصادقة على الإحالة عليها').concat(ck.warn);
     if (d.to === 'active') ck.warn = coFlagWarn(supplierName(c), 'توقيع العقد معها').concat(ck.warn);
+    if (['evaluation', 'review', 'pending'].includes(d.to) && !c.legacy) ck.warn = ck.warn.concat(MT.issues(c).warn);
     if (ck.warn.length && !$('#tmsg').dataset.warned) { $('#tmsg').dataset.warned = '1'; $('#tmsg').innerHTML = msgs([], ck.warn, ['اضغط «تنفيذ الانتقال» مرة أخرى للمتابعة رغم التنبيه']); return; }
     const from = c.status; C.applyTransition(c, d.to, data, boot.user); touch(c);
     await persist({ action: 'نقل الحالة', fileNo: c.fileNo, detail: C.STATUSES[from].label + ' ← ' + C.STATUSES[d.to].label + (data.docNo ? ' (' + data.docNo + ')' : '') });
@@ -1469,12 +1470,31 @@
   }
   /* القسم الذي فتحه الموظف أو طواه يبقى كذلك بعد الحفظ */
   document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('details.sec > summary'), d = sm && sm.parentElement; if (d && d.dataset.sec && S.cid) (S.secOpen = S.secOpen || {})[S.cid + ':' + d.dataset.sec] = !d.open; });
+  /* أسلوب التعاقد (م6 وم7 من تعليمات 1/2025): حقول كل أسلوب، ونصه ومبرراته وخطواته، وما يُدقَّق فيه */
+  const MT = window.Methods;
+  const MT_F = { qualified: ['عدد المؤهلين للإجراء أو المرحلة الثانية', 'number'], qualDate: ['تاريخ قرار لجنة التأهيل', 'date'], invited: ['عدد الجهات المدعوة', 'number'],
+    approvalRef: ['الموافقة (رقمها وتاريخها وجهتها)', 'text'], winners: ['عدد الفائزين', 'number'], prize: ['مقدار المكافآت (د.ع)', 'number'],
+    fwStart: ['بداية الاتفاقية', 'date'], fwEnd: ['نهايتها (مع التجديد)', 'date'], fwRenewed: ['عدد مرات التجديد', 'number'] };
+  const methodKeys = c => { const d = MT.M[c.method || 'open'] || MT.M.open; return d.fields.map(k => 'procure.' + k); };
+  function methodPanel(c) {
+    const k = c.method || 'open', d = MT.M[k] || MT.M.open, P = c.procure || {};
+    const fld = d.fields.map(f => f === 'reason' ? selF('procure.reason', k === 'framework' ? 'الحالة (م7/أولاً)' : 'المبرر', Object.fromEntries(Object.entries(d.reasons).map(([x, t]) => [x, '(' + MT.AR_L[x] + ') ' + t])), P.reason, '— حدّد —', { wide: true })
+      : f === 'fwKind' ? selF('procure.fwKind', 'نوع الاتفاقية', MT.FW_KIND, P.fwKind, '— حدّد —')
+      : f === 'fwMethod' ? selF('procure.fwMethod', 'أسلوب تنفيذ الاتفاق (من م6)', Object.fromEntries(['open', 'limited', 'two_stage', 'direct_inv', 'single'].map(x => [x, MT.LABELS[x]])), P.fwMethod, '— حدّد —')
+      : inp('procure.' + f, MT_F[f][0], P[f], MT_F[f][1])).join('');
+    const iss = MT.issues(c).warn;
+    return '<div class="reasons" style="margin-block:6px"><b>' + esc(d.ref ? d.ref + ' — ' + MT.SRC : 'سجلات سابقة') + ':</b> ' + esc(d.text) + (k !== 'open' && !d.legacy ? ' ' + esc(MT.CHOOSE) : '') + '</div>' +
+      (d.steps.length ? '<ol class="reasons" style="margin:4px 0;padding-inline-start:22px">' + d.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') +
+      (fld ? '<div class="form">' + fld + '</div>' : '') + (iss.length ? msgs([], iss) : '') +
+      (c.framework === '2014' ? '<div class="reasons">العقد يحكمه إطار تعليمات 2/2014، والشروط أعلاه من تعليمات 1/2025 للاسترشاد.</div>' : '');
+  }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'mtSel' && S.cid) { const c = byId(S.cid); if (c) $('#mtBody').innerHTML = methodPanel(Object.assign({}, c, { method: e.target.value })); } });
   function tabTender(c, locked) {
     const T = c.tender || {}, I = C.tenderInfo(c), aw = c.award || {}, r = RULES.bidBond || C.RULES_DEFAULT.bidBond, B = (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
     const est = I.est;
     const L = c.listing || {}, oth = L.source === 'other';
     /* الأقسام تُطوى حسب المرحلة: يظهر مفتوحاً ما يُعمل عليه الآن فقط، والقسم المطوي يبيّن هل اكتمل */
-    const pre = C.isPreAward(c), stOpen = { list: ['listed'], ann: ['listed', 'tender'], an: ['tender', 'evaluation', 'review'] };
+    const pre = C.isPreAward(c), stOpen = { list: ['listed'], mt: ['listed', 'tender'], ann: ['listed', 'tender'], an: ['tender', 'evaluation', 'review'] };
     const filled = ks => ks.filter(k => { const v = getK(c, k); return v != null && String(v).trim() !== ''; }).length;
     const sec = (id, title, ks, body, first) => { const n = filled(ks), mem = (S.secOpen || {})[c.id + ':' + id], op = mem != null ? mem : !pre || stOpen[id].includes(c.status);
       return '<details class="sec" data-sec="' + id + '"' + (op ? ' open' : '') + '><summary><h2' + (first ? ' style="margin-block-start:0"' : '') + '>' + title + '</h2><span class="secst' + (n === ks.length ? ' full' : '') + '">' + (n === ks.length ? '✓ مكتمل' : n + ' من ' + ks.length) + '</span></summary>' + body + '</details>'; };
@@ -1488,6 +1508,7 @@
       inp('funding', 'التخصيص (الخطة أو مصدر التمويل)', c.funding, 'text', { hint: 'مثل: تنمية الأقاليم 2026 — يُكتب في إعلان المناقصة' }) + inp('listing.allocation', 'المبلغ المخصص (د.ع)', L.allocation, 'number') +
       inp('listing.duration', durLabel(c) + ' (يوم تقويمي)', L.duration, 'number', { hint: 'تُكتب في إعلان المناقصة، وتُقترح مدةً للإحالة والعقد' }) +
       inp('listing.subject', 'موضوع الكتاب أو ملاحظات', L.subject, 'textarea', { wide: true }) + '</div>' + hasBox(c), 1) +
+      sec('mt', 'أسلوب التعاقد: ' + esc(C.METHODS[c.method || 'open'] || ''), ['method'].concat(methodKeys(c)), '<div class="form"><label>أسلوب التعاقد<select data-k="method" id="mtSel">' + sel(MT.LABELS, c.method || 'open') + '</select></label></div><div id="mtBody">' + methodPanel(c) + '</div>') +
       sec('ann', 'الإعلان والغلق والنفاذية', ['tender.no', 'tender.announceDate', 'tender.closeDate', 'tender.validityDays', 'tender.estimate', 'tender.bondAmount'], '<div class="form">' +
       inp('tender.no', 'رقم المناقصة', T.no) + inp('tender.announceDate', 'تاريخ الإعلان', T.announceDate, 'date') + inp('tender.closeDate', 'تاريخ الغلق', T.closeDate, 'date') +
       inp('tender.validityDays', 'نفاذية العطاء (يوم من الغلق)', T.validityDays, 'number') + calc('نهاية نفاذية العطاءات', D(I.validityEnd) || '—') +
@@ -1876,7 +1897,7 @@
   }
   ACT.saveT = async () => {
     const c = byId(S.cid), f = readForm($('#tdform'));
-    const next = Object.assign(deep(c), { tender: Object.assign({}, c.tender, f.tender), award: Object.assign({}, c.award, f.award), listing: Object.assign({}, c.listing, f.listing), funding: f.funding != null ? f.funding : c.funding, title: f.title != null ? f.title : c.title });
+    const next = Object.assign(deep(c), { tender: Object.assign({}, c.tender, f.tender), award: Object.assign({}, c.award, f.award), listing: Object.assign({}, c.listing, f.listing), funding: f.funding != null ? f.funding : c.funding, title: f.title != null ? f.title : c.title, method: f.method || c.method || 'open', procure: Object.assign({}, c.procure, f.procure) });
     if (next.listing.source !== 'other') next.listing.sourceOther = '';
     { const h = next.listing.has = Object.assign({}, next.listing.has); ['district', 'subdistrict', 'coords'].forEach(k => { if (String(next.listing[k] || '').trim()) h[k] = true; }); }
     const e = [], T = next.tender;

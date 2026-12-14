@@ -269,7 +269,7 @@
     if (to === 'active' && from === 'pending' && !c.legacy && !(c.award || {}).approvalDate) block.push('لا يُوقَّع العقد دون قرار اللجنة المركزية للمصادقة على الإحالة: سجّل تاريخ القرار في «الإدراج والمناقصة» أو انقل المشروع عبر مرحلة اللجنة المركزية');
     if (to === 'active' && from === 'pending' && (c.award || {}).approvalDate && (c.award || {}).date && c.award.date < c.award.approvalDate) block.push('تاريخ كتاب الإحالة أقدم من قرار اللجنة المركزية (' + fmtAr(c.award.approvalDate) + ')');
     /* قرار مجلس الوزراء 398/2026 (تعميم التخطيط 8/10/2026): التدقيق المسبق لديوان الرقابة المالية قبل الإحالة، ويُشار إليه في ديباجة كتاب الإحالة */
-    if (to === 'active' && from === 'pending' && !c.legacy && !(c.award || {}).auditDate && !(c.award || {}).auditNo && !((c.award || {}).date && c.award.date < AUDIT_398)) warn.push('لم يُسجَّل كتاب ديوان الرقابة المالية بإكمال تدقيق الوثائق وإجراءات التعاقد (قرار مجلس الوزراء 398/2026): سجّله في «الإدراج والمناقصة» ليُذكر في ديباجة كتاب الإحالة');
+    if (to === 'active' && from === 'pending' && !c.legacy && !(c.award || {}).auditDate && !(c.award || {}).auditNo && !((c.award || {}).date && c.award.date < AUDIT_398) && (num((c.award || {}).approvedAmount) || num(c.amount)) > (num((R.contractDoc || {}).auditMin) || 1e9)) warn.push('لم يُسجَّل كتاب ديوان الرقابة المالية بإكمال تدقيق الوثائق وإجراءات التعاقد (قرار مجلس الوزراء 398/2026): سجّله في «الإدراج والمناقصة» ليُذكر في ديباجة كتاب الإحالة');
     if (to === 'cancelled' && PRE_AWARD.includes(from) && from !== 'listed') warn.push('عند إلغاء المناقصة تُعاد التأمينات الأولية لجميع مقدمي العطاءات (' + refOf(R, 'bidReturn', fw) + ')');
     if (to === 'active' && from === 'pending') {
       if (!c.contractNo) block.push('رقم العقد مطلوب قبل النفاذ');

@@ -71,8 +71,13 @@ assert.ok(L.body.includes('أربعة مليارات ومائتان وخمسون
 assert.ok(L.body.includes('استكمال إجراءات تدقيق الوثائق وإجراءات التعاقد من قبل ديوان الرقابة المالية الاتحادي استناداً الى قرار مجلس الوزراء رقم (٣٩٨) لسنة ٢٠٢٦ تم الإحالة'));
 { const La = D.referralLetter(Object.assign({}, c2, { award: { auditNo: '1234', auditDate: '2026-11-02' } }), { party: p, partner: pt }, {});
   assert.ok(La.body.includes('بموجب كتابه المرقم ١٢٣٤ في ٢٠٢٦/١١/٢'), 'رقم كتاب الديوان');
-  const Ln = D.referralLetter(c2, { party: p, partner: pt }, { audit: 'no' });
-  assert.ok(!Ln.body.includes('ديوان الرقابة'), 'إحالة سابقة للقرار'); }
+  const Ln = D.referralLetter(c2, { party: p, partner: pt }, { audit398: 'no' });
+  assert.ok(!Ln.body.includes('ديوان الرقابة'), 'حذف العبارة يدوياً');
+  const small = Object.assign({}, c2, { amount: 900000000 });
+  assert.ok(!D.referralLetter(small, { party: p, partner: pt }, {}).body.includes('ديوان الرقابة'), 'إحالة دون المليار: لا تُذكر');
+  assert.ok(D.referralLetter(small, { party: p, partner: pt }, { audit398: 'yes' }).body.includes('ديوان الرقابة'), 'فرض العبارة');
+  assert.ok(!D.referralLetter(Object.assign({}, c2, { amount: 1000000000 }), { party: p, partner: pt }, {}).body.includes('ديوان الرقابة'), 'مليار بالضبط: لا تُذكر (أكثر من مليار فقط)');
+  assert.ok(D.referralLetter(small, { party: p, partner: pt, doc: { auditMin: 500000000 } }, {}).body.includes('ديوان الرقابة'), 'الحد من الإعدادات'); }
 assert.deepStrictEqual([L.sign.name, L.sign.title, L.closing, L.type], ['عمر مشعان دبوس', 'محافظ الانبار', 'مع التقدير', 'letter']);
 assert.ok(L.cc[L.cc.length - 1].startsWith('شعبة التعاقدات'));
 L = D.formLetter('terminate', c, { party: p }, { reqNo: 'م/5', reqDate: '2025-11-23' });

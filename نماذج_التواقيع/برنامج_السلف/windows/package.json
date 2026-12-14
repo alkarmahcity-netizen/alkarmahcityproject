@@ -1,0 +1,19 @@
+{
+  "name": "anbar-salaf",
+  "productName": "برنامج السلف وأوامر التغيير",
+  "version": "1.0.0",
+  "description": "برنامج السلف المرحلية والنهائية وأوامر التغيير - محافظة الأنبار",
+  "author": "Engineering Affairs Department - Anbar",
+  "main": "main.js",
+  "scripts": {"start": "electron .", "build:win": "electron-builder --win portable --x64"},
+  "devDependencies": {"electron": "22.3.27", "electron-builder": "^24.13.3"},
+  "build": {
+    "appId": "iq.anbar.engineering.salaf",
+    "directories": {"output": "dist"},
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "win": {"target": [{"target": "portable", "arch": ["x64"]}], "signAndEditExecutable": false},
+    "portable": {"artifactName": "AnbarSalaf-${version}-Windows-x64.exe"},
+    "executableName": "AnbarSalaf",
+    "compression": "maximum"
+  }
+}

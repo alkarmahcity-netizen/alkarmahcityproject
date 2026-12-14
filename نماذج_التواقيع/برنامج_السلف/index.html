@@ -262,7 +262,8 @@ function sampleProject(){const p=newProject('تأهيل وإكساء شارع ا
  const I=[newItem({name:'حفريات ترابية للأسس بأعماق مختلفة مع رفع الأتربة الزائدة خارج الموقع',unit:'م٣',cq:'1200',price:'6000'}),
   newItem({name:'صب خرسانة مسلحة للأسس بنسبة 1:1.5:3 مع حديد التسليح والقوالب والمعالجة',unit:'م٣',cq:'300',price:'210000',np:'240000'}),
   newItem({name:'بناء بالطابوق الجمهوري فوق مستوى بادئ الرطوبة بمونة السمنت والرمل',unit:'م٣',cq:'200',price:'95000'}),
-  newItem({name:'تجهيز ونصب مشبكات حديدية للنوافذ حسب المخططات',unit:'م٢',cq:'',price:'45000'})];
+  newItem({name:'تجهيز ونصب مشبكات حديدية للنوافذ حسب المخططات',unit:'م٢',cq:'',price:'45000',note:'لم تكن ضمن التصميم الأصلي'}),
+  newItem({name:'تبليط الأرضيات بالكاشي الموزائيك قياس 30×30 سم على طبقة رمل ومونة سمنت',unit:'م٢',cq:'500',price:'18000'})];
  p.items=I;
  const A1={id:uid(),t:Date.now()-3e6,no:'1',date:'2026/09/15',final:false,coNo:'',lines:{},claim:{},ded:{prev:'',ret:'5',tax:'',rec:'',pen:'',oth:''},showPrev:false};
  A1.lines[I[0].id]=[{d:'الأساس المستمر – المحور أ',n:'1',l:'120',w:'1.5',h:'2'},{d:'الأساس المستمر – المحور ب',n:'1',l:'120',w:'1.5',h:'2'}];
@@ -273,7 +274,7 @@ function sampleProject(){const p=newProject('تأهيل وإكساء شارع ا
  A2.lines[I[3].id]=[{d:'نوافذ الواجهة',n:'18',l:'1.5',w:'',h:'1.2'}];
  A2.claim[I[2].id]='180';
  p.advances=[A1,A2];
- p.cos=[{id:uid(),t:Date.now()-2.5e6,no:'1',date:'2026/11/20',basis:'',qty:{[I[1].id]:'310',[I[3].id]:'32.4'},ext:Object.assign(blankExt(),{days:'60',why:'زيادة كميات الخرسانة واستحداث المشبكات الحديدية'})}];
+ p.cos=[{id:uid(),t:Date.now()-2.5e6,no:'1',date:'2026/11/20',add:{[I[1].id]:'10',[I[2].id]:'60'},del:{[I[4].id]:'150'},nq:{[I[3].id]:'32.4'},ext:Object.assign(blankExt(),{days:'60',why:'زيادة كميات الخرسانة واستحداث المشبكات الحديدية'})}];
  return p}
 
 /* ================= calculations ================= */
@@ -294,25 +295,32 @@ function calcAdvance(p,A){
   const c=split(m,it);const claim=num((A.claim||{})[it.id]);
   rows.push({it,k,prev,cur,curLines,prevBy,c,claim});
   if(m>0){T.done+=c.total;T.w+=c.wAmt;T.o+=c.oAmt;if(c.kind==='new')T.nw+=c.baseAmt}});
- const co=latestCO(p,A.t),coC=co?calcCO(p,co):null;
+ const co=latestCO(p,A.t),coEff=p.cos.filter(c=>c.t<=A.t).reduce((s,c)=>s+calcCO(p,c).T.effect,0);
  const coNo=(A.coNo||'').trim()||(co?co.no:'');
- T.amount=n0(p.amount)+(coC?coC.T.effect:0);T.pct=T.amount?T.done/T.amount:null;
+ T.amount=n0(p.amount)+coEff;T.pct=T.amount?T.done/T.amount:null;
  const prevAuto=idx>0?calcAdvance(p,p.advances[idx-1]).T.done:0;
  T.prevAuto=prevAuto;T.prev=num(A.ded.prev)??prevAuto;T.cur=T.done-T.prev;
  const d=A.ded;T.ret=T.cur*n0(d.ret)/100;T.tax=T.cur*n0(d.tax)/100;T.rec=n0(d.rec);T.pen=n0(d.pen);T.oth=n0(d.oth);
  T.dedSum=T.ret+T.tax+T.rec+T.pen+T.oth;T.net=T.cur-T.dedSum;
  return{rows,done:rows.filter(r=>r.c.m>0),T,co,coNo,idx,prevNo:idx>0?p.advances[idx-1].no:''}}
 function cumQty(p,uptoIdx){const q={};p.items.forEach(it=>q[it.id]=r6(p.advances.slice(0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
-function coBasisIdx(p,C){if(C.basis){const i=p.advances.findIndex(a=>a.id===C.basis);if(i>=0)return i}let k=-1;p.advances.forEach((a,i)=>{if(a.t<=C.t)k=i});return k}
-function calcCO(p,C){const bi=coBasisIdx(p,C),meas=cumQty(p,bi);
- const rows=p.items.map((it,k)=>{const ov=num((C.qty||{})[it.id]);const ms=meas[it.id]||0,cq=n0(it.cq);const m=ov??(cq>0?Math.max(ms,cq):ms);return{it,k,meas:meas[it.id]||0,ov,c:split(m,it)}});
- const T={};T.co4=rows.filter(r=>r.c.cq>0&&(r.c.w>0||r.c.o>0||r.c.del>0));T.co4a=rows.filter(r=>r.c.kind==='new');
+function coNet(C,it){const cq=n0(it.cq),id=it.id;
+ if(C.add||C.del||C.nq)return cq>0?n0((C.add||{})[id])-n0((C.del||{})[id]):n0((C.nq||{})[id]);
+ const q=num((C.qty||{})[id]);return q===null?0:(cq>0?q-cq:q)}
+function approvedQty(p,it,t){return r6(n0(it.cq)+p.cos.filter(c=>c.t<=t).reduce((s,c)=>s+coNet(c,it),0))}
+function calcCO(p,C){const prevCOs=p.cos.filter(c=>c.t<C.t);
+ const rows=p.items.map((it,k)=>{const cq=n0(it.cq),pr=n0(it.price),np=num(it.np)??pr;const prevNet=r6(prevCOs.reduce((s,c)=>s+coNet(c,it),0));const ch=r6(coNet(C,it));
+  if(cq>0){let w=0,o=0,del=0;if(ch>0){const cap=Math.max(0,0.2*cq-Math.max(0,prevNet));w=r6(Math.min(ch,cap));o=r6(ch-w)}else if(ch<0)del=-ch;
+   const before=r6(cq+prevNet);
+   return{it,k,isNew:false,changed:ch!==0,before,c:{cq,m:r6(before+ch),w,o,del,pr,np,wAmt:w*pr,oAmt:o*np,baseAmt:0,kind:o>0?'o':w>0?'w':del>0?'d':'ok'}}}
+  return{it,k,isNew:true,changed:ch>0,before:prevNet,c:{cq:0,m:ch,w:0,o:0,del:0,pr,np,wAmt:0,oAmt:0,baseAmt:ch*pr,kind:'new'}}});
+ const T={};T.co4=rows.filter(r=>!r.isNew&&r.changed);T.co4a=rows.filter(r=>r.isNew&&r.changed);
  T.k8=T.co4.reduce((a,r)=>a+r.c.wAmt,0);T.k9=T.co4.reduce((a,r)=>a+r.c.del*r.c.pr,0);T.k10=T.co4.reduce((a,r)=>a+r.c.oAmt,0);
  T.newSum=T.co4a.reduce((a,r)=>a+r.c.baseAmt,0);T.qNet=T.k8+T.k10-T.k9;T.effect=T.newSum+T.qNet;T.amount=n0(p.amount);T.coPct=T.amount?T.effect/T.amount:null;
- return{rows,T,basisNo:bi>=0?p.advances[bi].no:''}}
+ return{rows,T}}
 
 /* ---------- checks ---------- */
-function checksAdvance(p,A,R){const W=[];const coR=R.co?calcCO(p,R.co):null;
+function checksAdvance(p,A,R){const W=[];
  R.rows.forEach(r=>{const n=r.k+1,it=r.it,c=r.c;
   if(r.claim!==null&&Math.abs(r.claim-c.m)>0.005)W.push({id:it.id,t:`الفقرة ${n}: الكمية المثبتة في السلفة (${fq(r.claim)||'0'}) لا تطابق دفتر الذرعة (${fq(c.m)||'0'}) — الفرق ${fq(Math.abs(r.claim-c.m))}`});
   r.curLines.forEach((l,j)=>{const hasNum=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!=='');const bad=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!==''&&num(v)===null);
@@ -321,8 +329,8 @@ function checksAdvance(p,A,R){const W=[];const coR=R.co?calcCO(p,R.co):null;
   if(r.cur<0)W.push({id:it.id,t:`الفقرة ${n}: ذرعة هذه السلفة سالبة (${fq(r.cur)}) — الكمية التراكمية أقل من السابقة`});
   if(c.m>0&&!n0(it.price))W.push({id:it.id,t:`الفقرة ${n}: لها كمية ولا يوجد سعر وحدة`});
   if(c.m>0&&!it.name.trim())W.push({id:it.id,t:`الفقرة ${n}: بلا اسم`});
-  if((c.kind==='new'||c.kind==='o'||c.kind==='w')&&!R.coNo)W.push({id:it.id,t:`الفقرة ${n}: ${c.kind==='new'?'فقرة مستحدثة':'زيادة عن كمية الكشف'} ولا يوجد أمر تغيير مسجّل قبل هذه السلفة`});
-  if(coR&&c.m>0){const cc=coR.rows.find(x=>x.it.id===it.id);if(cc&&cc.c.m+0.005<c.m&&(c.kind!=='ok'&&c.kind!=='d'))W.push({id:it.id,t:`الفقرة ${n}: الكمية التراكمية (${fq(c.m)}) تتجاوز المعتمد في أمر التغيير رقم ${R.co.no} (${fq(cc.c.m)||'0'})`})}});
+  if(c.m>0){const ap=approvedQty(p,it,A.t);if(c.m>ap+0.005){if(R.co)W.push({id:it.id,t:`الفقرة ${n}: الكمية التراكمية (${fq(c.m)}) تتجاوز الكمية المعتمدة بالكشف وأوامر التغيير (${fq(ap)||'0'})`});
+   else if(!R.coNo)W.push({id:it.id,t:`الفقرة ${n}: ${c.kind==='new'?'فقرة مستحدثة':'زيادة عن كمية الكشف'} ولا يوجد أمر تغيير مسجّل قبل هذه السلفة`})}}});
  if(R.T.amount&&R.T.done>R.T.amount+1)W.push({t:`مجموع الأعمال المنجزة (${fa(R.T.done)}) يتجاوز مبلغ العقد مع أوامر التغيير (${fa(R.T.amount)})`});
  if(R.T.cur<0)W.push({t:'مبلغ هذه السلفة سالب: المصروف سابقاً أكبر من المنجز التراكمي'});
  return W}
@@ -369,8 +377,8 @@ function renderHome(){const p=P();
   if(fin){const R=calcAdvance(p,fin);h+=`<div class="rec"><span class="t">السلفة النهائية رقم ${esc(fin.no)}</span><span class="d">${esc(fin.date)} — المنجز الكلي ${fa(R.T.done)||0} د.ع — الصافي ${fa(R.T.net)||0} د.ع</span><button type="button" class="btn2 pri" data-open="${fin.id}">فتح</button>${fin===p.advances[p.advances.length-1]?`<button type="button" class="btn2 del" data-dla="${fin.id}">حذف</button>`:''}</div>`}
   else h+=`<p class="empty">السلفة النهائية تبني على كل السلف المرحلية السابقة (${inter.length}) وتُوقَّع من لجنة السلفة النهائية.</p><div class="tools"><button type="button" class="btn2 add" data-h="newF">+ تنظيم السلفة النهائية رقم ( ${p.advances.length+1} )</button></div>`}
  else{h+=`<h3>أوامر التغيير – ${esc(p.name)}</h3>`;
-  h+=p.cos.length?p.cos.map(c=>{const R=calcCO(p,c);return`<div class="rec"><span class="t">أمر تغيير رقم ${esc(c.no)}</span><span class="d">${esc(c.date)} — الأثر المالي ${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0} د.ع — على كميات السلفة رقم ${esc(R.basisNo)||'—'}</span><button type="button" class="btn2 pri" data-opc="${c.id}">فتح</button>${c===p.cos[p.cos.length-1]?`<button type="button" class="btn2 del" data-dlc="${c.id}">حذف</button>`:''}</div>`}).join(''):'<p class="empty">لا توجد أوامر تغيير.</p>';
-  h+=`<div class="tools"><button type="button" class="btn2 add" data-h="newC">+ أمر تغيير جديد رقم ( ${p.cos.length+1} )</button></div><p class="hint">أمر التغيير شامل: يقارن الكميات التراكمية (أو الكميات المعتمدة التي تكتبها) بكميات جدول الكميات الأصلي.</p>`}
+  h+=p.cos.length?p.cos.map(c=>{const R=calcCO(p,c);return`<div class="rec"><span class="t">أمر تغيير رقم ${esc(c.no)}</span><span class="d">${esc(c.date)} — الأثر المالي ${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0} د.ع — زيادة ${R.T.co4.filter(r=>r.c.w+r.c.o>0).length} · حذف ${R.T.co4.filter(r=>r.c.del>0).length} · مستحدثة ${R.T.co4a.length}</span><button type="button" class="btn2 pri" data-opc="${c.id}">فتح</button>${c===p.cos[p.cos.length-1]?`<button type="button" class="btn2 del" data-dlc="${c.id}">حذف</button>`:''}</div>`}).join(''):'<p class="empty">لا توجد أوامر تغيير.</p>';
+  h+=`<div class="tools"><button type="button" class="btn2 add" data-h="newC">+ أمر تغيير جديد رقم ( ${p.cos.length+1} )</button></div><p class="hint">أمر التغيير مستقل عن السلف: تكتب فيه كميات الزيادة والحذف لفقرات العقد، والفقرات المستحدثة. السلف اللاحقة تتحقق من كمياتها على الكشف مضافاً إليه أوامر التغيير.</p>`}
  h+=`</div></div>`;$('#view').innerHTML=h}
 let delArm={};const armed=(k,msg)=>{if(delArm[k]&&Date.now()-delArm[k]<4000){delArm={};return true}delArm={[k]:Date.now()};say(msg,'err');return false};
 function newAdvance(p,final){const prevA=p.advances[p.advances.length-1];
@@ -388,7 +396,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-h],[data-k
  else if(h==='editP')go({v:'project'});
  else if(h==='newA')newAdvance(p,false);
  else if(h==='newF')newAdvance(p,true);
- else if(h==='newC'){const C={id:uid(),t:Date.now(),no:String(p.cos.length+1),date:today(),basis:'',qty:{},ext:blankExt()};p.cos.push(C);save();go({v:'ed',rec:{t:'co',id:C.id},doc:'mulakhas'})}
+ else if(h==='newC'){const C={id:uid(),t:Date.now(),no:String(p.cos.length+1),date:today(),add:{},del:{},nq:{},ext:blankExt()};p.cos.push(C);save();go({v:'ed',rec:{t:'co',id:C.id},doc:'mulakhas'})}
  else if(h==='backup')exportJSON(DB,`نسخة احتياطية – برنامج السلف – ${today().replace(/\//g,'-')}.json`);
 });
 document.addEventListener('change',async e=>{if(e.target.id==='pSel'){DB.cur=e.target.value;save();renderHome()}
@@ -438,7 +446,7 @@ function bind(b,v){const p=P();const [k,a,c,d,e]=b.split(':');const rec=curRec()
  else if(k==='it'){const it=itemById(p,a);if(it)it[c]=v}
  else if(k==='a')rec[a]=v;else if(k==='d')rec.ded[a]=v;else if(k==='cl'){rec.claim=rec.claim||{};rec.claim[a]=v}
  else if(k==='ln'){const ls=rec.lines[a]||(rec.lines[a]=[]);if(!ls[+c])ls[+c]=newLine();ls[+c][d]=v}
- else if(k==='c')rec[a]=v;else if(k==='x')rec.ext[a]=v;else if(k==='q'){rec.qty[a]=v}
+ else if(k==='c')rec[a]=v;else if(k==='x')rec.ext[a]=v;else if(k==='ca'||k==='cd'||k==='cn'){const f={ca:'add',cd:'del',cn:'nq'}[k];rec[f]=rec[f]||{};rec[f][a]=v}
  save()}
 document.addEventListener('input',e=>{const b=e.target.dataset.b;if(!b)return;bind(b,e.target.type==='checkbox'?e.target.checked:e.target.value);
  if(V.v==='project'&&b==='p:name')$('#crumb').textContent=e.target.value;
@@ -521,17 +529,22 @@ function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(
   const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
  $('#warns').innerHTML=W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`;
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
-function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C);
- const bOpts=`<option value="">آخر سلفة قبل أمر التغيير (${R.basisNo?'رقم '+esc(R.basisNo):'لا توجد'})</option>`+p.advances.map(a=>`<option value="${a.id}" ${C.basis===a.id?'selected':''}>${a.final?'السلفة النهائية':'سلفة'} رقم ${esc(a.no)}</option>`).join('');
- const e=C.ext;
+function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
+ const e=C.ext,old=R.rows.filter(r=>!r.isNew),nw=R.rows.filter(r=>r.isNew);
  $('#inp').innerHTML=stHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
- ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}
- <label class="f full">الكميات المقاسة مأخوذة من<select data-b="c:basis">${bOpts}</select></label></div><div class="qs" id="coSum"></div></div></details>
- <details class="sec" open><summary>الكميات المعتمدة في أمر التغيير</summary><div class="in">
- <p class="hint">الكمية المعتمدة تلقائياً = الأكبر من كمية الكشف والكمية المقاسة، أي أن الزيادات تُحتسب تلقائياً. لتسجيل نقصان أو كمية متوقعة لإكمال الفقرة اكتبها في خانة «المعتمدة».</p>
- <div class="scrollx"><table class="boq"><thead><tr><th>ت</th><th>الفقرة</th><th>الكشف</th><th>المقاسة</th><th style="width:110px">المعتمدة</th><th style="width:110px">السعر الجديد</th><th>الحالة</th></tr></thead><tbody>
- ${R.rows.map(r=>`<tr><td class="c">${r.k+1}</td><td>${esc(r.it.name)}</td><td class="c">${r.c.cq?fq(r.c.cq):'مستحدثة'}</td><td class="c">${fq(r.meas)||'0'}</td><td><input data-b="q:${r.it.id}" value="${esc((C.qty||{})[r.it.id]??'')}" placeholder="${fq(r.c.m)||0}" inputmode="decimal" aria-label="الكمية المعتمدة"></td><td><input data-b="it:${r.it.id}:np" value="${esc(r.it.np)}" inputmode="decimal" aria-label="السعر الجديد"></td><td class="c" id="cs_${r.it.id}"></td></tr>`).join('')}
- </tbody></table></div>
+ ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}</div><div class="qs" id="coSum"></div></div></details>
+ <details class="sec" open><summary>فقرات العقد: الزيادة والحذف (${old.length})</summary><div class="in">
+ <p class="hint">اكتب كمية الزيادة أو كمية الحذف لكل فقرة تغيّرت. البرنامج يقسم الزيادة إلى ضمن 20% وفوق 20% من كمية العقد (مع احتساب أوامر التغيير السابقة). عمود «المنفذ» للاطلاع فقط من السلف.</p>
+ <div class="filt"><input type="search" id="coq" placeholder="بحث في الفقرات…" aria-label="بحث"><label class="ck" style="margin:0"><input type="checkbox" id="coch"> المتغيرة فقط</label></div>
+ <div id="coOld">${old.map(r=>`<div class="item cor" data-id="${r.it.id}"><div class="hd"><span class="no">${r.k+1}</span><span class="nm">${esc(r.it.name)}</span><span class="chip c-z">${esc(r.it.unit)||'—'}</span></div>
+ <div class="qs"><span>كمية العقد: <b>${fq(r.c.cq)}</b></span>${Math.abs(r.before-r.c.cq)>1e-6?`<span>قبل هذا الأمر: <b>${fq(r.before)}</b></span>`:''}<span>المنفذ في السلف: <b>${fq(done[r.it.id])||'0'}</b></span><span>بعد التغيير: <span id="ca_${r.it.id}"></span></span></div>
+ <div class="g3">${F('ca:'+r.it.id,'كمية الزيادة',(C.add||{})[r.it.id]??'',{num:1})}${F('cd:'+r.it.id,'كمية الحذف',(C.del||{})[r.it.id]??'',{num:1})}${F('it:'+r.it.id+':np','السعر الجديد (لما فوق 20%)',r.it.np,{num:1})}</div>
+ <div class="tools"><button type="button" class="btn2 del" data-e="delAll" data-id="${r.it.id}">حذف الفقرة بالكامل</button></div></div>`).join('')}</div></div></details>
+ <details class="sec" open><summary>الفقرات المستحدثة (${nw.length})</summary><div class="in">
+ <p class="hint">الفقرة المستحدثة تُضاف إلى جدول كميات المشروع (بلا كمية عقد)، فتظهر في السلف اللاحقة وتُذرع فيها.</p>
+ ${nw.map(r=>`<div class="item"><div class="hd"><span class="no">${r.k+1}</span><span class="nm">فقرة مستحدثة</span><span class="chip c-n" id="cn_${r.it.id}"></span><button type="button" class="btn2 del" data-e="delNI" data-id="${r.it.id}">حذف</button></div>
+ <div class="g2">${F('it:'+r.it.id+':name','تفاصيل الفقرة',r.it.name,{cls:'full',ta:1})}${F('it:'+r.it.id+':unit','الوحدة',r.it.unit)}${F('cn:'+r.it.id,'الكمية',(C.nq||{})[r.it.id]??((C.qty||{})[r.it.id]??''),{num:1})}
+ ${F('it:'+r.it.id+':price','سعر الوحدة (د.ع)',r.it.price,{num:1})}${F('it:'+r.it.id+':note','الملاحظات والمسوغات',r.it.note)}</div></div>`).join('')||'<p class="empty">لا توجد فقرات مستحدثة.</p>'}
  <div class="tools"><button type="button" class="btn2 add" data-e="addNI">+ فقرة مستحدثة</button></div></div></details>
  <details class="sec"><summary>طلب تمديد المدة – نموذج 10</summary><div class="in"><div class="g2">
  ${F('x:start','تاريخ المباشرة بموجب العقد',e.start)}${F('x:dur','مدة المقاولة الأصلية (يوماً)',e.dur)}${F('x:end','تاريخ الانتهاء التعاقدي الأصلي',e.end)}${F('x:actual','تاريخ المباشرة الفعلي',e.actual)}
@@ -542,10 +555,16 @@ function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C);
  ${F('x:why','الأسباب والتبريرات',e.why,{cls:'full',ta:1})}${F('x:docs','الإثباتات والوثائق المرفقة',e.docs,{cls:'full',ta:1})}${F('x:rec','توصية ورأي دائرة المهندس المقيم',e.rec,{cls:'full',ta:1})}</div></div></details>
  <details class="sec"><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>`;
  refreshCO()}
-function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);R.rows.forEach(r=>{const e=$('#cs_'+r.it.id);if(e){const k=KIND[r.c.kind];e.innerHTML=`<span class="chip ${k[1]}">${k[0]}</span>`}});
- const s=$('#coSum');if(s)s.innerHTML=`<span>المستحدثة: <b>${fa(R.T.newSum)||0}</b></span><span>ضمن 20%: <b>${fa(R.T.k8)||0}</b></span><span>فوق 20%: <b>${fa(R.T.k10)||0}</b></span><span>الوفورات: <b>${fa(R.T.k9)||0}</b></span><span>الأثر المالي: <b>${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0}</b> د.ع (${R.T.coPct!==null?(R.T.coPct*100).toFixed(2)+'%':'-'})</span>`}
+function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);
+ R.rows.forEach(r=>{const a=$('#ca_'+r.it.id);if(a){const c=r.c,k=c.kind==='d'?['حذف','c-o']:KIND[c.kind];a.innerHTML=`<b>${fq(c.m)}</b>${r.changed?` <span class="chip ${k[1]}">${k[0]}</span>`:''}`}
+  const n=$('#cn_'+r.it.id);if(n)n.textContent='المبلغ: '+(fa(r.c.baseAmt)||'0')+' د.ع'});
+ const s=$('#coSum');if(s)s.innerHTML=`<span>المستحدثة: <b>${fa(R.T.newSum)||0}</b></span><span>زيادة ضمن 20%: <b>${fa(R.T.k8)||0}</b></span><span>زيادة فوق 20%: <b>${fa(R.T.k10)||0}</b></span><span>الحذف (الوفورات): <b>${fa(R.T.k9)||0}</b></span><span>الأثر المالي: <b>${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0}</b> د.ع (${R.T.coPct!==null?(R.T.coPct*100).toFixed(2)+'%':'-'})</span>`;
+ coFilter()}
+function coFilter(){const q=($('#coq')||{}).value||'',only=($('#coch')||{}).checked;if(!$('#coOld'))return;const p=P(),C=curRec(),R=calcCO(p,C);
+ $$('#coOld .cor').forEach(tr=>{const r=R.rows.find(x=>x.it.id===tr.dataset.id);tr.hidden=(q&&!r.it.name.includes(q))||(only&&!r.changed)})}
+document.addEventListener('input',e=>{if(e.target.id==='coq')coFilter()});document.addEventListener('change',e=>{if(e.target.id==='coch')coFilter()});
 let tmr=0;const later=()=>{clearTimeout(tmr);tmr=setTimeout(renderPreview,300)};
-function afterInput(b){if(V.rec.t==='adv'){refreshAdv()}else{if(b.startsWith('c:basis')){renderCOInputs()}else refreshCO()}
+function afterInput(b){if(V.rec.t==='adv'){refreshAdv()}else refreshCO()
  if(b.startsWith('c:no')||b.startsWith('a:no'))$('#crumb').textContent=`${P().name} — ${V.rec.t==='adv'?'سلفة رقم ':'أمر تغيير رقم '}${curRec().no}`;
  later()}
 document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.closest('[data-e],[data-d],[data-m],[data-x],[data-go]');if(!t)return;const p=P(),R0=curRec();
@@ -557,7 +576,10 @@ document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.clos
  if(a==='addL'){(R0.lines[id]||(R0.lines[id]=[newLine()])).push(newLine());if(R0.lines[id].length<2)R0.lines[id].push(newLine())}
  else if(a==='delL'){const ls=R0.lines[id]||[];ls.splice(+t.dataset.j,1)}
  else if(a==='addI'){const it=newItem();p.items.push(it);filt={q:'',only:false};save();renderAdvInputs();const el=$('#it_'+it.id);el.scrollIntoView({block:'center'});el.querySelector('textarea').focus();later();return}
- else if(a==='addNI'){const it=newItem({name:'فقرة مستحدثة جديدة'});p.items.push(it);save();renderCOInputs();later();return}
+ else if(a==='addNI'){const it=newItem();p.items.push(it);save();renderCOInputs();const ta=$(`textarea[data-b="it:${it.id}:name"]`);ta.closest('details').open=true;ta.scrollIntoView({block:'center'});ta.focus();later();return}
+ else if(a==='delNI'){const used=p.advances.some(x=>linesQ(x.lines[id])>0)||p.cos.some(c=>c!==R0&&n0((c.nq||{})[id]));if(used){say('هذه الفقرة لها ذرعات في سلفة أو كمية في أمر تغيير آخر، فلا تُحذف.','err');return}
+  p.items=p.items.filter(i=>i.id!==id);if(R0.nq)delete R0.nq[id];save();renderCOInputs();later();return}
+ else if(a==='delAll'){const r=calcCO(p,R0).rows.find(x=>x.it.id===id);R0.add=R0.add||{};R0.del=R0.del||{};R0.add[id]='';R0.del[id]=String(r.before);save();renderCOInputs();later();return}
  else return;
  save();const sc=$('#inp').scrollTop;const card=$('#it_'+id);const r=calcAdvance(p,R0).rows.find(x=>x.it.id===id);
  const tmp=document.createElement('div');tmp.innerHTML=itemCard(p,R0,r);const nc=tmp.firstElementChild;const wasOpen=card.querySelector('details.meta')?.open;card.replaceWith(nc);if(wasOpen)nc.querySelector('details.meta').open=true;
@@ -576,7 +598,7 @@ function infoRows(X){const p=X.p,r=X.rec;
  if(X.isA)return[['المشروع',p.name],['الشركة المنفذة',p.company],['رقم العقد وتاريخه',p.contract],['مبلغ العقد مع أوامر التغيير',fa(X.R.T.amount)],['تاريخ السلفة',r.date],['رقم السلفة',r.no],['رقم أمر التغيير',X.R.coNo]];
  return[['المشروع',p.name],['الشركة / المقاول',p.company],['رقم أمر التغيير',r.no],['تاريخ أمر التغيير',r.date],['مبلغ المقاولة الإجمالي',fa(n0(p.amount))]]}
 function docTitle(X,d){const a=X.rec.no||'   ',nm=X.final?'السلفة النهائية':'سلفة';
- return{salfa:`${nm} رقم ( ${a} )`,daftar:`دفتر الذرعة – ${nm} رقم ( ${a} )`,khulasa:`خلاصة ${nm} رقم ( ${a} )`,mulakhas:`ملخص أمر التغيير الشامل رقم ( ${a} )`,
+ return{salfa:`${nm} رقم ( ${a} )`,daftar:`دفتر الذرعة – ${nm} رقم ( ${a} )`,khulasa:`خلاصة ${nm} رقم ( ${a} )`,mulakhas:`ملخص أمر التغيير رقم ( ${a} )`,
  f4:'أمر تغيير بالفقرات التي زادت كمياتها أو قلت عن جدول الكميات المعتمد – النموذج ( 4 )',f4a:'كشف أمر التغيير بالفقرات المستحدثة – النموذج ( 4 - أ )',f10:'استمارة طلب تمديد مدة المقاولة – نموذج رقم ( ١٠ )'}[d]}
 const td=(v,c='')=>`<td class="${c}">${v}</td>`;
 function build(X,d){const R=X.R,T=R.T;
@@ -619,14 +641,14 @@ function build(X,d){const R=X.R,T=R.T;
   const rows=L.map(r=>`<tr class="${r[0]==='t'?'tot':r[0]==='s'?'ln':''}">${td(r[1],'c')}${td(esc(r[2]))}${td(r[3],'num')}${td(r[4],'num')}${td(r[5],'nt')}</tr>`);
   return{cls,cols,head,rows,tail:`<div class="words">المبلغ الصافي كتابةً: فقط ( ${T.net>0?words(T.net):'..........'} ) دينار عراقي لا غير</div>`}}
  if(d==='f4'){const cols=[5,22,5,6.5,6.5,6.5,6.5,6.5,6.5,6.5,7.5,7.5,7.5,10];
-  const head=`<tr><th>تسلسل الفقرة بالعقد</th><th>تفاصيل الفقرة بموجب جدول الكميات</th><th>الوحدة</th><th>الكمية بموجب العقد (1)</th><th>الكمية بموجب الذرعة (2)</th><th>الكمية الإضافية لغاية 20% (3)</th><th>الكمية الإضافية فوق 20% (4)</th><th>الكمية المحذوفة (5)</th><th>سعر الكشف (6)</th><th>السعر الجديد (7)</th><th>مبلغ الزيادة ضمن 20% (8)=(3)×(6)</th><th>مبلغ الوفرات (9)=(5)×(6)</th><th>مبلغ الزيادة فوق 20% (10)=(4)×(7)</th><th>الملاحظات</th></tr>`;
+  const head=`<tr><th>تسلسل الفقرة بالعقد</th><th>تفاصيل الفقرة بموجب جدول الكميات</th><th>الوحدة</th><th>الكمية بموجب العقد (1)</th><th>الكمية الكلية بعد التغيير (2)</th><th>الكمية الإضافية لغاية 20% (3)</th><th>الكمية الإضافية فوق 20% (4)</th><th>الكمية المحذوفة (5)</th><th>سعر الكشف (6)</th><th>السعر الجديد (7)</th><th>مبلغ الزيادة ضمن 20% (8)=(3)×(6)</th><th>مبلغ الوفرات (9)=(5)×(6)</th><th>مبلغ الزيادة فوق 20% (10)=(4)×(7)</th><th>الملاحظات</th></tr>`;
   const rows=T.co4.map(r=>{const c=r.c;return`<tr>${td(r.k+1,'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.cq),'num')}${td(fq(c.m),'num')}${td(fq(c.w),'num')}${td(fq(c.o),'num')}${td(fq(c.del),'num')}${td(fa(c.pr),'num')}${td(c.o?fa(c.np):'','num')}${td(fa(c.wAmt),'num')}${td(fa(c.del*c.pr),'num')}${td(fa(c.oAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="14" class="c">لا توجد فقرات تغيّرت كمياتها عن الكشف.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="10">مجموع المبالغ (د.ع)</td>${td(fa(T.k8),'num')}${td(fa(T.k9),'num')}${td(fa(T.k10),'num')}${td('')}</tr>`);
   rows.push(`<tr class="tot"><td colspan="10">صافي قيمة أمر التغيير (الزيادة / النقصان) = (8) + (10) − (9)</td><td colspan="3" class="num">${T.qNet<0?'−':''}${fa(Math.abs(T.qNet))||'0'}</td>${td('')}</tr>`);
   return{cols,head,rows}}
  if(d==='f4a'){const cols=[5,40,7,10,11,12,15];
-  const head=`<tr><th>ت</th><th>تفاصيل الفقرة المستحدثة</th><th>الوحدة</th><th>الكمية المطلوبة</th><th>سعر الوحدة (د.ع)</th><th>المبلغ الإجمالي (د.ع)</th><th>الملاحظات والمسوغات</th></tr>`;
+  const head=`<tr><th>ت</th><th>تفاصيل الفقرة المستحدثة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة (د.ع)</th><th>المبلغ الإجمالي (د.ع)</th><th>الملاحظات والمسوغات</th></tr>`;
   const rows=T.co4a.map((r,k)=>{const c=r.c;return`<tr>${td(k+1,'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.m),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="7" class="c">لا توجد فقرات مستحدثة.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="5">الإجمالي الكلي للفقرات المستحدثة</td>${td(fa(T.newSum),'num')}${td('')}</tr>`);
@@ -641,7 +663,7 @@ function build(X,d){const R=X.R,T=R.T;
   <tr class="tot"><td class="k">الأثر المالي الإجمالي لأمر التغيير (الصافي)</td><td class="num">${sg(T.effect)}</td></tr>
   <tr><td class="k">نسبة التغيير من مبلغ المقاولة الإجمالي</td><td class="num">${T.coPct!==null?(T.coPct*100).toFixed(2)+'%':'-'}</td></tr>
   <tr><td class="k">مبلغ المقاولة بعد أمر التغيير</td><td class="num">${fa(T.amount+T.effect)}</td></tr></table>
-  <p class="note">* القيم الموجبة مبلغ إضافي مستحق للمقاول، والسالبة وفر لصالح الدائرة. الكميات المقاسة لغاية السلفة رقم ( ${esc(R.basisNo)||'—'} ).</p></div>`,
+  <p class="note">* القيم الموجبة مبلغ إضافي مستحق للمقاول، والسالبة وفر لصالح الدائرة.</p></div>`,
   `<table class="kv" style="margin-top:2mm"><tr class="h"><td colspan="2">ثانياً: طلب تمديد المدة (إن وجد)</td></tr>
   <tr><td class="k">المدة الإضافية المطلوبة</td><td>${e.days?esc(e.days)+' يوماً':''}</td></tr><tr><td class="k">الأسباب والتبريرات</td><td>${esc(e.why)}</td></tr></table>`,
   `<table class="kv" style="margin-top:2mm"><tr class="h"><td>ثالثاً: ملاحظة إجرائية</td></tr><tr><td>في حال ثبت أن سبب التغيير أو التوقف يعود إلى تأخر صرف مستحقات المقاول / المستثمر، يوصى بتعليق التوصية بالإجراءات العقابية (الإنذار، الاجتماع الطارئ، سحب العمل) وإحالة الموضوع إلى الجهة المختصة بدلاً من ذلك.</td></tr></table>`]}}

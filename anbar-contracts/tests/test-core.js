@@ -200,6 +200,10 @@ t('المناقصة: المراحل والتأمينات الأولية ونفا
   let J = C.journey(c, '2026-04-12'); assert.strictEqual(J.steps[3].state, 'done'); assert.strictEqual(J.steps[3].label, 'قرار اللجنة المركزية'); assert.strictEqual(J.steps[4].state, 'on');
   { const x = JSON.parse(JSON.stringify(c)); x.award.approvalDate = ''; x.contractNo = '1'; x.signDate = '2026-04-20';
     assert.ok(C.checkTransition(x, 'active', { docDate: '2026-04-21' }, R).block.some(b => /دون قرار اللجنة المركزية/.test(b))); }
+  { const x = JSON.parse(JSON.stringify(c)), w398 = y => C.checkTransition(y, 'active', { docDate: '2026-12-01' }, R).warn.some(b => /398\/2026/.test(b));
+    x.award.date = '2026-11-01'; assert.ok(w398(x), 'تنبيه تدقيق الديوان');
+    x.award.auditDate = '2026-10-25'; assert.ok(!w398(x));
+    x.award.auditDate = ''; x.award.date = '2026-09-01'; assert.ok(!w398(x), 'إحالة قبل التعميم'); }
   d = C.contractDeadlines(c, R, '2026-04-12');
   const al = d.find(x => x.kind === 'awardLetter'); assert.strictEqual(al.due, '2026-04-20');   // 7 أيام عمل
   assert.ok(d.find(x => x.kind === 'bidReturn' && x.subjectId === 'b2'));   // خارج الثلاثة الأوائل: تُعاد بعد المصادقة

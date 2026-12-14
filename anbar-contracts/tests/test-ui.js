@@ -97,6 +97,9 @@ const shots = process.argv[2] || '';
   await click('[data-act=trans][data-to=active]');
   await page.fill('#tform [data-k=docDate]', '2026-11-25');
   await click('[data-act=doTrans]');
+  // قرار مجلس الوزراء 398/2026: تنبيه (لا منع) إن لم يُسجَّل كتاب ديوان الرقابة المالية
+  assert.ok(await page.isVisible('#tmsg >> text=/398\/2026/'));
+  await click('[data-act=doTrans]');
   assert.ok(await page.isVisible('.chtop .chip >> text=نافذ'));
   // ملحق أمر تغيير يتجاوز 30٪ يُمنع
   await click('[data-act=tab][data-tab=amend]');

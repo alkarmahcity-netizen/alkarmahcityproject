@@ -514,6 +514,9 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const t=ST();
  if(b.dataset.st==='reset'){DB.settings=Object.assign({},SDEF);const o=$('#stSec').open;applyST();save();renderEditor();$('#stSec').open=o;return}
  const k=b.dataset.st;t[k]=Math.min(+b.dataset.max,Math.max(+b.dataset.min,t[k]+ +b.dataset.v));$('#st_'+k).textContent=t[k]+({k:'%',lhk:'%',sigk:'%',itfs:' pt'}[k]||' mm');applyST();save();later()});
+document.addEventListener('change',e=>{if(V.v!=='ed'||!V.rec||V.rec.t!=='adv')return;const A=curRec();
+ if(e.target.id==='advType'){A.final=e.target.value==='1';save();renderEditor();return}
+ if(e.target.classList.contains('svck')){const k=+e.target.dataset.i;A.svOff=(A.svOff||[]).filter(x=>x!==k);if(!e.target.checked)A.svOff.push(k);save();later()}});
 document.addEventListener('change',e=>{if(e.target.id==='stFont'){ST().font=e.target.value;applyST();save();document.fonts&&document.fonts.load(`14pt "${e.target.value}"`,'عربي').finally(later)}});
 function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.advances[p.advances.length-1];
  $('#inp').innerHTML=stHTML()+`
@@ -522,7 +525,12 @@ function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.
  <details class="sec" open><summary>بيانات ${A.final?'السلفة النهائية':'السلفة'}</summary><div class="in"><div class="g3">
  ${F('a:no','رقم السلفة',A.no)}${F('a:date','تاريخ السلفة',A.date)}${F('a:coNo','رقم أمر التغيير',A.coNo,{ph:R.co?R.co.no+' (تلقائي)':'لا يوجد'})}</div>
  <div class="qs" id="advSum"></div>
- <label class="ck"><input type="checkbox" data-b="a:showPrev" ${A.showPrev?'checked':''}> طباعة تفاصيل ذرعات السلف السابقة في دفتر الذرعة (وإلا تُطبع الكمية السابقة سطراً واحداً)</label></div></details>
+ </div></details>
+ <details class="sec" open><summary>نوع السلفة والتواقيع</summary><div class="in">
+ <label class="f">نوع السلفة<select id="advType"><option value="" ${A.final?'':'selected'}>سلفة اعتيادية — يوقعها المهندسون المشرفون</option><option value="1" ${A.final?'selected':''}>سلفة نهائية — يوقعها أعضاء لجنة السلفة النهائية</option></select></label>
+ ${A.final?`<p class="hint">التواقيع من اليمين: ممثل الشركة، المهندس المقيم، عضو، عضو، رئيس اللجنة.</p><div class="g3">${F('n:M1','عضو اللجنة',p.names.M1)}${F('n:M2','عضو اللجنة',p.names.M2)}${F('n:CH','رئيس اللجنة',p.names.CH)}</div>`
+ :`<p class="hint">اختر المهندسين المشرفين الذين يوقعون هذه السلفة (يُضاف المشرفون أو يُحذفون من «أسماء التواقيع»).</p>${p.names.S.map((sv,k)=>`<label class="ck"><input type="checkbox" class="svck" data-i="${k}" ${(A.svOff||[]).includes(k)?'':'checked'}> المهندس المشرف ${k+1}: ${esc(sv)||'<i>(يُكتب باليد)</i>'}</label>`).join('')||'<p class="empty">لا يوجد مشرفون. أضفهم من «أسماء التواقيع».</p>'}`}
+ </div></details>
  <details class="sec" open><summary>الفقرات والذرعة</summary><div class="in">
  <p class="hint">اكتب ذرعة هذه السلفة فقط: الكمية السابقة تُسحب تلقائياً من السلف السابقة، والكمية = العدد × الطول × العرض × الارتفاع للحقول المملوءة.</p>
  <div class="filt"><input type="search" id="fq" placeholder="بحث في الفقرات…" value="${esc(filt.q)}" aria-label="بحث"><label class="ck" style="margin:0"><input type="checkbox" id="fo" ${filt.only?'checked':''}> المنفذة فقط</label></div>
@@ -636,7 +644,7 @@ document.addEventListener('change',e=>{if(e.target.id==='fo'){filt.only=e.target
 function ctx(){const p=P(),rec=curRec(),isA=V.rec.t==='adv';return{p,rec,isA,final:isA&&rec.final,R:isA?calcAdvance(p,rec):calcCO(p,rec)}}
 function signers(X){const n=X.p.names;
  if(X.final)return[['ممثل الشركة المنفذة',n.CR],['المهندس المقيم',n.RE],['عضو اللجنة',n.M1],['عضو اللجنة',n.M2],['رئيس اللجنة',n.CH]];
- const list=n.S.map(s=>['المهندس المشرف',s]);
+ const off=(X.isA&&X.rec.svOff)||[],list=n.S.filter((s,k)=>!off.includes(k)).map(s=>['المهندس المشرف',s]);
  return[['ممثل الشركة المنفذة',n.CR],...list,['المهندس المقيم',n.RE]]}
 function infoRows(X){const p=X.p,r=X.rec;
  if(X.isA)return[['المشروع',p.name],['الشركة المنفذة',p.company],['رقم العقد وتاريخه',p.contract],['مبلغ العقد مع أوامر التغيير',fa(X.R.T.amount)],['تاريخ السلفة',r.date],['رقم السلفة',r.no],['رقم أمر التغيير',X.R.coNo]];
@@ -665,7 +673,7 @@ function build(X,d){const R=X.R,T=R.T;
   R.done.forEach(r=>{const c=r.c,it=r.it;const g=[];rows.push(g);
    g.push(`<tr class="ih">${td(r.k+1,'c')}${td(esc(it.name),'it')}${td(esc(it.unit),'c')}${td('')}${td('')}${td('')}${td('')}${td(fq(c.m),'num')}${td(c.cq?fq(c.cq):'استحداث','num')}${td(esc(it.note),'nt')}</tr>`);
    const more=[];
-   if(r.prev){if(X.rec.showPrev)r.prevBy.forEach(x=>x.lines.forEach(l=>more.push(lnRow(l,'س'+esc(x.no)))));
+   if(r.prev){if(true)r.prevBy.forEach(x=>x.lines.forEach(l=>more.push(lnRow(l,'س'+esc(x.no)))));
     else more.push(`<tr class="pv">${td('')}${td(`الكمية السابقة لغاية ${R.idx>0?'السلفة رقم ( '+esc(R.prevNo)+' )':''}`)}${td('')}${td('')}${td('')}${td('')}${td('')}${td(fq(r.prev),'num')}${td('')}${td('')}</tr>`)}
    const cl=r.curLines.filter(l=>lineQ(l)!==null||l.d.trim());
    if(r.prev&&cl.length)more.push(`<tr class="pv">${td('')}${td(`ذرعة ${X.final?'السلفة النهائية':'هذه السلفة'} رقم ( ${esc(X.rec.no)} ): ${fq(r.cur)||'0'}`)}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}</tr>`);
@@ -872,14 +880,14 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
  const maps={};const M=k=>maps[k]||(maps[k]=new Map());
  if(X.isA){const A=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml');
   [p.name,p.company,p.contract,T.amount||null,A.date,nv(A.no),R.coNo].forEach((v,i)=>a.set('H'+(i+1),v||null));
-  if(R.done.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');
+  if(R.done.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');let warnMore=false;
   R.done.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;
    if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('B'+row,it.name.trim());a.set('C'+row,it.unit.trim()||null);a.set('D'+row,r.c.m||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
    b.set('J'+dr,it.note.trim()||null);
-   let ls=[];if(r.prev)ls.push({d:`الكمية السابقة لغاية السلفة رقم ( ${R.prevNo} )`,n:'',l:String(r.prev),w:'',h:''});
-   const cur=r.curLines.filter(l=>lineQ(l)!==null);
-   if(ls.length+cur.length>5){const keep=4-ls.length;ls.push(...cur.slice(0,keep));const rest=cur.slice(keep);ls.push({d:`مجموع ${rest.length} أسطر أخرى من ذرعة هذه السلفة`,n:'',l:String(linesQ(rest)),w:'',h:''})}else ls.push(...cur);
+   const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];let ls=all;
+   if(all.length>5){ls=all.slice(0,4);const rest=all.slice(4);ls.push({d:`مجموع ${rest.length} أسطر ذرعة أخرى (تفاصيلها في دفتر الذرعة PDF)`,n:'',l:String(linesQ(rest)),w:'',h:''});warnMore=true}
    ls.forEach((l,j)=>{const x=dr+1+j;b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h))})});
+  if(warnMore)warn.push('بعض الفقرات لها أكثر من 5 أسطر ذرعة: جُمعت الأسطر الزائدة في سطر واحد بملف Excel، والتفاصيل كاملة في PDF');
   c.set('E16',T.prev||0);c.set('D19',n0(A.ded.ret)/100);c.set('D20',n0(A.ded.tax)/100);c.set('E21',T.rec||0);c.set('E22',T.pen||0);c.set('E23',T.oth||0);
   c.set('D27',`فقط ( ${T.net>0?words(T.net):'............................'} ) دينار عراقي لا غير`)}
  else{const C=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml'),e=M('xl/worksheets/sheet4.xml');
@@ -892,7 +900,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   e.set('D12',x.start||dot);e.set('D13',(x.dur||dot)+' يوماً');e.set('D14',x.end||dot);e.set('D15',x.actual||dot);
   if(x.p1)e.set('A17','أ- '+x.p1);if(x.p2)e.set('A18','ب- '+x.p2);if(x.a1)e.set('A20','أ- '+x.a1);if(x.a2)e.set('A21','ب- '+x.a2);
   e.set('D22',x.totalEnd||dot);e.set('D23',(x.days||dot)+' يوماً');e.set('D24',`اعتباراً من ${x.from||dot} ولغاية ${x.to||dot}`);e.set('D25',x.why||dot);e.set('D26',x.docs||dot);e.set('D27',x.rec||dot)}
- let f=footerSections(kind,p.names);if(f.length>255){f=footerSections(kind,{});warn.push('الأسماء أطول مما يقبله تذييل Excel فتُركت فارغة فيه')}
+ const nmX=Object.assign({},p.names,{S:p.names.S.filter((s,k)=>!(X.isA&&(X.rec.svOff||[]).includes(k)))});let f=footerSections(kind,nmX);if(f.length>255){f=footerSections(kind,{});warn.push('الأسماء أطول مما يقبله تذييل Excel فتُركت فارغة فيه')}
  const rep={'{{R}}':xmlText(f.R),'{{C}}':xmlText(f.C),'{{L}}':xmlText(f.L)};
  const entries=readZip(b64(window.TPL[kind]));
  for(const z of entries){if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;

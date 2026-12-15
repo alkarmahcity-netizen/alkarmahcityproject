@@ -786,7 +786,7 @@ function build(X,d){const R=X.R,T=R.T;
   return{cols,head,rows}}
  if(d==='khulasa'){const pc=v=>T.done?(v/T.done*100).toFixed(2)+'%':'';
   const L=[['',1,'مبلغ العقد مع أوامر التغيير','',fa(T.amount),''],['',2,'مجموع مبالغ الأعمال المنجزة لغاية هذه السلفة','',fa(T.done),''],
-  ['s','','   منها: زيادات ضمن 20%',pc(T.w),fa(T.w),'بموجب أمر التغيير'],['s','','   منها: زيادات أكثر من 20%',pc(T.o),fa(T.o),'بموجب أمر التغيير'],['s','','   منها: فقرات مستحدثة',pc(T.nw),fa(T.nw),'بموجب أمر التغيير'],
+  ...[['   منها: زيادات ضمن 20%',T.w],['   منها: زيادات أكثر من 20%',T.o],['   منها: فقرات مستحدثة',T.nw]].map(([t,v])=>['s','',t,v>0?pc(v):'',v>0?fa(v):'',v>0?(R.coNo?'بموجب أمر التغيير رقم ( '+esc(R.coNo)+' )':'⚠ لا يوجد أمر تغيير'):'']),
   ['',3,'نسبة الإنجاز المالي',T.pct!==null?(T.pct*100).toFixed(2)+'%':'','',''],['',4,'ينزل: مجموع المبالغ المصروفة في السلف السابقة','',fa(T.prev),R.prevNo?'لغاية السلفة رقم ( '+esc(R.prevNo)+' )':''],
   ['t',5,'مبلغ الأعمال المنجزة لهذه السلفة','',fa(T.cur),''],['s','','الاستقطاعات:','','',''],
   ['',6,'التأمينات (المحتجزات)',n0(X.rec.ded.ret)?n0(X.rec.ded.ret)+'%':'',fa(T.ret),'حسب شروط العقد'],['',7,'ضريبة الدخل',n0(X.rec.ded.tax)?n0(X.rec.ded.tax)+'%':'',fa(T.tax),'حسب التعليمات النافذة'],
@@ -990,6 +990,8 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
    if(all.length>5){ls=all.slice(0,4);const rest=all.slice(4);ls.push({d:`مجموع ${rest.length} أسطر ذرعة أخرى (تفاصيلها في دفتر الذرعة PDF)`,n:'',l:String(linesQ(rest)),w:'',h:''});warnMore=true}
    ls.forEach((l,j)=>{const x=dr+1+j;b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h))})});
   if(warnMore)warn.push('بعض الفقرات لها أكثر من 5 أسطر ذرعة: جُمعت الأسطر الزائدة في سطر واحد بملف Excel، والتفاصيل كاملة في PDF');
+  [[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)c.set('F'+r,R.coNo?`بموجب أمر التغيير رقم ( ${R.coNo} )`:'⚠ لا يوجد أمر تغيير');else{c.set('D'+r,null);c.set('E'+r,null);c.set('F'+r,null)}});
+  c.set('F16',R.prevNo?`لغاية السلفة رقم ( ${R.prevNo} )`:null);
   c.set('E16',T.prev||0);c.set('D19',n0(A.ded.ret)/100);c.set('D20',n0(A.ded.tax)/100);c.set('E21',T.rec||0);c.set('E22',T.pen||0);c.set('E23',T.oth||0);
   c.set('D27',`فقط ( ${T.net>0?words(T.net):'............................'} ) دينار عراقي لا غير`)}
  else{const C=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml'),e=M('xl/worksheets/sheet4.xml');

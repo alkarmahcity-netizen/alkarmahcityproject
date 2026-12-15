@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const U = path.join(__dirname, '..', 'unified');
 fs.mkdirSync(path.join(__dirname, 'app'), { recursive: true }); fs.copyFileSync(path.join(__dirname, 'am.html'), path.join(__dirname, 'app', 'am.html'));   // صفحة المشاريع: مصدرها هنا
-for (const [from, to] of [['app/lt.html', 'app/lt.html'], ['shell/xlwriter.js', 'shell/xlwriter.js'], ['shell/anbar-geo.js', 'shell/anbar-geo.js']]) {
+for (const [from, to] of [['app/lt.html', 'app/lt.html'], ['shell/xlwriter.js', 'shell/xlwriter.js'], ['sync.js', 'sync.js'], ['shell/anbar-geo.js', 'shell/anbar-geo.js']]) {
   const d = path.join(__dirname, to); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(U, from), d);
 }
 console.log('prepared');

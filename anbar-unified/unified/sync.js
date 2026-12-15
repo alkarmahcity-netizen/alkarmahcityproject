@@ -11,13 +11,16 @@ const os = require('os');
 const crypto = require('crypto');
 const dgram = require('dgram');
 
-const JSON_KEYS = { fv: 'records', mr: 'records', co: 'records', ad: 'records', du: 'recs', in: 'records', lt: 'records', fu: 'records', dm: 'records', cm: 'records', zc: 'recs', ar: 'records', wf: 'records', pl: 'records', wfa: 'records' };
-const ALL = ['co', 'du', 'ad', 'in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'reg', 'pph', 'ac', 'wf', 'pl', 'wfa'];   // pph: صور المشاريع (بعد سجل الموقف الذي يذكرها)   // wf: لوحة سير المعاملات
+const JSON_KEYS = { fv: 'records', mr: 'records', am: 'records', aml: 'records', co: 'records', ad: 'records', du: 'recs', in: 'records', lt: 'records', fu: 'records', dm: 'records', cm: 'records', zc: 'recs', ar: 'records', wf: 'records', pl: 'records', wfa: 'records' };
+/* am/aml: مشاريع التنفيذ أمانة ومخاطباتها (البرنامج المستقل AmanaProjects): حاسبة القسم تحفظها وتنقلها بين الحاسبات كباقي الأنظمة */
+const ALL = ['co', 'du', 'ad', 'in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'am', 'aml', 'ar', 'arf', 'reg', 'pph', 'ac', 'wf', 'pl', 'wfa'];   // pph: صور المشاريع (بعد سجل الموقف الذي يذكرها)   // wf: لوحة سير المعاملات
 const AC_TYPES = { pac: ['pac_records_v1', 'pac_counter_v1'], pap: ['pap_records_v1', 'pap_counter_v1'], fac: ['fac_records_v1', 'fac_counter_v1'], fpa: ['fpa_records_v1', 'fpa_counter_v1'] };
 const DEFAULT_PORT = +process.env.UNI_SYNC_PORT || 47900;   // للاختبار فقط: منفذ بديل إن كان 47900 مشغولاً في بيئة الاختبار
 const DISC_PORT = +process.env.UNI_DISC_PORT || 47901;   // الاكتشاف التلقائي (UDP): حاسبة القسم تجيب من يسأل عنها برمز القسم
 
 module.exports = function createSync(ctx) {
+  /* المجموعات التي يزامنها هذا البرنامج: كلها في البرنامج الموحد، أو ['am','aml'] في برنامج مشاريع التنفيذ أمانة المستقل */
+  const SETS = Array.isArray(ctx.sets) && ctx.sets.length ? ctx.sets : ALL;
   const state = { mode: 'off', ok: null, last: 0, error: '', skew: 0, peers: 0, applied: 0 };
   let cfg = { mode: 'off', port: DEFAULT_PORT, key: '', server: '', name: '', secret: '' };
   const lastRev = {}, lastSig = {};
@@ -286,11 +289,12 @@ module.exports = function createSync(ctx) {
         { const um = req.method === 'GET' && String(req.url || '').match(/^\/sync\/update\/(info|file)$/);   // التحديث من حاسبة القسم
           if (um) { if (cfg.mode === 'server' && ctx.updater) return ctx.updater.serve(um[1], res); return send(404, { error: 'none' }); } }
         notePeer(req);
-        const m = req.url.match(/^\/sync\/(ping|gd|(co|du|ad|in|lt|fu|dm|cm|zc|fv|mr|ar|arf|reg|pph|ac|wf|pl|wfa)\/(digest|push))$/);
+        const m = req.url.match(/^\/sync\/(ping|gd|(co|du|ad|in|lt|fu|dm|cm|zc|fv|mr|am|aml|ar|arf|reg|pph|ac|wf|pl|wfa)\/(digest|push))$/);
         if (!m) return send(404, { error: 'nf' });
-        if (m[1] === 'ping') return send(200, { ok: true, time: Date.now(), name: cfg.name || os.hostname(), sets: ALL, ver: String(ctx.version || ''), gd: !!(ctx.gdOffer && ctx.gdOffer(true)) });
+        if (m[1] === 'ping') return send(200, { ok: true, time: Date.now(), name: cfg.name || os.hostname(), sets: SETS, ver: String(ctx.version || ''), gd: !!(ctx.gdOffer && ctx.gdOffer(true)) });
         if (m[1] === 'gd') { const o = ctx.gdOffer ? await ctx.gdOffer(false) : null; if (!o) return send(404, { error: 'none' }); return send(200, { v: gdSeal(o) }); }
         const ds = m[2], act = m[3];
+        if (!SETS.includes(ds)) return send(404, { error: 'nf' });
         const chunks = []; let size = 0;
         for await (const c of req) { size += c.length; if (size > 80 * 1024 * 1024) return send(413, { error: 'big' }); chunks.push(c); }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
@@ -432,9 +436,11 @@ module.exports = function createSync(ctx) {
       try { ping = await call('/sync/ping', {}); } catch (e) { if (!isAuto() || /مفتاح/.test(e.message)) throw e; if (!(await ensureFound(true))) throw new Error('لم يُعثر على حاسبة القسم في الشبكة — تأكد أنها مشغّلة وأن رمز القسم نفسه'); ping = await call('/sync/ping', {}); } state.skew = Math.round((ping.time - Date.now() + (Date.now() - t0) / 2) / 1000); state.peers = 1; state.serverVer = String(ping.ver || ''); state.serverName = String(ping.name || '');
       try { await gdPull(ping); } catch (_) {}
       let dsErr = null;   /* خطأ في مجموعة واحدة لا يوقف مزامنة باقي المجموعات (كان يوقف الجولة كلها) */
-      for (const ds of ALL) { try {
+      for (const ds of SETS) { try {
         if (ds === 'ac' && !ctx.acAvailable()) continue;
-        if (['in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'ar', 'arf', 'pph', 'wf', 'pl', 'wfa'].includes(ds) && !(ping.sets || []).includes(ds)) continue;   // خادم أقدم لا يعرف هذه المجموعة   // خادم أو سحابة بإصدار أقدم لا يعرف «إطلاق التأمينات»
+        /* البرنامج المستقل: حاسبة القسم بإصدار أقدم من البرنامج الموحد لا تعرف مجموعته — يُقال ذلك صراحةً بدل مزامنة صامتة لا تنقل شيئاً */
+        if (ctx.sets && !(ping.sets || []).includes(ds)) throw new Error('حاسبة القسم تعمل بإصدار أقدم من البرنامج الموحد لا يعرف «مشاريع التنفيذ أمانة» — حدّث البرنامج الموحد عليها الى 2.21.2 أو أحدث');
+        if (['in', 'lt', 'fu', 'dm', 'cm', 'zc', 'fv', 'mr', 'am', 'aml', 'ar', 'arf', 'pph', 'wf', 'pl', 'wfa'].includes(ds) && !(ping.sets || []).includes(ds)) continue;   // خادم أقدم لا يعرف هذه المجموعة   // خادم أو سحابة بإصدار أقدم لا يعرف «إطلاق التأمينات»
         const rv = ping.revs ? (ping.revs[ds] || 0) : undefined;
         // مرفقات الأرشيف: تتكرر الجولة ما دام هناك ما يُنقل (أجزاء ملف كبير أو دفعات متتالية)، حتى 40 جولة
         for (let round = 0; round < (ds === 'arf' || ds === 'pph' ? 40 : 1); round++) {
@@ -449,7 +455,7 @@ module.exports = function createSync(ctx) {
           if (!((r.items && r.items.length) || sent)) break;
         }
         if (rv !== undefined) { lastRev[ds] = rv; lastSig[ds] = JSON.stringify(await API.digest(ds)); }
-      } catch (e) { if (/مفتاح|403|401/.test(String(e && e.message))) throw e; if (String(e && e.message) === 'nf') { delete lastRev[ds]; continue; }   /* الخادم (إصدار آخر) لا يعرف هذه المجموعة: تُتجاوز ولا توقف حالة المزامنة */
+      } catch (e) { if (/مفتاح|403|401|حاسبة القسم تعمل بإصدار أقدم/.test(String(e && e.message))) throw e; if (String(e && e.message) === 'nf') { delete lastRev[ds]; continue; }   /* الخادم (إصدار آخر) لا يعرف هذه المجموعة: تُتجاوز ولا توقف حالة المزامنة */
         dsErr = dsErr || (ds + ': ' + (e.message || e)); delete lastRev[ds]; } }
       if (dsErr) throw new Error(dsErr);
       state.ok = true; state.error = ''; state.last = Date.now(); state.applied += applied;

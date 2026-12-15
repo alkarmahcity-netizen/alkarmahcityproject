@@ -102,7 +102,7 @@ function resolveDataDir() {
   for (const d of cands) if (writable(d)) return d;
   return app.getPath('userData');
 }
-const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'Workflow-Attachments.json' };   // wfa: مرفقات التبليغات (صور / PDF)   // pl: مشاريع التخطيط (ملف لجنة تحديث الخطة)   // ملفات بيانات بلا نافذة نظام (لوحة سير المعاملات)
+const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'Workflow-Attachments.json', am: 'AmanaProjects-Data.json', aml: 'AmanaLetters-Data.json' };   // am/aml: بيانات برنامج «مشاريع التنفيذ أمانة» المستقل — تُحفظ وتُنقل بالمزامنة فقط (بلا نافذة هنا)   // wfa: مرفقات التبليغات (صور / PDF)   // pl: مشاريع التخطيط (ملف لجنة تحديث الخطة)   // ملفات بيانات بلا نافذة نظام (لوحة سير المعاملات)
 const dataFile = id => path.join(dataDir, APPS[id] ? APPS[id].data : EXTRA_DATA[id]);
 function atomicWrite(file, text) {
   const tmp = file + '.tmp';

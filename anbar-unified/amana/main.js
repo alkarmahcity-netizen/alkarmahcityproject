@@ -4,7 +4,8 @@
    البيانات: مجلد «بيانات مشاريع الأمانة» بجانب البرنامج (يُنقل معه على الفلاش)، وإن تعذّرت الكتابة هناك فمجلد المستخدم.
    نسخة احتياطية يومية لكل ملف (آخر 30) في «نسخ-احتياطية». */
 const { app, BrowserWindow, BrowserView, ipcMain, dialog, shell } = require('electron');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), os = require('os');
+const createSync = require('./sync');   // محرك المزامنة نفسه في البرنامج الموحد (يُنسخ من ../unified/sync.js عند البناء)
 app.commandLine.appendSwitch('lang', 'en-GB');   // حقول التاريخ يوم/شهر/سنة
 
 const VIEWS = {
@@ -38,7 +39,7 @@ function backup(id) {
   } catch (_) {}
 }
 const readData = id => { try { return fs.readFileSync(fileOf(id), 'utf8'); } catch (_) { return null; } };
-function saveData(id, text) { if (!okId(id) || !looksJson(text)) return false; backup(id); atomicWrite(fileOf(id), text); return true; }
+function saveData(id, text) { if (!okId(id) || !looksJson(text)) return false; backup(id); atomicWrite(fileOf(id), text); if (sync) sync.changed(); return true; }
 const prefsFile = () => path.join(dataDir, 'prefs.json');
 const prefs = () => { try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) { return {}; } };
 const setPref = (k, v) => { const p = prefs(); p[k] = v; try { atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} };
@@ -87,9 +88,64 @@ ipcMain.handle('pdf:save', async (e, name) => {
 ipcMain.handle('file:open', async (_e, p) => { const m = await shell.openPath(String(p || '')); return { ok: !m, msg: m }; });
 ipcMain.handle('file:show', (_e, p) => { shell.showItemInFolder(String(p || '')); return true; });
 ipcMain.on('app:info', e => { e.returnValue = { ver: app.getVersion(), dir: dataDir }; });
+ipcMain.on('data:tomb', (_e, id, rid) => { if (okId(id) && sync && rid) { sync.tomb(id, String(rid), Date.now()); sync.changed(); } });
+
+/* ---- المزامنة: تفاصيلها نفسها في البرنامج الموحد ----
+   حاسبة القسم (خادم) والحاسبات الأخرى (عملاء)، رمز القسم، الاكتشاف التلقائي في الشبكة أو عنوان يدوي، كل ~50 ثانية وبعد كل حفظ.
+   المجموعتان: am (المشاريع) و aml (المخاطبات) — حاسبة القسم التي تشغّل البرنامج الموحد 2.21.2 فما بعد تحفظهما وتنقلهما بين الحاسبات. */
+let sync = null, syncState = { mode: 'off' };
+/* إعدادات مزامنة البرنامج الموحد على هذه الحاسبة (sync-config.json في مجلد بياناته) */
+function unifiedCfgCandidates() {
+  const out = [], names = ['بيانات-النظام-الموحد'];
+  for (const b of [process.env.PORTABLE_EXECUTABLE_DIR, app.isPackaged ? path.dirname(app.getPath('exe')) : null].filter(Boolean)) for (const d of [b, path.dirname(b)]) for (const n of names) out.push(path.join(d, n, 'sync-config.json'));
+  try { const ad = app.getPath('appData'); for (const n of ['نظام الشؤون الهندسية الموحد', 'anbar-unified']) out.push(path.join(ad, n, 'data', 'sync-config.json'), path.join(ad, n, 'sync-config.json')); } catch (_) {}
+  if (process.env.AMANA_UNIFIED_CFG) out.unshift(process.env.AMANA_UNIFIED_CFG);   // للاختبار
+  return out;
+}
+function readUnifiedCfg(file) {
+  for (const f of file ? [file] : unifiedCfgCandidates()) { try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); if (c && c.key) return { c, file: f }; } catch (_) {} }
+  return null;
+}
+/* تحويلها لهذا البرنامج: البرنامج الموحد «خادم» على هذه الحاسبة ← هذا البرنامج عميل له على العنوان المحلي (المنفذ نفسه مشغول به) */
+function cfgFromUnified(c) {
+  const name = (c.name || os.hostname()) + ' — أمانة';
+  if (c.mode === 'server') return { mode: 'client', key: c.key, server: '127.0.0.1:' + (c.port || 47900), port: c.port || 47900, name, secret: c.secret || '' };
+  return { mode: c.mode === 'client' ? 'client' : 'off', key: c.key, server: c.server || '', port: c.port || 47900, name, secret: c.secret || '' };
+}
+function startSync() {
+  sync = createSync({ version: app.getVersion(), sets: ['am', 'aml'], dataDir: () => dataDir,
+    readData: id => (okId(id) ? readData(id) : null), writeData: (id, t) => { if (okId(id)) { backup(id); atomicWrite(fileOf(id), t); } },
+    stamp: id => { try { const st = fs.statSync(fileOf(id)); return st.mtimeMs + ':' + st.size; } catch (_) { return ''; } },
+    acAvailable: () => false, regFile: () => path.join(dataDir, 'registry.json'),
+    applied: ds => { const v = views[ds]; if (v) v.webContents.executeJavaScript('window.__syncReload&&window.__syncReload()').catch(() => {}); },
+    onState: st => { syncState = st; try { if (win && !win.isDestroyed()) win.webContents.send('sync:state', st); if (syncWin && !syncWin.isDestroyed()) syncWin.webContents.send('sync:state', st); } catch (_) {} },
+    log: m => { try { fs.appendFileSync(path.join(dataDir, 'sync-log.txt'), new Date().toISOString() + ' ' + m + '\n'); } catch (_) {} } });
+  /* أول تشغيل بلا إعدادات: تُؤخذ إعدادات البرنامج الموحد على هذه الحاسبة إن وُجدت */
+  if (!fs.existsSync(path.join(dataDir, 'sync-config.json'))) { const u = readUnifiedCfg(); if (u && u.c.mode !== 'off') { try { fs.writeFileSync(path.join(dataDir, 'sync-config.json'), JSON.stringify(cfgFromUnified(u.c))); setPref('syncFrom', u.file); } catch (_) {} } }
+  sync.init();
+}
+let syncWin = null;
+function openSyncWin() {
+  if (syncWin && !syncWin.isDestroyed()) { syncWin.focus(); return; }
+  syncWin = new BrowserWindow({ parent: win, modal: true, width: 640, height: 640, resizable: false, minimizable: false, title: 'المزامنة', backgroundColor: '#f1efe9',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, additionalArguments: ['--app-id=sync'] } });
+  syncWin.setMenu(null); syncWin.loadFile(path.join(__dirname, 'sync.html'));
+}
+ipcMain.handle('sync:open', () => { openSyncWin(); return true; });
+ipcMain.on('sync:get', e => { e.returnValue = sync ? { cfg: sync.getConfig(), state: sync.state(), from: prefs().syncFrom || '' } : null; });
+ipcMain.handle('sync:set', (_e, c) => (sync ? sync.setConfig(c) : false));
+ipcMain.handle('sync:now', () => (sync ? sync.syncNow() : false));
+ipcMain.handle('sync:discover', (_e, key) => (sync ? sync.discover(key) : []));
+ipcMain.handle('sync:fromUnified', async (_e, pick) => {
+  let file = null;
+  if (pick) { const r = await dialog.showOpenDialog(syncWin || win, { title: 'اختر ملف sync-config.json من مجلد بيانات البرنامج الموحد (بيانات-النظام-الموحد)', filters: [{ name: 'sync-config.json', extensions: ['json'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return { cancel: true }; file = r.filePaths[0]; }
+  const u = readUnifiedCfg(file); if (!u) return { error: 'لم يُعثر على إعدادات مزامنة البرنامج الموحد على هذه الحاسبة' + (pick ? ' في الملف المختار' : '') + '.' };
+  const c = cfgFromUnified(u.c); setPref('syncFrom', u.file); return { cfg: c, unifiedMode: u.c.mode, file: u.file };
+});
 
 app.whenReady().then(() => {
   dataDir = pickDataDir();
+  startSync();
   win = new BrowserWindow({ width: 1400, height: 900, minWidth: 900, minHeight: 600, title: 'مشاريع التنفيذ أمانة', backgroundColor: '#f1efe9', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, additionalArguments: ['--app-id=shell'] } });
   win.setMenu(null);
@@ -104,6 +160,6 @@ app.whenReady().then(() => {
     Promise.all(Object.values(views).map(v => v.webContents.executeJavaScript('window.dispatchEvent(new Event("beforeunload"));1').catch(() => 0)))
       .finally(() => { try { win.destroy(); } catch (_) {} }); });
 });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { try { sync && sync.stop(); } catch (_) {} app.quit(); });
 if (!app.requestSingleInstanceLock()) app.quit(); else app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-global.__amana = { views, go };
+global.__amana = { views, go, sync: () => sync };

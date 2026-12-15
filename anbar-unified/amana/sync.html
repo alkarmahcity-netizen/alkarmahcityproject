@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المزامنة</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#f1efe9;font:14px/1.6 Tahoma,'Segoe UI',Arial,sans-serif;color:#1f2430}
+main{padding:14px 18px}
+h2{margin:0 0 4px;color:#5b3a0c;font-size:17px}
+.hint{color:#6b6457;font-size:12.5px;margin:2px 0 10px}
+.card{background:#fff;border:1px solid #ddd3c1;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:#5b5446;margin-bottom:8px}
+input,select{font:inherit;border:1px solid #c2b9a7;border-radius:5px;padding:5px 8px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid #7a4e12;background:#fff;color:#7a4e12;padding:5px 12px}
+button.pri{background:#7a4e12;color:#fff}
+#st{font-size:13px;line-height:1.7}
+.ok{color:#1f7a3d;font-weight:700}.bad{color:#b42318;font-weight:700}.sub{color:#6b6457;font-size:12px}
+.modes label{flex-direction:row;align-items:flex-start;gap:6px;font-size:13.5px;color:#1f2430;margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h2>🔄 المزامنة مع حاسبات القسم</h2>
+<p class="hint">تفاصيل المزامنة نفسها في «نظام الشؤون الهندسية الموحد»: حاسبة القسم (الخادم) تحفظ البيانات وتنقلها، والحاسبات الأخرى تتبادل معها التعديلات كل دقيقة تقريباً وبعد كل حفظ، برمز القسم نفسه.
+ تنتقل مشاريع التنفيذ أمانة ومخاطباتها؛ وحاسبة القسم التي تشغّل البرنامج الموحد يجب أن يكون إصداره 2.21.2 أو أحدث.</p>
+<div class="card"><div class="row"><button id="bU">📥 أخذ الإعدادات من البرنامج الموحد على هذه الحاسبة</button><button id="bUP">📂 اختيار ملف إعداداته…</button></div><div id="uMsg" class="sub" style="margin-top:6px"></div></div>
+<div class="card">
+ <div class="modes">
+  <label><input type="radio" name="mode" value="off"> <span>متوقفة — البيانات على هذه الحاسبة فقط</span></label>
+  <label><input type="radio" name="mode" value="client"> <span><b>حاسبة لجنة</b> — تتزامن مع حاسبة القسم (البرنامج الموحد أو برنامج الأمانة بوضع الخادم)</span></label>
+  <label><input type="radio" name="mode" value="server"> <span><b>حاسبة القسم (خادم)</b> — فقط إن لم يكن البرنامج الموحد خادماً على هذه الحاسبة</span></label>
+ </div>
+ <label>رمز القسم (نفسه في البرنامج الموحد وكل الحاسبات)<input id="key" type="password" autocomplete="off"></label>
+ <label id="lSrv">عنوان حاسبة القسم — يُترك فارغاً للبحث التلقائي في الشبكة (مثل 192.168.1.10:47900)<input id="server" dir="ltr"></label>
+ <label>اسم هذه الحاسبة (يظهر في قائمة الحاسبات المتصلة)<input id="name"></label>
+ <details><summary class="sub">إعدادات أخرى</summary><label>المنفذ<input id="port" dir="ltr" placeholder="47900"></label><label>كلمة سر التشفير (للمزامنة عبر خدمة سحابية https فقط)<input id="secret" type="password" autocomplete="off"></label></details>
+ <div class="row" style="margin-top:6px"><button class="pri" id="bSave">💾 حفظ وتشغيل</button><button id="bNow">🔄 مزامنة الآن</button><button id="bFind">🔍 البحث عن حاسبة القسم</button><button id="bClose">إغلاق</button></div>
+</div>
+<div class="card"><div id="st">—</div></div>
+</main>
+<script>
+const S=window.syncApi,$=id=>document.getElementById(id);
+const fmtT=t=>t?new Date(t).toLocaleString('en-GB'):'—';
+function fill(c){document.querySelectorAll('input[name=mode]').forEach(r=>{r.checked=r.value===(c.mode||'off');});$('key').value=c.key||'';$('server').value=c.server||'';$('name').value=c.name||'';$('port').value=c.port&&c.port!==47900?c.port:'';$('secret').value=c.secret||'';}
+function showState(st){if(!st){$('st').textContent='—';return;}const m=st.mode;let h='';
+  if(m==='off')h='<b>المزامنة متوقفة.</b>';
+  else if(m==='server')h=st.ok===false?`<span class="bad">✗ ${st.error||'تعذّر تشغيل الخادم'}</span>`:`<span class="ok">✓ هذه الحاسبة «حاسبة القسم» تستقبل الحاسبات الأخرى</span><div class="sub">عناوينها: ${(st.addresses||[]).map(a=>a+':'+(st.port||47900)).join(' ، ')||'—'}</div>`;
+  else h=(st.ok===true?`<span class="ok">✓ آخر مزامنة: ${fmtT(st.last)}</span>`:st.ok===false?`<span class="bad">✗ ${st.error||'تعذّرت المزامنة'}</span>`:'<span class="sub">جارٍ الاتصال…</span>')+
+    `<div class="sub">حاسبة القسم: ${st.auto?'بحث تلقائي'+(st.found?' — وُجدت '+st.found+(st.foundName?' ('+st.foundName+')':''):''):'عنوان يدوي'}${st.applied?' — وصل منها '+st.applied+' سجل':''}</div>`;
+  $('st').innerHTML=h;}
+function cur(){return {mode:(document.querySelector('input[name=mode]:checked')||{}).value||'off',key:$('key').value.trim(),server:$('server').value.trim(),name:$('name').value.trim(),port:+$('port').value||47900,secret:$('secret').value};}
+const g=S.get();if(g){fill(g.cfg);showState(g.state);if(g.from){$('uMsg').textContent='الإعدادات مأخوذة من: ';const b=document.createElement('bdi');b.dir='ltr';b.textContent=g.from;$('uMsg').appendChild(b);}}
+S.onState(showState);
+async function fromU(pick){const r=await S.fromUnified(pick);if(r.cancel)return;if(r.error){$('uMsg').innerHTML='<span class="bad">'+r.error+'</span> — اختر الملف يدوياً، أو اكتب رمز القسم نفسه أدناه.';return;}
+  fill(r.cfg);$('uMsg').innerHTML=`<span class="ok">✓ أُخذت الإعدادات من: </span><bdi dir="ltr">${r.file.replace(/</g,'&lt;')}</bdi><br>${r.unifiedMode==='server'?'البرنامج الموحد هو «حاسبة القسم» على هذه الحاسبة، فيتصل هذا البرنامج به محلياً (127.0.0.1).':r.unifiedMode==='client'?'البرنامج الموحد حاسبة لجنة، فيتصل هذا البرنامج بحاسبة القسم نفسها.':'المزامنة متوقفة في البرنامج الموحد.'} — اضغط «💾 حفظ وتشغيل».`;}
+$('bU').onclick=()=>fromU(false);$('bUP').onclick=()=>fromU(true);
+$('bSave').onclick=async()=>{const c=cur();if(c.mode!=='off'&&!c.key){alert('اكتب رمز القسم');return;}await S.set(c);showState(S.get().state);};
+$('bNow').onclick=async()=>{$('st').innerHTML='<span class="sub">جارٍ المزامنة…</span>';await S.now();showState(S.get().state);};
+$('bFind').onclick=async()=>{const k=$('key').value.trim();if(!k){alert('اكتب رمز القسم أولاً');return;}$('st').innerHTML='<span class="sub">جارٍ البحث في الشبكة…</span>';const L=await S.discover(k);
+  $('st').innerHTML=L.length?'<span class="ok">✓ وُجدت:</span> '+L.map(x=>`<a href="#" data-a="${x.address}:${x.port}">${x.address}:${x.port}${x.name?' ('+x.name+')':''}</a>`).join(' ، ')+'<div class="sub">اضغط العنوان لاستعماله، أو اترك الحقل فارغاً للبحث التلقائي.</div>':'<span class="bad">لم يُعثر على حاسبة القسم برمز القسم هذا — تأكد أنها مشغّلة وعلى الشبكة نفسها.</span>';};
+$('st').addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a){e.preventDefault();$('server').value=a.dataset.a;}});
+$('bClose').onclick=()=>window.close();
+</script>
+</body>
+</html>

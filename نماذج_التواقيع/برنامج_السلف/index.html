@@ -103,6 +103,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq input,.boq textarea{width:100%;border:0;background:var(--in);padding:6px;font-size:15px;min-height:36px;border-radius:4px}
 .boq textarea{resize:vertical;min-height:38px}
 .boq td.c{text-align:center;color:var(--dim)}
+.f10p{align-items:end;grid-template-columns:auto 1fr 1fr 1fr 1fr}.f10l{padding-bottom:12px;color:var(--navy)}@media(max-width:700px){.f10p{grid-template-columns:auto 1fr 1fr}}
 .impP{margin-top:12px;border:2px solid var(--navy2);border-radius:12px;padding:12px;background:#f7f9fc}.impP select{width:100%}
 .boq td.tot{text-align:left;direction:ltr;font-weight:700;color:var(--navy);padding:6px 8px;white-space:nowrap;background:#f7f9fc}
 .boq tfoot td{border:1px solid var(--line);padding:8px;background:#eef2f7}
@@ -655,13 +656,16 @@ function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.a
  <div class="g2">${F('it:'+r.it.id+':name','تفاصيل الفقرة',r.it.name,{cls:'full',ta:1})}${F('it:'+r.it.id+':unit','الوحدة',r.it.unit)}${F('cn:'+r.it.id,'الكمية',(C.nq||{})[r.it.id]??((C.qty||{})[r.it.id]??''),{num:1})}
  ${F('it:'+r.it.id+':price','سعر الوحدة (د.ع)',r.it.price,{num:1})}${F('it:'+r.it.id+':note','الملاحظات والمسوغات',r.it.note)}</div></div>`).join('')||'<p class="empty">لا توجد فقرات مستحدثة.</p>'}
  <div class="tools"><button type="button" class="btn2 add" data-e="addNI">+ فقرة مستحدثة</button></div></div></details>
- <details class="sec"><summary>طلب تمديد المدة – نموذج 10</summary><div class="in"><div class="g2">
- ${F('x:start','تاريخ المباشرة بموجب العقد',e.start)}${F('x:dur','مدة المقاولة الأصلية (يوماً)',e.dur)}${F('x:end','تاريخ الانتهاء التعاقدي الأصلي',e.end)}${F('x:actual','تاريخ المباشرة الفعلي',e.actual)}
- ${F('x:p1','مدة استثنائية سابقة (أ)',e.p1,{cls:'full'})}${F('x:p2','مدة استثنائية سابقة (ب)',e.p2,{cls:'full'})}
- ${F('x:a1','مدة أعمال إضافية سابقة (أ)',e.a1,{cls:'full'})}${F('x:a2','مدة أعمال إضافية سابقة (ب)',e.a2,{cls:'full'})}
- ${F('x:totalEnd','تاريخ الانتهاء الكلي شاملاً التمديدات',e.totalEnd)}${F('x:days','المدة الإضافية المطلوبة (يوماً)',e.days)}
- ${F('x:from','اعتباراً من',e.from)}${F('x:to','ولغاية',e.to)}
- ${F('x:why','الأسباب والتبريرات',e.why,{cls:'full',ta:1})}${F('x:docs','الإثباتات والوثائق المرفقة',e.docs,{cls:'full',ta:1})}${F('x:rec','توصية ورأي دائرة المهندس المقيم',e.rec,{cls:'full',ta:1})}</div></div></details>
+ <details class="sec" id="f10sec"><summary>نموذج 10 – طلب تمديد مدة المقاولة (إدخال يدوي)</summary><div class="in">
+ <p class="hint">اكتب كل فقرة بيدك كما تريدها أن تُطبع. الحقل الفارغ يُطبع نقاطاً لتُكتب باليد. التواريخ بصيغة 2026/03/15. الحقول المعلّمة «تلقائي» يحسبها البرنامج إن تركتها فارغة، وما تكتبه أنت يُعتمد بدلها.</p>
+ <div class="g2">${F('x:nm','١- اسم المشروع بالكامل',e.nm,{cls:'full',ph:p.name})}${F('x:co','٢- اسم المقاول أو الشركة المقاولة وجنسيتها',e.co,{cls:'full',ph:p.company})}
+ ${F('x:start','٣- تاريخ المباشرة بموجب العقد',e.start)}${F('x:dur','٤- مدة المقاولة التعاقدية الأصلية (يوماً)',e.dur,{num:1})}
+ ${F('x:end','٥- تاريخ الانتهاء التعاقدي الأصلي',e.end,{ph:'تلقائي'})}${F('x:actual','٦- تاريخ المباشرة الفعلي في الموقع',e.actual)}</div>
+ ${[['p','٧- المدد الاستثنائية الممنوحة سابقاً'],['a','٨- مدد الأعمال الإضافية الممنوحة سابقاً']].map(([g,t])=>`<p class="hint" style="margin-top:10px"><b>${t}</b></p>${['1','2'].map((n,q)=>`<div class="g3 f10p"><b class="f10l">${q?'ب':'أ'}-</b>${F(`x:${g}${n}o`,'بموجب الأمر (رقم وتاريخ)',e[g+n+'o'],{ph:e[g+n]?'':''})}${F(`x:${g}${n}d`,'مدتها (يوماً)',e[g+n+'d'],{num:1})}${F(`x:${g}${n}f`,'اعتباراً من',e[g+n+'f'])}${F(`x:${g}${n}t`,'ولغاية',e[g+n+'t'],{ph:'تلقائي'})}</div>`).join('')}`).join('')}
+ <div class="g2" style="margin-top:10px">${F('x:totalEnd','٩- تاريخ انتهاء المقاولة الكلي شاملاً التمديدات السابقة',e.totalEnd,{cls:'full',ph:'تلقائي'})}
+ ${F('x:days','١٠- المدة الإضافية المطلوبة بموجب هذا الطلب (يوماً)',e.days,{num:1,ph:'تلقائي'})}${F('x:from','أ- الفترة المطلوبة: اعتباراً من',e.from,{ph:'تلقائي'})}${F('x:to','ولغاية',e.to,{ph:'تلقائي'})}
+ ${F('x:why','ب- الأسباب والتبريرات الفنية والتعاقدية بالتفصيل',e.why,{cls:'full',ta:1})}${F('x:docs','ج- الإثباتات والوثائق المرفقة بالطلب',e.docs,{cls:'full',ta:1})}${F('x:rec','١١- توصية ورأي دائرة المهندس المقيم',e.rec,{cls:'full',ta:1})}</div>
+ <div class="qs" id="f10auto"></div></div></details>
  <details class="sec"><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>`;
  refreshCO()}
 function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);
@@ -675,6 +679,9 @@ function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);
    a.innerHTML=t;if(ck){ck.className='chip '+cl;ck.textContent=lb}}
   const n=$('#cn_'+r.it.id);if(n)n.textContent='المبلغ: '+(fa(r.c.baseAmt)||'0')+' د.ع'});
  const s=$('#coSum');if(s)s.innerHTML=`<span>المستحدثة: <b>${fa(R.T.newSum)||0}</b></span><span>زيادة ضمن 20%: <b>${fa(R.T.k8)||0}</b></span><span>زيادة فوق 20%: <b>${fa(R.T.k10)||0}</b></span><span>الحذف (الوفورات): <b>${fa(R.T.k9)||0}</b></span><span>الأثر المالي: <b>${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0}</b> د.ع (${R.T.coPct!==null?(R.T.coPct*100).toFixed(2)+'%':'-'})</span>`;
+ const fa10=$('#f10auto');if(fa10){const v=f10Vals({p,rec:C}),N={end:'٥- الانتهاء التعاقدي',totalEnd:'٩- الانتهاء الكلي',from:'من',to:'لغاية',days:'المدة المطلوبة',p1:'٧ أ- لغاية',p2:'٧ ب- لغاية',a1:'٨ أ- لغاية',a2:'٨ ب- لغاية'};
+  const vv={...v,p1:v.per.p1&&v.per.p1.t,p2:v.per.p2&&v.per.p2.t,a1:v.per.a1&&v.per.a1.t,a2:v.per.a2&&v.per.a2.t};
+  fa10.innerHTML=Object.keys(v.auto).length?'<span>محسوب تلقائياً:</span>'+Object.keys(v.auto).map(k=>`<span>${N[k]}: <b>${esc(vv[k])}${k==='days'?' يوماً':''}</b></span>`).join(''):''}
  coFilter()}
 const arN=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 function arMatch(name,q){const n=arN(name);return arN(q).split(/\s+/).filter(Boolean).every(w=>n.includes(w)||n.includes(w.replace(/^(وال|بال|فال|كال|لل|ال)/,'')))}
@@ -691,7 +698,7 @@ function afterInput(b){if(V.rec.t==='adv'){refreshAdv()}else refreshCO()
  later()}
 document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.closest('[data-e],[data-d],[data-m],[data-x],[data-go]');if(!t)return;const p=P(),R0=curRec();
  if(t.dataset.go){const el=$('#it_'+t.dataset.go);if(el){el.hidden=false;el.scrollIntoView({behavior:'smooth',block:'center'});const i=el.querySelector('input');if(i)i.focus({preventScroll:true})}return}
- if(t.dataset.d){V.doc=t.dataset.d;renderTabs();renderPreview();return}
+ if(t.dataset.d){V.doc=t.dataset.d;renderTabs();renderPreview();const fs=$('#f10sec');if(fs&&V.doc==='f10'&&document.body.dataset.m!=='pre'){fs.open=true;fs.scrollIntoView({behavior:'smooth',block:'start'})}return}
  if(t.dataset.m){document.body.dataset.m=t.dataset.m;$$('.mob button').forEach(x=>x.classList.toggle('on',x===t));if(t.dataset.m==='pre')renderPreview();return}
  if(t.dataset.x){({xls:doXls,pdf:doPdf,print:doPrint})[t.dataset.x]();return}
  const a=t.dataset.e,id=t.dataset.id;
@@ -721,6 +728,23 @@ document.addEventListener('change',e=>{if(e.target.id==='fo'){filt.only=e.target
 
 /* ================= documents ================= */
 function ctx(){const p=P(),rec=curRec(),isA=V.rec.t==='adv';return{p,rec,isA,final:isA&&rec.final,R:isA?calcAdvance(p,rec):calcCO(p,rec)}}
+function pDate(v){const t=AD(v).trim();let m=/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/.exec(t),y,mo,d;if(m){y=+m[1];mo=+m[2];d=+m[3]}else if(m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(t)){y=+m[3];mo=+m[2];d=+m[1]}else return null;
+ const x=new Date(Date.UTC(y,mo-1,d));return x.getUTCMonth()===mo-1?x:null}
+const fDate=x=>x?`${x.getUTCFullYear()}/${String(x.getUTCMonth()+1).padStart(2,'0')}/${String(x.getUTCDate()).padStart(2,'0')}`:'';
+const addD=(x,n)=>x?new Date(x.getTime()+n*864e5):null;
+function f10Vals(X){const e=X.rec.ext||{},A={},nv=k=>String(e[k]||'').trim();
+ const v={nm:nv('nm')||X.p.name||'',co:nv('co')||X.p.company||''};['start','dur','actual','why','docs','rec'].forEach(k=>v[k]=nv(k));
+ const dur=num(AD(v.dur));v.end=nv('end');if(!v.end&&pDate(v.start)&&dur){v.end=fDate(addD(pDate(v.start),dur-1));A.end=1}
+ let prevDays=0;const per={};['p1','p2','a1','a2'].forEach(k=>{const o=nv(k+'o'),d=nv(k+'d'),f=nv(k+'f');let t=nv(k+'t');const dn=num(AD(d));
+  if(!t&&pDate(f)&&dn){t=fDate(addD(pDate(f),dn-1));A[k]=1}if(dn)prevDays+=dn;
+  per[k]=(o||d||f||t)?{o,d,f,t}:(nv(k)?{txt:nv(k)}:null)});v.per=per;
+ v.totalEnd=nv('totalEnd');if(!v.totalEnd&&pDate(v.end)){v.totalEnd=fDate(addD(pDate(v.end),prevDays));A.totalEnd=1}
+ v.days=nv('days');v.from=nv('from');v.to=nv('to');
+ if(!v.from&&pDate(v.totalEnd)){v.from=fDate(addD(pDate(v.totalEnd),1));A.from=1}
+ const dd=num(AD(v.days));if(!v.to&&pDate(v.from)&&dd){v.to=fDate(addD(pDate(v.from),dd-1));A.to=1}
+ if(!v.days&&pDate(v.from)&&pDate(v.to)){v.days=String(Math.round((pDate(v.to)-pDate(v.from))/864e5)+1);A.days=1}
+ v.auto=A;return v}
+const perTxt=(x,dot)=>!x?`المدة الممنوحة بموجب الأمر (      ) مدتها (      ) يوماً اعتباراً من ${dot} ولغاية ${dot}`:x.txt?x.txt:`المدة الممنوحة بموجب الأمر ( ${x.o||'      '} ) مدتها ( ${x.d||'      '} ) يوماً اعتباراً من ${x.f||dot} ولغاية ${x.t||dot}`;
 function signers(X){const n=X.p.names;
  if(X.final)return[['ممثل الشركة المنفذة',n.CR],['المهندس المقيم',n.RE],['عضو اللجنة',n.M1],['عضو اللجنة',n.M2],['رئيس اللجنة',n.CH]];
  const off=(X.isA&&X.rec.svOff)||[],list=n.S.filter((s,k)=>!off.includes(k)).map(s=>['المهندس المشرف',s]);
@@ -798,12 +822,11 @@ function build(X,d){const R=X.R,T=R.T;
   `<table class="kv" style="margin-top:2mm"><tr class="h"><td colspan="2">ثانياً: طلب تمديد المدة (إن وجد)</td></tr>
   <tr><td class="k">المدة الإضافية المطلوبة</td><td>${e.days?esc(e.days)+' يوماً':''}</td></tr><tr><td class="k">الأسباب والتبريرات</td><td>${esc(e.why)}</td></tr></table>`,
   `<table class="kv" style="margin-top:2mm"><tr class="h"><td>ثالثاً: ملاحظة إجرائية</td></tr><tr><td>في حال ثبت أن سبب التغيير أو التوقف يعود إلى تأخر صرف مستحقات المقاول / المستثمر، يوصى بتعليق التوصية بالإجراءات العقابية (الإنذار، الاجتماع الطارئ، سحب العمل) وإحالة الموضوع إلى الجهة المختصة بدلاً من ذلك.</td></tr></table>`]}}
- if(d==='f10'){const e=X.rec.ext,dot='........................';
-  const per=v=>esc(v)||'المدة الممنوحة بموجب الأمر (      ) مدتها (      ) يوماً اعتباراً من ............ ولغاية ............';
-  const L=[['١- اسم المشروع بالكامل',esc(X.p.name)],['٢- اسم المقاول أو الشركة المقاولة',esc(X.p.company)],['٣- تاريخ المباشرة بموجب العقد',esc(e.start)||dot],['٤- مدة المقاولة التعاقدية الأصلية',e.dur?esc(e.dur)+' يوماً':dot],['٥- تاريخ الانتهاء التعاقدي الأصلي',esc(e.end)||dot],['٦- تاريخ المباشرة الفعلي في الموقع',esc(e.actual)||dot],
-  ['٧- المدد الاستثنائية الممنوحة سابقاً','أ- '+per(e.p1)+'<br>ب- '+per(e.p2)],['٨- مدد الأعمال الإضافية الممنوحة سابقاً','أ- '+per(e.a1)+'<br>ب- '+per(e.a2)],
-  ['٩- تاريخ انتهاء المقاولة الكلي شاملاً التمديدات',esc(e.totalEnd)||dot],['١٠- المدة الإضافية المطلوبة بموجب هذا الطلب',e.days?esc(e.days)+' يوماً':dot],['أ- الفترة المطلوبة بالتحديد',`اعتباراً من ${esc(e.from)||dot} ولغاية ${esc(e.to)||dot}`],
-  ['ب- الأسباب والتبريرات الفنية والتعاقدية',esc(e.why)||dot],['ج- الإثباتات والوثائق المرفقة',esc(e.docs)||dot],['١١- توصية ورأي دائرة المهندس المقيم',esc(e.rec)||dot]];
+ if(d==='f10'){const v=f10Vals(X),dot='........................',h=x=>esc(x)||dot;
+  const L=[['١- اسم المشروع بالكامل',h(v.nm)],['٢- اسم المقاول أو الشركة المقاولة وجنسيتها',h(v.co)],['٣- تاريخ المباشرة بموجب العقد',h(v.start)],['٤- مدة المقاولة التعاقدية الأصلية',v.dur?esc(v.dur)+' يوماً':dot],['٥- تاريخ الانتهاء التعاقدي الأصلي',h(v.end)],['٦- تاريخ المباشرة الفعلي في الموقع',h(v.actual)],
+  ['٧- المدد الاستثنائية الممنوحة سابقاً','أ- '+esc(perTxt(v.per.p1,dot))+'<br>ب- '+esc(perTxt(v.per.p2,dot))],['٨- مدد الأعمال الإضافية الممنوحة سابقاً','أ- '+esc(perTxt(v.per.a1,dot))+'<br>ب- '+esc(perTxt(v.per.a2,dot))],
+  ['٩- تاريخ انتهاء المقاولة الكلي شاملاً التمديدات',h(v.totalEnd)],['١٠- المدة الإضافية المطلوبة بموجب هذا الطلب',v.days?esc(v.days)+' يوماً':dot],['أ- الفترة المطلوبة بالتحديد',`اعتباراً من ${h(v.from)} ولغاية ${h(v.to)}`],
+  ['ب- الأسباب والتبريرات الفنية والتعاقدية',h(v.why)],['ج- الإثباتات والوثائق المرفقة',h(v.docs)],['١١- توصية ورأي دائرة المهندس المقيم',h(v.rec)]];
   return{cls:'kv',cols:[40,60],head:'',rows:L.map(r=>`<tr><td class="k">${r[0]}</td><td>${r[1]}</td></tr>`)}}}
 function pageShell(X,d){const sg=signers(X),w=(100/sg.length).toFixed(3);const el=document.createElement('div');el.className='page';
  el.innerHTML=`<div class="lh"><div class="gov"><b>محافظة الانبار</b><br>مكتب نائب المحافظ للشؤون الفنية<br>دائرة المهندس المقيم لمشروع ( ${esc(X.p.name)} )</div>
@@ -976,9 +999,10 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   T.co4a.slice(0,100).forEach((r,k)=>{const x=11+k;b.set('B'+x,r.it.name.trim());b.set('C'+x,r.it.unit||null);b.set('D'+x,r.c.m);b.set('E'+x,r.c.pr);b.set('G'+x,r.it.note||null)});
   T.co4.slice(0,100).forEach((r,k)=>{const x=12+k,q=r.c;c.set('B'+x,r.it.name.trim());c.set('C'+x,r.it.unit||null);c.set('D'+x,q.cq);c.set('E'+x,q.m);c.set('F'+x,q.w||null);c.set('G'+x,q.o||null);c.set('H'+x,q.del||null);c.set('I'+x,q.pr);c.set('J'+x,q.o?q.np:null);c.set('N'+x,r.it.note||null)});
   const x=C.ext,dot='........................';
-  e.set('D12',x.start||dot);e.set('D13',(x.dur||dot)+' يوماً');e.set('D14',x.end||dot);e.set('D15',x.actual||dot);
-  if(x.p1)e.set('A17','أ- '+x.p1);if(x.p2)e.set('A18','ب- '+x.p2);if(x.a1)e.set('A20','أ- '+x.a1);if(x.a2)e.set('A21','ب- '+x.a2);
-  e.set('D22',x.totalEnd||dot);e.set('D23',(x.days||dot)+' يوماً');e.set('D24',`اعتباراً من ${x.from||dot} ولغاية ${x.to||dot}`);e.set('D25',x.why||dot);e.set('D26',x.docs||dot);e.set('D27',x.rec||dot)}
+  {const v=f10Vals(X);if(v.nm)e.set('D10',v.nm);if(v.co)e.set('D11',v.co);
+  e.set('D12',v.start||dot);e.set('D13',(v.dur||dot)+' يوماً');e.set('D14',v.end||dot);e.set('D15',v.actual||dot);
+  e.set('A17','أ- '+perTxt(v.per.p1,'............'));e.set('A18','ب- '+perTxt(v.per.p2,'............'));e.set('A20','أ- '+perTxt(v.per.a1,'............'));e.set('A21','ب- '+perTxt(v.per.a2,'............'));
+  e.set('D22',v.totalEnd||dot);e.set('D23',(v.days||dot)+' يوماً');e.set('D24',`اعتباراً من ${v.from||dot} ولغاية ${v.to||dot}`);e.set('D25',v.why||dot);e.set('D26',v.docs||dot);e.set('D27',v.rec||dot)}}
  const nmX=Object.assign({},p.names,{S:p.names.S.filter((s,k)=>!(X.isA&&(X.rec.svOff||[]).includes(k)))});let f=footerSections(kind,nmX);if(f.length>255){f=footerSections(kind,{});warn.push('الأسماء أطول مما يقبله تذييل Excel فتُركت فارغة فيه')}
  const rep={'{{R}}':xmlText(f.R),'{{C}}':xmlText(f.C),'{{L}}':xmlText(f.L)};
  const entries=readZip(b64(window.TPL[kind]));

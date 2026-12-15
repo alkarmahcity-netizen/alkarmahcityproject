@@ -103,6 +103,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq input,.boq textarea{width:100%;border:0;background:var(--in);padding:6px;font-size:15px;min-height:36px;border-radius:4px}
 .boq textarea{resize:vertical;min-height:38px}
 .boq td.c{text-align:center;color:var(--dim)}
+.impP{margin-top:12px;border:2px solid var(--navy2);border-radius:12px;padding:12px;background:#f7f9fc}.impP select{width:100%}
 .boq td.tot{text-align:left;direction:ltr;font-weight:700;color:var(--navy);padding:6px 8px;white-space:nowrap;background:#f7f9fc}
 .boq tfoot td{border:1px solid var(--line);padding:8px;background:#eef2f7}
 .boq button{border:0;background:none;color:var(--danger);font-size:18px;min-width:34px;min-height:34px}
@@ -438,7 +439,8 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  <p class="hint">تُكتب الفقرة مرة واحدة هنا وتظهر في كل السلف وأوامر التغيير. الكمية الفارغة تعني فقرة مستحدثة. المبلغ الكلي = الكمية × سعر الوحدة، ويُحسب تلقائياً. السعر الجديد لما زاد على 20% يُكتب في أمر التغيير.</p>
  <div class="scrollx"><table class="boq"><thead><tr><th style="width:40px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:36px"></th></tr></thead>
  <tbody>${p.items.map((it,k)=>`<tr><td class="c">${k+1}</td><td><textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
- <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button></div>
+ <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2 pri" data-g="imp">استيراد ملف Word أو Excel</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button></div>
+ <input type="file" id="impFile" accept=".xlsx,.xlsm,.docx,.csv,.txt" hidden><div id="impBox"></div>
  <div class="paste" id="paste"><p class="hint">انسخ من Excel أعمدة: اسم الفقرة، الوحدة، الكمية حسب الكشف، سعر الوحدة — والصقها هنا.</p><textarea id="pasteTa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-g="doPaste">إضافة الفقرات</button></div></div>
  </div></details></div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-dli]');if(!t)return;const p=P();const g=t.dataset.g;
@@ -450,7 +452,81 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-d
   p.items=p.items.filter(i=>i.id!==id);save();renderProject();return}
  if(g==='addI'){p.items.push(newItem());save();renderProject();const ta=$$('.boq textarea');ta[ta.length-1].focus()}
  else if(g==='paste')$('#paste').classList.toggle('on');
+ else if(g==='imp')$('#impFile').click();
+ else if(g==='cancelImp'){IMP=null;renderImp()}
+ else if(g==='doImp'){const R=impRows();R.forEach(x=>p.items.push(newItem(x)));IMP=null;save();renderProject();say(`استُوردت ${R.length} فقرة إلى جدول الكميات.`,'ok')}
  else if(g==='doPaste'){const n=pasteItems(p,$('#pasteTa').value);save();renderProject();say(`أُضيفت ${n} فقرة.`,'ok')}});
+/* ===== import BOQ from Word / Excel ===== */
+let IMP=null;
+const AD=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',');
+const cleanNum=x=>{const t=AD(x).replace(/\s/g,'').replace(/,/g,'').replace(/[^\d.\-]/g,'');return t&&/\d/.test(t)&&!isNaN(+t)?String(+(+t).toFixed(6)):''};
+const pXml=t=>new DOMParser().parseFromString(t,'application/xml');
+const tagsNS=(n,l)=>[...n.getElementsByTagNameNS('*',l)];
+async function zget(E,n){const z=E.find(e=>e.name===n);if(!z)return null;const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;return new TextDecoder().decode(raw)}
+const colIdx=r=>{const m=/^([A-Z]+)/.exec(r||'');if(!m)return -1;let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return n-1};
+async function readXlsx(buf){const E=readZip(buf),ss=[],sst=await zget(E,'xl/sharedStrings.xml');
+ if(sst)tagsNS(pXml(sst),'si').forEach(si=>ss.push(tagsNS(si,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('')));
+ const wb=pXml(await zget(E,'xl/workbook.xml')),rels=pXml(await zget(E,'xl/_rels/workbook.xml.rels')||'<r/>'),rm={};
+ tagsNS(rels,'Relationship').forEach(r=>rm[r.getAttribute('Id')]=r.getAttribute('Target'));
+ const out=[];for(const sh of tagsNS(wb,'sheet')){const rid=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+  let tg=rm[rid]||'';tg=tg.startsWith('/')?tg.slice(1):'xl/'+tg.replace(/^\.\//,'');const sx=await zget(E,tg);if(!sx)continue;const rows=[];
+  for(const row of tagsNS(pXml(sx),'row')){const r=[];for(const c of tagsNS(row,'c')){const i=colIdx(c.getAttribute('r')),t=c.getAttribute('t'),v=tagsNS(c,'v')[0];let val='';
+    if(t==='s'&&v)val=ss[+v.textContent]??'';else if(t==='inlineStr')val=tagsNS(c,'t').map(x=>x.textContent).join('');else if(v)val=v.textContent;
+    r[i>=0?i:r.length]=String(val).replace(/\s+/g,' ').trim()}
+   rows.push(Array.from(r,x=>x??''))}
+  out.push({name:'ورقة: '+sh.getAttribute('name'),rows})}
+ return out}
+async function readDocx(buf){const E=readZip(buf),d=pXml(await zget(E,'word/document.xml')),out=[];
+ tagsNS(d,'tbl').forEach((tb,k)=>{const rows=[];[...tb.children].filter(x=>x.localName==='tr').forEach(tr=>{const cells=[];
+   [...tr.children].filter(x=>x.localName==='tc').forEach(tc=>{const vm=tagsNS(tc,'vMerge')[0];const cont=vm&&!/restart/.test(vm.getAttribute('w:val')||'');
+    cells.push(cont?'':tagsNS(tc,'p').map(p=>tagsNS(p,'t').map(t=>t.textContent).join('')).join(' ').replace(/\s+/g,' ').trim());
+    const gs=tagsNS(tc,'gridSpan')[0],sp=gs?+(gs.getAttribute('w:val')||1):1;for(let i=1;i<sp;i++)cells.push('')});rows.push(cells)});
+  out.push({name:'جدول '+(k+1),rows})});
+ if(out.length>1)out.unshift({name:'كل جداول الملف معاً',rows:out.flatMap(t=>t.rows)});
+ return out}
+const KW={name:/تفاصيل|وصف|الفقر|البند|الأعمال|الاعمال|نوع العمل|description|item|work/i,unit:/وحد|unit/i,qty:/كمي|qty|quant/i,price:/سعر|فئة|price|rate/i};
+function guessMap(rows){let best={h:-1,sc:0,m:{name:-1,unit:-1,qty:-1,price:-1}};
+ rows.slice(0,25).forEach((r,h)=>{const m={name:-1,unit:-1,qty:-1,price:-1};let sc=0;
+  r.forEach((c,i)=>{const t=AD(c);if(!t||t.length>60)return;
+   if(m.unit<0&&KW.unit.test(t)){m.unit=i;sc++}
+   else if(m.qty<0&&KW.qty.test(t)&&!/مبلغ/.test(t)){m.qty=i;sc++}
+   else if(m.price<0&&KW.price.test(t)&&!/مبلغ|كلي|إجمالي|اجمالي|total|amount/i.test(t)){m.price=i;sc++}
+   else if(m.name<0&&KW.name.test(t)&&!/تسلسل|رقم|^ت$/.test(t)){m.name=i;sc++}});
+  if(sc>best.sc)best={h,sc,m}});
+ const m=best.m,body=rows.slice(best.h+1),nc=Math.max(0,...rows.map(r=>r.length));
+ const st=[...Array(nc)].map((_,i)=>{const v=body.map(r=>r[i]||'').filter(Boolean);return{n:v.length,num:v.filter(x=>cleanNum(x)!==''&&!/[a-zء-ي]/i.test(x)).length,len:v.reduce((a,x)=>a+x.length,0)/(v.length||1)}});
+ if(m.name<0){let bl=0;st.forEach((x,i)=>{if(x.n&&x.len>bl&&x.num<x.n*0.5){bl=x.len;m.name=i}})}
+ if(m.unit<0)st.forEach((x,i)=>{if(m.unit<0&&i!==m.name&&x.n&&x.num<x.n*0.3&&x.len<12)m.unit=i});
+ const nums=st.map((x,i)=>i).filter(i=>i!==m.name&&i!==m.unit&&st[i].n&&st[i].num>=st[i].n*0.6);
+ if(m.qty<0)m.qty=nums.find(i=>i!==m.price)??-1;
+ if(m.price<0)m.price=nums.find(i=>i!==m.qty&&i>m.qty)??nums.find(i=>i!==m.qty)??-1;
+ return{h:best.h,m}}
+function impRows(){if(!IMP)return[];const t=IMP.tables[IMP.t],m=IMP.m,g=(r,i)=>i>=0?(r[i]||''):'';
+ return t.rows.slice(IMP.h+1).map(r=>({name:g(r,m.name).replace(/\s+/g,' ').trim(),unit:g(r,m.unit).trim(),cq:cleanNum(g(r,m.qty)),price:cleanNum(g(r,m.price))}))
+  .filter(x=>x.name&&(x.cq||x.price)&&!/^(ال)?(مجموع|إجمالي|اجمالي|المجموع)/.test(x.name))}
+function setImpT(i){IMP.t=i;const g=guessMap(IMP.tables[i].rows);IMP.h=g.h;IMP.m=g.m}
+function renderImp(){const b=$('#impBox');if(!b)return;if(!IMP){b.innerHTML='';return}
+ const t=IMP.tables[IMP.t],nc=Math.max(0,...t.rows.map(r=>r.length)),hdr=t.rows[IMP.h]||t.rows[0]||[],R=impRows();
+ const opt=k=>`<select data-im="${k}"><option value="-1">— لا يوجد —</option>${[...Array(nc)].map((_,i)=>`<option value="${i}" ${IMP.m[k]===i?'selected':''}>عمود ${i+1}${hdr[i]?': '+esc(String(hdr[i]).slice(0,30)):''}</option>`).join('')}</select>`;
+ b.innerHTML=`<div class="impP"><p><b>استيراد: ${esc(IMP.file)}</b></p>
+ ${IMP.tables.length>1?`<label class="f">الجدول أو الورقة<select data-im="t">${IMP.tables.map((x,i)=>`<option value="${i}" ${i===IMP.t?'selected':''}>${esc(x.name)} (${x.rows.length} صف)</option>`).join('')}</select></label>`:''}
+ <p class="hint">تأكد من الأعمدة (حددها البرنامج تلقائياً ويمكنك تغييرها). تُستورد الصفوف التي فيها تفاصيل وكمية أو سعر، وتُترك العناوين وأسطر المجموع.</p>
+ <div class="g2"><label class="f">عمود تفاصيل الفقرة${opt('name')}</label><label class="f">عمود الوحدة${opt('unit')}</label><label class="f">عمود الكمية${opt('qty')}</label><label class="f">عمود سعر الوحدة${opt('price')}</label></div>
+ <div class="scrollx"><table class="boq"><thead><tr><th>ت</th><th>تفاصيل الفقرة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ الكلي</th></tr></thead><tbody>${R.slice(0,8).map((x,i)=>`<tr><td class="c">${i+1}</td><td style="padding:6px;min-width:190px">${esc(x.name.slice(0,140))}</td><td class="c">${esc(x.unit)}</td><td class="tot">${esc(x.cq)}</td><td class="tot">${fa(n0(x.price))}</td><td class="tot">${fa(n0(x.cq)*n0(x.price))}</td></tr>`).join('')||'<tr><td colspan="6" class="c">لا توجد فقرات بهذه الأعمدة — غيّر اختيار الأعمدة أو الجدول.</td></tr>'}${R.length>8?`<tr><td colspan="6" class="c">… و ${R.length-8} فقرة أخرى</td></tr>`:''}</tbody></table></div>
+ <p><b>${R.length}</b> فقرة — مجموع المبالغ: <b>${fa(R.reduce((a,x)=>a+n0(x.cq)*n0(x.price),0))||0}</b> د.ع</p>
+ <div class="tools"><button type="button" class="btn2 add" data-g="doImp" ${R.length?'':'disabled'}>إضافة ${R.length} فقرة إلى جدول الكميات</button><button type="button" class="btn2" data-g="cancelImp">إلغاء</button></div></div>`}
+document.addEventListener('change',async e=>{
+ const k=e.target.dataset&&e.target.dataset.im;if(k&&IMP){if(k==='t')setImpT(+e.target.value);else IMP.m[k]=+e.target.value;renderImp();return}
+ if(e.target.id!=='impFile')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const ext=f.name.split('.').pop().toLowerCase(),buf=new Uint8Array(await f.arrayBuffer());let tables;
+  if(ext==='xls'||ext==='doc'){say('هذه صيغة قديمة: افتح الملف في Excel أو Word واحفظه بصيغة ‎.xlsx أو ‎.docx ثم استورده.','err');return}
+  if(ext==='xlsx'||ext==='xlsm')tables=await readXlsx(buf);else if(ext==='docx')tables=await readDocx(buf);
+  else if(ext==='csv'||ext==='txt'){const tx=new TextDecoder().decode(buf),d=tx.includes('\t')?'\t':(tx.split(';').length>tx.split(',').length?';':',');tables=[{name:'الملف',rows:tx.split(/\r?\n/).map(l=>l.split(d).map(c=>c.replace(/^"|"$/g,'').trim()))}]}
+  else{say('اختر ملف Excel ‎(.xlsx) أو Word ‎(.docx).','err');return}
+  tables=tables.filter(t=>t.rows.some(r=>r.some(Boolean)));if(!tables.length){say('لم أجد جداول في الملف.','err');return}
+  IMP={file:f.name,tables,t:0};let bi=0,bn=-1;tables.forEach((t,i)=>{setImpT(i);const n=impRows().length;if(n>bn){bn=n;bi=i}});setImpT(bi);
+  renderImp();$('#impBox').scrollIntoView({block:'start',behavior:'smooth'})}
+ catch(err){console.error(err);IMP=null;say('تعذّرت قراءة الملف. تأكد أنه ملف Word أو Excel سليم.','err')}});
 function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;p.items.push(newItem({name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()}));k++});return k}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const p=P(),S=p.names.S;const i=+b.dataset.i;

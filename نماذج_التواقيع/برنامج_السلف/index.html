@@ -103,6 +103,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq input,.boq textarea{width:100%;border:0;background:var(--in);padding:6px;font-size:15px;min-height:36px;border-radius:4px}
 .boq textarea{resize:vertical;min-height:38px}
 .boq td.c{text-align:center;color:var(--dim)}
+.boq td.tot{text-align:left;direction:ltr;font-weight:700;color:var(--navy);padding:6px 8px;white-space:nowrap;background:#f7f9fc}
+.boq tfoot td{border:1px solid var(--line);padding:8px;background:#eef2f7}
 .boq button{border:0;background:none;color:var(--danger);font-size:18px;min-width:34px;min-height:34px}
 .scrollx{overflow-x:auto}
 /* editor */
@@ -433,9 +435,9 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  <p class="hint">مبلغ العقد مع أوامر التغيير يُحسب تلقائياً في كل سلفة من آخر أمر تغيير قبلها.</p></div></details>
  <details class="sec" open><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>
  <details class="sec" open><summary>فقرات جدول الكميات (${p.items.length})</summary><div class="in">
- <p class="hint">تُكتب الفقرة مرة واحدة هنا وتظهر في كل السلف وأوامر التغيير. الكمية الفارغة تعني فقرة مستحدثة. السعر الجديد يُستخدم لما زاد على 20%.</p>
- <div class="scrollx"><table class="boq"><thead><tr><th style="width:40px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:110px">السعر الجديد</th><th style="width:36px"></th></tr></thead>
- <tbody>${p.items.map((it,k)=>`<tr><td class="c">${k+1}</td><td><textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td><input data-b="it:${it.id}:np" value="${esc(it.np)}" inputmode="decimal" aria-label="السعر الجديد"></td><td><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')}</tbody></table></div>
+ <p class="hint">تُكتب الفقرة مرة واحدة هنا وتظهر في كل السلف وأوامر التغيير. الكمية الفارغة تعني فقرة مستحدثة. المبلغ الكلي = الكمية × سعر الوحدة، ويُحسب تلقائياً. السعر الجديد لما زاد على 20% يُكتب في أمر التغيير.</p>
+ <div class="scrollx"><table class="boq"><thead><tr><th style="width:40px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:36px"></th></tr></thead>
+ <tbody>${p.items.map((it,k)=>`<tr><td class="c">${k+1}</td><td><textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
  <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button></div>
  <div class="paste" id="paste"><p class="hint">انسخ من Excel أعمدة: اسم الفقرة، الوحدة، الكمية حسب الكشف، سعر الوحدة — والصقها هنا.</p><textarea id="pasteTa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-g="doPaste">إضافة الفقرات</button></div></div>
  </div></details></div>`}
@@ -465,6 +467,7 @@ function bind(b,v){const p=P();const [k,a,c,d,e]=b.split(':');const rec=curRec()
  save()}
 document.addEventListener('input',e=>{const b=e.target.dataset.b;if(!b)return;bind(b,e.target.type==='checkbox'?e.target.checked:e.target.value);
  if(V.v==='project'&&b==='p:name')$('#crumb').textContent=e.target.value;
+ if(V.v==='project'&&/^it:.+:(cq|price)$/.test(b)){const p=P(),id=b.split(':')[1],it=itemById(p,id),c=$('#bt_'+id);if(c&&it)c.textContent=fa(n0(it.cq)*n0(it.price))||'';const sm=$('#btSum');if(sm)sm.textContent=fa(p.items.reduce((a,x)=>a+n0(x.cq)*n0(x.price),0))||0}
  if(V.v==='ed')afterInput(b)});
 
 /* ================= editor ================= */

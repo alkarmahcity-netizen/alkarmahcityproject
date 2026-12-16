@@ -28,6 +28,7 @@ if (APP === 'shell') {
     saveFile: (name, data) => ipcRenderer.invoke('file:save', name, data),
     pdf: name => ipcRenderer.invoke('pdf:save', name),
     openFile: p => ipcRenderer.invoke('file:open', p),
+    openExt: u => ipcRenderer.invoke('ext:open', u),
     showFile: p => ipcRenderer.invoke('file:show', p),
     openDataFolder: () => ipcRenderer.invoke('data:openFolder'),
     go: (id, arg) => ipcRenderer.invoke('nav:go', id, arg),

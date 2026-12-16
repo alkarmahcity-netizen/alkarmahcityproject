@@ -17,8 +17,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   const am = c => app.evaluate(async (_, c) => global.__amana.views.am.webContents.executeJavaScript(c), c);
   /* 1) استمارة قرار التدقيق */
   const au = await am(`(()=>{const s=S();const p=P().find(x=>x.id==='b'),a=p.advances[0];audObj(a);const h=audHtml(p,a);return {app:s.audApp.map(m=>m.title),ctl:/الرقابة|رقابة/.test(h)}})()`);
-  ok('audit decision form: the financial-control signature is removed (also from saved settings)', !au.ctl && au.app.length === 2 && !au.app.some(t => /رقابة/.test(t)), JSON.stringify(au));
-  ok('audit form approval: the Governor instead of the deputy (saved settings migrated too)', au.app[1] === 'محافظ الأنبار' && !au.app.some(t => /نائب/.test(t)), JSON.stringify(au.app));
+  ok('audit decision form: the financial-control signature is removed (also from saved settings)', !au.ctl && au.app.length === 3 && !au.app.some(t => /رقابة/.test(t)), JSON.stringify(au));
+  ok('audit form approval: the Governor instead of the deputy (saved settings migrated too)', au.app[2] === 'محافظ الأنبار' && au.app[0] === 'مدير شعبة تنفيذ العمل أمانة' && !au.app.some(t => /نائب/.test(t)), JSON.stringify(au.app));
   const ce = await am(`(()=>{const p=P().find(x=>x.id==='b');p.status='done';p.doneDate='2025-09-01';certObj(p);const h=certPages(p);const L=document.createElement('div');L.innerHTML=h;const a3=L.querySelector('.appr3').textContent;return {gov:/السيد محافظ الأنبار/.test(a3),dep:/نائب المحافظ/.test(a3),adv:buildDoc(p,'adv').to}})()`);
   ok('completion certificate approvals: the Governor replaces the deputy governor', ce.gov && !ce.dep, JSON.stringify(ce));
   ok('advance request memo is addressed to the Governor', /محافظ الأنبار/.test(ce.adv) && !/نائب/.test(ce.adv), ce.adv);

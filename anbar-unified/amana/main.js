@@ -85,6 +85,8 @@ ipcMain.handle('pdf:save', async (e, name) => {
     const buf = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: 'A4', margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     fs.writeFileSync(p, buf); shell.openPath(p); return 'ok'; } catch (_) { return 'error'; }
 });
+/* تنبيه أعضاء اللجان: يفتح واتساب (التطبيق أو wa.me) أو الرسائل — روابط هذه الأنواع فقط */
+ipcMain.handle('ext:open', async (_e, u) => { u = String(u || ''); if (!/^(whatsapp:\/\/send\?|https:\/\/wa\.me\/|https:\/\/api\.whatsapp\.com\/send\?|sms:|tel:)/.test(u) || u.length > 8000) return false; try { await shell.openExternal(u); return true; } catch (_) { return false; } });
 ipcMain.handle('file:open', async (_e, p) => { const m = await shell.openPath(String(p || '')); return { ok: !m, msg: m }; });
 ipcMain.handle('file:show', (_e, p) => { shell.showItemInFolder(String(p || '')); return true; });
 ipcMain.on('app:info', e => { e.returnValue = { ver: app.getVersion(), dir: dataDir }; });

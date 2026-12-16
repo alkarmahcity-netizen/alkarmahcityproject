@@ -279,7 +279,8 @@ const DEF_SET={id:'am-settings',type:'s',maxCom:3,ceiling:500000000,advMax:10000
   memoTo:'السيد نائب المحافظ للشؤون الفنية المحترم',orderSign:{hon:'المهندس',name:'عمر مشعان دبوس',title:'محافظ الأنبار'},memoSign:{hon:'المهندس',name:'',title:'مدير قسم الشؤون الهندسية'},
   sectors:[],audSerial:0,certSerial:0,audOrder:{no:'',date:''},
   audCom:[{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'رئيس اللجنة'}],
-  audApp:[{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'اصادق',name:'',title:'محافظ الأنبار'}]};
+  audApp:[{mark:'',name:'وسام محمود حسان',title:'مدير شعبة تنفيذ العمل أمانة'},{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'اصادق',name:'',title:'محافظ الأنبار'}],
+  divMgr:'وسام محمود حسان',divPhone:'',waMode:'web'};
 let DB={version:1,records:[]};
 let TAB='dash',YEAR='all',F={q:'',dist:'',sector:'',status:'',flag:false,kind:'p'},ENG={role:'eng',over:false,q:''};
 /* فئة العضو: مهندس (م./المهندس أو بلا لقب) أو موظف وفني (السيد/الفني) — من لقبه في الأوامر */
@@ -457,7 +458,7 @@ function rProj(){const {ov,list}=filtered(),all=P();let t={amt:0,raised:0,paid:0
   <div class="tw"><table><thead><tr><th class="n">ت</th><th class="n">السنة</th><th class="n">الأمر الإداري</th><th>اسم المشروع</th><th>القضاء</th><th>الجهة المستفيدة</th><th>مبلغ الأمر الإداري</th><th>المبلغ المرفوع</th><th>المبلغ المصروف</th><th class="n">السلف</th><th class="n">الإنجاز الفعلي</th><th class="n">إحداثيات</th><th>الحالة</th></tr></thead>
   <tbody>${rows||'<tr><td colspan="13" class="empty">لا نتائج</td></tr>'}</tbody><tfoot><tr><td colspan="6">المجموع (${list.length-ncx})${ncx?` — و${ncx} أمر ملغى لا يُحسب`:''}</td><td class="m">${fm(t.amt)}</td><td class="m">${fm(t.raised)}</td><td class="m">${fm(t.paid)}</td><td colspan="4"></td></tr></tfoot></table></div>`;}
 function rEng(){const pm=people(),mx=S().maxCom,byId=new Map(P().map(p=>[p.id,p])),q=nk(ENG.q);
-  const rows=[];for(const e of pm.values()){if(ENG.role&&roleG(e)!==ENG.role)continue;if(q&&!e.key.includes(q))continue;if(YEAR!=='all'&&![...e.act,...e.fin,...e.idle,...e.recv,...e.can,...e.canR].some(id=>String(yearOf(byId.get(id)||{}))===String(YEAR)))continue;
+  const rows=[];for(const e of pm.values()){if(ENG.role&&roleG(e)!==ENG.role)continue;if(q&&!e.key.includes(q))continue;if(ENG.noPh){const c=contactOf(e.key);if(c&&!c.amb&&normPhone(c.phone).ok)continue;}if(YEAR!=='all'&&![...e.act,...e.fin,...e.idle,...e.recv,...e.can,...e.canR].some(id=>String(yearOf(byId.get(id)||{}))===String(YEAR)))continue;
     const over=e.act.length>mx;if(ENG.over&&!over)continue;rows.push({e,over});}
   rows.sort((a,b)=>b.e.act.length-a.e.act.length||b.e.idle.length-a.e.idle.length||b.e.fin.length-a.e.fin.length||a.e.name.localeCompare(b.e.name,'ar'));
   const nOver=rows.filter(r=>r.over).length;
@@ -466,10 +467,10 @@ function rEng(){const pm=people(),mx=S().maxCom,byId=new Map(P().map(p=>[p.id,p]
   return `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>${ENG.role==='eng'?'مهندس':ENG.role==='other'?'موظف وفني':'عضو'} في اللجان ${YEAR==='all'?'':'(لهم مشاريع في '+YEAR+')'}</span></div><div class="kpi${nOver?' bad':''}"><b>${nOver}</b><span>${ENG.role==='eng'?'مهندس':ENG.role==='other'?'موظف وفني':'عضو'} في لجان تنفيذ أكثر من ${mx} مشاريع قيد التنفيذ في آن واحد</span></div></div>
   <div class="card"><div class="row"><input id="eq" placeholder="بحث باسم المهندس" value="${esc(ENG.q)}" style="flex:1;min-width:200px">
    <select id="eRole"><option value="eng"${ENG.role==='eng'?' selected':''}>المهندسون (م. — ومن لا لقب له)</option><option value="other"${ENG.role==='other'?' selected':''}>الموظفون والفنيون (السيد، الفني)</option><option value=""${!ENG.role?' selected':''}>الجميع</option></select>
-   <label><input type="checkbox" id="eOver"${ENG.over?' checked':''}> المتجاوزون فقط (أكثر من ${mx})</label></div>
+   <label><input type="checkbox" id="eOver"${ENG.over?' checked':''}> المتجاوزون فقط (أكثر من ${mx})</label><label><input type="checkbox" id="eNoPh"${ENG.noPh?' checked':''}> بلا رقم هاتف</label></div>
    <p class="hint">لا يجوز تكليف العضو (رئيساً أو عضواً) في لجان تنفيذ أكثر من (${mx}) مشاريع <b>قيد التنفيذ في الوقت نفسه</b>؛ ويجوز إشراكه في مشروع رابع بعد إنجاز أحد الثلاثة واستلامه. الحساب على المشاريع «قيد التنفيذ» و«المتوقفة»${S().countNew===false?'':' و«لم يباشر»'} في كل السنوات، و«المنجز» و«المستلم» لا تُحسب. الاسم الواحد يُوحَّد إملاؤه، والأوامر المكررة لنفس المشروع والملاحق لا تُحسب. حدّث حالات المشاريع (بطاقة المشروع أو استمارة إكمال النواقص) ليكون العدّ صحيحاً.</p></div>
   <div class="tw"><table><thead><tr><th class="n">ت</th><th>الاسم</th><th>الصفة</th><th class="n">قيد التنفيذ</th><th class="n">المنجزة</th>${S().countNew!==false?'':'<th class="n">لم يباشر (لا يُحسب)</th>'}<th class="n">لجان التسلم</th><th>المشاريع الجارية (لجان التنفيذ)</th><th>المنجزة والمستلمة</th>${S().countNew!==false?'':'<th>لم يباشر</th>'}<th>أوامر ملغاة (لا تُحسب)</th></tr></thead><tbody>
-  ${rows.map((r,i)=>`<tr class="${r.over?'flag':''}"><td class="n">${i+1}</td><td><b>${esc(r.e.name)}</b></td><td>${{eng:'مهندس',tech:'فني',staff:'موظف'}[r.e.role]||'—'}</td><td class="n ${r.over?'bad':''}">${r.e.act.length}${r.over?' ⚠':''}</td><td class="n">${r.e.fin.length}</td>${S().countNew!==false?'':`<td class="n">${r.e.idle.length}</td>`}<td class="n">${r.e.recv.length}</td><td>${lst(r.e.act)}</td><td>${lst(r.e.fin)}</td>${S().countNew!==false?'':`<td>${lst(r.e.idle)}</td>`}<td>${lcx(r.e)}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">لا أسماء</td></tr>'}</tbody></table></div>`;}
+  ${rows.map((r,i)=>`<tr class="${r.over?'flag':''}"><td class="n">${i+1}</td><td><b>${esc(r.e.name)}</b><div class="sub">${(()=>{const c=contactOf(r.e.key),ph=c&&!c.amb?normPhone(c.phone):null;return `<bdi dir="ltr">${ph&&ph.ok?'📞 '+esc(ph.disp):c&&c.amb?'⚠ أكثر من شخص بالاسم':'☎ لا رقم'}</bdi> <button class="sm" data-ph="${esc(r.e.key)}" data-nm="${esc(r.e.name)}" title="كتابة/تعديل رقم الهاتف">✏</button>${ph&&ph.ok&&r.e.act.concat(r.e.idle,r.e.fin,r.e.recv).length?` <button class="sm" data-al1="${esc(r.e.key)}" title="تنبيه العضو عن أحد مشاريعه">🔔</button>`:''}`;})()}</div></td><td>${{eng:'مهندس',tech:'فني',staff:'موظف'}[r.e.role]||'—'}</td><td class="n ${r.over?'bad':''}">${r.e.act.length}${r.over?' ⚠':''}</td><td class="n">${r.e.fin.length}</td>${S().countNew!==false?'':`<td class="n">${r.e.idle.length}</td>`}<td class="n">${r.e.recv.length}</td><td>${lst(r.e.act)}</td><td>${lst(r.e.fin)}</td>${S().countNew!==false?'':`<td>${lst(r.e.idle)}</td>`}<td>${lcx(r.e)}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">لا أسماء</td></tr>'}</tbody></table></div>`;}
 function rAdv(){const rows=[];P().filter(inYear).forEach(p=>(p.advances||[]).forEach(a=>rows.push({p,a})));rows.sort((x,y)=>(y.a.date||'').localeCompare(x.a.date||''));
   let r=0,pd=0;rows.forEach(x=>{r+=num(x.a.raised);pd+=num(x.a.paid);});
   const per=P().filter(p=>inYear(p)&&isProj(p)).map(p=>({p,c:calc(p)})).filter(x=>x.c.n);
@@ -543,7 +544,7 @@ function openProj(id){const isNew=!id;const p=isNew?{id:uid(),type:'p',kind:'p',
   <label class="sub">ملاحظات<textarea data-f="notes" rows="2">${esc(p.notes||'')}</textarea></label>
   <div id="pFlags" class="sub bad"></div>
   <div class="row" style="margin-top:10px"><button class="pri" data-pa="save">💾 حفظ</button><button data-pa="close">إغلاق</button>
-   ${isNew?'':`<button data-pa="letMemo">✉️ مطالعة</button><button data-pa="letOrder">✉️ أمر إداري</button>${isCancelled(p)?`<button data-pa="letCancel">✉️ أمر الإلغاء</button><button data-pa="unCancel">↩ التراجع عن الإلغاء</button>`:`<button class="dng" data-pa="cancel">⛔ إلغاء الأمر الإداري</button>`}<button class="dng" data-pa="del" style="margin-inline-start:auto">🗑 حذف المشروع</button>`}</div></div>`;
+   ${isNew?'':`<button data-pa="letMemo">✉️ مطالعة</button><button data-pa="letOrder">✉️ أمر إداري</button><button data-pa="alert" data-role="exec">🔔 تنبيه لجنة التنفيذ</button><button data-pa="alert" data-role="recv">🔔 تنبيه لجنة التسلم</button>${isCancelled(p)?`<button data-pa="letCancel">✉️ أمر الإلغاء</button><button data-pa="unCancel">↩ التراجع عن الإلغاء</button>`:`<button class="dng" data-pa="cancel">⛔ إلغاء الأمر الإداري</button>`}<button class="dng" data-pa="del" style="margin-inline-start:auto">🗑 حذف المشروع</button>`}</div></div>`;
   document.body.appendChild(d);
   const fv=k=>d.querySelector(`[data-f="${k}"]`);
   const advRow=a=>`<tr data-aid="${a.id}"><td><input data-af="no" value="${esc(a.no)}" style="width:70px"></td><td><input type="date" data-af="date" value="${esc(a.date)}"></td><td><input data-af="raised" value="${a.raised?fm(a.raised):''}" inputmode="numeric"></td><td><input data-af="paid" value="${a.paid?fm(a.paid):''}" inputmode="numeric"></td><td><input data-af="cheque" value="${esc(a.cheque)}"></td><td><input data-af="note" value="${esc(a.note)}"></td><td><button class="sm dng" data-pa="delAdv">✕</button></td></tr>`;
@@ -554,7 +555,7 @@ function openProj(id){const isNew=!id;const p=isNew?{id:uid(),type:'p',kind:'p',
   const sum=()=>{readAdv();const c=calc(Object.assign({},p,{amount:num(fv('amount').value)}));d.querySelector('#advT').innerHTML=`المرفوع: <b>${fm(c.raised)}</b> — المصروف: <b>${fm(c.paid)}</b> — المتبقي من مبلغ الأمر: <b>${fm(c.rem)}</b> — نسبة الصرف: <b>${pc(c.fin)}</b>`;};
   const mems=()=>{const pm=people(),mx=S().maxCom,gid=p.dupOf||p.id,actNow=isActive({status:fv('status').value});
     const one=(k,box)=>{const html=splitLines(fv(k).value).map(raw=>{const mi=memberInfo(raw),e=pm.get(mi.key)||{act:[],fin:[],idle:[],recv:[]};let c=e.act.filter(x=>x!==gid).length+(actNow?1:0);const rc=e.recv.length;
-      return `<span class="${k==='exec'&&c>mx?'x':''}" title="${esc(mi.name)}: مشاريع قيد التنفيذ ${c} — منجزة ${e.fin.length} — تسلم ${rc}">${esc(mi.name)} — قيد التنفيذ ${c} / تسلم ${rc}${k==='exec'&&c>mx?' ⚠':''}</span>`;}).join('');d.querySelector(box).innerHTML=html;};
+      const ph=phoneOf(mi.key);return `<span class="${k==='exec'&&c>mx?'x':''}" title="${esc(mi.name)}: مشاريع قيد التنفيذ ${c} — منجزة ${e.fin.length} — تسلم ${rc}">${esc(mi.name)} — قيد التنفيذ ${c} / تسلم ${rc}${k==='exec'&&c>mx?' ⚠':''} · <bdi dir="ltr">${ph&&ph.ok?'📞 '+esc(ph.disp):'☎ —'}</bdi>${isNew?'':` <button class="sm" data-pa="alert" data-role="${k}" data-k="${esc(mi.key)}" title="تنبيه هذا العضو">🔔</button>`}</span>`;}).join('');d.querySelector(box).innerHTML=html;};
     one('exec','#memX');one('recv','#memR');};
   const llShow=()=>{const lat=num(fv('lat').value),lng=num(fv('lng').value),a=d.querySelector('#gml');if(lat&&lng){a.href=gmaps({lat,lng});a.textContent='🌍 فتح في خرائط Google';const ds=distAt(lat,lng);
       d.querySelector('#llInfo').innerHTML=ds?`حسب الإحداثيات: قضاء <b>${esc(ds)}</b>`+(fv('district').value&&nk(ds)!==nk(fixDist(fv('district').value))?' <span class="warn">— يختلف عن القضاء المسجل</span>':''):'<span class="warn">الإحداثيات خارج حدود محافظة الأنبار — تحقّق منها</span>';
@@ -575,6 +576,7 @@ function openProj(id){const isNew=!id;const p=isNew?{id:uid(),type:'p',kind:'p',
       if(p.progress>=100&&p.status==='run')p.status='done';const o0=P().find(x=>x.id===p.id);if(p.status==='cancel'&&!p.cancel){p.cancel={by:'manual',prev:(o0&&o0.status!=='cancel'&&o0.status)||'new',no:'',date:today(),reason:''};delete p.cancelOff;}else if(p.status!=='cancel'&&p.cancel){delete p.cancel;p.cancelOff=true;}touch(p);const i=DB.records.findIndex(x=>x.id===p.id);if(i>=0)DB.records[i]=p;else DB.records.push(p);persist();d.remove();render();flash('تم الحفظ');}
     else if(a==='del'){if(!confirm('حذف هذا المشروع نهائياً؟'))return;DB.records=DB.records.filter(x=>x.id!==p.id);try{DESK&&DESK.tomb&&DESK.tomb(p.id);}catch(_){}persist();d.remove();render();flash('حُذف المشروع');}
     else if(a==='letMemo'||a==='letOrder'||a==='letCancel'){read();d.remove();TAB='let';LET.pid=p.id;LET.kind=a==='letMemo'?'memo':a==='letCancel'?'cancel':'order';render();}
+    else if(a==='alert'){alertDlg(p.id,b.dataset.role,b.dataset.k||'');}
     else if(a==='cancel'){read();cancelDlg(p,info=>{setCancel(p,Object.assign({by:'manual'},info));const i=DB.records.findIndex(x=>x.id===p.id);if(i>=0)DB.records[i]=p;persist();d.remove();render();openProj(p.id);flash('أُلغي الأمر الإداري '+(p.orderNo||''));});}
     else if(a==='unCancel'){if(!confirm('التراجع عن إلغاء الأمر الإداري؟ يعود الأمر نافذاً ويُحسب على أعضاء اللجان.'))return;read();unCancel(p);const i=DB.records.findIndex(x=>x.id===p.id);if(i>=0)DB.records[i]=p;persist();d.remove();render();openProj(p.id);flash('أُعيد الأمر نافذاً');}});
 /* نافذة إلغاء الأمر الإداري: عدد أمر الإلغاء وتاريخه والسبب */
@@ -775,6 +777,75 @@ function accReport(st,seen,onOk,onNo){const d=document.createElement('div');d.cl
    <p class="hint">الأرقام (المرفوع / المصروف). يطابَق المشروع برقم الأمر (والسنة) ثم بالاسم. لا تُمسح سلفة مدخلة يدوياً؛ وإن كان مجموع الحسابات أكبر يُضاف الفرق سلفةً.</p>
    <div class="row"><button class="pri" data-x="ok">✔ تطبيق</button><button data-x="no">إلغاء (بلا تغيير)</button></div></div>`;
   document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;d.remove();(b.dataset.x==='ok'?onOk:onNo)();});}
+/* ---------- أرقام هواتف أعضاء اللجان والتنبيهات ----------
+   سجل لكل شخص {type:'c', key (الاسم الموحد), name, phone, spec, title, com, src} — يُستورد من قوائم الموظفين (الاسم، رقم الهاتف…) أو يُكتب يدوياً،
+   ويُطابَق مع أسماء اللجان بالاسم الموحد، أو بأن يكون أحد الاسمين بداية الآخر (الاسم الثلاثي داخل الرباعي) إن لم يتكرر. */
+const CT=()=>DB.records.filter(r=>r&&r.type==='c');
+const digitsOf=v=>String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g,'');
+function normPhone(v){let d=digitsOf(v);if(!d)return {ok:false,disp:'',intl:''};d=d.replace(/^00964|^964/,'').replace(/^0+/,'');
+  if(d.length===10&&/^7[3-9]/.test(d))return {ok:true,disp:'0'+d,intl:'964'+d};return {ok:false,disp:String(v).trim(),intl:''};}
+let _ctIdx=null,_ctSig='';
+/* للمطابقة فقط: «عطا الله» = «عطاالله» … */
+const ckey=k=>String(k||'').replace(/(^| )(عطا|جار|نصر|فتح|خير|حسب|عز|نور|ضياء|سيف|شمس|بهاء|علاء|صلاح|نجم|محي|محيي|حسام|عماد|زين) (الله|الدين)(?= |$)/g,'$1$2$3');
+function ctIndex(){const L=CT(),sig=L.length+'|'+L.reduce((a,r)=>Math.max(a,+r.updated||0),0);if(_ctIdx&&_ctSig===sig)return _ctIdx;_ctSig=sig;
+  const ex=new Map();L.forEach(r=>{const k=ckey(r.key);if(k&&!ex.has(k))ex.set(k,r);});_ctIdx={L,ex,memo:new Map()};return _ctIdx;}
+function contactOf(key){if(!key)return null;const I=ctIndex(),K=ckey(key);if(I.ex.has(K))return I.ex.get(K);if(I.memo.has(key))return I.memo.get(key);
+  /* أحد الاسمين بداية الآخر؛ و«عبد» في آخر الاسم المختصر تقابل «عبدسلمان»… */
+  const kt=K.split(' ');let hit=[];if(kt.length>=2)hit=I.L.filter(r=>{const rt=ckey(r.key).split(' ');if(rt.length<2)return false;const n=Math.min(kt.length,rt.length);for(let i=0;i<n;i++){const a=kt[i],b=rt[i];if(a===b)continue;if(i===n-1&&((a==='عبد'&&b.startsWith('عبد'))||(b==='عبد'&&a.startsWith('عبد'))))continue;return false;}return true;});
+  const u=new Map(hit.map(r=>[normPhone(r.phone).disp||r.id,r]));const res=u.size===1&&kt.length>=3&&String(hit[0].key).split(' ').length>=3?hit[0]:(hit.length?{amb:true,list:hit}:null);   /* الاسم الثنائي لا يُطابَق تلقائياً */I.memo.set(key,res);return res;}
+const phoneOf=key=>{const c=contactOf(key);return c&&!c.amb?normPhone(c.phone):null;};
+function setPhone(key,name,phone){let c=CT().find(r=>r.key===key);if(!c){c={id:'ct-'+uid(),type:'c',key,name,phone:'',spec:'',title:'',com:'',src:'يدوي'};DB.records.push(c);}c.phone=String(phone||'').trim();c.src=c.src||'يدوي';c.updated=Date.now();_ctIdx=null;persist();}
+/* قوائم الموظفين: ورقة فيها «الاسم» و«رقم الهاتف» */
+function parsePhones(sh){const f=findCols(sh.rows,['الاسم','رقم الهاتف']);if(!f)return null;const r=f.r,C={name:ci(r,'الاسم'),ph:ci(r,'رقم الهاتف'),spec:ci(r,'الاختصاص','الشهادة'),title:ci(r,'العنوان الوظيفي'),com:ci(r,'اللجنة'),note:ci(r,'الملاحظات','ملاحظات')};
+  const out=[];for(let i=f.hdr+1;i<sh.rows.length;i++){const x=sh.rows[i]||[],g=k=>C[k]>=0?hn(x[C[k]]):'';const raw=g('name');if(!raw||/^(ال)?مجموع/.test(raw))continue;const mi=memberInfo(raw);if(!mi.key)continue;
+    out.push({key:mi.key,name:mi.name,phone:g('ph').replace(/\.0$/,''),spec:g('spec'),title:g('title'),com:g('com'),note:g('note'),src:sh.name});}
+  return out.length?out:null;}
+function applyPhones(list,file){const st={rows:list.length,add:0,upd:0,same:0,bad:0},now=Date.now();
+  list.forEach(it=>{const ph=normPhone(it.phone);if(it.phone&&!ph.ok)st.bad++;let c=CT().find(r=>r.key===it.key);
+    if(!c){c={id:'ct-'+uid(),type:'c',key:it.key,name:it.name,phone:'',spec:'',title:'',com:'',src:''};DB.records.push(c);st.add++;}else if(it.phone&&normPhone(c.phone).disp!==ph.disp)st.upd++;else st.same++;
+    if(it.phone)c.phone=ph.ok?ph.disp:it.phone;['spec','title','com','note'].forEach(k=>{if(it[k])c[k]=it[k];});c.src=file||it.src;c.updated=now;});
+  _ctIdx=null;const pm=people();let has=0,amb=0;for(const k of pm.keys()){const c=contactOf(k);if(c&&c.amb)amb++;else if(c&&normPhone(c.phone).ok)has++;}st.members=pm.size;st.has=has;st.amb=amb;return st;}
+/* نص التنبيه: قوالب بحسب اللجنة، و{الاسم} {الصفة} تُملأ لكل عضو */
+const ALERTS={
+  order:{t:'تبليغ بالأمر الإداري (التكليف)',b:'نود إعلامكم بتكليفكم {الصفة} في {اللجنة} لمشروع ({المشروع}){القضاء} بموجب الأمر الإداري ذي العدد ({العدد}) في {التاريخ}، يُرجى الاطلاع ومباشرة المهام المكلفين بها.'},
+  status:{t:'طلب موقف المشروع ونسبة الإنجاز',b:'يُرجى تزويد شعبة تنفيذ العمل أمانة بموقف مشروع ({المشروع}) — الأمر الإداري ({العدد}) — ونسبة الإنجاز الفعلي والإحداثيات وصور العمل، في أقرب وقت.'},
+  adv:{t:'تعزيز السلفة (الوصولات والفحوصات)',b:'يُرجى تعزيز السلفة رقم ({السلفة}) لمشروع ({المشروع}) بالمستندات الأصولية (الوصولات والفحوصات المختبرية) لغرض تدقيقها.'},
+  recv:{t:'موعد التسلم',b:'أُنجز مشروع ({المشروع}){القضاء}، يُرجى حضور لجنة التسلم يوم {الموعد} لإجراء الكشف والتسلم أصولياً.'},
+  cancel:{t:'إلغاء الأمر الإداري',b:'نود إعلامكم بإلغاء الأمر الإداري ذي العدد ({العدد}) الخاص بمشروع ({المشروع})، وإعفائكم من المهام المكلفين بها بموجبه.'},
+  free:{t:'نص حر',b:''}};
+function alertText(tpl,p,raw,i,role,when){const s=S(),mi=memberInfo(raw),adv=p.advances||[],last=adv[adv.length-1];
+  const hon={eng:'المهندس',staff:'السيد',tech:'الفني'}[mi.role]||'السيد';
+  const body=String(tpl||'').replace(/\{الاسم\}/g,mi.name).replace(/\{الصفة\}/g,i===0?'رئيساً':'عضواً').replace(/\{اللجنة\}/g,role==='recv'?'لجنة التسلم':'لجنة تنفيذ العمل أمانة')
+    .replace(/\{المشروع\}/g,p.name||'').replace(/\{القضاء\}/g,p.district?' / قضاء '+p.district:'').replace(/\{العدد\}/g,p.orderNo||'').replace(/\{التاريخ\}/g,dmy(p.orderDate)||'')
+    .replace(/\{السلفة\}/g,last?String(last.no||adv.length):'…').replace(/\{الموعد\}/g,when?dmy(when):'…');
+  return `${hon}/ ${mi.name} المحترم\nتحية طيبة …\n${body}\nمع التقدير.\nشعبة تنفيذ العمل أمانة — قسم الشؤون الهندسية — محافظة الأنبار${s.divPhone?'\nللتواصل: '+normPhone(s.divPhone).disp:''}`;}
+function openLink(u){if(DESK&&DESK.openExt)return DESK.openExt(u);window.open(u,'_blank');return Promise.resolve(true);}
+/* نافذة التنبيه: أعضاء اللجنة بأرقامهم، والإرسال لكل عضو بواتساب أو رسالة نصية من الهاتف المرتبط بالحاسبة (هاتف الشعبة) */
+function alertDlg(pid,role,only){const p=P().find(x=>x.id===pid);if(!p)return;const list=(role==='recv'?p.recv:p.exec)||[];const s=S();
+  const def=isCancelled(p)?'cancel':role==='recv'?'recv':'order';const d=document.createElement('div');d.className='modal';d.id='alm';
+  const rows=()=>list.map((raw,i)=>{const mi=memberInfo(raw);if(only&&mi.key!==only)return '';const c=contactOf(mi.key),ph=c&&!c.amb?normPhone(c.phone):null,lastA=(p.alerts||[]).filter(a=>a.key===mi.key&&a.role===role).pop();
+    return `<tr data-i="${i}"><td class="n">${i+1}</td><td><b>${esc(mi.name)}</b><div class="sub">${i===0?'رئيس اللجنة':'عضو'}${lastA?` — آخر تنبيه ${new Date(lastA.at).toLocaleString('en-GB')} (${esc(ALERTS[lastA.kind]?ALERTS[lastA.kind].t:lastA.kind)})`:''}</div></td>
+     <td dir="ltr" style="white-space:nowrap">${ph&&ph.ok?esc(ph.disp):c&&c.amb?'<span class="warn">أكثر من شخص بالاسم</span>':'<span class="bad">لا رقم</span>'} <button class="sm" data-al="ph" title="كتابة/تعديل الرقم">✏</button></td>
+     <td style="white-space:nowrap">${ph&&ph.ok?`<button class="sm pri" data-al="wa">واتساب</button> <button class="sm" data-al="sms">SMS</button> `:''}<button class="sm" data-al="cp">📋 نسخ</button></td></tr>`;}).join('');
+  d.innerHTML=`<div class="box" style="width:min(900px,100%)"><h3>🔔 تنبيه ${role==='recv'?'لجنة التسلم':'لجنة تنفيذ العمل'} — ${esc(p.name)}</h3><p class="sub">الأمر الإداري ${esc(p.orderNo||'')} ${dmy(p.orderDate)}</p>
+   <div class="row"><label>النص<select id="alK">${Object.entries(ALERTS).map(([k,v])=>`<option value="${k}"${k===def?' selected':''}>${v.t}</option>`).join('')}</select></label><label id="alW">الموعد<input type="date" id="alD" value="${today()}"></label></div>
+   <textarea id="alT" rows="3" style="width:100%;margin-top:6px"></textarea><p class="hint">{الاسم} و{الصفة} تُملأ لكل عضو. يُفتح ${s.waMode==='app'?'تطبيق واتساب على الحاسبة':'واتساب (wa.me)'} بالرسالة جاهزة فتضغط «إرسال» — من رقم واتساب المرتبط بهذه الحاسبة (هاتف الشعبة${s.divPhone?' '+esc(normPhone(s.divPhone).disp):''}، يُعيَّن في ⚙ الإعدادات).</p>
+   <div class="tw"><table><thead><tr><th class="n">ت</th><th>العضو</th><th>الهاتف</th><th>إرسال</th></tr></thead><tbody id="alB">${rows()}</tbody></table></div>
+   <div class="row" style="margin-top:8px"><button data-al="cpall">📋 نسخ نص للجنة كلها (لمجموعة واتساب)</button><button data-al="x">إغلاق</button></div><pre id="alPv" class="sub" style="white-space:pre-wrap;background:#faf7f0;padding:6px;border-radius:6px"></pre></div>`;
+  document.body.appendChild(d);const K=()=>d.querySelector('#alK').value,T=d.querySelector('#alT');
+  const setT=()=>{T.value=ALERTS[K()].b;d.querySelector('#alW').style.display=K()==='recv'?'':'none';pv();};
+  const pv=()=>{const i=list.findIndex(r=>!only||memberInfo(r).key===only);d.querySelector('#alPv').textContent=i>=0?alertText(T.value,p,list[i],i,role,d.querySelector('#alD').value):'';};
+  setT();d.querySelector('#alK').onchange=setT;T.oninput=pv;d.querySelector('#alD').onchange=pv;
+  const log=(i,via)=>{const mi=memberInfo(list[i]);const q=P().find(x=>x.id===pid);(q.alerts=q.alerts||[]).push({at:Date.now(),key:mi.key,name:mi.name,role,kind:K(),via,phone:(phoneOf(mi.key)||{}).disp||''});if(q.alerts.length>200)q.alerts=q.alerts.slice(-200);touch(q);persist();p.alerts=q.alerts;d.querySelector('#alB').innerHTML=rows();};
+  const copy=t=>{try{navigator.clipboard.writeText(t);flash('نُسخ النص');}catch(_){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();flash('نُسخ النص');}};
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-al]');if(!b)return;const k=b.dataset.al;if(k==='x')return d.remove();
+    if(k==='cpall'){const nm=list.map((r,i)=>`${i+1}- ${memberInfo(r).name}${i===0?' (رئيس اللجنة)':''}`).join('\n');copy(alertText(T.value,p,list[0]||'',0,role,d.querySelector('#alD').value).replace(/^.*\n/,'السادة '+(role==='recv'?'لجنة التسلم':'لجنة تنفيذ العمل')+' المحترمون\n')+'\n\n'+nm);return;}
+    const i=+b.closest('tr').dataset.i,raw=list[i],mi=memberInfo(raw);
+    if(k==='ph'){const cur=(phoneOf(mi.key)||{}).disp||'';const v=prompt('رقم هاتف '+mi.name+' (مثل 07801234567)',cur);if(v==null)return;if(v.trim()&&!normPhone(v).ok&&!confirm('الرقم لا يبدو رقم هاتف عراقياً صحيحاً (07XXXXXXXXX). حفظه رغم ذلك؟'))return;setPhone(mi.key,mi.name,normPhone(v).ok?normPhone(v).disp:v);d.querySelector('#alB').innerHTML=rows();return;}
+    const msg=alertText(T.value,p,raw,i,role,d.querySelector('#alD').value),ph=phoneOf(mi.key);
+    if(k==='cp'){copy(msg);log(i,'نسخ');return;}if(!ph||!ph.ok)return;
+    const u=k==='wa'?(s.waMode==='app'?`whatsapp://send?phone=${ph.intl}&text=${encodeURIComponent(msg)}`:`https://wa.me/${ph.intl}?text=${encodeURIComponent(msg)}`):`sms:+${ph.intl}?body=${encodeURIComponent(msg)}`;
+    openLink(u).then(ok=>{if(ok===false)flash('تعذّر فتح '+(k==='wa'?'واتساب':'الرسائل'),true);else log(i,k==='wa'?'واتساب':'SMS');});});}
 const STATUS_BY_LABEL=Object.fromEntries(Object.entries(STATUS).map(([k,v])=>[v[0],k]));
 const stLabel=t=>{t=String(t||'').replace(/\s+/g,' ').trim();if(!t)return null;return STATUS_BY_LABEL[t]||(isCancelTxt(t)?'cancel':/^منجز/.test(t)?'done':/^مستلم/.test(t)?'recv':/^(قيد التنفيذ|مستمر)/.test(t)?'run':/^متوقف|^متلكئ/.test(t)?'stop':/^لم ?يباشر/.test(t)?'new':null);};
 function applySit(sit,advx){const now=Date.now(),byId=new Map(P().map(p=>[p.id,p])),key=(y,n)=>y+'|'+String(n).replace(/\D/g,''),byKey=new Map(P().filter(p=>p.orderNo).map(p=>[key(yearOf(p),p.orderNo),p]));
@@ -819,13 +890,21 @@ function applySitStatus(list,cur,key){const st={n:0,done:0,run:0,stop:0,new:0,ca
     if(s==='cancel'){if(p.cancelOff)st.kept=(st.kept||0)+1;else{if(p.status!=='cancel')setCancel(p,{by:'xl',reason:t});else if(p.cancel&&p.cancel.by==='xl')p.cancel.reason=t;st.cancel++;}}
     else if(s&&!(p.status==='recv'&&s==='done')){if(xlStatus(p,s)||p.status===s)st[s]++;}if(prog!=null&&p.status!=='cancel')p.progress=prog;p.updated=Date.now();});
   return st;}
-async function importFiles(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil=[],acc=[],accSeen=[];
+async function importFiles(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil=[],acc=[],accSeen=[],phs=[],phSeen=[];
   for(const file of files){let book;try{book=await readBook(file);}catch(e){flash(file.name+': '+(e.message||e),true);continue;}
-    for(const sh of book){const s0=parseFill(sh);if(s0){fil.push(...s0);seen.push(`${file.name} ← «${sh.name}»: ${s0.length} مشروع (استمارة إكمال النواقص)`);continue;}
+    for(const sh of book){const s9=parsePhones(sh);if(s9){phs.push(...s9.map(x=>Object.assign(x,{src:file.name})));phSeen.push(`${file.name} ← «${sh.name}»: ${s9.length} اسم (قائمة موظفين بأرقام الهواتف)`);continue;}
+      const s0=parseFill(sh);if(s0){fil.push(...s0);seen.push(`${file.name} ← «${sh.name}»: ${s0.length} مشروع (استمارة إكمال النواقص)`);continue;}
       const s1=parseSit(sh);if(s1){sit.push(...s1);seen.push(`${file.name} ← «${sh.name}»: ${s1.length} مشروع (ملف الموقف المصدَّر من البرنامج)`);continue;}
       const s2=parseAdvX(sh);if(s2){advx.push(...s2);seen.push(`${file.name} ← «${sh.name}»: ${s2.length} سلفة`);continue;}
       const a=parseRegister(sh);if(a){reg.push(...a);seen.push(`${file.name} ← «${sh.name}»: ${a.length} أمر إداري`);continue;}const b=parseAlloc(sh);if(b){alc.push(...b);seen.push(`${file.name} ← «${sh.name}»: ${b.length} مشروع تنفيذ أمانة (تخصيصات وسلف)`);continue;}
       const c=parseAcc(sh);if(c){acc.push(...c);accSeen.push(`${file.name} ← «${sh.name}»: ${c.length} سطر (ملف الحسابات: المرفوع والمصروف)`);}}}
+  if(phs.length){const st=applyPhones(phs);persist(true);render();const d=document.createElement('div');d.className='modal';
+    d.innerHTML=`<div class="box" style="width:min(700px,100%)"><h3>📞 أرقام الهواتف</h3>${phSeen.map(s=>`<div class="sub">• ${esc(s)}</div>`).join('')}
+     <p>أسماء مقروءة: <b>${st.rows}</b> — أُضيفت: <b>${st.add}</b> — تغيّر رقمها: <b>${st.upd}</b>${st.bad?` — <span class="warn">أرقام غير صحيحة: ${st.bad}</span>`:''}</p>
+     <p>أعضاء اللجان في البرنامج: <b>${st.members}</b> — لهم رقم: <b>${st.has}</b> — بلا رقم: <b>${st.members-st.has-st.amb}</b>${st.amb?` — بالاسم نفسه أكثر من شخص: <b>${st.amb}</b>`:''}</p>
+     <p class="hint">من لا رقم له يُكتب رقمه من «👷 المهندسون واللجان» (✏) أو من نافذة 🔔 التنبيه.</p><button class="pri" data-x="1">موافق</button></div>`;
+    document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target.closest('[data-x]'))d.remove();});
+    if(!fil.length&&!sit.length&&!advx.length&&!reg.length&&!alc.length&&!acc.length)return;}
   if(acc.length&&!fil.length&&!sit.length&&!advx.length&&!reg.length&&!alc.length){const snap=JSON.stringify(DB.records);const st=applyAcc(acc);
     accReport(st,accSeen,()=>{dedupe();cleanAdvDups();const s0=DB.records.find(r=>r.id==='am-settings');if(s0){s0.accImport={at:Date.now(),file:files.map(f=>f.name).join('، '),rows:st.rows,proj:st.proj};s0.updated=Date.now();}persist(true);render();flash('حُدِّث المرفوع والمصروف من ملف الحسابات');},()=>{DB.records=JSON.parse(snap);render();});return;}
   if(fil.length){const st=applyFill(fil);dedupe();cleanAdvDups();persist(true);render();
@@ -888,8 +967,8 @@ function exportXlsx(){if(!window.XLW)return flash('كاتب Excel غير متا�
     const a=4,b=3+list.length,T2=b+1;
     r.push([{v:'المجموع',s:X.gtT},{v:s.n,s:X.gtI,f:`SUM(B${a}:B${b})`},{v:s.a,s:X.gtI,f:`SUM(C${a}:C${b})`},{v:s.r,s:X.gtI,f:`SUM(D${a}:D${b})`},{v:s.p,s:X.gtI,f:`SUM(E${a}:E${b})`},{v:s.a-s.p,s:X.gtI,f:`SUM(F${a}:F${b})`},{v:s.a?Math.round(s.p/s.a*1000)/10:0,s:X.gtP,f:`IF(C${T2}>0,ROUND(E${T2}/C${T2}*100,1),0)`}]);
     return {name,cols:[30,12,18,18,18,18,12,14,12],rows:r,merges:['A1:I1'],freeze:3,titles:3};};
-  const mx=S().maxCom,er=[[{v:'أعضاء لجان التنفيذ والتسلم — المشاريع الجارية في آن واحد',s:X.title}],[{v:`المؤشَّر: عضو لجنة تنفيذ في أكثر من ${mx} مشاريع قيد التنفيذ في الوقت نفسه (المنجز والمستلم لا يُحسب) — المادة 1/رابعاً/أ`,s:X.sub}],['الاسم','الصفة','قيد التنفيذ','المنجزة','لم يباشر','لجان التسلم','تجاوز','المشاريع الجارية','أوامر ملغاة (لا تُحسب)'].map(H)];
-  const byId=new Map(P().map(p=>[p.id,p]));[...pm.values()].sort((a,b)=>b.act.length-a.act.length).forEach(e=>{er.push([T(e.name),T({eng:'مهندس',tech:'فني',staff:'موظف'}[e.role]||''),I(e.act.length),I(e.fin.length),I(e.idle.length),I(e.recv.length),e.act.length>mx?{v:'⚠ أكثر من '+mx,s:X.dev}:T(''),W(e.act.map(id=>{const p=byId.get(id)||{};return (p.orderNo||'')+' '+(p.name||'');}).join(' / ')),W([...e.can.map(id=>[id,'تنفيذ']),...e.canR.map(id=>[id,'تسلم'])].map(([id,k])=>{const p=byId.get(id)||{};return '⛔ '+(p.orderNo||'')+' '+(p.name||'')+' (ملغى — '+k+')';}).join(' / '))]);});
+  const mx=S().maxCom,er=[[{v:'أعضاء لجان التنفيذ والتسلم — المشاريع الجارية في آن واحد',s:X.title}],[{v:`المؤشَّر: عضو لجنة تنفيذ في أكثر من ${mx} مشاريع قيد التنفيذ في الوقت نفسه (المنجز والمستلم لا يُحسب) — المادة 1/رابعاً/أ`,s:X.sub}],['الاسم','الصفة','قيد التنفيذ','المنجزة','لم يباشر','لجان التسلم','تجاوز','المشاريع الجارية','أوامر ملغاة (لا تُحسب)','الهاتف'].map(H)];
+  const byId=new Map(P().map(p=>[p.id,p]));[...pm.values()].sort((a,b)=>b.act.length-a.act.length).forEach(e=>{er.push([T(e.name),T({eng:'مهندس',tech:'فني',staff:'موظف'}[e.role]||''),I(e.act.length),I(e.fin.length),I(e.idle.length),I(e.recv.length),e.act.length>mx?{v:'⚠ أكثر من '+mx,s:X.dev}:T(''),W(e.act.map(id=>{const p=byId.get(id)||{};return (p.orderNo||'')+' '+(p.name||'');}).join(' / ')),W([...e.can.map(id=>[id,'تنفيذ']),...e.canR.map(id=>[id,'تسلم'])].map(([id,k])=>{const p=byId.get(id)||{};return '⛔ '+(p.orderNo||'')+' '+(p.name||'')+' (ملغى — '+k+')';}).join(' / ')),T((phoneOf(e.key)||{}).disp||'')]);});
   const ar=[[{v:'السلف المصروفة لكل مشروع — '+ttl,s:X.title}],[],['المشروع','عدد الأمر','القضاء','الجهة المستفيدة','رقم السلفة','التاريخ','المبلغ المرفوع','المبلغ المصروف','رقم الصك','ملاحظات','معرّف المشروع','معرّف السلفة'].map(H)];
   ar[1]=[{v:'لإضافة سلفة: انسخ سطراً لنفس المشروع (مع «معرّف المشروع») وغيّر رقم السلفة والتاريخ والمبالغ واترك «معرّف السلفة» فارغاً — المجاميع في ورقة «الموقف» تتحدث تلقائياً',s:X.sub}];
   ps.forEach(p=>(p.advances||[]).forEach(a=>ar.push([W(p.name),T(p.orderNo),T(p.district),T(benOf(p)),T(a.no),T(dmy(a.date)),I(a.raised),I(a.paid),T(a.cheque),T(a.note),T(p.id),T(a.id)])));
@@ -901,7 +980,7 @@ function exportXlsx(){if(!window.XLW)return flash('كاتب Excel غير متا�
   P().filter(p=>inYear(p)&&isCxOrder(p)).sort((a,b)=>yearOf(a)-yearOf(b)||(a.orderDate||'').localeCompare(b.orderDate||'')).forEach((p,i)=>{const c=p.cancel||{};xr.push([I(i+1),Y(yearOf(p)),T(p.orderNo),T(dmy(p.orderDate)),W(p.name),T(p.district),T(benOf(p)),I(p.amount),W((p.exec||[]).map(r=>memberInfo(r).raw).join(' / ')),W((p.recv||[]).map(r=>memberInfo(r).raw).join(' / ')),T(c.no||''),T(dmy(c.date)),W(c.reason||p.sitNote||'')]);});
   const buf=XLW.book([{name:'الموقف',cols:[5,7,10,11,46,12,20,16,16,16,16,10,11,11,11,30,12,7,24,24,24,24,24,24,34,40,16],rows,merges:[`A1:${L}1`,`A2:${L}2`],freeze:4,titles:4,filter:`A4:${L}4`,heights:{1:30,4:30},zoom:90},
     grp('حسب القضاء',groupBy(ps,p=>p.district),'القضاء','F'),grp('حسب الجهة المستفيدة',groupBy(ps,p=>benOf(p)),'الجهة المستفيدة','G'),
-    {name:'المهندسون',cols:[30,10,12,12,12,12,14,90,60],rows:er,merges:['A1:I1','A2:I2'],freeze:3,titles:3,filter:`A3:I3`},{name:'السلف',cols:[46,10,12,12,9,11,16,16,14,34,16,16],rows:ar,merges:['A1:L1','A2:L2'],freeze:3,titles:3,filter:'A3:L3'},{name:'تدقيق الوصولات',cols:[40,10,7,9,10,11,22,30,12,15,7,12,15,30],rows:rr,merges:['A1:N1'],freeze:3,titles:3,filter:'A3:N3'},{name:'شهادات الإنجاز',cols:[44,10,12,16,10,12,12,10,12],rows:cr,merges:['A1:I1'],freeze:3,titles:3,filter:'A3:I3'},{name:'الأوامر الملغاة',cols:[5,7,10,11,44,12,20,16,40,40,10,11,40],rows:xr,merges:['A1:M1','A2:M2'],freeze:3,titles:3,filter:'A3:M3'}],{title:'موقف مشاريع التنفيذ أمانة',author:'قسم الشؤون الهندسية — محافظة الأنبار'});
+    {name:'المهندسون',cols:[30,10,12,12,12,12,14,90,60,14],rows:er,merges:['A1:J1','A2:J2'],freeze:3,titles:3,filter:`A3:J3`},{name:'السلف',cols:[46,10,12,12,9,11,16,16,14,34,16,16],rows:ar,merges:['A1:L1','A2:L2'],freeze:3,titles:3,filter:'A3:L3'},{name:'تدقيق الوصولات',cols:[40,10,7,9,10,11,22,30,12,15,7,12,15,30],rows:rr,merges:['A1:N1'],freeze:3,titles:3,filter:'A3:N3'},{name:'شهادات الإنجاز',cols:[44,10,12,16,10,12,12,10,12],rows:cr,merges:['A1:I1'],freeze:3,titles:3,filter:'A3:I3'},{name:'الأوامر الملغاة',cols:[5,7,10,11,44,12,20,16,40,40,10,11,40],rows:xr,merges:['A1:M1','A2:M2'],freeze:3,titles:3,filter:'A3:M3'}],{title:'موقف مشاريع التنفيذ أمانة',author:'قسم الشؤون الهندسية — محافظة الأنبار'});
   saveFile(`موقف-مشاريع-التنفيذ-أمانة_${YEAR==='all'?'كل-السنوات':YEAR}_${today()}.xlsx`,buf);}
 
 /* ---------- تدقيق سلف التنفيذ أمانة ----------
@@ -1159,7 +1238,7 @@ function certPages(p){const c=p.cert,t=certTotals(p),B='........................
     <table class="d">${rows1.join('')}</table>${sigRow(false)}${foot(1,3)}</div>`;
   const p2=`<div class="sheet">${hd}<p class="subj" style="font-size:calc(11pt * var(--fsScale));margin:0 0 2mm;color:var(--navy2)">تتمة بيانات المحضر (من الصفحة 1):-</p><table class="d">${rows2.join('')}</table>${okLine}${sigRow(false)}${foot(2,3)}</div>`;
   const p3=`<div class="sheet">${hd}<p class="subj" style="font-size:calc(12.5pt * var(--fsScale));margin:0 0 3mm">تواقيع لجنة التسلم والمصادقات — مشروع ( ${v(p.name,30)} )</p>${sigRow(true)}
-    <div class="appr big compact appr2">${box('مصادقة الجهة المستفيدة من المشروع',c.benefRep,'اسم مدير الدائرة وتوقيعه')}${box('مدير شعبة تنفيذ العمل أمانة',c.divDir)}</div>
+    <div class="appr big compact appr2">${box('مصادقة الجهة المستفيدة من المشروع',c.benefRep,'اسم مدير الدائرة وتوقيعه')}${box('مدير شعبة تنفيذ العمل أمانة',c.divDir||S().divMgr||'')}</div>
     <div class="appr big compact appr3">${box('مدير قسم الشؤون الهندسية',c.engDir)}${box('السيد معاون المحافظ للشؤون الفنية',c.asstGov)}${box('السيد محافظ الأنبار',c.deputy||((S().orderSign||{}).name||''))}</div>${foot(3,3)}</div>`;
   return p1+p2+p3;}
 function fitSheets(root){root.querySelectorAll('.sheet').forEach(sh=>{let k=1;sh.style.setProperty('--fsScale',k);const H=sh.clientHeight;for(let n=0;n<30&&sh.scrollHeight>H+1&&k>0.7;n++){k-=0.02;sh.style.setProperty('--fsScale',k.toFixed(2));}});}
@@ -1273,6 +1352,14 @@ function rSet(){const s=S();return `<div class="grid2"><div class="card"><h4>ا�
   <label class="sub">أعضاء اللجنة — سطر لكل عضو: اللقب | الاسم | الصفة<textarea data-sl="audCom" rows="4">${esc((s.audCom||[]).map(m=>[m.hon,m.name,m.role].join(' | ')).join('\n'))}</textarea></label>
   <label class="sub">المصادقات — سطر لكل جهة: العلامة | الاسم | الجهة<textarea data-sl="audApp" rows="4">${esc((s.audApp||[]).map(m=>[m.mark,m.name,m.title].join(' | ')).join('\n'))}</textarea></label>
   <p class="hint">رقم الاستمارة يُعطى تلقائياً عند «بدء التدقيق» (آخر رقم: ${+s.audSerial||0}).</p></div>
+  <div class="card"><h4>📞 أرقام الهواتف وتنبيه اللجان</h4><div class="fg">
+   <label>مدير شعبة تنفيذ العمل أمانة<input data-s="divMgr" value="${esc(s.divMgr||'')}"></label>
+   <label>هاتف الشعبة (يُرسل منه التنبيه ويُكتب فيه للتواصل)<input data-s="divPhone" dir="ltr" value="${esc(s.divPhone||'')}" placeholder="07XXXXXXXXX"></label>
+   <label>فتح التنبيه في<select data-s="waMode"><option value="web"${s.waMode!=='app'?' selected':''}>واتساب عبر wa.me (المتصفح ثم التطبيق)</option><option value="app"${s.waMode==='app'?' selected':''}>تطبيق واتساب على الحاسبة مباشرة</option></select></label></div>
+   ${(()=>{const pm=people();let has=0;for(const k of pm.keys()){const c=contactOf(k);if(c&&!c.amb&&normPhone(c.phone).ok)has++;}return `<p>أرقام محفوظة: <b>${CT().length}</b> — أعضاء اللجان: <b>${pm.size}</b> — لهم رقم: <b>${has}</b></p>`;})()}
+   <div class="row"><button data-a="import">📥 استيراد قوائم الموظفين (الاسم، رقم الهاتف)</button><button data-a="goNoPh">👷 الأعضاء بلا رقم</button></div>
+   <p class="hint">قوائم الموظفين (Excel) فيها عمودا «الاسم» و«رقم الهاتف» (ومعها الاختصاص والعنوان الوظيفي واللجنة) — تُستورد من «📥 استيراد Excel» ويُطابَق الاسم مع أسماء اللجان.
+   التنبيه يُرسل من رقم واتساب المرتبط بهذه الحاسبة: اربط واتساب هاتف الشعبة بالحاسبة (واتساب ← الأجهزة المرتبطة) فتخرج التنبيهات كلها من هاتف الشعبة.</p></div>
   <div class="card"><h4>البيانات</h4><p class="hint">${DESK?'البيانات في ملف «AmanaProjects-Data.json» في مجلد بيانات البرنامج، مع نسخ احتياطية تلقائية. احفظ نسخة JSON أو انسخ مجلد البيانات دورياً.':'البيانات محفوظة في متصفح هذا الجهاز فقط — احفظ نسخة JSON دورياً.'}</p>
   <div class="row">${DESK&&DESK.openDataFolder?'<button data-a="folder">📂 فتح مجلد البيانات</button>':''}<button data-a="jsonOut">⬇ نسخة JSON</button><button data-a="jsonIn">⬆ استعادة من JSON</button><button data-a="import">📥 استيراد Excel</button><button class="dng" data-a="wipe">🗑 حذف كل المشاريع</button></div></div></div>`;}
 
@@ -1295,9 +1382,14 @@ $('#bNew').onclick=()=>openProj('');$('#bFill').onclick=fillDialog;$('#bImport')
 $('#fileIn').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)importFiles(f);});
 $('#jsonIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.records))throw new Error('ملف غير صالح');if(!confirm(`استعادة ${o.records.length} سجل؟ تُستبدل البيانات الحالية.`))return;DB=o;persist(true);load();render();flash('تمت الاستعادة');}catch(err){flash(String(err.message||err),true);}});
 $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o&&o.dataset.open){e.preventDefault();openProj(o.dataset.open);return;}
+  {const b=e.target.closest('[data-ph]');if(b){const cur=(phoneOf(b.dataset.ph)||{}).disp||'';const v=prompt('رقم هاتف '+b.dataset.nm+' (مثل 07801234567)',cur);if(v==null)return;if(v.trim()&&!normPhone(v).ok&&!confirm('الرقم لا يبدو رقم هاتف عراقياً صحيحاً (07XXXXXXXXX). حفظه رغم ذلك؟'))return;setPhone(b.dataset.ph,b.dataset.nm,normPhone(v).ok?normPhone(v).disp:v);render();return;}}
+  {const b=e.target.closest('[data-al1]');if(b){const key=b.dataset.al1,L=[];P().forEach(p=>{if(p.kind==='add'||p.dupOf)return;const ex=(p.exec||[]).some(r=>memberInfo(r).key===key),rc=(p.recv||[]).some(r=>memberInfo(r).key===key);if(ex)L.push([p,'exec']);if(rc)L.push([p,'recv']);});
+    L.sort((a,b)=>(b[0].orderDate||'').localeCompare(a[0].orderDate||''));const d=document.createElement('div');d.className='modal';
+    d.innerHTML=`<div class="box" style="width:min(720px,100%)"><h3>🔔 تنبيه — اختر المشروع</h3><div class="tw"><table><tbody>${L.map(([p,r],i)=>`<tr class="clk${isCancelled(p)?' cx':''}" data-pi="${i}"><td>${esc(p.orderNo||'')}</td><td><span class="nm">${esc(p.name)}</span></td><td>${r==='recv'?'لجنة التسلم':'لجنة التنفيذ'}</td><td>${(STATUS[p.status||'new']||['',''])[0]}</td></tr>`).join('')}</tbody></table></div><button data-x="1">إغلاق</button></div>`;
+    document.body.appendChild(d);d.addEventListener('click',ev=>{if(ev.target.closest('[data-x]'))return d.remove();const t=ev.target.closest('[data-pi]');if(!t)return;const [p,r]=L[+t.dataset.pi];d.remove();alertDlg(p.id,r,key);});return;}}
   const a=e.target.closest('[data-a]');if(a){const k=a.dataset.a;
     if(k==='dups'){const r=dedupe();persist(true);render();showDups(r);return;}
-    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}
+    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}else if(k==='goNoPh'){TAB='eng';ENG.role='';ENG.over=false;ENG.noPh=true;render();}
     else if(k==='jsonOut')saveFile(`AmanaProjects-نسخة_${today()}.json`,new TextEncoder().encode(JSON.stringify(DB,null,1)));else if(k==='jsonIn')$('#jsonIn').click();else if(k==='folder')DESK.openDataFolder();
     else if(k==='wipe'){if(!confirm('حذف كل المشاريع؟ لا يمكن التراجع.'))return;P().forEach(p=>{try{DESK&&DESK.tomb&&DESK.tomb(p.id);}catch(_){}});DB.records=DB.records.filter(r=>r.type!=='p');persist(true);render();}return;}
   const ad=e.target.closest('[data-aud]');if(ad){[AUD.pid,AUD.aid]=ad.dataset.aud.split('|');render();setTimeout(()=>{const x=$('#audEd')||$('#main .card:last-child');if(x)x.scrollIntoView({behavior:'smooth',block:'start'});},50);return;}
@@ -1314,15 +1406,16 @@ let qT=0;$('#main').addEventListener('input',e=>{const id=e.target.id;
   if(e.target.dataset.rf||e.target.dataset.tf||e.target.dataset.af2)audInput(e.target,false);
   if(e.target.dataset.cf&&e.target.type!=='checkbox'&&e.target.tagName!=='SELECT'&&e.target.type!=='date')certInput(e.target);
   if(e.target.id==='cq'){clearTimeout(qT);qT=setTimeout(()=>{CERT.q=e.target.value;render();const n=$('#cq');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},250);}
-  const sk=e.target.dataset.s,ss=e.target.dataset.ss;if(sk){setS({[sk]:['memoTo'].includes(sk)?e.target.value:num(e.target.value)});}if(ss){const [a,b]=ss.split('.');const cur=Object.assign({},S()[a]);cur[b]=e.target.value;setS({[a]:cur});}});
+  const sk=e.target.dataset.s,ss=e.target.dataset.ss;if(sk){setS({[sk]:['memoTo','divMgr','divPhone','waMode'].includes(sk)?e.target.value:num(e.target.value)});}if(ss){const [a,b]=ss.split('.');const cur=Object.assign({},S()[a]);cur[b]=e.target.value;setS({[a]:cur});}});
 $('#main').addEventListener('change',e=>{const id=e.target.id;if(e.target.dataset.rf||e.target.dataset.tf||e.target.dataset.af2||e.target.dataset.ck){audInput(e.target,true);return;}if(id==='aSt'){AUD.st=e.target.value;render();return;}if(id==='cSt'){CERT.st=e.target.value;render();return;}if(e.target.dataset.cf&&(e.target.type==='checkbox'||e.target.tagName==='SELECT'||e.target.type==='date')){certInput(e.target);return;}if(id==='fDist')F.dist=e.target.value;else if(id==='fSector')F.sector=e.target.value;else if(id==='fStatus')F.status=e.target.value;else if(id==='fKind')F.kind=e.target.value;else if(id==='fFlag')F.flag=e.target.checked;
-  else if(id==='eRole')ENG.role=e.target.value;else if(id==='eOver')ENG.over=e.target.checked;else if(e.target.name==='lk'){LET.kind=e.target.value;return;}else return;render();});
+  else if(id==='eRole')ENG.role=e.target.value;else if(id==='eNoPh')ENG.noPh=e.target.checked;else if(id==='eOver')ENG.over=e.target.checked;else if(e.target.name==='lk'){LET.kind=e.target.value;return;}else return;render();});
 $('#main').addEventListener('keydown',e=>{const t=e.target;if(t.dataset&&t.dataset.ll&&e.key==='Enter'){const ll=parseLL(t.value);if(!ll)return flash('صيغة الإحداثيات غير مفهومة',true);const p=P().find(x=>x.id===t.dataset.ll);if(p){p.lat=ll.lat;p.lng=ll.lng;touch(p);persist();render();flash('حُفظت الإحداثيات');}}});
 /* من نظام آخر: فتح مشروع برقم أمره الإداري */
 window.__openProject=a=>{const p=P().find(x=>String(x.orderNo)===String(a)||x.id===a);if(p){openProj(p.id);return true;}return false;};
 load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)<2){s0.dedupeV=2;s0.updated=Date.now();dedupe();cleanAdvDups();persist(true);}
   /* استمارة قرار تدقيق السلف بلا توقيع الرقابة المالية / الرقابة والتدقيق الداخلي (يُرفع من الإعدادات المحفوظة مرة واحدة) */
   if(s0&&!s0.audGov){s0.audGov=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.map(m=>/نائب\s+المحافظ/.test(m.title||'')?Object.assign({},m,{title:'محافظ الأنبار',name:''}):m);s0.updated=Date.now();persist(true);}
+  if(s0&&!s0.audDiv){s0.audDiv=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/شعبة تنفيذ/.test(m.title||'')))s0.audApp=[{mark:'',name:s0.divMgr||DEF_SET.divMgr,title:'مدير شعبة تنفيذ العمل أمانة'},...s0.audApp];s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audNoCtl){s0.audNoCtl=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.filter(m=>!/رقابة|الرقابه|الرقابة/.test((m.title||'')+' '+(m.mark||'')));s0.updated=Date.now();persist(true);}}render();
 </script>
 </body>

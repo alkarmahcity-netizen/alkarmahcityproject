@@ -12775,7 +12775,7 @@ function orderFromTpl(k,f){const B='…………',v=x=>String(f[x]||'').trim()||
    أو يدوياً. كل شيء يُعدَّل بعدها بحرية في المحرر. */
 const AMT={amn:{t:'تشكيل لجنتي تنفيذ وتسلم العمل أمانة',f:['p','d','amt','ref','cancel']},
   amc:{t:'تعديل لجنة (إعفاء عضو وتكليف بديل)',f:['p','oref','which','old','new','reason']},
-  amx:{t:'إلغاء أمر إداري',f:['p','oref','reason']},
+  amx:{t:'إلغاء أمر إداري (وإعفاء لجنتي التنفيذ والتسلم)',f:['p','d','oref','reason']},
   ams:{t:'صرف مبلغ (سلفة) للجنة تنفيذ العمل',f:['p','oref','amt','advno']}};
 const AMF={p:['اسم المشروع',''],d:['القضاء',''],amt:['المبلغ (دينار)','مثل: 244,495,000'],ref:['الاستناد (اختياري)','مثل: كتاب مديرية طرق وجسور الانبار ذي العدد 513 في 2026/3/4'],
   cancel:['إلغاء أمر سابق (اختياري)','مثل: 26418 في 2025/11/2'],oref:['الأمر الإداري الأصلي (العدد والتاريخ)','مثل: 12696 في 2026/3/8'],which:['اللجنة','لجنة تنفيذ العمل'],
@@ -12802,10 +12802,20 @@ function amOrder(k,f,P){const B='…………',v=x=>String(f[x]||'').trim()||B,a
     if(P&&P.beneficiary)cc.splice(cc.length-1,0,`${P.beneficiary}/ للتفضل بالاطلاع ...مع التقدير.`);}
   else if(k==='amc'){L.push(`${n++}- إعفاء (${v('old')}) من عضوية ${String(f.which||'').trim()||'لجنة تنفيذ العمل'} لمشروع (${v('p')}) المشكلة بموجب أمرنا الإداري ذي العدد ${v('oref')}${String(f.reason||'').trim()?' '+f.reason.trim():''} .`);
     L.push(`${n++}- تكليف (${v('new')}) بديلاً عنه .`);L.push(`${n++}- تبقى الفقرات الأخرى من الأمر أعلاه دون تغيير .`);}
-  else if(k==='amx'){L.push(`${n++}- إلغاء أمرنا الإداري ذي العدد ${v('oref')} الخاص بتشكيل لجنتي تنفيذ وتسلم مشروع (${v('p')})${String(f.reason||'').trim()?' '+f.reason.trim():''} .`);}
+  else if(k==='amx'){const rs=String(f.reason||'').trim();L.push(`${n++}- إلغاء أمرنا الإداري ذي العدد ${v('oref')} الخاص بتشكيل لجنتي تنفيذ وتسلم مشروع (${v('p')}${String(f.d||'').trim()?' / قضاء '+f.d.trim():''}) بأسلوب تنفيذ العمل أمانة${rs?'، '+rs:''} .`);
+    L.push(`${n++}- إعفاء السادة رئيس وأعضاء لجنة تنفيذ العمل ولجنة التسلم المدرجة أسماؤهم أدناه من المهام المكلفين بها بموجب الأمر أعلاه:\nلجنة تنفيذ العمل:\n[[جدول 1]]\nلجنة التسلم:\n[[جدول 2]]`);
+    L.push(`${n++}- على لجنة تنفيذ العمل إعادة ما صُرف لها من سلف (إن وُجدت) وتسوية حساباتها أصولياً .`);tables=[amTable(P&&P.exec),amTable(P&&P.recv)];
+    if(P&&P.beneficiary)cc.splice(cc.length-1,0,`${P.beneficiary}/ للتفضل بالاطلاع ...مع التقدير.`);}
   else if(k==='ams'){L.push(`${n++}- صرف مبلغ قدره ${money} سلفةً رقم (${v('advno')}) إلى لجنة تنفيذ العمل أمانة لمشروع (${v('p')}) المشكلة بموجب أمرنا الإداري ذي العدد ${v('oref')}، على أن تُعزَّز بمستندات أصولية مؤيدة من لجنتي التنفيذ والتسلم .`);}
   L.push(`${n++}- ينفذ أمرنا من تاريخ صدوره .`);
   return {subject:'',body:`${AM_HEAD} .\nتقرر ما يلي:\n${L.join('\n')}`,tables,cc};}
+/* قالب «أمر إلغاء أمر إداري» في «📁 القوالب» لمخاطبات مشاريع التنفيذ أمانة (يُنشأ مرة واحدة بمعرّف ثابت؛ يُعدَّل أو يُحذف كأي قالب) */
+function amlSeedTpls(){if(!(LTM&&LTM.id==='aml'))return false;const S=DB.settings||(DB.settings={});if((S.amlTplV||0)>=1)return false;S.amlTplV=1;
+  if(DB.records.some(r=>r.id==='aml-tpl-cancel')){persist();return false;}
+  const g=amOrder('amx',{},null),n=newRecord('order');Object.assign(n,{id:'aml-tpl-cancel',tpl:true,tplName:'أمر إداري: إلغاء أمر إداري وإعفاء لجنتي التنفيذ والتسلم',subject:'',body:g.body,tables:g.tables,closing:'',to:''});
+  const nz0=t=>String(t||'').replace(/\s+/g,' ').trim(),have=new Set(g.cc.map(nz0));n.cc=[...g.cc.map(t=>({t,on:true})),...n.cc.filter(x=>!have.has(nz0(x.t))).map(x=>({t:x.t,on:false}))];
+  const gov=(settings().signs||[]).find(x=>/محافظ الأنبار|محافظ الانبار/.test(x.title||''));if(gov)n.sign=Object.assign({},n.sign,{hon:gov.hon||'المهندس',name:gov.name,title:gov.title});
+  DB.records.push(comStamp(n));persist();return true;}
 function amProjects(){try{const t=DESK&&DESK.amData&&DESK.amData();const d=t?JSON.parse(t):null;return (d&&d.records||[]).filter(r=>r&&r.type==='p').sort((a,b)=>String(b.orderDate||'').localeCompare(String(a.orderDate||'')));}catch(_){return [];}}
 function showAmanaOrder(){const PS=amProjects(),d=document.createElement('div');d.className='modal';d.id='otModal';
   const fld=k=>`<label class="fld" data-of="${k}"><span>${AMF[k][0]}</span><input data-otf="${k}" placeholder="${esc(AMF[k][1])}"></label>`;
@@ -14169,7 +14179,7 @@ function lexAction(a, b) {
 document.addEventListener('change', e => { const c = e.target.closest('[data-act-lex]'); if (c) { settings()[c.dataset.actLex === 'ida' ? 'idaOff' : 'lexOff'] = !c.checked; persist(); renderForm(); renderPreview(); } });
 
 const rerender=()=>{if(view==='edit'&&R()){renderForm();renderPreview();}else renderHome();};
-load();if(!window.desktop)wsGet(LS).then(t=>{let cur=null;try{cur=localStorage.getItem(LS);}catch(_){}if(t&&t!==cur&&t!==window.__webData){window.__webData=t;if(window.__syncReload)window.__syncReload();}});
+load();try{if(amlSeedTpls()&&typeof renderHome==='function')renderHome();}catch(_){}if(!window.desktop)wsGet(LS).then(t=>{let cur=null;try{cur=localStorage.getItem(LS);}catch(_){}if(t&&t!==cur&&t!==window.__webData){window.__webData=t;if(window.__syncReload)window.__syncReload();}});
 if(!DESK){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(_){}}   // طلب إبقاء البيانات على الجهاز
 /* يبقى الكتاب الذي يعمل عليه المدخل مفتوحاً: يُفتح تلقائياً عند تشغيل البرنامج من جديد */
 {const L=DB.settings.lastOpen;if(L&&DB.records.some(x=>x.id===L))openRec(L);else renderHome();}

@@ -24,13 +24,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   const lt = c => app.evaluate(async (_, c) => global.__amana.views.aml.webContents.executeJavaScript(c), c);
   ok('letters editor with the division letterhead', await lt(`IMG_LHT.length>300000&&!!document.querySelector('img.lht')`));
   await sleep(3500);
-  const lf = path.join(D, 'AmanaLetters-Data.json'), j = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : null, o = j && j.records.find(r => r.type === 'order');
+  const lf = path.join(D, 'AmanaLetters-Data.json'), j = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : null, o = j && j.records.find(r => r.type === 'order' && !r.tpl);
   ok('order saved in AmanaLetters-Data.json', o && o.no === '12696' && o.tables.length === 2);
   await pg.evaluate(() => document.querySelector('[data-go=am]').click()); await sleep(800);
   ok('the «المشاريع» tab switches back', await pg.evaluate(() => document.querySelector('[data-go=am]').classList.contains('on')));
   await pg.evaluate(() => document.querySelector('[data-go=aml]').click()); await sleep(800);
   await lt(`(()=>{showAmanaOrder();const m=document.getElementById('otModal');const s=m.querySelector('#amP');s.value='p1';s.dispatchEvent(new Event('change',{bubbles:true}));m.querySelector('[data-ot=go]').click();return 1})()`); await sleep(3500);
-  const j3 = JSON.parse(fs.readFileSync(lf, 'utf8')), o2 = j3.records.filter(r => r.type === 'order').pop();
+  const j3 = JSON.parse(fs.readFileSync(lf, 'utf8')), o2 = j3.records.filter(r => r.type === 'order' && !r.tpl).pop();
   ok('«+ أمر إداري» Amana template filled from the chosen project (name, amount in words, committee tables)', o2 && /تعريض واكساء طريق/.test(o2.body) && /مائتان وأربعة وأربعون مليون/.test(o2.body) && o2.tables[0].rows[0][0] === 'المهندس/ أ أ أ' && o2.tables[1].rows.length === 3, o2 && o2.body.slice(0, 80));
   await pg.evaluate(() => document.querySelector('[data-go=am]').click()); await sleep(500);
   await am(`(()=>{const p=P().find(x=>x.id==='p1');p.doneDate='2026-09-01';p.status='done';TAB='cert';CERT.pid='p1';render();certAct('start');return 1})()`); await sleep(300);

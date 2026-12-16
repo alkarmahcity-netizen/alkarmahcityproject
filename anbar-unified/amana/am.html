@@ -279,7 +279,7 @@ const DEF_SET={id:'am-settings',type:'s',maxCom:3,ceiling:500000000,advMax:10000
   memoTo:'السيد نائب المحافظ للشؤون الفنية المحترم',orderSign:{hon:'المهندس',name:'عمر مشعان دبوس',title:'محافظ الأنبار'},memoSign:{hon:'المهندس',name:'',title:'مدير قسم الشؤون الهندسية'},
   sectors:[],audSerial:0,certSerial:0,audOrder:{no:'',date:''},
   audCom:[{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'رئيس اللجنة'}],
-  audApp:[{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'اصادق',name:'',title:'نائب المحافظ للشؤون الفنية'}]};
+  audApp:[{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'اصادق',name:'',title:'محافظ الأنبار'}]};
 let DB={version:1,records:[]};
 let TAB='dash',YEAR='all',F={q:'',dist:'',sector:'',status:'',flag:false,kind:'p'},ENG={role:'eng',over:false,q:''};
 /* فئة العضو: مهندس (م./المهندس أو بلا لقب) أو موظف وفني (السيد/الفني) — من لقبه في الأوامر */
@@ -619,7 +619,7 @@ function buildDoc(p,kind){const s=S(),c=calc(p),B='…………',P_=p.name||B,am
     o.full=`لمقتضيات المصلحة العامة واستناداً إلى الصلاحيات المخولة إلينا وبناءً على ما جاء بتعليمات تنفيذ الأعمال بأسلوب العمل أمانة رقم (3) لسنة 2022 .\nتقرر ما يلي:\n1- تشكيل لجان من السادة المدرجة أسماؤهم أدناه لتنفيذ وتسلم مشروع (${P_}${p.district?' / قضاء '+p.district:''}) بأسلوب تنفيذ العمل أمانة على أن تنهي اللجنة أعمالها خلال السنة المالية الحالية .\nلجنة تنفيذ العمل:\n[[جدول 1]]\nلجنة التسلم/ تباشر عملها عند مباشرة لجنة التنفيذ في مهامها\n[[جدول 2]]\n2- صرف مبلغ قدره (${c.amt?fm(c.amt):B}) ${c.amt?tafqit(c.amt):B} دينار فقط .\n3- ينفذ أمرنا من تاريخ صدوره .`;
     o.tables=[ordTable(p.exec||[]),ordTable(p.recv||[])];o.signers=[Object.assign({},os)];
     o.cc=['مكتب السيد المحافظ/ للتفضل بالاطلاع ...مع التقدير.','مكتب نائب المحافظ للشؤون الفنية/ للتفضل بالاطلاع ...مع التقدير.','مكتب معاون المحافظ للشؤون الفنية/ للتفضل بالاطلاع ...مع التقدير.','قسم الشؤون المالية/ لاتخاذ ما يلزم ...مع التقدير.','قسم التدقيق والرقابة الداخلية/ للعلم ...مع التقدير.','السادة رئيس وأعضاء لجنة تنفيذ وتسلم العمل/ لاتخاذ ما يلزم ...مع التقدير.',...(p.beneficiary?[`${BEN}/ للتفضل بالاطلاع ...مع التقدير.`]:[]),'الاضبارة مع الأوليات.'];}
-  else if(kind==='adv'){const adv=p.advances||[],last=adv[adv.length-1],next=adv.length+1;o.s='مطالعة';o.to=s.memoTo;
+  else if(kind==='adv'){const adv=p.advances||[],last=adv[adv.length-1],next=adv.length+1;o.s='مطالعة';o.to=s.advTo||'السيد محافظ الأنبار المحترم';
     o.full=`م/ صرف السلفة (${next}) لمشروع (${P_})\nإشارةً إلى ${ordRef} المتضمن تنفيذ مشروع (${P_}) في قضاء (${D}) بأسلوب التنفيذ أمانة بمبلغ ${amt}.\nوبناءً على طلب لجنة التنفيذ، وحيث بلغ مجموع السلف المصروفة سابقاً (${fm(c.paid)}) دينار بنسبة صرف (${pc(c.fin)})، ونسبة الإنجاز الفعلي (${pc(c.prog)})، والمتبقي من مبلغ العمل (${fm(c.rem)}) دينار، مفصلة في أدناه:\n[[جدول 1]]\nنقترح صرف السلفة (${next}) بمبلغ (${B}) دينار لا يتجاوز (${fm(Math.min(s.advMax,Math.max(0,c.rem)))}) دينار وفق المادة (3/أولاً) من ${REF}، على أن تُعزَّز السلف السابقة بمستندات أصولية مؤيدة من لجنتي التنفيذ والتسلم.\nللتفضل بالاطلاع والموافقة ... مع التقدير.`;
     o.tables=[{cols:['رقم السلفة','التاريخ','المبلغ المرفوع','المبلغ المصروف','رقم الصك / المستند'],rows:adv.length?adv.map(a=>[a.no||'',dmy(a.date),fm(a.raised),fm(a.paid),a.cheque||'']).concat([['المجموع','',fm(c.raised),fm(c.paid),'']]):[['','','','','']],serial:false,shade:'D9D9D9',fit:'full',sz:95}];o.signers=[Object.assign({},ms)];void last;}
   else if(kind==='stat'){o.s='مطالعة';o.to=s.memoTo;
@@ -1084,7 +1084,7 @@ function audAct(k,b){const {p,a}=audFind();if(!p||!a)return;const done=()=>{touc
 const CERT={pid:'',q:'',st:''};
 const CF=[['outNo','العدد (الصادر)'],['outDate','التاريخ','date'],['visitDate','تاريخ زيارة اللجنة','date'],['recvDate','تاريخ التسلم','date'],['location','موقع المشروع'],
   ['labTests','الفحوصات المختبرية','ta'],['brief','شرح موجز عن المشروع والأعمال المنفذة','ta'],['notes','ملاحظات اللجنة','ta'],['deductions','الأعمال غير المنجزة / الحذف والخصومات'],
-  ['handover','التسليم للجهة المستفيدة','ta'],['rec','توصيات اللجنة','ta'],['benefRep','مصادقة الجهة المستفيدة (الاسم)'],['divDir','مدير شعبة تنفيذ العمل أمانة (الاسم)'],['engDir','مدير قسم الشؤون الهندسية (الاسم)'],['asstGov','معاون المحافظ للشؤون الفنية (الاسم)'],['deputy','نائب المحافظ للشؤون الفنية (الاسم)']];
+  ['handover','التسليم للجهة المستفيدة','ta'],['rec','توصيات اللجنة','ta'],['benefRep','مصادقة الجهة المستفيدة (الاسم)'],['divDir','مدير شعبة تنفيذ العمل أمانة (الاسم)'],['engDir','مدير قسم الشؤون الهندسية (الاسم)'],['asstGov','معاون المحافظ للشؤون الفنية (الاسم)'],['deputy','محافظ الأنبار (الاسم)']];
 function certTotals(p){let adv=0,acc=0,tests=[];(p.advances||[]).forEach(a=>{adv+=advAmt(a);(a.audit&&a.audit.receipts||[]).forEach(r=>{acc+=recAcc(r);});(a.audit&&a.audit.tests||[]).forEach(t=>tests.push(t));});
   const audited=(p.advances||[]).some(a=>a.audit);return {adv,acc,bal:adv-acc,audited,tests};}
 function certDefaults(p){const t=certTotals(p),BEN=p.beneficiary||'الجهة المستفيدة';
@@ -1160,7 +1160,7 @@ function certPages(p){const c=p.cert,t=certTotals(p),B='........................
   const p2=`<div class="sheet">${hd}<p class="subj" style="font-size:calc(11pt * var(--fsScale));margin:0 0 2mm;color:var(--navy2)">تتمة بيانات المحضر (من الصفحة 1):-</p><table class="d">${rows2.join('')}</table>${okLine}${sigRow(false)}${foot(2,3)}</div>`;
   const p3=`<div class="sheet">${hd}<p class="subj" style="font-size:calc(12.5pt * var(--fsScale));margin:0 0 3mm">تواقيع لجنة التسلم والمصادقات — مشروع ( ${v(p.name,30)} )</p>${sigRow(true)}
     <div class="appr big compact appr2">${box('مصادقة الجهة المستفيدة من المشروع',c.benefRep,'اسم مدير الدائرة وتوقيعه')}${box('مدير شعبة تنفيذ العمل أمانة',c.divDir)}</div>
-    <div class="appr big compact appr3">${box('مدير قسم الشؤون الهندسية',c.engDir)}${box('السيد معاون المحافظ للشؤون الفنية',c.asstGov)}${box('السيد نائب المحافظ للشؤون الفنية',c.deputy)}</div>${foot(3,3)}</div>`;
+    <div class="appr big compact appr3">${box('مدير قسم الشؤون الهندسية',c.engDir)}${box('السيد معاون المحافظ للشؤون الفنية',c.asstGov)}${box('السيد محافظ الأنبار',c.deputy||((S().orderSign||{}).name||''))}</div>${foot(3,3)}</div>`;
   return p1+p2+p3;}
 function fitSheets(root){root.querySelectorAll('.sheet').forEach(sh=>{let k=1;sh.style.setProperty('--fsScale',k);const H=sh.clientHeight;for(let n=0;n<30&&sh.scrollHeight>H+1&&k>0.7;n++){k-=0.02;sh.style.setProperty('--fsScale',k.toFixed(2));}});}
 function certPreview(p){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="box" style="width:auto;background:#d9dee8"><div class="row" style="margin-bottom:8px"><button class="pri" data-x="print">🖨 طباعة</button>${DESK&&DESK.pdf?'<button data-x="pdf">💾 PDF</button>':''}<button data-x="close">إغلاق</button><span class="hint">ثلاث صفحات: البيانات، تتمة البيانات، التواقيع والمصادقات.</span></div><div id="pvPages" class="certWrap">${certPages(p)}</div></div>`;
@@ -1322,6 +1322,7 @@ $('#main').addEventListener('keydown',e=>{const t=e.target;if(t.dataset&&t.datas
 window.__openProject=a=>{const p=P().find(x=>String(x.orderNo)===String(a)||x.id===a);if(p){openProj(p.id);return true;}return false;};
 load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)<2){s0.dedupeV=2;s0.updated=Date.now();dedupe();cleanAdvDups();persist(true);}
   /* استمارة قرار تدقيق السلف بلا توقيع الرقابة المالية / الرقابة والتدقيق الداخلي (يُرفع من الإعدادات المحفوظة مرة واحدة) */
+  if(s0&&!s0.audGov){s0.audGov=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.map(m=>/نائب\s+المحافظ/.test(m.title||'')?Object.assign({},m,{title:'محافظ الأنبار',name:''}):m);s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audNoCtl){s0.audNoCtl=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.filter(m=>!/رقابة|الرقابه|الرقابة/.test((m.title||'')+' '+(m.mark||'')));s0.updated=Date.now();persist(true);}}render();
 </script>
 </body>

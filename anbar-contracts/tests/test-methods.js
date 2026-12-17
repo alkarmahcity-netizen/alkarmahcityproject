@@ -41,7 +41,7 @@ t('التعاقد المباشر: سجل قديم، وتنبيه في عقد 202
   assert.strictEqual(w({ method: 'direct', framework: '2014' }), '');
 });
 t('الكتب: اسم الأسلوب في الإعلان وكتاب الإحالة', () => {
-  const c = Object.assign(C.newTender ? C.newTender() : {}, { title: 'مشروع (مثال)', method: 'limited', type: 'works', framework: '2025' });
+  const c = Object.assign(C.newTender(), { title: 'مشروع (مثال)', method: 'limited', type: 'works', framework: '2025' });
   const L = D.formLetter('tender', c, { doc: {} }, { tenderNo: '5' });
   assert.ok(L.subject.startsWith('إعلان مناقصة محدودة'), L.subject);
   const R = D.referralLetter(Object.assign({}, c, { method: 'two_stage' }), {}, {});

@@ -1471,14 +1471,14 @@
   /* القسم الذي فتحه الموظف أو طواه يبقى كذلك بعد الحفظ */
   document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('details.sec > summary'), d = sm && sm.parentElement; if (d && d.dataset.sec && S.cid) (S.secOpen = S.secOpen || {})[S.cid + ':' + d.dataset.sec] = !d.open; });
   /* أسلوب التعاقد (م6 وم7 من تعليمات 1/2025): حقول كل أسلوب، ونصه ومبرراته وخطواته، وما يُدقَّق فيه */
-  const MT = window.Methods;
+  const MT = C.Methods;
   const MT_F = { qualified: ['عدد المؤهلين للإجراء أو المرحلة الثانية', 'number'], qualDate: ['تاريخ قرار لجنة التأهيل', 'date'], invited: ['عدد الجهات المدعوة', 'number'],
     approvalRef: ['الموافقة (رقمها وتاريخها وجهتها)', 'text'], winners: ['عدد الفائزين', 'number'], prize: ['مقدار المكافآت (د.ع)', 'number'],
     fwStart: ['بداية الاتفاقية', 'date'], fwEnd: ['نهايتها (مع التجديد)', 'date'], fwRenewed: ['عدد مرات التجديد', 'number'] };
   const methodKeys = c => { const d = MT.M[c.method || 'open'] || MT.M.open; return d.fields.map(k => 'procure.' + k); };
   function methodPanel(c) {
     const k = c.method || 'open', d = MT.M[k] || MT.M.open, P = c.procure || {};
-    const fld = d.fields.map(f => f === 'reason' ? selF('procure.reason', k === 'framework' ? 'الحالة (م7/أولاً)' : 'المبرر', Object.fromEntries(Object.entries(d.reasons).map(([x, t]) => [x, '(' + MT.AR_L[x] + ') ' + t])), P.reason, '— حدّد —', { wide: true })
+    const fld = d.fields.map(f => f === 'reason' ? selF('procure.reason', k === 'framework' ? 'الحالة (م7/أولاً)' : 'المبرر', Object.fromEntries(Object.entries(d.reasons).map(([x, t]) => [x, '(' + MT.AR_L[x] + ') ' + t])), P.reason, '— حدّد —')
       : f === 'fwKind' ? selF('procure.fwKind', 'نوع الاتفاقية', MT.FW_KIND, P.fwKind, '— حدّد —')
       : f === 'fwMethod' ? selF('procure.fwMethod', 'أسلوب تنفيذ الاتفاق (من م6)', Object.fromEntries(['open', 'limited', 'two_stage', 'direct_inv', 'single'].map(x => [x, MT.LABELS[x]])), P.fwMethod, '— حدّد —')
       : inp('procure.' + f, MT_F[f][0], P[f], MT_F[f][1])).join('');

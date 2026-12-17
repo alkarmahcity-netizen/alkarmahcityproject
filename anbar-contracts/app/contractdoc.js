@@ -1004,10 +1004,14 @@
 
   /* ---------- كتب قسم العقود وأوامره الإدارية (من كتب صادرة من القسم): تُفتح في نافذة المخاطبات بترويسة القسم ----------
      f: حقول النافذة (أرقام الكتب وتواريخها)، وما لم يُكتب يبقى نقاطاً. التوقيع افتراضاً للمحافظ (الطرف الأول) ويُغيَّر في النافذة. */
-  /* اسم الإجراء في الإعلان والمحاضر حسب أسلوب التعاقد (م6 وم7 من تعليمات 1/2025): [نكرة، معرفة] */
-  const TENDER_NOUN = { open: ['مناقصة عامة', 'المناقصة العامة'], limited: ['مناقصة محدودة', 'المناقصة المحدودة'], two_stage: ['مناقصة بمرحلتين', 'المناقصة بمرحلتين'], direct_inv: ['دعوة مباشرة', 'الدعوة المباشرة'],
-    single: ['دعوة بأسلوب العطاء الواحد', 'الدعوة بأسلوب العطاء الواحد'], contest: ['مسابقة', 'المسابقة'], framework: ['اتفاق إطاري', 'الاتفاق الإطاري'], direct: ['مناقصة عامة', 'المناقصة العامة'] };
-  const METHOD_PHRASE = { open: 'المناقصة العامة', limited: 'المناقصة المحدودة', two_stage: 'المناقصة بمرحلتين', direct_inv: 'الدعوة المباشرة', single: 'العطاء الواحد (العرض الوحيد)', contest: 'المسابقة', framework: 'الاتفاق الإطاري', direct: 'التعاقد المباشر' };
+  const MT = C.Methods;
+  /* قرار مجلس الوزراء 398/2026: عبارة تدقيق ديوان الرقابة المالية في ديباجة كتاب الإحالة. تلقائياً لما زاد على D.auditMin، أو يفرضها f.audit398 أو يحذفها */
+  function auditClause(aw, f, D, amt) {
+    const on = f.audit398 === 'yes' || (f.audit398 !== 'no' && amt > (C.num(D.auditMin) || 1e9));
+    if (!on) return '';
+    const no = f.auditNo || aw.auditNo, dt = f.auditDate || aw.auditDate;
+    return ' وبعد استكمال إجراءات تدقيق الوثائق وإجراءات التعاقد من قبل ديوان الرقابة المالية الاتحادي' + (no ? ' بموجب كتابه المرقم ' + ref(no, dt) : dt ? ' بموجب كتابه في ' + dAr(dt) : '') + ' استناداً الى قرار مجلس الوزراء رقم (٣٩٨) لسنة ٢٠٢٦';
+  }
   /* «الفيحاء للمقاولات العامة» ← «(الفيحاء) للمقاولات العامة» كما تُكتب في كتب القسم */
   function coParen(x) {
     const n = companyName(x); if (!n) return '( ' + DOTS + ' )';
@@ -1112,7 +1116,7 @@
     const tech = nl(f.tech != null && f.tech !== '' ? f.tech : TECH_DEFAULT[kk].join('\n'));
     const ab = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س'];
     const body = [
-      'يعلن ديوان محافظة الانبار- قسم العقود عن ' + (TENDER_NOUN[c.method] || TENDER_NOUN.open)[0] + ' ' + K.intro + ' أدناه ويلتزم مقدم العطاء بالاطلاع على كافة بنود الإعلان و' + K.doc + ' وجدول الكميات والمواصفات الفنية وتلبية كافة المتطلبات الموضوعة.',
+      'يعلن ديوان محافظة الانبار- قسم العقود عن ' + MT.noun(c)[0] + ' ' + K.intro + ' أدناه ويلتزم مقدم العطاء بالاطلاع على كافة بنود الإعلان و' + K.doc + ' وجدول الكميات والمواصفات الفنية وتلبية كافة المتطلبات الموضوعة.',
       '[[جدول 1]]',
       '١- أن الإعلان نشر في صحيفتين رسميتين وعلى لوحة الإعلانات التابعة لقسم العقود وعلى المنصة الالكترونية الموحدة للإعلانات والمناقصات التي أطلقتها وزارة التخطيط وعلى الموقع الالكتروني لديوان محافظة الانبار (www.anbar.iq) وبإمكان مقدمي العطاءات الراغبين في شراء وثائق المناقصة مراجعة ديوان المحافظة – قسم العقود – شعبة المناقصات لغرض شراء وثائق العطاء ورقياً وكما بالإمكان شراؤها الكترونياً عبر المنصة الالكترونية من خلال زيارة الرابط الالكتروني للمنصة www.ITP.IQ .',
       '٢- تاريخ انعقاد المؤتمر الخاص بالإجابة عن استفسارات المشتركين في المناقصة في ديوان محافظة الأنبار – ' + v(f.confPlace, 'قاعة دار الضيافة') + ' ' + dayDate(f.confDate) + '.',
@@ -1134,7 +1138,7 @@
     const table = { cols: ['اسم المشروع', 'الكلفة التخمينية', K.durCol, 'الكفاءة المالية', 'الخبرة التخصصية (الأعمال المماثلة)', 'التأمينات الأولية'],
       rows: [[v(c.title), m(est), dur ? AR(dur) + ' يوم تقويمي' : DOTS, m(pct(f.finPct, 60)), m(pct(f.simPct, 30)), m(pct(f.bidPct, 1))]], serial: false };
     const CCO = ' / للتفضل بالاطلاع ... مع التقدير.', CCL = ' / لاتخاذ ما يلزم ... مع التقدير.';
-    return { type: 'letter', to: '', noTo: true, subject: 'إعلان ' + (TENDER_NOUN[c.method] || TENDER_NOUN.open)[0] + ' رقم (' + AR(v(f.tenderNo)) + ') لسنة ' + year + '/ ' + K.title, body, closing: '', tables: [table],
+    return { type: 'letter', to: '', noTo: true, subject: 'إعلان ' + MT.noun(c)[0] + ' رقم (' + AR(v(f.tenderNo)) + ') لسنة ' + year + '/ ' + K.title, body, closing: '', tables: [table],
       attach: nl(f.attach != null && f.attach !== '' ? f.attach : 'جدول كميات.\n' + K.doc + '.\nقرص CD.').join('\n'),
       cc: ['وزارة التخطيط / دائرة العقود الحكومية العامة / قسم المناقصات والعقود' + CCO, 'مكتب السيد المحافظ' + CCO, 'مكتب السيد النائب الفني' + CCO, 'مكتب السيد النائب الاداري' + CCO,
         'لجنة استلام وفتح العطاءات' + CCL, 'لجنة التحليل والإحالة' + CCL, 'قسم تكنولوجيا المعلومات / لنشر الإعلان على الموقع الالكتروني لديوان المحافظة ... مع التقدير.',
@@ -1183,7 +1187,7 @@
   const committeeSigners = L => ({ sign: L[0] ? { hon: '', name: L[0].name, title: 'رئيس اللجنة' } : null, signers: L.slice(1).reverse().map(m => ({ hon: '', name: m.name, title: 'عضواً' })) });
   const tn = c => c.tender || {}, bidsOf = c => (c.bids || []).slice().sort((a, b) => (C.num(a.rank) || 99) - (C.num(b.rank) || 99));
   const money = n => C.num(n) ? numAr(C.num(n)) : DOTS;
-  const tenderRef = (c, f) => (TENDER_NOUN[c.method] || TENDER_NOUN.open)[1] + ' المرقمة (' + AR(v(f.tenderNo || tn(c).no)) + ')';
+  const tenderRef = (c, f) => MT.noun(c)[1] + ' المرقمة (' + AR(v(f.tenderNo || tn(c).no)) + ')';
   const winnerOf = c => (bidsOf(c).find(b => C.num(b.rank) === 1) || {});
   /* مبلغ العطاء المعتمد في التحليل: بعد التدقيق الحسابي إن صُحّح، وإلا المقروء في الفتح. ومتطلبات التأهيل غير المستوفاة */
   const bidAmt = b => C.num(b.corrAmount) || C.num(b.amount);
@@ -1338,7 +1342,7 @@
       const perf = C.num((c.special || {}).perfPct) || D.perfPct;
       const aw = c.award || {}; if (C.num(aw.approvedAmount)) amt = C.num(aw.approvedAmount); if (C.num(aw.approvedDuration)) dur = C.num(aw.approvedDuration);
       const sup = c.type === 'supply';
-      const body = 'بناءً على ما جاء بقرار اللجنة المركزية للمصادقة على الإحالة ' + centralRef(D.centralOrders, f.committeeNo, f.committeeDate) + (aw.approvalDate ? ' (محضر اجتماعها في ' + dAr(aw.approvalDate) + ')' : '') + (!(f.audit398 === 'yes' || (f.audit398 !== 'no' && amt > (C.num(D.auditMin) || 1e9))) ? '' : ' وبعد استكمال إجراءات تدقيق الوثائق وإجراءات التعاقد من قبل ديوان الرقابة المالية الاتحادي' + ((f.auditNo || aw.auditNo) ? ' بموجب كتابه المرقم ' + ref(f.auditNo || aw.auditNo, f.auditDate || aw.auditDate) : (f.auditDate || aw.auditDate) ? ' بموجب كتابه في ' + dAr(f.auditDate || aw.auditDate) : '') + ' استناداً الى قرار مجلس الوزراء رقم (٣٩٨) لسنة ٢٠٢٦') + ' تم الإحالة بعهدتكم تنفيذ مشروع ' + title + ' بأسلوب ' + v(METHOD_PHRASE[c.method]) + ' ووفق التفاصيل ادناه :-\n' +
+      const body = 'بناءً على ما جاء بقرار اللجنة المركزية للمصادقة على الإحالة ' + centralRef(D.centralOrders, f.committeeNo, f.committeeDate) + (aw.approvalDate ? ' (محضر اجتماعها في ' + dAr(aw.approvalDate) + ')' : '') + auditClause(aw, f, D, amt) + ' تم الإحالة بعهدتكم تنفيذ مشروع ' + title + ' بأسلوب ' + MT.phrase(c) + ' ووفق التفاصيل ادناه :-\n' +
         '١- مبلغ الإحالة / (' + (amt ? numAr(amt) : DOTS) + ') ' + (amt ? words(amt) : DOTS) + ' دينار عراقي .\n' +
         '٢- مدة ' + (sup ? 'التجهيز' : 'التنفيذ') + ' / ' + (dur ? AR(dur) : DOTS) + ' يوم تقويمي .\n' +
         '٣- مدة الصيانة / ' + AR(maint) + ' يوم تقويمي .\n' +

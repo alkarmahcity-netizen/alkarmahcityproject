@@ -4,9 +4,9 @@
    كل قاعدة تأخذ نسختها من الإطار الحاكم للعقد (2014 / 2025)، والأرقام القابلة للتغيير في RULES_DEFAULT
    ويمكن للقسم تعديلها من «الإعدادات» دون إصدار جديد. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./law'), require('./sbd'));
-  else root.Core = factory(root.Law, root.Sbd);
-})(typeof self !== 'undefined' ? self : this, function (Law, Sbd) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./law'), require('./sbd'), require('./methods'));
+  else root.Core = factory(root.Law, root.Sbd, root.Methods);
+})(typeof self !== 'undefined' ? self : this, function (Law, Sbd, Methods) {
 
   /* ---------------- القوائم الثابتة ---------------- */
   const FRAMEWORKS = { '2014': Law.SOURCES['2014'].name, '2025': Law.SOURCES['2025'].name };
@@ -29,7 +29,7 @@
     site: { label: 'مباشرة بعد تسليم الموقع', field: 'siteDate', event: 'تسليم الموقع' },
     engineer: { label: 'مباشرة بعد مباشرة المهندس المقيم', field: 'engineerDate', event: 'مباشرة المهندس المقيم' }
   };
-  const METHODS = { open: 'مناقصة عامة', limited: 'مناقصة محدودة', two_stage: 'مناقصة بمرحلتين', direct_inv: 'دعوة مباشرة', single: 'عطاء واحد (العرض الوحيد)', contest: 'أسلوب المسابقة', framework: 'اتفاق إطاري', direct: 'تعاقد مباشر' };   // م6 وم7 من تعليمات 1/2025 (التفاصيل في methods.js)   // OCDS: open / selective / limited / direct
+  const METHODS = Methods.LABELS;   // أساليب التعاقد: م6 وم7 من تعليمات 1/2025 (methods.js)
 
   const STATUSES = {
     listed:     { label: 'مدرج (بانتظار الإعلان)', color: '#56708f', effect: 'أُدرج المشروع بكتاب جهة الإدراج، ويُعدّ الإعلان' },
@@ -268,14 +268,15 @@
     }
     if (to === 'active' && from === 'pending' && !c.legacy && !(c.award || {}).approvalDate) block.push('لا يُوقَّع العقد دون قرار اللجنة المركزية للمصادقة على الإحالة: سجّل تاريخ القرار في «الإدراج والمناقصة» أو انقل المشروع عبر مرحلة اللجنة المركزية');
     if (to === 'active' && from === 'pending' && (c.award || {}).approvalDate && (c.award || {}).date && c.award.date < c.award.approvalDate) block.push('تاريخ كتاب الإحالة أقدم من قرار اللجنة المركزية (' + fmtAr(c.award.approvalDate) + ')');
-    /* قرار مجلس الوزراء 398/2026 (تعميم التخطيط 8/10/2026): التدقيق المسبق لديوان الرقابة المالية قبل الإحالة، ويُشار إليه في ديباجة كتاب الإحالة */
-    if (to === 'active' && from === 'pending' && !c.legacy && !(c.award || {}).auditDate && !(c.award || {}).auditNo && !((c.award || {}).date && c.award.date < AUDIT_398) && (num((c.award || {}).approvedAmount) || num(c.amount)) > (num((R.contractDoc || {}).auditMin) || 1e9)) warn.push('لم يُسجَّل كتاب ديوان الرقابة المالية بإكمال تدقيق الوثائق وإجراءات التعاقد (قرار مجلس الوزراء 398/2026): سجّله في «الإدراج والمناقصة» ليُذكر في ديباجة كتاب الإحالة');
     if (to === 'cancelled' && PRE_AWARD.includes(from) && from !== 'listed') warn.push('عند إلغاء المناقصة تُعاد التأمينات الأولية لجميع مقدمي العطاءات (' + refOf(R, 'bidReturn', fw) + ')');
     if (to === 'active' && from === 'pending') {
       if (!c.contractNo) block.push('رقم العقد مطلوب قبل النفاذ');
       if (!c.signDate) block.push('تاريخ توقيع العقد مطلوب قبل النفاذ');
       if (!perfGuarantees(c).some(liveGuarantee)) block.push('يجب تسجيل خطاب ضمان حسن التنفيذ قبل النفاذ');
       if (!c.framework) block.push('حدّد الإطار الحاكم للعقد (2014 أو 2025)');
+      /* قرار مجلس الوزراء 398/2026 (تعميم التخطيط 8/10/2026): التدقيق المسبق لديوان الرقابة المالية لما زاد على الحد (مليار افتراضياً) */
+      const a = c.award || {}, amt = num(a.approvedAmount) || num(c.amount), min = num((R.contractDoc || {}).auditMin) || 1e9;
+      if (!c.legacy && !a.auditDate && !a.auditNo && !(a.date && a.date < AUDIT_398) && amt > min) warn.push('لم يُسجَّل كتاب ديوان الرقابة المالية بإكمال تدقيق الوثائق وإجراءات التعاقد (قرار مجلس الوزراء 398/2026): سجّله في «الإدراج والمناقصة» ليُذكر في ديباجة كتاب الإحالة');
     }
     if (to === 'lagging') { const dev = num(d.deviation); if (d.deviation != null && d.deviation !== '' && dev < R.lagThreshold.pct) warn.push('الانحراف ' + dev + '٪ أقل من عتبة ' + R.lagThreshold.pct + '٪ (' + refOf(R, 'lagThreshold', fw) + ')'); }
     if (to === 'withdrawn') {
@@ -737,7 +738,7 @@
 
   return {
     contractSeq, seqCheck, seqMessages,
-    Law, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, progressSrc, stopLimitOf, legalFacts,
+    Law, Methods, refOf, WITHDRAW_CASES, TERM_BY, CANCEL_KINDS, withdrawCount, unwithdrawCount, liveWithdrawal, nthAr, penaltyInfo, lastDeviation, actualPctOf, progressSrc, stopLimitOf, legalFacts,
     FRAMEWORKS, CONDITIONS, CONTRACT_TYPES, METHODS, START_BASES, STATUSES, TRANSITIONS, TERM_TYPES, GUARANTEE_TYPES, GUARANTEE_FORMS, GUARANTEE_STATUSES, MOVE_TYPES,
     AMEND_REASONS, AMEND_STATUSES, PARTY_ROLES, DEADLINE_STATES, RULES_DEFAULT,
     parseD, fmtISO, fmtAr, addDays, addMonths, diffDays, addWorkDays, isWorkDay, todayISO, num,

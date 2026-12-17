@@ -105,6 +105,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq td.c{text-align:center;color:var(--dim)}
 .f10p{align-items:end;grid-template-columns:auto 1fr 1fr 1fr 1fr}.f10l{padding-bottom:12px;color:var(--navy)}@media(max-width:700px){.f10p{grid-template-columns:auto 1fr 1fr}}
 .boq .ino{text-align:center;padding:6px 2px}.boq tr.subr td:nth-child(2){padding-inline-start:22px;position:relative}.boq .br{position:absolute;inset-inline-start:4px;top:10px;color:var(--navy2);font-weight:700}.boq tr.headr textarea{font-weight:700}.boq td.acts{white-space:nowrap}.boq td.acts button{color:var(--navy2);font-size:13px;min-width:30px}.boq td.acts button[data-dli]{color:var(--danger);font-size:18px}
+.boq tr.flash td{animation:fl 1.6s}@keyframes fl{from{background:#fde9a8}to{background:transparent}}
 .item.headc{background:#eef2f7}
 .dt tr.hdr td{font-weight:700;background:#f3f5f9}.dt td .ld{font-size:.85em;color:#333;margin-top:1mm}.dt tr.cont td{border-top-style:dashed}
 .impP{margin-top:12px;border:2px solid var(--navy2);border-radius:12px;padding:12px;background:#f7f9fc}.impP select{width:100%}
@@ -265,6 +266,19 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setIt
  if(api){clearTimeout(bkT);bkT=setTimeout(()=>api.backup(JSON.stringify(DB)).catch(()=>{}),2500)}},300)}
 const P=()=>DB.projects.find(p=>p.id===DB.cur)||null;
 const itemById=(p,id)=>p.items.find(i=>i.id===id);
+const noKey=v=>String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/[^0-9.]+/).filter(Boolean).map(Number);
+const noCmp=(a,b)=>{const x=noKey(a),y=noKey(b);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d}return 0};
+function blocksOf(p){const B=[];p.items.forEach(it=>{if(it.sub&&B.length)B[B.length-1].push(it);else B.push([it])});return B}
+function sortItems(p){const NO=itemNos(p),ex=it=>String(it.no??'').trim()?0:1;
+ const cmp=(a,b)=>noCmp(NO[a.id],NO[b.id])||ex(a)-ex(b);
+ const B=blocksOf(p).map((b,i)=>({h:b[0],subs:b.slice(1).map((x,j)=>({x,j})),i}));
+ B.sort((a,b)=>cmp(a.h,b.h)||a.i-b.i);
+ const before=p.items.map(i=>i.id).join();
+ p.items=B.flatMap(b=>[b.h,...b.subs.sort((a,c)=>cmp(a.x,c.x)||a.j-c.j).map(o=>o.x)]);
+ return before!==p.items.map(i=>i.id).join()}
+function moveItem(p,id,dir){const it=itemById(p,id);if(!it)return false;
+ if(it.sub){const i=p.items.indexOf(it),j=i+dir;if(j<0||j>=p.items.length||!p.items[j].sub)return false;[p.items[i],p.items[j]]=[p.items[j],p.items[i]];return true}
+ const B=blocksOf(p),k=B.findIndex(b=>b[0]===it),m=k+dir;if(m<0||m>=B.length)return false;[B[k],B[m]]=[B[m],B[k]];p.items=B.flat();return true}
 function itemNos(p){const map={};let t=0,top=null,sc=0;
  p.items.forEach(it=>{const own=String(it.no??'').trim();
   if(it.sub&&top){sc++;map[it.id]=own||`${map[top.id]}-${sc}`}
@@ -426,6 +440,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-h],[data-k
  else if(h==='newC'){const C={id:uid(),t:Date.now(),no:String(p.cos.length+1),date:today(),inc:[],mq:{},add:{},del:{},nq:{},ext:blankExt()};p.cos.push(C);save();go({v:'ed',rec:{t:'co',id:C.id},doc:'mulakhas'})}
  else if(h==='backup')exportJSON(DB,`نسخة احتياطية – برنامج السلف – ${today().replace(/\//g,'-')}.json`);
 });
+document.addEventListener('change',e=>{const b=e.target.dataset&&e.target.dataset.b;if(!b||!/^it:[^:]+:no$/.test(b)||!e.target.closest('.boq'))return;const p=P();if(sortItems(p)){save();renderProject();const id=b.split(':')[1],el=$(`.boq [data-b="it:${id}:no"]`);if(el){el.scrollIntoView({block:'center'});el.closest('tr').classList.add('flash')}say('نُقلت الفقرة إلى مكانها حسب رقمها.','ok')}});
 document.addEventListener('change',async e=>{if(e.target.id==='pSel'){DB.cur=e.target.value;save();renderHome()}
  if(e.target.id==='fImp'){const f=e.target.files[0];e.target.value='';if(!f)return;try{importData(JSON.parse(await f.text()))}catch(x){say('الملف ليس ملف مشروع أو نسخة احتياطية صالحة.','err')}}});
 function importData(o){let list=[];
@@ -454,9 +469,10 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  <details class="sec" open><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>
  <details class="sec" open><summary>فقرات جدول الكميات (${p.items.length})</summary><div class="in">
  <p class="hint">تُكتب الفقرة مرة واحدة هنا وتظهر في كل السلف وأوامر التغيير. الكمية الفارغة تعني فقرة مستحدثة. المبلغ الكلي = الكمية × سعر الوحدة، ويُحسب تلقائياً. السعر الجديد لما زاد على 20% يُكتب في أمر التغيير.</p>
- <div class="scrollx"><table class="boq"><thead><tr><th style="width:58px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:112px"></th></tr></thead>
- <tbody>${(()=>{const NO=itemNos(p);return p.items.map((it,k)=>`<tr class="${it.sub?'subr':''}${isHead(p,it)?' headr':''}"><td><input class="ino" data-b="it:${it.id}:no" value="${esc(it.no||'')}" placeholder="${esc(NO[it.id])}" aria-label="رقم الفقرة"></td><td>${it.sub?'<span class="br">↳</span>':''}<textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td class="acts"><button type="button" data-g="addSub" data-id="${it.id}" title="إضافة فرع">+ فرع</button><button type="button" data-g="tgSub" data-id="${it.id}" title="${it.sub?'إرجاعها فقرة رئيسية':'جعلها فرعاً من الفقرة السابقة'}">${it.sub?'⇤':'⇥'}</button><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')})()}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
- <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2 pri" data-g="imp">استيراد ملف Word أو Excel</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button></div>
+ <div class="scrollx"><table class="boq"><thead><tr><th style="width:58px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:170px"></th></tr></thead>
+ <tbody>${(()=>{const NO=itemNos(p);return p.items.map((it,k)=>`<tr class="${it.sub?'subr':''}${isHead(p,it)?' headr':''}"><td><input class="ino" data-b="it:${it.id}:no" value="${esc(it.no||'')}" placeholder="${esc(NO[it.id])}" aria-label="رقم الفقرة"></td><td>${it.sub?'<span class="br">↳</span>':''}<textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td class="acts"><button type="button" data-g="mvU" data-id="${it.id}" title="نقل الفقرة للأعلى" aria-label="نقل للأعلى">↑</button><button type="button" data-g="mvD" data-id="${it.id}" title="نقل الفقرة للأسفل" aria-label="نقل للأسفل">↓</button><button type="button" data-g="addSub" data-id="${it.id}" title="إضافة فرع">+ فرع</button><button type="button" data-g="tgSub" data-id="${it.id}" title="${it.sub?'إرجاعها فقرة رئيسية':'جعلها فرعاً من الفقرة السابقة'}">${it.sub?'⇤':'⇥'}</button><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')})()}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
+ <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2 pri" data-g="imp">استيراد ملف Word أو Excel</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button><button type="button" class="btn2" data-g="sortI">ترتيب الفقرات حسب الرقم</button></div>
+ <p class="hint">لتقديم فقرة نسيتها: اكتب رقمها في خانة «ت» فتنتقل إلى مكانها تلقائياً، أو حرّكها بالسهمين ↑ ↓. الفرع ينتقل مع فقرته الرئيسية.</p>
  <input type="file" id="impFile" accept=".xlsx,.xlsm,.docx,.csv,.txt" hidden><div id="impBox"></div>
  <div class="paste" id="paste"><p class="hint">انسخ من Excel أعمدة: اسم الفقرة، الوحدة، الكمية حسب الكشف، سعر الوحدة — والصقها هنا.</p><textarea id="pasteTa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-g="doPaste">إضافة الفقرات</button></div></div>
  </div></details></div>`}
@@ -469,6 +485,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-d
   p.items=p.items.filter(i=>i.id!==id);save();renderProject();return}
  if(g==='addI'){p.items.push(newItem());save();renderProject();const ta=$$('.boq textarea');ta[ta.length-1].focus()}
  else if(g==='addSub'){const it=itemById(p,t.dataset.id);let i=p.items.indexOf(it);while(i+1<p.items.length&&p.items[i+1].sub)i++;const ni=newItem({sub:true});p.items.splice(i+1,0,ni);save();renderProject();const ta=$(`textarea[data-b="it:${ni.id}:name"]`);if(ta){ta.scrollIntoView({block:'center'});ta.focus()}}
+ else if(g==='mvU'||g==='mvD'){if(moveItem(p,t.dataset.id,g==='mvU'?-1:1)){save();renderProject();const b=$(`[data-g="${g}"][data-id="${t.dataset.id}"]`);if(b)b.focus()}}
+ else if(g==='sortI'){const ch=sortItems(p);save();renderProject();say(ch?'رُتّبت الفقرات حسب أرقامها.':'الفقرات مرتبة أصلاً.','ok')}
  else if(g==='tgSub'){const it=itemById(p,t.dataset.id);if(!it.sub&&p.items.indexOf(it)===0){say('الفقرة الأولى لا تكون فرعاً.','err');return}it.sub=!it.sub;save();renderProject()}
  else if(g==='paste')$('#paste').classList.toggle('on');
  else if(g==='imp')$('#impFile').click();

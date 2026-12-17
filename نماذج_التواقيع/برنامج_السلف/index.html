@@ -107,6 +107,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq .ino{text-align:center;padding:6px 2px}.boq tr.subr td:nth-child(2){padding-inline-start:22px;position:relative}.boq .br{position:absolute;inset-inline-start:4px;top:10px;color:var(--navy2);font-weight:700}.boq tr.headr textarea{font-weight:700}.boq td.acts{white-space:nowrap}.boq td.acts button{color:var(--navy2);font-size:13px;min-width:30px}.boq td.acts button[data-dli]{color:var(--danger);font-size:18px}
 .boq tr.flash td{animation:fl 1.6s}@keyframes fl{from{background:#fde9a8}to{background:transparent}}
 .item .prs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 8px}.item .prs.miss{background:#fff4f2;border:1px dashed var(--danger);border-radius:8px;padding:6px}@media(max-width:560px){.item .prs{grid-template-columns:1fr 1fr}}
+.cumk{background:#fff8e6;border:1px solid #e9c46a;border-radius:8px;padding:8px 10px;display:block;margin-bottom:6px}
 .item.headc{background:#eef2f7}
 .dt tr.hdr td{font-weight:700;background:#f3f5f9}.dt td .ld{font-size:.85em;color:#333;margin-top:1mm}.dt tr.cont td{border-top-style:dashed}
 .warnT{color:var(--danger);font-weight:600}
@@ -327,10 +328,11 @@ function split(m,it){const cq=n0(it.cq),pr=n0(it.price),np=num(it.np)??pr;
 const ordered=p=>p.advances;  // creation order = numbering order
 function latestCO(p,t){return p.cos.filter(c=>t===undefined||c.t<=t).sort((a,b)=>a.t-b.t).pop()||null}
 function calcAdvance(p,A){
- const idx=p.advances.indexOf(A),prevA=p.advances.slice(0,idx);
+ const idx=p.advances.indexOf(A),s0=cumStart(p,idx),prevA=p.advances.slice(s0,idx);
  const rows=[],T={done:0,w:0,o:0,nw:0};
- p.items.forEach((it,k)=>{const prevBy=prevA.map(a=>({no:a.no,lines:(a.lines[it.id]||[]).filter(l=>lineQ(l)!==null||l.d.trim())})).filter(x=>x.lines.length);
-  const prev=rq(prevA.reduce((s,a)=>s+linesQ(a.lines[it.id]),0)),curLines=A.lines[it.id]||[],cur=linesQ(curLines),m=rq(prev+cur);
+ p.items.forEach((it,k)=>{const prevBy0=prevA.map(a=>({no:a.no,lines:(a.lines[it.id]||[]).filter(l=>lineQ(l)!==null||l.d.trim())})).filter(x=>x.lines.length);
+  const prev=rq(prevA.reduce((s,a)=>s+linesQ(a.lines[it.id]),0)),curLines=A.lines[it.id]||[],ent=linesQ(curLines),m=A.cum?ent:rq(prev+ent),cur=A.cum?rq(m-prev):ent;
+  const prevBy=A.cum?[]:prevBy0;
   const c=split(m,it);const claim=num((A.claim||{})[it.id]);
   rows.push({it,k,prev,cur,curLines,prevBy,c,claim});
   if(m>0){T.done+=c.total;T.w+=c.wAmt;T.o+=c.oAmt;if(c.kind==='new')T.nw+=c.baseAmt}});
@@ -342,7 +344,8 @@ function calcAdvance(p,A){
  const d=A.ded;T.ret=T.cur*n0(d.ret)/100;T.tax=T.cur*n0(d.tax)/100;T.rec=n0(d.rec);T.pen=n0(d.pen);T.oth=n0(d.oth);
  T.dedSum=T.ret+T.tax+T.rec+T.pen+T.oth;T.net=T.cur-T.dedSum;
  return{rows,done:rows.filter(r=>r.c.m>0),T,co,coNo,idx,prevNo:idx>0?p.advances[idx-1].no:''}}
-function cumQty(p,uptoIdx){const q={};p.items.forEach(it=>q[it.id]=rq(p.advances.slice(0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
+function cumStart(p,idx){for(let j=idx-1;j>=0;j--)if(p.advances[j].cum)return j;return 0}
+function cumQty(p,uptoIdx){const q={},s0=p.advances[uptoIdx]&&p.advances[uptoIdx].cum?uptoIdx:cumStart(p,uptoIdx);p.items.forEach(it=>q[it.id]=rq(p.advances.slice(s0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
 function coNet(C,it,prev=0){const cq=n0(it.cq),id=it.id;
  if(cq>0&&C.mq&&num(C.mq[id])!==null)return r6(num(C.mq[id])-(cq+prev));
  if(C.add||C.del||C.nq)return cq>0?n0((C.add||{})[id])-n0((C.del||{})[id]):n0((C.nq||{})[id]);
@@ -366,6 +369,10 @@ function calcCO(p,C){const prevCOs=p.cos.filter(c=>c.t<C.t);
 function checksAdvance(p,A,R){const W=[];
  const NO=itemNos(p);R.rows.forEach(r=>{const n=NO[r.it.id],it=r.it,c=r.c;if(isHead(p,it))return;
   if(r.claim!==null&&Math.abs(r.claim-c.m)>0.005)W.push({id:it.id,t:`الفقرة ${n}: الكمية المثبتة في السلفة (${fq(r.claim)||'0'}) لا تطابق دفتر الذرعة (${fq(c.m)||'0'}) — الفرق ${fq(Math.abs(r.claim-c.m))}`});
+  if(!A.cum&&r.prevBy.length){const key=l=>[l.n,l.l,l.w,l.h].map(v=>String(v||'').trim()).join('|');const pk=new Set(r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(key)));
+   const dup=r.curLines.filter(l=>lineQ(l)!==null&&pk.has(key(l))).length;
+   if(dup)W.push({id:it.id,t:`الفقرة ${n}: ${dup} من أسطر ذرعة هذه السلفة مطابقة لأسطر في سلف سابقة — الكمية السابقة تُضاف تلقائياً، فاحذف المكرر أو فعّل «الذرعة تراكمية» إن كنت تكتب الكمية الكلية`});
+   else if(r.prev>0&&r.cur>=r.prev-EPS()&&c.cq&&c.m>1.2*c.cq+EPS())W.push({id:it.id,t:`الفقرة ${n}: ذرعة هذه السلفة (${fq(r.cur)}) لا تقل عن مجموع السابقة (${fq(r.prev)}) والتراكمية تجاوزت الكشف بأكثر من 20% — إن كانت ذرعتك تراكمية ففعّل «الذرعة تراكمية»`})}
   r.curLines.forEach((l,j)=>{const hasNum=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!=='');const bad=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!==''&&num(v)===null);
    if(bad)W.push({id:it.id,t:`الفقرة ${n} – سطر الذرعة ${j+1}: قيمة غير رقمية`});
    else if(l.d.trim()&&!hasNum)W.push({id:it.id,t:`الفقرة ${n} – سطر الذرعة ${j+1}: وصف بلا أبعاد`})});
@@ -443,6 +450,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-h],[data-k
  else if(h==='backup')exportJSON(DB,`نسخة احتياطية – برنامج السلف – ${today().replace(/\//g,'-')}.json`);
 });
 document.addEventListener('change',e=>{const b=e.target.dataset&&e.target.dataset.b;if(!b||!/^it:[^:]+:no$/.test(b)||!e.target.closest('.boq'))return;const p=P();if(sortItems(p)){save();renderProject();const id=b.split(':')[1],el=$(`.boq [data-b="it:${id}:no"]`);if(el){el.scrollIntoView({block:'center'});el.closest('tr').classList.add('flash')}say('نُقلت الفقرة إلى مكانها حسب رقمها.','ok')}});
+document.addEventListener('change',e=>{if(e.target.id!=='cumT')return;const A=curRec();A.cum=e.target.checked;save();renderAdvInputs();later&&later()});
 document.addEventListener('change',async e=>{if(e.target.id==='pSel'){DB.cur=e.target.value;save();renderHome()}
  if(e.target.id==='fImp'){const f=e.target.files[0];e.target.value='';if(!f)return;try{importData(JSON.parse(await f.text()))}catch(x){say('الملف ليس ملف مشروع أو نسخة احتياطية صالحة.','err')}}});
 function importData(o){let list=[];
@@ -661,7 +669,8 @@ function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.
  :`<p class="hint">اختر المهندسين المشرفين الذين يوقعون هذه السلفة (يُضاف المشرفون أو يُحذفون من «أسماء التواقيع»).</p>${p.names.S.map((sv,k)=>`<label class="ck"><input type="checkbox" class="svck" data-i="${k}" ${(A.svOff||[]).includes(k)?'':'checked'}> المهندس المشرف ${k+1}: ${esc(sv)||'<i>(يُكتب باليد)</i>'}</label>`).join('')||'<p class="empty">لا يوجد مشرفون. أضفهم من «أسماء التواقيع».</p>'}`}
  </div></details>
  <details class="sec" open><summary>الفقرات والذرعة</summary><div class="in">
- <p class="hint">اكتب ذرعة هذه السلفة فقط: الكمية السابقة تُسحب تلقائياً من السلف السابقة، والكمية = العدد × الطول × العرض × الارتفاع للحقول المملوءة.</p>
+ <label class="ck cumk"><input type="checkbox" id="cumT" ${A.cum?'checked':''}> الذرعة التي أكتبها في هذه السلفة <b>تراكمية</b> (تشمل كل ما ذُرع في السلف السابقة)</label>
+ <p class="hint">${A.cum?'تُحسب الكمية التراكمية من ذرعة هذه السلفة وحدها، ولا تُضاف إليها ذرعات السلف السابقة. «هذه السلفة» = التراكمية − السابقة.':'اكتب ذرعة هذه السلفة فقط: الكمية السابقة تُضاف تلقائياً من السلف السابقة. إن كنت تكتب الكمية الكلية من بداية العمل ففعّل خيار «تراكمية» أعلاه حتى لا تُحتسب الكمية مرتين.'} الكمية = العدد × الطول × العرض × الارتفاع للحقول المملوءة.</p>
  <div class="filt"><input type="search" id="fq" placeholder="بحث في الفقرات…" value="${esc(filt.q)}" aria-label="بحث"><label class="ck" style="margin:0"><input type="checkbox" id="fo" ${filt.only?'checked':''}> المنفذة فقط</label></div>
  <div id="items">${R.rows.map(r=>itemCard(p,A,r)).join('')}</div>
  <div class="tools"><button type="button" class="btn2 add" data-e="addI">+ فقرة جديدة (تُضاف لجدول الكميات)</button></div></div></details>

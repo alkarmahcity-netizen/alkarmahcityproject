@@ -14,7 +14,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   const am = c => app.evaluate(async (_, c) => global.__amana.views.am.webContents.executeJavaScript(c), c);
   /* مدير الشعبة في استمارة التدقيق وشهادة الإنجاز */
   const au = await am(`(()=>{const p=P()[0],a=p.advances[0];audObj(a);const h=audHtml(p,a);const c=(()=>{p.status='done';certObj(p);const L=document.createElement('div');L.innerHTML=certPages(p);return L.querySelector('.appr2').textContent})();p.status='run';delete p.cert;return {app:S().audApp.map(m=>m.title+':'+m.name),h:/وسام محمود حسان/.test(h)&&/مدير شعبة تنفيذ العمل أمانة/.test(h),c}})()`);
-  ok('audit decision form: «مدير شعبة تنفيذ العمل أمانة — وسام محمود حسان» added (saved settings too)', au.h && au.app[0] === 'مدير شعبة تنفيذ العمل أمانة:وسام محمود حسان' && au.app.length === 3, JSON.stringify(au.app));
+  ok('audit decision form: «مدير شعبة تنفيذ العمل أمانة — وسام محمود حسان» added (saved settings too)', au.h && au.app[0] === 'مدير شعبة تنفيذ العمل أمانة:وسام محمود حسان' && au.app.length === 4, JSON.stringify(au.app));
   ok('completion certificate: division manager name filled by default', /وسام محمود حسان/.test(au.c));
   /* قائمة موظفين بأرقام الهواتف (أسماء رباعية، رقم بلا صفر، رقم خاطئ، اسمان متشابهان) */
   const r = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});

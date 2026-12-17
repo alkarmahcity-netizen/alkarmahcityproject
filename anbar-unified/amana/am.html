@@ -200,7 +200,9 @@ svg.map circle{stroke:#fff;stroke-width:.8;cursor:pointer}
 .pg .dec .amt{margin-top:2mm;padding:1.4mm 3mm;background:#fbf6e6;border:1px solid #ecdca8;border-radius:1.6mm;font-weight:700;line-height:1.7}
 .pg .alert{background:#fdecea;border:1px solid #e8a8a1;color:#b42318;font-weight:700;border-radius:1.8mm;padding:.8mm 3mm;text-align:center;font-size:.92em}
 /* ===== طباعة أوضح (اعتراض التدقيق): البيانات أسود غامق، أحجام بالنقاط 10–20، ترويسة مختصرة 2 سم ورمز QR يساراً، حقل التوصيات والتواقيع أكبر ===== */
-.pg{--dfz:12;--tfz:12;--sgf:10;--sgs:8;--dech:60}
+.pg{--dfz:14;--tfz:13.5;--sgf:13;--sgs:8;--dech:40;--mu:#222}
+.pg .tile i,.pg .ttl .sub,.pg .sg .dt,.pg .dec .rh{color:#111!important}.pg .ttl h2{font-weight:900}.pg .sigs .sg .nm,.pg .apps .sg .nm,.pg .sg .rl,.pg .sg .hon,.pg .sg .mark{color:#000;font-weight:800}
+.pg .apps .sg.gv .nm,.pg .apps .sg.gv .rl,.pg .apps .sg.gv .mark{font-size:1.3em;font-weight:900;color:#000}
 .pg .proj,.pg .pnls,.pg .annx,.pg .stops,.pg .pcts,.pg .prevs{font-size:calc(var(--dfz)*.86pt*var(--k,1))}
 .pg .kv i{color:#222}.pg .kv b,.pg .proj .nm,.pg .proj .mt,.pg .proj .mt b,.pg .pc b,.pg .pv,.pg .pv em,.pg .stops .r>*{color:#000!important;font-weight:800}
 .pg .pc i,.pg .stops .h{color:#222}.pg .netb{background:var(--fn2);color:#000;border:1.4px solid var(--fn)}.pg .netb i{opacity:1;font-weight:700}.pg .netb b{color:#000;font-weight:900}
@@ -232,6 +234,7 @@ details summary{cursor:pointer;font-weight:700;color:#6a430f}
   <button id="bNew">＋ مشروع جديد</button>
   <button id="bImport" title="استيراد سجل الأوامر الإدارية (الصادر 2024/2025/2026)، ملف التخصيصات (Projects)، ملف الحسابات (المرفوع والمصروف)، أو الموقف المصدَّر من البرنامج — يمكن اختيار أكثر من ملف معاً">📥 استيراد Excel</button>
   <button id="bFill" title="ملف Excel للجان: الخانات الصفراء لما ينقص كل مشروع (الإحداثيات، التواريخ، نسبة الإنجاز، المبالغ…) ثم يُستورد الملف نفسه فيُكمل البرنامج">📝 استمارة إكمال النواقص</button>
+  <button id="bFin" title="ربط المالية: استيراد ملف الحسابات (المرفوع والمصروف) أو إخراج استمارة لقسم الحسابات، مع المتبقي من المرفوع ومن مبلغ الأمر">💰 ربط المالية</button>
   <button id="bExport" title="الموقف بالإكسل: الإحداثيات والمبلغ المرفوع والمصروف ونسبة الإنجاز الفعلي، مع الأقضية والجهات المستفيدة والمهندسين والسلف">📤 الموقف بالإكسل</button>
   <span class="st" id="stInfo"></span>
 </div>
@@ -247,7 +250,7 @@ details summary{cursor:pointer;font-weight:700;color:#6a430f}
   <button data-t="set">⚙ الإعدادات والبيانات</button>
 </nav>
 <main id="main"></main>
-<input type="file" id="fileIn" accept=".xlsx,.xlsm" multiple hidden>
+<input type="file" id="fileIn" accept=".xlsx,.xlsm,.xls,.ods,.csv,.htm,.html" multiple hidden>
 <input type="file" id="jsonIn" accept=".json" hidden>
 <div id="msg"></div>
 <div id="printArea"></div>
@@ -279,7 +282,7 @@ const DEF_SET={id:'am-settings',type:'s',maxCom:3,ceiling:500000000,advMax:10000
   memoTo:'السيد نائب المحافظ للشؤون الفنية المحترم',orderSign:{hon:'المهندس',name:'عمر مشعان دبوس',title:'محافظ الأنبار'},memoSign:{hon:'المهندس',name:'',title:'مدير قسم الشؤون الهندسية'},
   sectors:[],audSerial:0,certSerial:0,audOrder:{no:'',date:''},
   audCom:[{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'عضواً'},{hon:'المهندس',name:'',role:'رئيس اللجنة'}],
-  audApp:[{mark:'',name:'وسام محمود حسان',title:'مدير شعبة تنفيذ العمل أمانة'},{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'اصادق',name:'',title:'محافظ الأنبار'}],
+  audApp:[{mark:'',name:'وسام محمود حسان',title:'مدير شعبة تنفيذ العمل أمانة'},{mark:'',name:'',title:'مدير قسم الشؤون الهندسية'},{mark:'',name:'',title:'معاون المحافظ للشؤون الفنية'},{mark:'اصادق',name:'',title:'محافظ الأنبار'}],
   divMgr:'وسام محمود حسان',divPhone:'',waMode:'web'};
 let DB={version:1,records:[]};
 let TAB='dash',YEAR='all',F={q:'',dist:'',sector:'',status:'',flag:false,kind:'p'},ENG={role:'eng',over:false,q:''};
@@ -474,8 +477,8 @@ function rEng(){const pm=people(),mx=S().maxCom,byId=new Map(P().map(p=>[p.id,p]
 function rAdv(){const rows=[];P().filter(inYear).forEach(p=>(p.advances||[]).forEach(a=>rows.push({p,a})));rows.sort((x,y)=>(y.a.date||'').localeCompare(x.a.date||''));
   let r=0,pd=0;rows.forEach(x=>{r+=num(x.a.raised);pd+=num(x.a.paid);});
   const per=P().filter(p=>inYear(p)&&isProj(p)).map(p=>({p,c:calc(p)})).filter(x=>x.c.n);
-  return `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>سلفة مسجلة</span></div><div class="kpi"><b>${per.length}</b><span>مشروع له سلف</span></div><div class="kpi"><b>${fm(r)}</b><span>المبلغ المرفوع</span></div><div class="kpi"><b>${fm(pd)}</b><span>المبلغ المصروف</span></div></div>
-  <div class="row" style="margin-bottom:6px"><button class="pri" data-a="import" title="ملف Excel من قسم الحسابات: عدد الأمر الإداري (أو اسم المشروع) مع المرفوع و/أو المصروف، وإن وُجد رقم السلفة وتاريخ الصرف ورقم الصك فكل سطر سلفة">💰 استيراد ملف الحسابات (المرفوع والمصروف)</button>${(()=>{const a=(S().accImport)||null;return a?`<span class="sub">آخر استيراد: ${esc(a.file||'')} — ${new Date(a.at).toLocaleDateString('en-GB')} — ${a.proj} مشروع</span>`:'';})()}</div>
+  return `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>سلفة مسجلة</span></div><div class="kpi"><b>${per.length}</b><span>مشروع له سلف</span></div><div class="kpi"><b>${fm(r)}</b><span>المبلغ المرفوع</span></div><div class="kpi"><b>${fm(pd)}</b><span>المبلغ المصروف</span></div><div class="kpi"><b>${fm(r-pd)}</b><span>المتبقي من المرفوع (غير مصروف)</span></div><div class="kpi"><b>${fm(per.reduce((a,x)=>a+x.c.rem,0))}</b><span>المتبقي من مبالغ أوامر هذه المشاريع</span></div></div>
+  <div class="row" style="margin-bottom:6px"><button data-a="fin">💰 ربط المالية (المتبقي واستمارة الحسابات)</button><button class="pri" data-a="import" title="ملف Excel من قسم الحسابات: عدد الأمر الإداري (أو اسم المشروع) مع المرفوع و/أو المصروف، وإن وُجد رقم السلفة وتاريخ الصرف ورقم الصك فكل سطر سلفة">💰 استيراد ملف الحسابات (المرفوع والمصروف)</button>${(()=>{const a=(S().accImport)||null;return a?`<span class="sub">آخر استيراد: ${esc(a.file||'')} — ${new Date(a.at).toLocaleDateString('en-GB')} — ${a.proj} مشروع</span>`:'';})()}</div>
   <p class="hint">تُضاف السلفة من بطاقة المشروع (📁 المشاريع ← المشروع ← «＋ سلفة»). حد السلفة الواحدة ${fm(S().advMax)} دينار وبما لا يتجاوز مبلغ العمل الكلي (المادة 3/أولاً).</p>
   <div class="tw"><table><thead><tr><th class="n">ت</th><th>المشروع</th><th>القضاء</th><th>الجهة المستفيدة</th><th class="n">رقم السلفة</th><th class="n">التاريخ</th><th>المبلغ المرفوع</th><th>المبلغ المصروف</th><th>رقم الصك/المستند</th><th>ملاحظات</th></tr></thead><tbody>
   ${rows.map((x,i)=>`<tr class="clk" data-open="${x.p.id}"><td class="n">${i+1}</td><td>${esc(x.p.name)}<div class="sub">أمر ${esc(x.p.orderNo)} — ${dmy(x.p.orderDate)}</div></td><td>${esc(x.p.district)}</td><td>${esc(benOf(x.p))}</td><td class="n">${esc(x.a.no)}</td><td class="n">${dmy(x.a.date)}</td><td class="m">${fm(x.a.raised)}</td><td class="m">${fm(x.a.paid)}</td><td>${esc(x.a.cheque)}</td><td>${esc(x.a.note)}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">لا سلف</td></tr>'}</tbody>
@@ -674,23 +677,88 @@ function inflate(data){if(typeof DecompressionStream==='undefined')return Promis
 function unzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder();let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)return Promise.reject(new Error('ملف Excel غير صالح'));
   const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={},jobs=[];
   for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)break;const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
-    const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!/^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^\/]+\.xml)$/.test(name))continue;
+    const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!/^(xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^\/]+\.xml)|content\.xml)$/.test(name))continue;
     const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),data=u8.subarray(ds,ds+csz);jobs.push(meth===8?inflate(data).then(d=>{out[name]=td.decode(d);}):Promise.resolve().then(()=>{out[name]=td.decode(data);}));}
   return Promise.all(jobs).then(()=>out);}
 const colIx=ref=>{let n=0;const s=ref.replace(/\d+/g,'');for(let i=0;i<s.length;i++)n=n*26+s.charCodeAt(i)-64;return n-1;};
-function sheetRows(xml,ss){const d=new DOMParser().parseFromString(xml,'text/xml'),rows=[],rs=d.getElementsByTagName('row');
-  for(const row of rs){const ri=+row.getAttribute('r')-1,arr=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let val='';
-      if(t==='s')val=v?ss[+v.textContent]:'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');else if(v)val=(t==='str'||t==='b'||t==='e')?v.textContent:parseFloat(v.textContent);arr[colIx(c.getAttribute('r'))]=val;}rows[ri]=arr;}
+/* xlsx بأي بادئة لعناصر XML (x:row…)، والخلايا بلا عنوان r تُرتَّب تتابعاً */
+const NS=(e,n)=>e.getElementsByTagNameNS('*',n);
+function sheetRows(xml,ss){const d=new DOMParser().parseFromString(xml,'text/xml'),rows=[];let ri=-1;
+  for(const row of NS(d,'row')){ri=row.getAttribute('r')?+row.getAttribute('r')-1:ri+1;const arr=[];let cx=-1;
+    for(const c of NS(row,'c')){const t=c.getAttribute('t'),v=NS(c,'v')[0],r=c.getAttribute('r');cx=r?colIx(r):cx+1;let val='';
+      if(t==='s')val=v?(ss[+v.textContent]==null?'':ss[+v.textContent]):'';else if(t==='inlineStr')val=[...NS(c,'t')].map(x=>x.textContent).join('');else if(v)val=(t==='str'||t==='b'||t==='e'||t==='d')?v.textContent:parseFloat(v.textContent);arr[cx]=val;}
+    rows[ri]=arr;}
   return rows;}
-async function readBook(file){const z=await unzip(await file.arrayBuffer());const ss=[];
-  if(z['xl/sharedStrings.xml']){const d=new DOMParser().parseFromString(z['xl/sharedStrings.xml'],'text/xml');for(const si of d.getElementsByTagName('si')){let s='';for(const t of si.getElementsByTagName('t'))if(t.parentNode.nodeName!=='rPh')s+=t.textContent;ss.push(s);}}
-  const rel={};try{for(const r of new DOMParser().parseFromString(z['xl/_rels/workbook.xml.rels']||'','text/xml').getElementsByTagName('Relationship'))rel[r.getAttribute('Id')]=String(r.getAttribute('Target')).replace(/^\/?(xl\/)?/,'xl/');}catch(_){}
-  const out=[];for(const sh of new DOMParser().parseFromString(z['xl/workbook.xml']||'','text/xml').getElementsByTagName('sheet')){const id=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'),pth=rel[id];if(pth&&z[pth])out.push({name:sh.getAttribute('name')||'',rows:sheetRows(z[pth],ss)});}
+function xlsxBook(z){const ss=[];
+  if(z['xl/sharedStrings.xml']){const d=new DOMParser().parseFromString(z['xl/sharedStrings.xml'],'text/xml');for(const si of NS(d,'si')){let s='';for(const t of NS(si,'t'))if(t.parentNode.localName!=='rPh')s+=t.textContent;ss.push(s);}}
+  const rel={};try{for(const r of NS(new DOMParser().parseFromString(z['xl/_rels/workbook.xml.rels']||'','text/xml'),'Relationship'))rel[r.getAttribute('Id')]=String(r.getAttribute('Target')).replace(/^\/?(xl\/)?/,'xl/');}catch(_){}
+  const out=[],ws=Object.keys(z).filter(k=>/^xl\/worksheets\//.test(k)).sort();let k=0;
+  for(const sh of NS(new DOMParser().parseFromString(z['xl/workbook.xml']||'','text/xml'),'sheet')){const ida=[...sh.attributes].find(a=>a.localName==='id'&&a.name!=='sheetId'),pth=ida&&rel[ida.value]||ws[k];k++;if(pth&&z[pth])out.push({name:sh.getAttribute('name')||'',rows:sheetRows(z[pth],ss)});}
   return out;}
+/* ODS (LibreOffice / WPS) */
+function odsBook(xml){const d=new DOMParser().parseFromString(xml,'text/xml'),T='urn:oasis:names:tc:opendocument:xmlns:table:1.0',O='urn:oasis:names:tc:opendocument:xmlns:office:1.0',TX='urn:oasis:names:tc:opendocument:xmlns:text:1.0',out=[];
+  for(const t of d.getElementsByTagNameNS(T,'table')){const rows=[];
+    for(const r of t.getElementsByTagNameNS(T,'table-row')){const rr=+(r.getAttributeNS(T,'number-rows-repeated')||1),arr=[];let c=0;
+      for(const cell of r.children){if(cell.localName!=='table-cell'&&cell.localName!=='covered-table-cell')continue;const rep=+(cell.getAttributeNS(T,'number-columns-repeated')||1),vt=cell.getAttributeNS(O,'value-type');let v='';
+        if(vt==='float'||vt==='percentage'||vt==='currency')v=parseFloat(cell.getAttributeNS(O,'value'));else if(vt==='date')v=(cell.getAttributeNS(O,'date-value')||'').slice(0,10);else v=[...cell.getElementsByTagNameNS(TX,'p')].map(x=>x.textContent).join('\n');
+        if(v!==''&&v!=null)for(let j=0;j<Math.min(rep,256);j++)arr[c+j]=v;c+=rep;}
+      for(let j=0;j<Math.min(rr,arr.length?500:1);j++)rows.push(arr.slice());if(rows.length>60000)break;}
+    out.push({name:t.getAttributeNS(T,'name')||'',rows});}
+  return out;}
+/* xls (Excel 97–2003، BIFF8): حاوية OLE ثم سجلات الخلايا */
+function cfbStream(u8,want){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),ssz=1<<dv.getUint16(30,true),msz=1<<dv.getUint16(32,true),nFat=dv.getUint32(44,true),dir0=dv.getUint32(48,true),cut=dv.getUint32(56,true),mf0=dv.getUint32(60,true);
+  let dif=dv.getUint32(68,true),nDif=dv.getUint32(72,true);const off=x=>(x+1)*ssz,END=0xFFFFFFFA,fs=[];
+  for(let i=0;i<109&&fs.length<nFat;i++)fs.push(dv.getUint32(76+i*4,true));
+  while(nDif-->0&&dif<END&&fs.length<nFat){const o=off(dif);for(let i=0;i<ssz/4-1&&fs.length<nFat;i++)fs.push(dv.getUint32(o+i*4,true));dif=dv.getUint32(o+ssz-4,true);}
+  const per=ssz/4,fat=new Uint32Array(fs.length*per);fs.forEach((x,k)=>{const o=off(x);for(let i=0;i<per&&o+i*4+4<=u8.length;i++)fat[k*per+i]=dv.getUint32(o+i*4,true);});
+  const chain=(x,tb)=>{const out=[],seen=new Set();while(x<END&&x<tb.length&&!seen.has(x)){seen.add(x);out.push(x);x=tb[x];}return out;};
+  const read=(x,size)=>{const cs=chain(x,fat),out=new Uint8Array(cs.length*ssz);cs.forEach((c,k)=>out.set(u8.subarray(off(c),off(c)+ssz),k*ssz));return size!=null?out.subarray(0,size):out;};
+  const dir=read(dir0),dd=new DataView(dir.buffer,dir.byteOffset,dir.byteLength),ents=[];
+  for(let o=0;o+128<=dir.length;o+=128){const nl=dd.getUint16(o+64,true);let name='';for(let i=0;i<Math.max(0,nl/2-1)&&i<32;i++)name+=String.fromCharCode(dd.getUint16(o+i*2,true));ents.push({name,type:dir[o+66],start:dd.getUint32(o+116,true),size:dd.getUint32(o+120,true)});}
+  const e=ents.find(x=>x.type===2&&want.includes(x.name));if(!e)return null;if(e.size>=cut)return read(e.start,e.size);
+  const mini=read(ents[0].start,ents[0].size),mf=read(mf0),mdv=new DataView(mf.buffer,mf.byteOffset,mf.byteLength),mt=new Uint32Array(mf.length/4);for(let i=0;i<mt.length;i++)mt[i]=mdv.getUint32(i*4,true);
+  const cs=chain(e.start,mt),out=new Uint8Array(cs.length*msz);cs.forEach((c,k)=>out.set(mini.subarray(c*msz,c*msz+msz),k*msz));return out.subarray(0,e.size);}
+function xlsBook(u8){const wb=cfbStream(u8,['Workbook','Book']);if(!wb)throw new Error('ملف xls غير صالح');const dv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength),recs=[];
+  for(let o=0;o+4<=wb.length;){const t=dv.getUint16(o,true),l=dv.getUint16(o+2,true);recs.push({t,o:o+4,l});o+=4+l;}
+  if(!recs.length||recs[0].t!==0x0809||dv.getUint16(recs[0].o,true)!==0x0600)throw new Error('صيغة Excel قديمة جداً (Excel 95) — افتحه واحفظه باسم «مصنف Excel ‏.xlsx»');
+  if(recs.some(r=>r.t===0x002F))throw new Error('الملف محمي بكلمة سر — أزل الحماية ثم احفظه');
+  const str=(o,cch,hi)=>{let s='';for(let j=0;j<cch;j++)s+=String.fromCharCode(hi?dv.getUint16(o+2*j,true):wb[o+j]);return s;};
+  const xstr=o=>{const cch=dv.getUint16(o,true),fl=wb[o+2];let q=o+3;if(fl&8)q+=2;if(fl&4)q+=4;return str(q,cch,fl&1);};
+  const rk=v=>{let n;if(v&2)n=v>>2;else{const b=new DataView(new ArrayBuffer(8));b.setUint32(4,(v&0xFFFFFFFC)>>>0,true);n=b.getFloat64(0,true);}return v&1?n/100:n;};
+  const sst=[],sheets=[];let i0=recs.findIndex(r=>r.t===0x00FC);
+  if(i0>=0){const segs=[wb.subarray(recs[i0].o,recs[i0].o+recs[i0].l)];for(let j=i0+1;j<recs.length&&recs[j].t===0x003C;j++)segs.push(wb.subarray(recs[j].o,recs[j].o+recs[j].l));
+    let si=0,pos=0;const b=()=>{while(si<segs.length&&pos>=segs[si].length){si++;pos=0;}if(si>=segs.length)throw 0;return segs[si][pos++];},u16=()=>b()|b()<<8,u32=()=>(u16()|u16()<<16)>>>0;
+    try{u32();const cnt=u32();for(let i=0;i<cnt;i++){const cch=u16(),fl=b();let hi=fl&1;const rich=fl&8?u16():0,ext=fl&4?u32():0;let s='',left=cch;
+        while(left>0){if(pos>=segs[si].length){si++;pos=0;if(si>=segs.length)throw 0;hi=segs[si][pos++]&1;}const g=segs[si],n=Math.min(left,Math.floor((g.length-pos)/(hi?2:1)));
+          for(let j=0;j<n;j++)s+=String.fromCharCode(hi?g[pos+2*j]|g[pos+2*j+1]<<8:g[pos+j]);pos+=n*(hi?2:1);left-=n;if(left>0&&n===0)pos=g.length;}
+        for(let k=rich*4+ext;k>0;k--)b();sst.push(s);}}catch(_){}}
+  recs.forEach(r=>{if(r.t===0x0085&&wb[r.o+5]===0){const cch=wb[r.o+6],fl=wb[r.o+7];sheets.push({pos:dv.getUint32(r.o,true),name:str(r.o+8,cch,fl&1)});}});
+  return sheets.map(sh=>{const rows=[],put=(r,c,v)=>{(rows[r]=rows[r]||[])[c]=v;};let k=recs.findIndex(r=>r.o-4===sh.pos);if(k<0)return {name:sh.name,rows};let fr=null;
+    for(k++;k<recs.length&&recs[k].t!==0x000A;k++){const {t,o,l}=recs[k],row=()=>dv.getUint16(o,true),col=()=>dv.getUint16(o+2,true);
+      if(t===0x00FD)put(row(),col(),sst[dv.getUint32(o+6,true)]==null?'':sst[dv.getUint32(o+6,true)]);
+      else if(t===0x0203)put(row(),col(),dv.getFloat64(o+6,true));
+      else if(t===0x027E)put(row(),col(),rk(dv.getInt32(o+6,true)));
+      else if(t===0x00BD){const r=row(),c0=col(),n=(l-6)/6;for(let j=0;j<n;j++)put(r,c0+j,rk(dv.getInt32(o+4+j*6+2,true)));}
+      else if(t===0x0204||t===0x00D6){const cch=dv.getUint16(o+6,true),fl=wb[o+8];put(row(),col(),str(o+9,cch,fl&1));}
+      else if(t===0x0006){const r=row(),c=col();if(dv.getUint16(o+12,true)===0xFFFF){const ty=wb[o+6];if(ty===0)fr=[r,c];else if(ty===1)put(r,c,wb[o+8]?'TRUE':'FALSE');}else put(r,c,dv.getFloat64(o+6,true));}
+      else if(t===0x0207&&fr){put(fr[0],fr[1],xstr(o));fr=null;}}
+    return {name:sh.name,rows};});}
+/* CSV أو جدول HTML محفوظ باسم .xls (تصدير بعض الأنظمة) */
+function textBook(u8){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(u8);}catch(_){t=new TextDecoder('windows-1256').decode(u8);}t=t.replace(/^\uFEFF/,'');
+  if(/<table[\s>]/i.test(t)){const d=new DOMParser().parseFromString(t,'text/html');return [...d.querySelectorAll('table')].map((tb,i)=>({name:'جدول '+(i+1),rows:[...tb.rows].map(r=>{const a=[];let c=0;[...r.cells].forEach(td=>{a[c]=td.textContent.replace(/\s+/g,' ').trim();c+=td.colSpan||1;});return a;})}));}
+  const first=t.split(/\r?\n/,1)[0],dl=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0],rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=ch;}else if(ch==='"')q=true;else if(ch===dl){row.push(f);f='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}else f+=ch;}
+  if(f||row.length){row.push(f);rows.push(row);}
+  return [{name:'CSV',rows:rows.map(r=>r.map(v=>{const x=v.trim();return /^-?\d+(\.\d+)?$/.test(x)&&x.length<15&&!/^0\d/.test(x)?+x:x;}))}];}
+async function readBook(file){const buf=await file.arrayBuffer(),u8=new Uint8Array(buf);if(!u8.length)throw new Error('الملف فارغ');
+  if(u8[0]===0x50&&u8[1]===0x4B){const z=await unzip(buf);if(z['xl/workbook.xml'])return xlsxBook(z);if(z['content.xml'])return odsBook(z['content.xml']);throw new Error('ملف مضغوط ليس Excel');}
+  if(u8[0]===0xD0&&u8[1]===0xCF&&u8[2]===0x11&&u8[3]===0xE0)return xlsBook(u8);
+  return textBook(u8);}
 const xDate=v=>{if(typeof v==='string')v=v.replace(/[\u200E\u200F\u061C\u202A-\u202E]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.toISOString().slice(0,10);}
   const m=/(\d{1,4})[\/\-.](\d{1,2})[\/\-.](\d{1,4})/.exec(String(v||''));if(!m)return '';let [a,b,c]=[+m[1],+m[2],+m[3]];if(a>31)return `${a}-${String(b).padStart(2,'0')}-${String(c).padStart(2,'0')}`;return `${c}-${String(b).padStart(2,'0')}-${String(a).padStart(2,'0')}`;};
 const hn=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
-function findCols(rows,need){for(let i=0;i<Math.min(rows.length,8);i++){const r=(rows[i]||[]).map(hn);if(need.every(n=>r.some(c=>c===n||c.startsWith(n))))return {hdr:i,r};}return null;}
+function findCols(rows,need){const N=need.map(n=>hk(n));for(let i=0;i<Math.min(rows.length,8);i++){const r=(rows[i]||[]).map(hn),K=r.map(c=>hk(c));if(N.every(n=>K.some(c=>c===n||c.startsWith(n))))return {hdr:i,r};}return null;}
 const ci=(r,...names)=>{for(const n of names){const i=r.findIndex(c=>c===n);if(i>=0)return i;}for(const n of names){const i=r.findIndex(c=>c&&c.startsWith(n));if(i>=0)return i;}return -1;};
 /* صف «اعفاء فلان ويكون فلان بديلاً عنه» تعديل لجنة لأمر سابق (ملحق)، لا مشروع جديد ولا يُعدّ لجنة جديدة */
 const REPL=/اعفاء|إعفاء|بديلا|بديلاً|استبدال|الغاء|إلغاء/;
@@ -736,7 +804,7 @@ function parseAcc(sh){const rows=sh.rows||[];
       date:f(/^(تاريخالصرف|تاريخالصك|تاريخالسند|تاريخالمستند|تاريخالسلفه|تاريخالقيد|التاريخ)$/),
       raised:f(/^(المرفوع|مرفوع|المبلغالمرفوع|المبالغالمرفوعه|المطلوب|المبلغالمطلوب|مبلغالسلفهالمطلوب|المرفوعللحسابات)$/),
       paid:f(/^(المصروف|مصروف|المبلغالمصروف|المبالغالمصروفه|المسدد|المبلغالمسدد|المدفوع|المبلغالمدفوع|مبلغالصك|مبلغالصرف|مبلغالسلفه|مجموعالمصروف|مجموعالمصروفالكلي|المصروفالكلي|المصروففعلا)$/),
-      cheque:f(/^(رقمالصك|رقمالسند|رقمالمستند|رقمالصرف|رقمالقيد|رقمالمستندالصرف)$/),note:f(/^(ملاحظات|الملاحظات)$/)};
+      cheque:f(/^(رقمالصك|رقمالسند|رقمالمستند|رقمالصرف|رقمالقيد|رقمالمستندالصرف)$/),note:f(/^(ملاحظات|الملاحظات|ملاحظاتالحسابات)$/),id:f(/^المعرف$/)};
     return (C.no>=0||C.name>=0)&&(C.raised>=0||C.paid>=0)?C:null;};
   let C=null,hdr=-1;
   for(let i=0;i<Math.min(rows.length,12)&&!C;i++){const a=(rows[i]||[]).map(hn);C=test(a);if(C){hdr=i;break;}
@@ -744,11 +812,12 @@ function parseAcc(sh){const rows=sh.rows||[];
   if(!C)return null;const sy=+(/(20\d\d)/.exec(sh.name)||[])[1]||0,out=[];
   const amt=v=>{if(v===''||v==null)return null;const n=num(v);return isNaN(n)?null:n;};
   for(let i=hdr+1;i<rows.length;i++){const x=rows[i]||[],g=k=>C[k]>=0?x[C[k]]:'';const no=hn(g('no')).replace(/\.0$/,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),name=hn(g('name'));
-    if(!/\d{2,}/.test(no)&&!name)continue;if(/^(ال)?مجموع|^الكلي|^المجموعالكلي/.test(hk(name))||/مجموع/.test(hk(no)))continue;
+    if(!/\d{2,}/.test(no)&&!name&&!hn(g('id')))continue;if(/^(ال)?مجموع|^الكلي|^المجموعالكلي/.test(hk(name))||/مجموع/.test(hk(no)))continue;
     const raised=amt(g('raised')),paid=amt(g('paid'));if(raised==null&&paid==null)continue;
-    const od=xDate(g('odate'))||'';out.push({no:(/\d{2,}/.exec(no)||[''])[0],name,year:+hn(g('year')).replace(/\D/g,'').slice(0,4)||(od?+od.slice(0,4):0)||sy,orderDate:od,advNo:hn(g('advNo')).replace(/\.0$/,''),date:xDate(g('date'))||'',raised,paid,cheque:hn(g('cheque')).replace(/\.0$/,''),note:hn(g('note')),detail:C.advNo>=0,sheet:sh.name,row:i+1});}
+    const od=xDate(g('odate'))||'';out.push({no:(/\d{2,}/.exec(no)||[''])[0],name,year:+hn(g('year')).replace(/\D/g,'').slice(0,4)||(od?+od.slice(0,4):0)||sy,orderDate:od,advNo:hn(g('advNo')).replace(/\.0$/,''),date:xDate(g('date'))||'',raised,paid,cheque:hn(g('cheque')).replace(/\.0$/,''),note:hn(g('note')),pid:hn(g('id')),detail:C.advNo>=0,sheet:sh.name,row:i+1});}
   return out.length?out:null;}
 function accMatch(it){const L=P().filter(p=>p.kind!=='add');let c=[];
+  if(it.pid){const q=P().find(p=>p.id===it.pid);if(q)return (q.dupOf&&P().find(x=>x.id===q.dupOf))||q;}
   if(it.no){c=L.filter(p=>String(p.orderNo||'').replace(/\D/g,'')===it.no);if(c.length>1&&it.year)c=c.filter(p=>yearOf(p)===it.year)||c;if(c.length>1&&it.name){const k=nk(it.name);const e=c.filter(p=>nk(p.name)===k);if(e.length)c=e;}}
   if(!c.length&&it.name){const k=nk(it.name);c=L.filter(p=>nk(p.name)===k&&(!it.year||yearOf(p)===it.year));
     if(!c.length){const A=new Set(k.split(' ').filter(w=>w.length>1));const sc=L.filter(p=>!it.year||yearOf(p)===it.year).map(p=>{const B=new Set(nk(p.name).split(' ').filter(w=>w.length>1));let n=0;A.forEach(w=>{if(B.has(w))n++;});return {p,j:n/Math.max(1,A.size+B.size-n)};}).filter(x=>x.j>=0.8).sort((a,b)=>b.j-a.j);
@@ -777,6 +846,41 @@ function accReport(st,seen,onOk,onNo){const d=document.createElement('div');d.cl
    <p class="hint">الأرقام (المرفوع / المصروف). يطابَق المشروع برقم الأمر (والسنة) ثم بالاسم. لا تُمسح سلفة مدخلة يدوياً؛ وإن كان مجموع الحسابات أكبر يُضاف الفرق سلفةً.</p>
    <div class="row"><button class="pri" data-x="ok">✔ تطبيق</button><button data-x="no">إلغاء (بلا تغيير)</button></div></div>`;
   document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;d.remove();(b.dataset.x==='ok'?onOk:onNo)();});}
+/* ---------- ربط المالية: المرفوع والمصروف والمتبقي ----------
+   «⬇ استمارة الحسابات»: كل مشروع سطر، يملأ قسم الحسابات المرفوع والمصروف التراكميين (أصفر) والمتبقي بمعادلة؛ يُعاد الملف (أو أي ملف من الحسابات)
+   بـ«📥 استيراد ملف الحسابات» فيُطابق بالمعرّف ثم برقم الأمر ثم بالاسم (parseAcc/applyAcc). */
+function finRows(){return P().filter(p=>inYear(p)&&isProj(p)&&p.status!=='cancel').map(p=>({p,c:calc(p)}));}
+function finDialog(){const L=finRows(),t={a:0,r:0,p:0};L.forEach(({c})=>{t.a+=c.amt;t.r+=c.raised;t.p+=c.paid;});const ai=S().accImport;
+  const hand=L.filter(x=>x.c.raised-x.c.paid>0.5).sort((a,b)=>(b.c.raised-b.c.paid)-(a.c.raised-a.c.paid)),none=L.filter(x=>!x.c.n&&(x.p.status||'new')!=='new').length;
+  const k=(v,l,w)=>`<div class="kpi"><b${w?' class="warn"':''}>${v}</b><span>${l}</span></div>`;
+  const d=document.createElement('div');d.className='modal';d.id='finm';d.innerHTML=`<div class="box" style="width:min(900px,100%)"><h3>💰 ربط المالية — المرفوع والمصروف والمتبقي (${YEAR==='all'?'كل السنوات':'سنة '+YEAR})</h3>
+   <div class="kpis">${k(fm(t.a),'مبالغ الأوامر الإدارية ('+L.length+' مشروع)')}${k(fm(t.r),'المبلغ المرفوع')}${k(fm(t.p),'المبلغ المصروف')}${k(fm(t.r-t.p),'المتبقي من المرفوع (غير مصروف)',t.r-t.p>0.5)}${k(fm(t.a-t.p),'المتبقي من مبالغ الأوامر')}</div>
+   <p class="sub">${ai?`آخر ربط مع الحسابات: <b>${esc(ai.file||'')}</b> — ${new Date(ai.at).toLocaleDateString('en-GB')} — ${ai.proj} مشروع`:'لم يُستورد ملف من قسم الحسابات بعد.'}${none?` — مشاريع مباشرة بلا أي مبلغ مسجل: <b>${none}</b>`:''}</p>
+   <ol class="hint" style="margin:4px 0;padding-inline-start:20px"><li>«⬇ استمارة الحسابات» تُخرج ملف Excel بكل المشاريع؛ يملأ قسم الحسابات <b>المرفوع والمصروف التراكميين</b> في الخانات الصفراء، والمتبقي يُحسب بمعادلة.</li>
+    <li>يُعاد الملف — أو أي ملف من الحسابات فيه رقم الأمر أو اسم المشروع مع المرفوع و/أو المصروف (وإن كان مفصّلاً بالسلف ورقم الصك) — بـ«📥 استيراد ملف الحسابات».</li>
+    <li>يظهر ملخص قبل التطبيق: المجموع الأكبر يُضاف فرقه سلفةً، والأقل يُنبَّه عليه ولا يُغيَّر، والسلف المدخلة يدوياً لا تُمسح.</li></ol>
+   <div class="row"><button class="pri" data-x="imp">📥 استيراد ملف الحسابات</button><button data-x="exp">⬇ استمارة الحسابات (Excel)</button><button data-x="adv">📋 السلف المصروفة</button><button data-x="no">إغلاق</button></div>
+   ${hand.length?`<h4 style="margin:10px 0 4px">مشاريع لها مبالغ مرفوعة لم تُصرف بعد (${hand.length})</h4><div class="tw" style="max-height:250px"><table><thead><tr><th>الأمر</th><th>المشروع</th><th>المرفوع</th><th>المصروف</th><th>المتبقي من المرفوع</th><th>المتبقي من مبلغ الأمر</th></tr></thead><tbody>
+     ${hand.slice(0,300).map(x=>`<tr><td class="n">${esc(x.p.orderNo||'')}</td><td>${esc(x.p.name)}</td><td class="m">${fm(x.c.raised)}</td><td class="m">${fm(x.c.paid)}</td><td class="m"><b>${fm(x.c.raised-x.c.paid)}</b></td><td class="m">${fm(x.c.rem)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`;
+  document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;d.remove();
+    if(x==='imp')$('#fileIn').click();else if(x==='exp')exportFin();else if(x==='adv'){TAB='adv';render();}});}
+function exportFin(){if(!window.XLW)return flash('كاتب Excel غير متاح',true);const X=XLW.S;
+  const L=finRows().sort((a,b)=>yearOf(a.p)-yearOf(b.p)||(a.p.orderDate||'').localeCompare(b.p.orderDate||'')||String(a.p.orderNo).localeCompare(String(b.p.orderNo),'en',{numeric:true}));
+  if(!L.length)return flash('لا مشاريع في هذه السنة',true);
+  const H=['ت','السنة','عدد الأمر الإداري','تاريخه','اسم المشروع','القضاء','مبلغ الأمر الإداري','المبلغ المرفوع','المبلغ المصروف','المتبقي من المرفوع','المتبقي من مبلغ الأمر','نسبة الصرف %','ملاحظات الحسابات','المعرّف'];
+  const IN=new Set(['المبلغ المرفوع','المبلغ المصروف','ملاحظات الحسابات']),R0=5,Rn=R0+L.length-1,LC=XLW.colL(H.length-1);
+  const ttl='استمارة الحسابات — المرفوع والمصروف — مشاريع التنفيذ أمانة — '+(YEAR==='all'?'كل السنوات':'سنة '+YEAR);
+  const rows=[[{v:ttl,s:X.title}],[{v:'يملأ قسم الحسابات الخانات الصفراء: المبلغ المرفوع والمبلغ المصروف التراكميان لكل مشروع حتى تاريخه (بالدينار)؛ المتبقي ونسبة الصرف بمعادلة. لا يُغيَّر عمود «المعرّف». يُعاد الملف الى الشعبة فيُستورد بـ«💰 ربط المالية».',s:X.sub}],[],
+    H.map(h=>({v:h,s:IN.has(h)?X.inH:X.head}))];
+  L.forEach(({p,c},i)=>{const r=R0+i;rows.push([{v:i+1,s:X.int},{v:String(yearOf(p)||''),s:X.txt},{v:String(p.orderNo||''),s:X.txt},{v:dmy(p.orderDate),s:X.txt},{v:p.name||'',s:X.wrap},{v:p.district||'',s:X.txt},
+    {v:Math.round(c.amt),s:X.int},{v:c.raised?Math.round(c.raised):'',s:X.inI},{v:c.paid?Math.round(c.paid):'',s:X.inI},
+    {v:Math.round(c.raised-c.paid),s:X.int,f:`H${r}-I${r}`},{v:Math.round(c.amt-c.paid),s:X.int,f:`G${r}-I${r}`},{v:c.amt?Math.round(c.paid/c.amt*1000)/10:0,s:X.pct,f:`IF(G${r}>0,ROUND(I${r}/G${r}*100,1),0)`},
+    {v:'',s:X.inT},{v:p.id,s:X.txt}]);});
+  const t={a:0,r:0,p:0};L.forEach(({c})=>{t.a+=c.amt;t.r+=c.raised;t.p+=c.paid;});const RT=Rn+1,sm=(col,v)=>({v:Math.round(v),s:X.gtI,f:`SUM(${col}${R0}:${col}${Rn})`});
+  rows.push([{v:'المجموع',s:X.gtT},null,null,null,null,{v:'',s:X.gtT},sm('G',t.a),sm('H',t.r),sm('I',t.p),sm('J',t.r-t.p),sm('K',t.a-t.p),{v:t.a?Math.round(t.p/t.a*1000)/10:0,s:X.gtP,f:`IF(G${RT}>0,ROUND(I${RT}/G${RT}*100,1),0)`},{v:'',s:X.gtT},{v:'',s:X.gtT}]);
+  const buf=XLW.book([{name:'المرفوع والمصروف',cols:[5,7,10,11,46,12,16,16,16,16,16,10,28,15],rows,merges:[`A1:${LC}1`,`A2:${LC}2`,`A${RT}:E${RT}`],freeze:4,titles:4,filter:`A4:${LC}4`,heights:{1:30,2:34,4:40},zoom:90,first:true,
+      nums:[{ref:`H${R0}:I${Rn}`,min:0,max:1000000000000,title:'المبلغ',prompt:'المبلغ التراكمي بالدينار'}]}],{title:ttl,author:'قسم الشؤون الهندسية — محافظة الأنبار'});
+  saveFile(`استمارة-الحسابات_المرفوع-والمصروف_${YEAR==='all'?'كل-السنوات':YEAR}_${today()}.xlsx`,buf);}
 /* ---------- أرقام هواتف أعضاء اللجان والتنبيهات ----------
    سجل لكل شخص {type:'c', key (الاسم الموحد), name, phone, spec, title, com, src} — يُستورد من قوائم الموظفين (الاسم، رقم الهاتف…) أو يُكتب يدوياً،
    ويُطابَق مع أسماء اللجان بالاسم الموحد، أو بأن يكون أحد الاسمين بداية الآخر (الاسم الثلاثي داخل الرباعي) إن لم يتكرر. */
@@ -890,14 +994,26 @@ function applySitStatus(list,cur,key){const st={n:0,done:0,run:0,stop:0,new:0,ca
     if(s==='cancel'){if(p.cancelOff)st.kept=(st.kept||0)+1;else{if(p.status!=='cancel')setCancel(p,{by:'xl',reason:t});else if(p.cancel&&p.cancel.by==='xl')p.cancel.reason=t;st.cancel++;}}
     else if(s&&!(p.status==='recv'&&s==='done')){if(xlStatus(p,s)||p.status===s)st[s]++;}if(prog!=null&&p.status!=='cancel')p.progress=prog;p.updated=Date.now();});
   return st;}
-async function importFiles(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil=[],acc=[],accSeen=[],phs=[],phSeen=[];
-  for(const file of files){let book;try{book=await readBook(file);}catch(e){flash(file.name+': '+(e.message||e),true);continue;}
+/* الاستيراد لا يفشل بصمت: خطأ القراءة أو ورقة غير معروفة يظهر في نافذة بأسماء الأوراق وعناوين أعمدتها */
+function importErr(bad,unk){const d=document.createElement('div');d.className='modal';d.id='impErr';
+  d.innerHTML=`<div class="box" style="width:min(760px,100%)"><h3>⚠ لم يُستورد الملف</h3>
+   ${bad.map(x=>`<p class="warn">• ${esc(x.f)}: ${esc(x.m)}</p>`).join('')}
+   ${unk.length?`<p>أوراق لم يُتعرَّف عليها (العناوين المقروءة):</p><div class="tw" style="max-height:220px"><table><tbody>${unk.slice(0,30).map(u=>`<tr><td>${esc(u.f)} ← «${esc(u.sh)}»</td><td class="sub">${esc(u.h||'(فارغة)')}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <p class="hint">الملفات المقبولة: xlsx وxls وods وcsv. يُعرف الملف من عناوين أعمدته: استمارة إكمال النواقص («النواقص» و«عدد الأمر الإداري»)، الموقف المصدَّر من البرنامج، سجل الأوامر الإدارية («عدد الصادر، اسم المشروع، لجنة التنفيذ»)، التخصيصات («رقم الصادر، اسم المشروع، اسم اللجنة»)، ملف الحسابات (رقم الأمر أو اسم المشروع مع المرفوع/المصروف)، وقوائم الموظفين («الاسم، رقم الهاتف»). لا تُغيَّر عناوين الأعمدة ولا يُحذف صف العناوين.</p>
+   <button class="pri" data-x="1">موافق</button></div>`;
+  document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target.closest('[data-x]'))d.remove();});}
+async function importFiles(files){try{return await importFiles0(files);}catch(e){console.error(e);importErr([{f:files.map(f=>f.name).join('، '),m:'خطأ أثناء الاستيراد: '+(e&&e.message||e)}],[]);}}
+async function importFiles0(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fil=[],acc=[],accSeen=[],phs=[],phSeen=[],bad=[],unk=[];
+  for(const file of files){let book;try{book=await readBook(file);}catch(e){bad.push({f:file.name,m:e&&e.message||String(e)});continue;}
     for(const sh of book){const s9=parsePhones(sh);if(s9){phs.push(...s9.map(x=>Object.assign(x,{src:file.name})));phSeen.push(`${file.name} ← «${sh.name}»: ${s9.length} اسم (قائمة موظفين بأرقام الهواتف)`);continue;}
       const s0=parseFill(sh);if(s0){fil.push(...s0);seen.push(`${file.name} ← «${sh.name}»: ${s0.length} مشروع (استمارة إكمال النواقص)`);continue;}
       const s1=parseSit(sh);if(s1){sit.push(...s1);seen.push(`${file.name} ← «${sh.name}»: ${s1.length} مشروع (ملف الموقف المصدَّر من البرنامج)`);continue;}
       const s2=parseAdvX(sh);if(s2){advx.push(...s2);seen.push(`${file.name} ← «${sh.name}»: ${s2.length} سلفة`);continue;}
       const a=parseRegister(sh);if(a){reg.push(...a);seen.push(`${file.name} ← «${sh.name}»: ${a.length} أمر إداري`);continue;}const b=parseAlloc(sh);if(b){alc.push(...b);seen.push(`${file.name} ← «${sh.name}»: ${b.length} مشروع تنفيذ أمانة (تخصيصات وسلف)`);continue;}
-      const c=parseAcc(sh);if(c){acc.push(...c);accSeen.push(`${file.name} ← «${sh.name}»: ${c.length} سطر (ملف الحسابات: المرفوع والمصروف)`);}}}
+      const c=parseAcc(sh);if(c){acc.push(...c);accSeen.push(`${file.name} ← «${sh.name}»: ${c.length} سطر (ملف الحسابات: المرفوع والمصروف)`);continue;}
+      const hr=(sh.rows||[]).slice(0,8).find(r=>r&&r.filter(v=>String(v==null?'':v).trim()).length>=3)||[];unk.push({f:file.name,sh:sh.name,h:hr.map(hn).filter(Boolean).slice(0,14).join(' | ')});}}
+  if(!phs.length&&!fil.length&&!sit.length&&!advx.length&&!reg.length&&!alc.length&&!acc.length)return importErr(bad,unk);
+  if(bad.length)flash(bad.map(x=>x.f+': '+x.m).join(' — '),true);
   if(phs.length){const st=applyPhones(phs);persist(true);render();const d=document.createElement('div');d.className='modal';
     d.innerHTML=`<div class="box" style="width:min(700px,100%)"><h3>📞 أرقام الهواتف</h3>${phSeen.map(s=>`<div class="sub">• ${esc(s)}</div>`).join('')}
      <p>أسماء مقروءة: <b>${st.rows}</b> — أُضيفت: <b>${st.add}</b> — تغيّر رقمها: <b>${st.upd}</b>${st.bad?` — <span class="warn">أرقام غير صحيحة: ${st.bad}</span>`:''}</p>
@@ -1094,7 +1210,7 @@ function audPage(p,a){const s=S(),au=a.audit,c=audCalc(p,a),i=advIdx(p,a),prev=(
   const dvv=act!==''&&fin!==''?Math.round((act-fin)*10)/10:'',dev=`<div class="pc dev ${dvv===''?'':dvv<0?'neg':'pos'}"><i>الإنجاز الفعلي − نسبة الصرف</i><b dir="ltr">${dvv===''?'—':(dvv>0?'+':'')+dvv+'<small>%</small>'}</b><span class="st">${dvv===''?'':dvv<0?'الصرف أعلى من الإنجاز':dvv>0?'الإنجاز أعلى من الصرف':'متطابقان'}</span></div>`;
   const rec=(au.rec||'').trim()||defRec(p,a),o=s.audOrder||{};
   const sig=(s.audCom||[]).map(m=>`<div class="sg"><div class="ln"></div><div class="hon">${esc(m.hon||'')}</div><div class="nm">${esc(m.name||'')||'&nbsp;'}</div><div class="rl">${esc(m.role||'')}</div><div class="dt">${new Date().getFullYear()} / <i></i> / <i></i></div></div>`).join('');
-  const app=(s.audApp||[]).map(m=>`<div class="sg"><div class="ln"></div><div class="mark">${esc(m.mark||'')}</div><div class="nm">${esc(m.name||'')||'&nbsp;'}</div><div class="rl">${esc(m.title||'')}</div><div class="dt">${new Date().getFullYear()} / <i></i> / <i></i></div></div>`).join('');
+  const app=(s.audApp||[]).map(m=>`<div class="sg${/^\s*(السيد\s+)?محافظ/.test(m.title||'')?' gv':''}"><div class="ln"></div><div class="mark">${esc(m.mark||'')}</div><div class="nm">${esc(m.name||'')||'&nbsp;'}</div><div class="rl">${esc(m.title||'')}</div><div class="dt">${new Date().getFullYear()} / <i></i> / <i></i></div></div>`).join('');
   const cats=Object.entries(c.cat);
   return `<div class="pg" style="--n:${Math.max(1,(s.audCom||[]).length)};--na:${Math.max(1,(s.audApp||[]).length)}">
    <div class="hd"><img class="lh" src="${IMG_AMH}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية - شعبة تنفيذ العمل أمانة"></div>
@@ -1312,7 +1428,7 @@ function exportFill(scope,dist){if(!window.XLW)return flash('كاتب Excel غي
         {ref:`${FC('نسبة الإنجاز الفعلي %')}${R0}:${FC('نسبة الإنجاز الفعلي %')}${Rn}`,min:0,max:100,dec:true,title:'نسبة الإنجاز',prompt:'من 0 الى 100',error:'النسبة بين 0 و100'},{ref:`${FC('المبلغ المرفوع (التراكمي)')}${R0}:${FC('المبلغ المصروف (التراكمي)')}${Rn}`,min:0,max:1000000000000,title:'المبلغ',prompt:'المبلغ التراكمي بالدينار'}]},
     {name:'طريقة الملء',cols:[24,100],rows:help,merges:['A1:B1'],portrait:true}],{title:ttl,author:'قسم الشؤون الهندسية — محافظة الأنبار'});
   saveFile(`استمارة-إكمال-النواقص_${dist||'كل-الأقضية'}_${YEAR==='all'?'كل-السنوات':YEAR}_${today()}.xlsx`,buf);}
-function parseFill(sh){const f=findCols(sh.rows,['النواقص','المعرّف','خط العرض']);if(!f)return null;const r=f.r,C={};[...FILL_H,'أسماء لجنة التسلم'].forEach(h=>{C[h]=r.findIndex(c=>c===h);});
+function parseFill(sh){const f=findCols(sh.rows,['النواقص','عدد الأمر الإداري'])||findCols(sh.rows,['النواقص','المعرّف']);if(!f)return null;const r=f.r.map(c=>hk(c)),C={};[...FILL_H,'أسماء لجنة التسلم'].forEach(h=>{C[h]=r.indexOf(hk(h));});
   const out=[];for(let i=f.hdr+1;i<sh.rows.length;i++){const x=sh.rows[i]||[],g=h=>C[h]>=0?x[C[h]]:'';const id=hn(g('المعرّف')),no=hn(g('عدد الأمر الإداري'));if(!id&&!no)continue;
     out.push({id,orderNo:no.replace(/\.0$/,''),year:num(g('السنة')),dist:hn(g('القضاء')),ben:hn(g('الجهة المستفيدة')),lat:g('خط العرض'),lng:g('خط الطول'),link:hn(g('رابط الموقع أو الإحداثيات')),start:xDate(g('تاريخ المباشرة')),done:xDate(g('تاريخ الإنجاز')),
       prog:g('نسبة الإنجاز الفعلي %'),st:hn(g('الحالة')),raised:g('المبلغ المرفوع (التراكمي)'),paid:g('المبلغ المصروف (التراكمي)'),exec:EXH.map(h=>hn(g(h))),recv:C[RCH[0]]>=0?RCH.map(h=>hn(g(h))):[hn(g('أسماء لجنة التسلم'))],note:hn(g('ملاحظات اللجنة'))});}
@@ -1378,8 +1494,10 @@ function audInput(t,isChange){const {p,a}=audFind();if(!p||!a||!a.audit)return;c
 /* ---------- الأحداث ---------- */
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){TAB=b.dataset.t;render();}});
 $('#fYear').addEventListener('change',e=>{YEAR=e.target.value;render();});
-$('#bNew').onclick=()=>openProj('');$('#bFill').onclick=fillDialog;$('#bImport').onclick=()=>$('#fileIn').click();$('#bExport').onclick=exportXlsx;
+$('#bNew').onclick=()=>openProj('');$('#bFill').onclick=fillDialog;$('#bFin').onclick=finDialog;$('#bImport').onclick=()=>$('#fileIn').click();$('#bExport').onclick=exportXlsx;
 $('#fileIn').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)importFiles(f);});
+/* سحب الملف وإفلاته على البرنامج يستورده (بدل أن تُفتح الصفحة على الملف) */
+document.addEventListener('dragover',e=>{e.preventDefault();});document.addEventListener('drop',e=>{e.preventDefault();const f=[...((e.dataTransfer&&e.dataTransfer.files)||[])].filter(x=>/\.(xlsx|xlsm|xls|ods|csv|html?)$/i.test(x.name));if(f.length)importFiles(f);else if(e.dataTransfer&&e.dataTransfer.files.length)flash('يُستورد ملف Excel فقط (xlsx أو xls أو ods أو csv)',true);});
 $('#jsonIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.records))throw new Error('ملف غير صالح');if(!confirm(`استعادة ${o.records.length} سجل؟ تُستبدل البيانات الحالية.`))return;DB=o;persist(true);load();render();flash('تمت الاستعادة');}catch(err){flash(String(err.message||err),true);}});
 $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o&&o.dataset.open){e.preventDefault();openProj(o.dataset.open);return;}
   {const b=e.target.closest('[data-ph]');if(b){const cur=(phoneOf(b.dataset.ph)||{}).disp||'';const v=prompt('رقم هاتف '+b.dataset.nm+' (مثل 07801234567)',cur);if(v==null)return;if(v.trim()&&!normPhone(v).ok&&!confirm('الرقم لا يبدو رقم هاتف عراقياً صحيحاً (07XXXXXXXXX). حفظه رغم ذلك؟'))return;setPhone(b.dataset.ph,b.dataset.nm,normPhone(v).ok?normPhone(v).disp:v);render();return;}}
@@ -1389,7 +1507,7 @@ $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');
     document.body.appendChild(d);d.addEventListener('click',ev=>{if(ev.target.closest('[data-x]'))return d.remove();const t=ev.target.closest('[data-pi]');if(!t)return;const [p,r]=L[+t.dataset.pi];d.remove();alertDlg(p.id,r,key);});return;}}
   const a=e.target.closest('[data-a]');if(a){const k=a.dataset.a;
     if(k==='dups'){const r=dedupe();persist(true);render();showDups(r);return;}
-    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}else if(k==='goNoPh'){TAB='eng';ENG.role='';ENG.over=false;ENG.noPh=true;render();}
+    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}else if(k==='fin')finDialog();else if(k==='goNoPh'){TAB='eng';ENG.role='';ENG.over=false;ENG.noPh=true;render();}
     else if(k==='jsonOut')saveFile(`AmanaProjects-نسخة_${today()}.json`,new TextEncoder().encode(JSON.stringify(DB,null,1)));else if(k==='jsonIn')$('#jsonIn').click();else if(k==='folder')DESK.openDataFolder();
     else if(k==='wipe'){if(!confirm('حذف كل المشاريع؟ لا يمكن التراجع.'))return;P().forEach(p=>{try{DESK&&DESK.tomb&&DESK.tomb(p.id);}catch(_){}});DB.records=DB.records.filter(r=>r.type!=='p');persist(true);render();}return;}
   const ad=e.target.closest('[data-aud]');if(ad){[AUD.pid,AUD.aid]=ad.dataset.aud.split('|');render();setTimeout(()=>{const x=$('#audEd')||$('#main .card:last-child');if(x)x.scrollIntoView({behavior:'smooth',block:'start'});},50);return;}
@@ -1416,6 +1534,7 @@ load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)
   /* استمارة قرار تدقيق السلف بلا توقيع الرقابة المالية / الرقابة والتدقيق الداخلي (يُرفع من الإعدادات المحفوظة مرة واحدة) */
   if(s0&&!s0.audGov){s0.audGov=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.map(m=>/نائب\s+المحافظ/.test(m.title||'')?Object.assign({},m,{title:'محافظ الأنبار',name:''}):m);s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audDiv){s0.audDiv=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/شعبة تنفيذ/.test(m.title||'')))s0.audApp=[{mark:'',name:s0.divMgr||DEF_SET.divMgr,title:'مدير شعبة تنفيذ العمل أمانة'},...s0.audApp];s0.updated=Date.now();persist(true);}
+  if(s0&&!s0.audMoa){s0.audMoa=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/معاون\s+المحافظ/.test(m.title||''))){const L=s0.audApp.slice(),g=L.findIndex(m=>/^\s*(السيد\s+)?محافظ/.test(m.title||''));L.splice(g<0?L.length:g,0,{mark:'',name:'',title:'معاون المحافظ للشؤون الفنية'});s0.audApp=L;}s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audNoCtl){s0.audNoCtl=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.filter(m=>!/رقابة|الرقابه|الرقابة/.test((m.title||'')+' '+(m.mark||'')));s0.updated=Date.now();persist(true);}}render();
 </script>
 </body>

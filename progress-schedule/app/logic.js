@@ -160,5 +160,5 @@
     const ign = new Set((P && P.ignoreChecks) || []);
     return out.filter(x => !ign.has(x.key));
   }
-  return { check, catsOf, CATS, RULES };
+  return { check, catsOf, nrm, CATS, RULES };
 }));

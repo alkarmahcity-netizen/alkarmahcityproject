@@ -41,34 +41,36 @@
     btn.disabled = el.disabled;
     el.parentNode.insertBefore(wrap, el);
     wrap.append(txt, btn, el);
-    txt.value = show(proto.get.call(el));
+    // يعيد عرض القيمة المخزنة في الحقل النصي
+    const sync = () => { txt.value = show(proto.get.call(el)); txt.classList.remove('bad'); };
+    sync();
     Object.defineProperty(el, 'value', {
       configurable: true,
       get() { return proto.get.call(this); },
-      set(v) { proto.set.call(this, v); txt.value = show(proto.get.call(this)); txt.classList.remove('bad'); }
+      set(v) { proto.set.call(this, v); sync(); }
     });
     el.focus = () => txt.focus();
-    el.addEventListener('input', () => { txt.value = show(proto.get.call(el)); txt.classList.remove('bad'); });
-    el.addEventListener('change', () => { txt.value = show(proto.get.call(el)); txt.classList.remove('bad'); });
+    el.addEventListener('input', sync);
+    el.addEventListener('change', sync);
     const apply = () => {
       const iso = parse(txt.value);
       if (iso === null) { txt.classList.add('bad'); return; }
-      txt.classList.remove('bad');
-      if (iso === proto.get.call(el)) { txt.value = show(iso); return; }
+      const same = iso === proto.get.call(el);
       proto.set.call(el, iso);
-      txt.value = show(iso);
+      sync();
+      if (same) return;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     };
     txt.addEventListener('change', e => { e.stopPropagation(); apply(); });
     txt.addEventListener('input', e => e.stopPropagation());
-    txt.addEventListener('keydown', e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') { txt.value = show(proto.get.call(el)); txt.classList.remove('bad'); } });
+    txt.addEventListener('keydown', e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') sync(); });
     btn.addEventListener('click', () => { try { el.showPicker(); } catch (_) { txt.focus(); } });
   }
   function scan(root) {
     if (root.nodeType !== 1) return;
-    if (root.matches && root.matches('input[type=date]')) enhance(root);
-    if (root.querySelectorAll) root.querySelectorAll('input[type=date]:not([data-dx])').forEach(enhance);
+    if (root.matches('input[type=date]')) enhance(root);
+    root.querySelectorAll('input[type=date]:not([data-dx])').forEach(enhance);
   }
   window.DateInput = { parse, show, scan };
   const start = () => {

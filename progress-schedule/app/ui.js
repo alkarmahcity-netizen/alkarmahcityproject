@@ -1054,12 +1054,8 @@
   function renderReport() {
     const paper = $('#paper').value, showAmt = $('#repAmounts').checked, showAct = $('#repActual').checked, showCurve = $('#repCurve').checked;
     const small = $('#repFont').checked || paper === 'A4';
-    // تقسيم أعمدة المخطط في التقرير + نطاق اختياري (من/الى)
-    const unit = $('#repScale').value;
-    const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
-    const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
-    const ranged = rf != null || rt != null;
-    let T = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    const { unit, ranged, ra, rb, T: allT } = repPeriods();
+    let T = allT;
     const MAXC = paper === 'A4' ? 120 : 180;
     $('#repWarn').textContent = T.length > MAXC ? `⚠ ${T.length} عموداً كثيرة على الورقة — اختر تقسيماً أكبر أو حدّد نطاقاً (من/الى)؛ يُطبع أول ${MAXC}` : '';
     if (T.length > MAXC) T = T.slice(0, MAXC);
@@ -1139,7 +1135,7 @@
     if (showCurve) {
       const W = paper === 'A4' ? 1040 : 1500, H = paper === 'A4' ? 380 : 560;
       const notes = autoNotes().concat(String(P.notes || '').split('\n').map(x => x.trim()).filter(Boolean));
-      const cm = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);   // المنحني يتبع تقسيم التقرير ونطاقه
+      const cm = allT;   // المنحني يتبع تقسيم التقرير ونطاقه
       const rng = ranged ? ` (${S.fmtDate(ra)} — ${S.fmtDate(rb)})` : '';
       html += `<div class="page ${paper} pbreak">${header('المنحني S — النسبة المخططة التراكمية ' + { day: 'يومياً', week: 'أسبوعياً', month: 'شهرياً', quarter: 'فصلياً' }[unit] + rng)}<div style="margin-top:10px;text-align:center">${curveSVG(W, H, true, cm, unit)}</div>${periodTable(cm, unit, paper === 'A4' ? (unit === 'day' ? 24 : 18) : undefined)}` +
         (notes.length ? `<div class="notes"><b>ملاحظات:</b><ol>${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '') + sigs + '</div>';
@@ -1235,7 +1231,6 @@
       t.level = dotted ? (/^\d+(\.\d+)*$/.test(t.code) ? t.code.split('.').length - 1 : 1) : 0;
       delete t.code; t.id = nextId++;
     });
-    // المجموعة لا تحمل بيانات خاصة بها
     return out;
   }
   /* ---------- ملف الإدخال (Excel) يغذي كل الحقول ---------- */
@@ -1415,7 +1410,7 @@
         tasks.forEach((t, k) => {
           if (t.predText) t.preds = S.parsePreds(t.predText, c => { const x = st.find(y => y.code === c); return x && !x.group && x.i !== k ? tasks[x.i].id : null; }).preds;
           delete t.predText;
-          if (t.consText) { const c = S.parseCons(t.consText); if (c) t.cons = c; else badCons.push((t.code || k + 1) + ': ' + t.consText); }
+          if (t.consText) { const c = S.parseCons(t.consText); if (c) t.cons = c; else badCons.push((st[k].code || k + 1) + ': ' + t.consText); }
           delete t.consText;
         });
       }
@@ -1474,12 +1469,16 @@
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     });
   }
-  const XC = { blue: '#2e75b6', light: '#9dc3e6', group: '#1b2b3c', crit: '#d9534f', done: '#2f9e44', stop: '#f8d7d3', head: '#1f4e79', grpRow: '#dde9f6', tot: '#eef3f8', status: '#c0392b', line: '#b7c4d3' };
-  function reportXlsx() {
+  /* أعمدة المخطط في التقرير: التقسيم المختار ونطاق اختياري (من/الى)، وإلا كامل مدة المشروع */
+  function repPeriods() {
     const unit = $('#repScale').value || 'month';
     const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
     const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
-    let T = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    return { unit, ranged: rf != null || rt != null, ra, rb, T: R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit) };
+  }
+  const XC = { blue: '#2e75b6', light: '#9dc3e6', group: '#1b2b3c', crit: '#d9534f', done: '#2f9e44', stop: '#f8d7d3', head: '#1f4e79', grpRow: '#dde9f6', tot: '#eef3f8', status: '#c0392b', line: '#b7c4d3' };
+  function reportXlsx() {
+    let { unit, T } = repPeriods();
     if (T.length > 400) T = T.slice(0, 400);
     const n = T.length, c = R.contract, sym = CUR().sym, dec = CUR().dec;
     const showAct = R.leaves.some(r => S.num(r.t.actual) > 0);
@@ -1587,10 +1586,7 @@
     };
   }
   async function curveXlsx() {
-    const unit = $('#repScale').value || 'month';
-    const rf = S.toDay($('#repFrom').value), rt = S.toDay($('#repTo').value);
-    const ra = rf != null ? rf : R.projStart, rb = rt != null ? rt : R.projEnd;
-    const m = R.projStart == null || rb < ra ? [] : R.periods(ra, rb, unit);
+    const { unit, T: m } = repPeriods();
     if (!m.length) return null;
     const W = 1300, H = 520;
     const png = await svgPng(curveSVG(W, H, true, m, unit), W, H, 2);

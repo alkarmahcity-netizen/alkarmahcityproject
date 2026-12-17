@@ -13,7 +13,6 @@
     asphalt: 7, pave: 7, block: 7, plaster: 8, tile: 9, paint: 10, test: 11, handover: 12 };
   const PRELIM = /(تحضيري|تحضيريه|تسليم الموقع|المباشره|مباشره|تحريك|موبلايز|مكتب|كرفان|المخططات التنفيذيه|مخططات تنفيذيه|التصاميم|تصاميم|سياج مؤقت|لوحه المشروع|mobili[sz]|preliminar|site office|site handover|commencement|shop drawing|submittal)/;
   const CLOSE = /(ختامي|ختاميه|النهائي|نهائي|نهائيه|الحاكيه|حاكيه|as.?built|final|رفع المخلفات|cleaning|snag)/;
-  const nrm = s => String(s || '').toLowerCase().replace(/[ً-ٟـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   const OVER = { low: 0.6, mid: 0.35, high: 0.15 };   // تأخير SS = نسبة من مدة السابقة
 
   function plan(p, S, L, opts) {
@@ -30,9 +29,9 @@
     let lastPh = 2;
     const info = leaves.map(r => {
       const cats = L.catsOf(r.t.name);
-      const pre = PRELIM.test(nrm(r.t.name)) && !cats.includes('handover');
+      const pre = PRELIM.test(L.nrm(r.t.name)) && !cats.includes('handover');
       if (pre) cats.length = 0;
-      const close = !pre && !cats.includes('handover') && CLOSE.test(nrm(r.t.name));
+      const close = !pre && !cats.includes('handover') && CLOSE.test(L.nrm(r.t.name));
       const ph = pre ? 0 : close ? 11 : cats.length ? Math.max(...cats.map(c => PHASE[c] || 2)) : null;
       return { r, t: r.t, cats, ph, amt: S.num(r.t.amount), mile: S.num(r.t.dur) === 0 && r.t.dur !== '' && r.t.dur != null && !S.num(r.t.amount) };
     });

@@ -330,9 +330,8 @@ function latestCO(p,t){return p.cos.filter(c=>t===undefined||c.t<=t).sort((a,b)=
 function calcAdvance(p,A){
  const idx=p.advances.indexOf(A),s0=cumStart(p,idx),prevA=p.advances.slice(s0,idx);
  const rows=[],T={done:0,w:0,o:0,nw:0};
- p.items.forEach((it,k)=>{const prevBy0=prevA.map(a=>({no:a.no,lines:(a.lines[it.id]||[]).filter(l=>lineQ(l)!==null||l.d.trim())})).filter(x=>x.lines.length);
+ p.items.forEach((it,k)=>{const prevBy=A.cum?[]:prevA.map(a=>({no:a.no,lines:(a.lines[it.id]||[]).filter(l=>lineQ(l)!==null||l.d.trim())})).filter(x=>x.lines.length);
   const prev=rq(prevA.reduce((s,a)=>s+linesQ(a.lines[it.id]),0)),curLines=A.lines[it.id]||[],ent=linesQ(curLines),m=A.cum?ent:rq(prev+ent),cur=A.cum?rq(m-prev):ent;
-  const prevBy=A.cum?[]:prevBy0;
   const c=split(m,it);const claim=num((A.claim||{})[it.id]);
   rows.push({it,k,prev,cur,curLines,prevBy,c,claim});
   if(m>0){T.done+=c.total;T.w+=c.wAmt;T.o+=c.oAmt;if(c.kind==='new')T.nw+=c.baseAmt}});
@@ -450,7 +449,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-h],[data-k
  else if(h==='backup')exportJSON(DB,`نسخة احتياطية – برنامج السلف – ${today().replace(/\//g,'-')}.json`);
 });
 document.addEventListener('change',e=>{const b=e.target.dataset&&e.target.dataset.b;if(!b||!/^it:[^:]+:no$/.test(b)||!e.target.closest('.boq'))return;const p=P();if(sortItems(p)){save();renderProject();const id=b.split(':')[1],el=$(`.boq [data-b="it:${id}:no"]`);if(el){el.scrollIntoView({block:'center'});el.closest('tr').classList.add('flash')}say('نُقلت الفقرة إلى مكانها حسب رقمها.','ok')}});
-document.addEventListener('change',e=>{if(e.target.id!=='cumT')return;const A=curRec();A.cum=e.target.checked;save();renderAdvInputs();later&&later()});
+document.addEventListener('change',e=>{if(e.target.id!=='cumT')return;const A=curRec();A.cum=e.target.checked;save();renderAdvInputs();later()});
 document.addEventListener('change',async e=>{if(e.target.id==='pSel'){DB.cur=e.target.value;save();renderHome()}
  if(e.target.id==='fImp'){const f=e.target.files[0];e.target.value='';if(!f)return;try{importData(JSON.parse(await f.text()))}catch(x){say('الملف ليس ملف مشروع أو نسخة احتياطية صالحة.','err')}}});
 function importData(o){let list=[];
@@ -501,7 +500,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-d
  else if(g==='paste')$('#paste').classList.toggle('on');
  else if(g==='imp')$('#impFile').click();
  else if(g==='cancelImp'){IMP=null;renderImp()}
- else if(g==='doImp'){const R=impRows();R.forEach(x=>{const o={...x};delete o.head;if(!o.no)delete o.no;if(!o.sub)delete o.sub;p.items.push(newItem(o))});IMP=null;save();renderProject();const h=R.filter(x=>x.head).length;say(`استُوردت ${R.length-h} فقرة${h?` و ${h} عنوان فقرة رئيسية بفروعها`:''} إلى جدول الكميات.`,'ok')}
+ else if(g==='doImp'){const R=impRows();R.forEach(({head,no,sub,...o})=>p.items.push(newItem({...o,...(no&&{no}),...(sub&&{sub})})));IMP=null;save();renderProject();const h=R.filter(x=>x.head).length;say(`استُوردت ${R.length-h} فقرة${h?` و ${h} عنوان فقرة رئيسية بفروعها`:''} إلى جدول الكميات.`,'ok')}
  else if(g==='doPaste'){const n=pasteItems(p,$('#pasteTa').value);save();renderProject();say(`أُضيفت ${n} فقرة.`,'ok')}});
 /* ===== import BOQ from Word / Excel ===== */
 let IMP=null;
@@ -551,7 +550,7 @@ function guessMap(rows){let best={h:-1,sc:0,m:{no:-1,name:-1,unit:-1,qty:-1,pric
  if(m.price<0)m.price=nums.find(i=>i!==m.qty&&i>m.qty)??nums.find(i=>i!==m.qty)??-1;
  return{h:best.h,m}}
 function impRows(){if(!IMP)return[];const t=IMP.tables[IMP.t],m=IMP.m,g=(r,i)=>i>=0?(r[i]||''):'';
- const all=t.rows.slice(IMP.h+1).map(r=>({no:String(g(r,m.no)).trim(),name:g(r,m.name).replace(/\s+/g,' ').trim(),unit:g(r,m.unit).trim(),cq:cleanNum(g(r,m.qty)),price:cleanNum(g(r,m.price)),amt:cleanNum(g(r,m.amt))})).map(x=>{if(!x.price&&x.amt&&n0(x.cq)>0)x.price=String(Math.round(n0(x.amt)/n0(x.cq)*1000)/1000);const a=x.amt;delete x.amt;if(!x.cq&&!x.price&&a)x.price='';return x})
+ const all=t.rows.slice(IMP.h+1).map(r=>({no:String(g(r,m.no)).trim(),name:g(r,m.name).replace(/\s+/g,' ').trim(),unit:g(r,m.unit).trim(),cq:cleanNum(g(r,m.qty)),price:cleanNum(g(r,m.price)),amt:cleanNum(g(r,m.amt))})).map(({amt,...x})=>(!x.price&&amt&&n0(x.cq)>0?{...x,price:String(Math.round(n0(amt)/n0(x.cq)*1000)/1000)}:x))
   .filter(x=>x.name&&!/^(ال)?(مجموع|إجمالي|اجمالي|المجموع|الكلي)/.test(x.name));
  const out=[];let head=null;all.forEach(x=>{const isH=!x.cq&&!x.price;
   if(isH){if(x.name.length>250)return;head={...x,head:true};out.push(head);return}
@@ -582,7 +581,7 @@ document.addEventListener('change',async e=>{
   IMP={file:f.name,tables,t:0};let bi=0,bn=-1;tables.forEach((t,i)=>{setImpT(i);const n=impRows().length;if(n>bn){bn=n;bi=i}});setImpT(bi);
   renderImp();$('#impBox').scrollIntoView({block:'start',behavior:'smooth'})}
  catch(err){console.error(err);IMP=null;say('تعذّرت قراءة الملف. تأكد أنه ملف Word أو Excel سليم.','err')}});
-function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;const o={name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()};p.items.push(newItem(o));k++});return k}
+function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;p.items.push(newItem({name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()}));k++});return k}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const p=P(),S=p.names.S;const i=+b.dataset.i;
  if(b.dataset.sv==='add'){S.push('')}else{if(S[i]&&S[i].trim()&&!armed('sv'+i,'اضغط «حذف» مرة أخرى لحذف المشرف «'+S[i]+'».'))return;S.splice(i,1)}
@@ -660,7 +659,7 @@ function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.
  <div id="warns"></div>
  <details class="sec" open><summary>بيانات ${A.final?'السلفة النهائية':'السلفة'}</summary><div class="in"><div class="g3">
  ${F('a:no','رقم السلفة',A.no)}${F('a:date','تاريخ السلفة',A.date)}${F('a:coNo','رقم أمر التغيير',A.coNo,{ph:R.co?R.co.no+' (تلقائي)':'لا يوجد'})}${F('a:coAmt','مبلغ أوامر التغيير المصادق عليها (د.ع)',A.coAmt||'',{num:1,ph:R.T.coAuto?fa(R.T.coAuto)+' (محسوب من أوامر التغيير في البرنامج)':'اكتب مبلغ أمر التغيير (زيادة، أو بإشارة − للنقصان)'})}</div>
- <p class="hint" id="coAmtH">مبلغ العقد الأصلي ${fa(R.T.base)||0} ${R.T.coEff<0?'−':'+'} أوامر التغيير ${fa(Math.abs(R.T.coEff))||0} = <b>${fa(R.T.amount)||0}</b> د.ع. إذا كان أمر التغيير مصادقاً خارج البرنامج فاكتب مبلغه هنا ليُضاف إلى مبلغ العقد.</p>
+ <p class="hint" id="coAmtH">${coAmtHint(R)}</p>
  <div class="qs" id="advSum"></div>
  </div></details>
  <details class="sec" open><summary>نوع السلفة والتواقيع</summary><div class="in">
@@ -683,13 +682,14 @@ function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.
 function applyFilter(){const p=P(),A=curRec();const q=filt.q.trim();
  $$('#items .item').forEach(el=>{const it=itemById(p,el.dataset.id);const m=p.advances.slice(0,p.advances.indexOf(A)+1).some(a=>linesQ(a.lines[it.id])>0);
   el.hidden=(q&&!it.name.includes(q))||(filt.only&&!m)})}
+const coAmtHint=R=>`مبلغ العقد الأصلي ${fa(R.T.base)||0} ${R.T.coEff<0?'−':'+'} أوامر التغيير ${fa(Math.abs(R.T.coEff))||0} = <b>${fa(R.T.amount)||0}</b> د.ع. إذا كان أمر التغيير مصادقاً خارج البرنامج فاكتب مبلغه هنا ليُضاف إلى مبلغ العقد.`;
 function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(p,A,R);
  R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=$('#k_'+id);if(!ch||!$('#iw_'+id))return;ch.textContent=k[0];ch.className='chip '+k[1];
   $('#qs_'+id).innerHTML=qsHTML(r);const pe=$('#prs_'+id);if(pe)pe.classList.toggle('miss',!n0(r.it.price));$('#nm_'+id).innerHTML=esc(r.it.name)||'<i>فقرة بلا اسم</i>';
   (A.lines[id]||[]).forEach((l,j)=>{const e=$(`#lq_${id}_${j}`);if(e)e.textContent=fq(lineQ(l))});
   const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
  $('#warns').innerHTML=W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`;
- const ch=$('#coAmtH');if(ch)ch.innerHTML=`مبلغ العقد الأصلي ${fa(R.T.base)||0} ${R.T.coEff<0?'−':'+'} أوامر التغيير ${fa(Math.abs(R.T.coEff))||0} = <b>${fa(R.T.amount)||0}</b> د.ع. إذا كان أمر التغيير مصادقاً خارج البرنامج فاكتب مبلغه هنا ليُضاف إلى مبلغ العقد.`;
+ const ch=$('#coAmtH');if(ch)ch.innerHTML=coAmtHint(R);
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
 function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
  const e=C.ext,old=R.rows.filter(r=>(!r.isNew||r.it.boq)&&coInc(C,r.it.id)),nw=R.rows.filter(r=>r.isNew&&!r.it.boq&&!isHead(p,r.it));

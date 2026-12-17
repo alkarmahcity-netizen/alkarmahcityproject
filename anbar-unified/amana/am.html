@@ -1025,7 +1025,7 @@ async function importFiles0(files){const reg=[],alc=[],seen=[],sit=[],advx=[],fi
     accReport(st,accSeen,()=>{dedupe();cleanAdvDups();const s0=DB.records.find(r=>r.id==='am-settings');if(s0){s0.accImport={at:Date.now(),file:files.map(f=>f.name).join('، '),rows:st.rows,proj:st.proj};s0.updated=Date.now();}persist(true);render();flash('حُدِّث المرفوع والمصروف من ملف الحسابات');},()=>{DB.records=JSON.parse(snap);render();});return;}
   if(fil.length){const st=applyFill(fil);dedupe();cleanAdvDups();persist(true);render();
     const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="box" style="width:min(720px,100%)"><h3>✔ أُكملت البيانات من استمارة اللجان</h3>${seen.map(s=>`<div class="sub">• ${esc(s)}</div>`).join('')}
-     <p>مشاريع تغيّرت: <b>${st.upd}</b> — إحداثيات: <b>${st.ll}</b> — نسب إنجاز: <b>${st.prog}</b> — تواريخ: <b>${st.dates}</b> — أقضية وجهات مستفيدة: <b>${st.ben}</b> — لجان تنفيذ وتسلم: <b>${st.recv}</b> — سلف أُضيفت: <b>${st.adv}</b> — ملاحظات: <b>${st.notes}</b></p>
+     <p>${st.add?`مشاريع لم تكن في البرنامج فأُضيفت من الاستمارة: <b>${st.add}</b> — `:''}مشاريع تغيّرت: <b>${st.upd}</b> — إحداثيات: <b>${st.ll}</b> — نسب إنجاز: <b>${st.prog}</b> — تواريخ: <b>${st.dates}</b> — أقضية وجهات مستفيدة: <b>${st.ben}</b> — لجان تنفيذ وتسلم: <b>${st.recv}</b> — سلف أُضيفت: <b>${st.adv}</b> — ملاحظات: <b>${st.notes}</b></p>
      ${st.low?`<p class="warn">⚠ ${st.low} مشروع كتبت فيه اللجنة مبلغاً تراكمياً أقل من مجموع سلفه في البرنامج — لم يُغيَّر (يُراجع في بطاقة المشروع).</p>`:''}${st.none?`<p class="warn">⚠ ${st.none} سطر لم يُعثر على مشروعه.</p>`:''}
      <p class="hint">بقي ${st.miss} مشروع فيه نواقص — «📝 استمارة إكمال النواقص» ← «الناقصة فقط» لإخراجها مرة أخرى.</p><button class="pri" data-x="1">موافق</button></div>`;
     document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target.closest('[data-x]'))d.remove();});if(!reg.length&&!alc.length&&!sit.length&&!advx.length)return;}
@@ -1430,12 +1430,18 @@ function exportFill(scope,dist){if(!window.XLW)return flash('كاتب Excel غي
   saveFile(`استمارة-إكمال-النواقص_${dist||'كل-الأقضية'}_${YEAR==='all'?'كل-السنوات':YEAR}_${today()}.xlsx`,buf);}
 function parseFill(sh){const f=findCols(sh.rows,['النواقص','عدد الأمر الإداري'])||findCols(sh.rows,['النواقص','المعرّف']);if(!f)return null;const r=f.r.map(c=>hk(c)),C={};[...FILL_H,'أسماء لجنة التسلم'].forEach(h=>{C[h]=r.indexOf(hk(h));});
   const out=[];for(let i=f.hdr+1;i<sh.rows.length;i++){const x=sh.rows[i]||[],g=h=>C[h]>=0?x[C[h]]:'';const id=hn(g('المعرّف')),no=hn(g('عدد الأمر الإداري'));if(!id&&!no)continue;
-    out.push({id,orderNo:no.replace(/\.0$/,''),year:num(g('السنة')),dist:hn(g('القضاء')),ben:hn(g('الجهة المستفيدة')),lat:g('خط العرض'),lng:g('خط الطول'),link:hn(g('رابط الموقع أو الإحداثيات')),start:xDate(g('تاريخ المباشرة')),done:xDate(g('تاريخ الإنجاز')),
+    const od=xDate(g('تاريخه'));out.push({id,orderNo:no.replace(/\.0$/,''),year:num(g('السنة'))||(od?+od.slice(0,4):0),odate:od,name:hn(g('اسم المشروع')),amount:g('مبلغ الأمر الإداري'),dist:hn(g('القضاء')),ben:hn(g('الجهة المستفيدة')),lat:g('خط العرض'),lng:g('خط الطول'),link:hn(g('رابط الموقع أو الإحداثيات')),start:xDate(g('تاريخ المباشرة')),done:xDate(g('تاريخ الإنجاز')),
       prog:g('نسبة الإنجاز الفعلي %'),st:hn(g('الحالة')),raised:g('المبلغ المرفوع (التراكمي)'),paid:g('المبلغ المصروف (التراكمي)'),exec:EXH.map(h=>hn(g(h))),recv:C[RCH[0]]>=0?RCH.map(h=>hn(g(h))):[hn(g('أسماء لجنة التسلم'))],note:hn(g('ملاحظات اللجنة'))});}
   return out;}
-function applyFill(list){const st={upd:0,ll:0,prog:0,dates:0,ben:0,adv:0,low:0,miss:0,recv:0,notes:0,none:0},has=v=>v!==''&&v!=null,key=(y,n)=>y+'|'+String(n).replace(/\D/g,'');
+function applyFill(list){const st={upd:0,ll:0,prog:0,dates:0,ben:0,adv:0,low:0,miss:0,recv:0,notes:0,none:0,add:0},has=v=>v!==''&&v!=null,key=(y,n)=>y+'|'+String(n).replace(/\D/g,'');
   const byId=new Map(P().map(p=>[p.id,p])),byKey=new Map(P().filter(p=>p.orderNo&&isProj(p)).map(p=>[key(yearOf(p),p.orderNo),p]));
-  list.forEach(it=>{let p=(it.id&&byId.get(it.id))||(it.orderNo&&byKey.get(key(it.year,it.orderNo)));if(!p){st.none++;return;}if(p.dupOf)p=byId.get(p.dupOf)||p;const b0=JSON.stringify(p);
+  /* المطابقة: المعرّف ← السنة ورقم الأمر ← رقم الأمر وحده إن لم يتكرر ← الاسم؛ وما لا يُعثر عليه يُضاف مشروعاً جديداً من بيانات الاستمارة نفسها
+     (فالاستمارة تُستورد في حاسبة فارغة أو غير متزامنة ولا تُهمل سطورها) */
+  const byNo=new Map(),byName=new Map();P().filter(p=>isProj(p)).forEach(p=>{const n=String(p.orderNo||'').replace(/\D/g,'');if(n)byNo.set(n,byNo.has(n)?null:p);const k=nk(p.name);if(k)byName.set(k,byName.has(k)?null:p);});
+  list.forEach(it=>{const n=String(it.orderNo||'').replace(/\D/g,'');let p=(it.id&&byId.get(it.id))||(n&&it.year&&byKey.get(key(it.year,n)))||(n&&(q=>q&&(!it.year||yearOf(q)===it.year)?q:null)(byNo.get(n)))||(it.name&&(q=>q&&(!it.year||yearOf(q)===it.year)?q:null)(byName.get(nk(it.name))));
+    if(!p){if(!n&&!it.name){st.none++;return;}const y=it.year||(it.odate?+it.odate.slice(0,4):0)||new Date().getFullYear();
+      p={id:(it.id&&!byId.has(it.id))?it.id:uid(),type:'p',kind:'p',year:y,orderNo:n||'',orderDate:it.odate||'',name:it.name||('أمر '+n),district:it.dist?fixDist(it.dist):'',sector:'',beneficiary:'',amount:num(it.amount)||0,exec:[],recv:[],advances:[],progress:0,status:'new',lat:'',lng:'',notes:'',src:'fill',updated:Date.now()};
+      DB.records.push(p);byId.set(p.id,p);if(n){byKey.set(key(y,n),p);byNo.set(n,p);}st.add++;}if(p.dupOf)p=byId.get(p.dupOf)||p;const b0=JSON.stringify(p);
     if(it.dist&&fixDist(it.dist)!==p.district){p.district=fixDist(it.dist);st.ben++;}
     if(it.ben&&it.ben!==benOf(p)){p.beneficiary=it.ben;st.ben++;}
     let lat=num(it.lat),lng=num(it.lng);if(!(lat&&lng)&&it.link){const ll=parseLL(it.link);if(ll){lat=ll.lat;lng=ll.lng;}}

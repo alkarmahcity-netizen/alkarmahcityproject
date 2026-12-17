@@ -31,6 +31,17 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   const b = await am(`(()=>{const p=P().find(x=>x.id==='b');return [p.lat,p.lng,p.progress,!!document.querySelector('.modal h3')&&document.querySelector('.modal h3').textContent]})()`);
   ok('shortages form imported from CSV, without the المعرّف column, header typed with tatweel', b[0] === 33.41 && b[1] === 43.29 && b[2] === 35 && /استمارة اللجان/.test(b[3]), JSON.stringify(b));
   await clear();
+  /* 2ب) استمارة من حاسبة أخرى: مشاريع ليست في البرنامج (معرّفات غريبة) تُضاف من بيانات الاستمارة، والموجود يُطابق برقم الأمر */
+  const csv2 = '\ufeffت,السنة,عدد الأمر الإداري,تاريخه,اسم المشروع,القضاء,مبلغ الأمر الإداري,النواقص,خط العرض,خط الطول,نسبة الإنجاز الفعلي %,لجنة التنفيذ — الرئيس,المعرّف\n'
+    + '1,2025,203,1/3/2025,ترميم مدرسة جيم,الرمادي,200000000,الإحداثيات,33.5,43.1,,,zz-other-pc-1\n'
+    + '2,2026,301,15/2/2026,تبليط شارع دال,هيت,150000000,الإحداثيات,33.6,42.8,20,م.ح ح ح,zz-other-pc-2\n'
+    + '3,2024,203,5/5/2024,مشروع آخر بالرقم نفسه,عنه,90000000,الإحداثيات,,,,,\n';
+  const n2 = await am(`(async()=>{const n0=P().length;await importFiles([new File([new TextEncoder().encode(${JSON.stringify(csv2)})],'other.csv')]);await new Promise(r=>setTimeout(r,300));
+    const t=document.querySelector('.modal')?document.querySelector('.modal').textContent:'';const c=P().find(x=>x.id==='c'),d=P().find(x=>x.orderNo==='301'),e=P().find(x=>x.orderNo==='203'&&yearOf(x)===2024);
+    return {add:P().length-n0,t:/أُضيفت من الاستمارة: 2/.test(t),none:/لم يُعثر/.test(t),c:[c.lat,c.lng],d:d&&[d.id,d.year,d.orderDate,d.name,d.district,d.amount,d.progress,d.status,d.exec.length,d.lat],e:e&&[e.name,e.district]}})()`);
+  ok('form rows whose projects are not in the program are added (not skipped); existing ones matched by order number and year', n2.add === 2 && n2.t && !n2.none && n2.c[0] === 33.5
+    && JSON.stringify(n2.d) === JSON.stringify(['zz-other-pc-2', 2026, '2026-02-15', 'تبليط شارع دال', 'هيت', 150000000, 20, 'run', 1, 33.6]) && n2.e && n2.e[0] === 'مشروع آخر بالرقم نفسه', JSON.stringify(n2));
+  await clear();
   /* 3) xls (Excel 97–2003) — يُصنع بـ LibreOffice إن وُجد */
   let soffice = ''; try { soffice = execFileSync('which', ['soffice']).toString().trim(); } catch (_) {}
   if (soffice) {
@@ -39,7 +50,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     execFileSync(soffice, ['--headless', '--convert-to', 'xls', '--outdir', X, path.join(X, 'fill.xlsx')], { stdio: 'ignore' });
     const xb = fs.readFileSync(path.join(X, 'fill.xls')).toString('base64');
     const r = await am(`(async()=>{const u=Uint8Array.from(atob('${xb}'),c=>c.charCodeAt(0));const bk=await readBook(new File([u],'fill.xls'));const f=parseFill(bk[0]);return {n:f&&f.length,ids:f&&f.map(x=>x.id).sort().join(','),name:bk[0].rows[4]&&bk[0].rows[4][4]}})()`);
-    ok('xls (Excel 97–2003) shortages form is read: rows, ids and Arabic text', r.n === 3 && r.ids === 'a,b,c' && /[ء-ي]/.test(r.name || ''), JSON.stringify(r));
+    ok('xls (Excel 97–2003) shortages form is read: rows, ids and Arabic text', r.n === 5 && ['a','b','c','zz-other-pc-2'].every(i => r.ids.split(',').includes(i)) && /[ء-ي]/.test(r.name || ''), JSON.stringify(r));
   } else ok('xls test skipped (no LibreOffice)', true);
   /* 4) جدول HTML محفوظ باسم .xls (تصدير نظام آخر) = ملف حسابات */
   const html = '<html><body><table><tr><td>رقم الامر</td><td>المشروع</td><td>المبلغ المرفوع</td><td>المبلغ المصروف</td></tr><tr><td>203</td><td>ترميم مدرسة جيم</td><td>40,000,000</td><td>25,000,000</td></tr></table></body></html>';

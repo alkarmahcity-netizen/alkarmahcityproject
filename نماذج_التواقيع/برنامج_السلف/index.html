@@ -104,6 +104,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq textarea{resize:vertical;min-height:38px}
 .boq td.c{text-align:center;color:var(--dim)}
 .f10p{align-items:end;grid-template-columns:auto 1fr 1fr 1fr 1fr}.f10l{padding-bottom:12px;color:var(--navy)}@media(max-width:700px){.f10p{grid-template-columns:auto 1fr 1fr}}
+.boq .ino{text-align:center;padding:6px 2px}.boq tr.subr td:nth-child(2){padding-inline-start:22px;position:relative}.boq .br{position:absolute;inset-inline-start:4px;top:10px;color:var(--navy2);font-weight:700}.boq tr.headr textarea{font-weight:700}.boq td.acts{white-space:nowrap}.boq td.acts button{color:var(--navy2);font-size:13px;min-width:30px}.boq td.acts button[data-dli]{color:var(--danger);font-size:18px}
+.item.headc{background:#eef2f7}
+.dt tr.hdr td{font-weight:700;background:#f3f5f9}.dt td .ld{font-size:.85em;color:#333;margin-top:1mm}.dt tr.cont td{border-top-style:dashed}
 .impP{margin-top:12px;border:2px solid var(--navy2);border-radius:12px;padding:12px;background:#f7f9fc}.impP select{width:100%}
 .boq td.tot{text-align:left;direction:ltr;font-weight:700;color:var(--navy);padding:6px 8px;white-space:nowrap;background:#f7f9fc}
 .boq tfoot td{border:1px solid var(--line);padding:8px;background:#eef2f7}
@@ -253,7 +256,7 @@ let DB=load();
 function normP(p){if(!p.names)return p;if(!p.svFixed){const f=(p.names.S||[]).filter(x=>(x||'').trim());p.names.S=f.length?f:['',''];p.svFixed=1}return p}
 DB.projects.forEach(normP);
 const FONTS=[['Noto Naskh Arabic','نسخ (Noto Naskh)'],['Amiri','أميري'],['Lateef','لطيف'],['Cairo','القاهرة (Cairo)'],['Tajawal','تجوال'],['Traditional Arabic','Traditional Arabic (ويندوز)'],['Simplified Arabic','Simplified Arabic (ويندوز)'],['Sakkal Majalla','Sakkal Majalla (ويندوز)'],['Arial','Arial'],['Times New Roman','Times New Roman']];
-const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100};
+const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100,dec:2};
 const ST=()=>DB.settings=Object.assign({},SDEF,DB.settings||{});
 function applyST(){const t=ST(),r=document.documentElement.style;r.setProperty('--doc',`'${t.font}','Noto Naskh Arabic','Traditional Arabic',serif`);r.setProperty('--k',t.k/100);r.setProperty('--itfs',t.itfs+'pt');r.setProperty('--lhH',t.lhH+'mm');r.setProperty('--lhk',t.lhk/100);r.setProperty('--sigH',t.sigH+'mm');r.setProperty('--sigk',t.sigk/100)}
 applyST();
@@ -262,6 +265,15 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setIt
  if(api){clearTimeout(bkT);bkT=setTimeout(()=>api.backup(JSON.stringify(DB)).catch(()=>{}),2500)}},300)}
 const P=()=>DB.projects.find(p=>p.id===DB.cur)||null;
 const itemById=(p,id)=>p.items.find(i=>i.id===id);
+function itemNos(p){const map={};let t=0,top=null,sc=0;
+ p.items.forEach(it=>{const own=String(it.no??'').trim();
+  if(it.sub&&top){sc++;map[it.id]=own||`${map[top.id]}-${sc}`}
+  else{const n=num(own);t=n!==null&&Number.isInteger(n)?n:t+1;sc=0;top=it;map[it.id]=own||String(t)}});return map}
+function parentOf(p,it){if(!it.sub)return null;const i=p.items.indexOf(it);for(let j=i-1;j>=0;j--)if(!p.items[j].sub)return p.items[j];return null}
+const hasSubs=(p,it)=>{const i=p.items.indexOf(it);return!it.sub&&i>=0&&i+1<p.items.length&&!!p.items[i+1].sub};
+const isHead=(p,it)=>hasSubs(p,it)&&!n0(it.cq)&&!n0(it.price);
+function withHeads(p,rows){const inc=new Set(rows.map(r=>r.it.id)),done=new Set(),out=[];
+ rows.forEach(r=>{const par=parentOf(p,r.it);if(par&&!inc.has(par.id)&&!done.has(par.id)){done.add(par.id);out.push({head:true,it:par})}out.push(r)});return out}
 
 function sampleProject(){const p=newProject('تأهيل وإكساء شارع الكرمة الرئيسي (مشروع تجريبي)');
  Object.assign(p,{company:'شركة الرافدين للمقاولات العامة',contract:'12 في 2026/03/01',amount:'850000000'});
@@ -285,20 +297,24 @@ function sampleProject(){const p=newProject('تأهيل وإكساء شارع ا
  return p}
 
 /* ================= calculations ================= */
-const lineQ=l=>{const v=[l.n,l.l,l.w,l.h].map(num).filter(x=>x!==null);return v.length?r6(v.reduce((a,b)=>a*b,1)):null};
-const linesQ=ls=>r6((ls||[]).reduce((a,l)=>a+(lineQ(l)||0),0));
+const DEC=()=>{const d=+((typeof DB!=='undefined'&&DB.settings&&DB.settings.dec)??2);return d>=0&&d<=4?d:2};
+const rq=x=>{const f=10**DEC();return Math.round((x+Math.sign(x)*1e-9)*f)/f};
+const EPS=()=>0.5/10**DEC();
+const lineQ=l=>{const v=[l.n,l.l,l.w,l.h].map(num).filter(x=>x!==null);return v.length?rq(v.reduce((a,b)=>a*b,1)):null};
+const linesQ=ls=>rq((ls||[]).reduce((a,l)=>a+(lineQ(l)||0),0));
 function split(m,it){const cq=n0(it.cq),pr=n0(it.price),np=num(it.np)??pr;
  let base=m,w=0,o=0,del=0,kind;
  if(cq===0)kind=m>0?'new':'z';
- else{base=Math.min(m,cq);if(m>cq+0.01){w=r6(Math.min(m-cq,0.2*cq));o=r6(Math.max(0,m-1.2*cq));if(o<0.005)o=0}if(cq>m+0.01)del=r6(cq-m);kind=m===0?'z':o>0?'o':w>0?'w':del>0?'d':'ok'}
- return{m,cq,pr,np,base,w,o,del,kind,baseAmt:base*pr,wAmt:w*pr,oAmt:o*np,total:base*pr+w*pr+o*np}}
+ else{const e=EPS();base=Math.min(m,cq);if(m>cq+e){w=rq(Math.min(m-cq,0.2*cq));o=rq(Math.max(0,m-1.2*cq));if(o<e)o=0;if(w<e)w=0}if(cq>m+e)del=rq(cq-m);kind=m===0?'z':o>0?'o':w>0?'w':del>0?'d':'ok'}
+ const ba=Math.round(base*pr),wa=Math.round(w*pr),oa=Math.round(o*np);
+ return{m,cq,pr,np,base,w,o,del,kind,baseAmt:ba,wAmt:wa,oAmt:oa,total:ba+wa+oa}}
 const ordered=p=>p.advances;  // creation order = numbering order
 function latestCO(p,t){return p.cos.filter(c=>t===undefined||c.t<=t).sort((a,b)=>a.t-b.t).pop()||null}
 function calcAdvance(p,A){
  const idx=p.advances.indexOf(A),prevA=p.advances.slice(0,idx);
  const rows=[],T={done:0,w:0,o:0,nw:0};
  p.items.forEach((it,k)=>{const prevBy=prevA.map(a=>({no:a.no,lines:(a.lines[it.id]||[]).filter(l=>lineQ(l)!==null||l.d.trim())})).filter(x=>x.lines.length);
-  const prev=r6(prevA.reduce((s,a)=>s+linesQ(a.lines[it.id]),0)),curLines=A.lines[it.id]||[],cur=linesQ(curLines),m=r6(prev+cur);
+  const prev=rq(prevA.reduce((s,a)=>s+linesQ(a.lines[it.id]),0)),curLines=A.lines[it.id]||[],cur=linesQ(curLines),m=rq(prev+cur);
   const c=split(m,it);const claim=num((A.claim||{})[it.id]);
   rows.push({it,k,prev,cur,curLines,prevBy,c,claim});
   if(m>0){T.done+=c.total;T.w+=c.wAmt;T.o+=c.oAmt;if(c.kind==='new')T.nw+=c.baseAmt}});
@@ -310,7 +326,7 @@ function calcAdvance(p,A){
  const d=A.ded;T.ret=T.cur*n0(d.ret)/100;T.tax=T.cur*n0(d.tax)/100;T.rec=n0(d.rec);T.pen=n0(d.pen);T.oth=n0(d.oth);
  T.dedSum=T.ret+T.tax+T.rec+T.pen+T.oth;T.net=T.cur-T.dedSum;
  return{rows,done:rows.filter(r=>r.c.m>0),T,co,coNo,idx,prevNo:idx>0?p.advances[idx-1].no:''}}
-function cumQty(p,uptoIdx){const q={};p.items.forEach(it=>q[it.id]=r6(p.advances.slice(0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
+function cumQty(p,uptoIdx){const q={};p.items.forEach(it=>q[it.id]=rq(p.advances.slice(0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
 function coNet(C,it,prev=0){const cq=n0(it.cq),id=it.id;
  if(cq>0&&C.mq&&num(C.mq[id])!==null)return r6(num(C.mq[id])-(cq+prev));
  if(C.add||C.del||C.nq)return cq>0?n0((C.add||{})[id])-n0((C.del||{})[id]):n0((C.nq||{})[id]);
@@ -321,7 +337,7 @@ function approvedQty(p,it,t){return r6(n0(it.cq)+netUpTo(p,it,c=>c.t<=t))}
 const coInc=(C,id)=>(C.inc||[]).includes(id)||!!(C.mq&&id in C.mq)||n0((C.add||{})[id])!==0||n0((C.del||{})[id])!==0;
 function calcCO(p,C){const prevCOs=p.cos.filter(c=>c.t<C.t);
  const rows=p.items.map((it,k)=>{const cq=n0(it.cq),pr=n0(it.price),np=num(it.np)??pr;const prevNet=netUpTo(p,it,c=>c.t<C.t);const ch=r6(coNet(C,it,prevNet));
-  if(cq>0){let w=0,o=0,del=0;if(ch>0){const cap=Math.max(0,0.2*cq-Math.max(0,prevNet));w=r6(Math.min(ch,cap));o=r6(ch-w)}else if(ch<0)del=-ch;
+  if(cq>0){let w=0,o=0,del=0;const e=EPS();if(ch>e){const cap=Math.max(0,0.2*cq-Math.max(0,prevNet));w=rq(Math.min(ch,cap));o=rq(ch-w);if(o<e)o=0}else if(ch<-e)del=rq(-ch);
    const before=r6(cq+prevNet);
    return{it,k,isNew:false,changed:ch!==0,before,c:{cq,m:r6(before+ch),w,o,del,pr,np,wAmt:w*pr,oAmt:o*np,baseAmt:0,kind:o>0?'o':w>0?'w':del>0?'d':'ok'}}}
   return{it,k,isNew:true,changed:ch>0,before:prevNet,c:{cq:0,m:ch,w:0,o:0,del:0,pr,np,wAmt:0,oAmt:0,baseAmt:ch*pr,kind:'new'}}});
@@ -332,7 +348,7 @@ function calcCO(p,C){const prevCOs=p.cos.filter(c=>c.t<C.t);
 
 /* ---------- checks ---------- */
 function checksAdvance(p,A,R){const W=[];
- R.rows.forEach(r=>{const n=r.k+1,it=r.it,c=r.c;
+ const NO=itemNos(p);R.rows.forEach(r=>{const n=NO[r.it.id],it=r.it,c=r.c;if(isHead(p,it))return;
   if(r.claim!==null&&Math.abs(r.claim-c.m)>0.005)W.push({id:it.id,t:`الفقرة ${n}: الكمية المثبتة في السلفة (${fq(r.claim)||'0'}) لا تطابق دفتر الذرعة (${fq(c.m)||'0'}) — الفرق ${fq(Math.abs(r.claim-c.m))}`});
   r.curLines.forEach((l,j)=>{const hasNum=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!=='');const bad=[l.n,l.l,l.w,l.h].some(v=>String(v||'').trim()!==''&&num(v)===null);
    if(bad)W.push({id:it.id,t:`الفقرة ${n} – سطر الذرعة ${j+1}: قيمة غير رقمية`});
@@ -438,8 +454,8 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  <details class="sec" open><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>
  <details class="sec" open><summary>فقرات جدول الكميات (${p.items.length})</summary><div class="in">
  <p class="hint">تُكتب الفقرة مرة واحدة هنا وتظهر في كل السلف وأوامر التغيير. الكمية الفارغة تعني فقرة مستحدثة. المبلغ الكلي = الكمية × سعر الوحدة، ويُحسب تلقائياً. السعر الجديد لما زاد على 20% يُكتب في أمر التغيير.</p>
- <div class="scrollx"><table class="boq"><thead><tr><th style="width:40px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:36px"></th></tr></thead>
- <tbody>${p.items.map((it,k)=>`<tr><td class="c">${k+1}</td><td><textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
+ <div class="scrollx"><table class="boq"><thead><tr><th style="width:58px">ت</th><th>اسم الفقرة</th><th style="width:70px">الوحدة</th><th style="width:100px">الكمية بالكشف</th><th style="width:110px">سعر الوحدة</th><th style="width:130px">المبلغ الكلي (د.ع)</th><th style="width:112px"></th></tr></thead>
+ <tbody>${(()=>{const NO=itemNos(p);return p.items.map((it,k)=>`<tr class="${it.sub?'subr':''}${isHead(p,it)?' headr':''}"><td><input class="ino" data-b="it:${it.id}:no" value="${esc(it.no||'')}" placeholder="${esc(NO[it.id])}" aria-label="رقم الفقرة"></td><td>${it.sub?'<span class="br">↳</span>':''}<textarea data-b="it:${it.id}:name" rows="1" aria-label="اسم الفقرة ${k+1}">${esc(it.name)}</textarea></td><td><input data-b="it:${it.id}:unit" value="${esc(it.unit)}" aria-label="الوحدة"></td><td><input data-b="it:${it.id}:cq" value="${esc(it.cq)}" inputmode="decimal" aria-label="الكمية"></td><td><input data-b="it:${it.id}:price" value="${esc(it.price)}" inputmode="decimal" aria-label="السعر"></td><td class="tot" id="bt_${it.id}">${fa(n0(it.cq)*n0(it.price))||''}</td><td class="acts"><button type="button" data-g="addSub" data-id="${it.id}" title="إضافة فرع">+ فرع</button><button type="button" data-g="tgSub" data-id="${it.id}" title="${it.sub?'إرجاعها فقرة رئيسية':'جعلها فرعاً من الفقرة السابقة'}">${it.sub?'⇤':'⇥'}</button><button type="button" data-dli="${it.id}" aria-label="حذف الفقرة ${k+1}">×</button></td></tr>`).join('')})()}</tbody><tfoot><tr><td></td><td colspan="4"><b>مجموع مبالغ جدول الكميات</b></td><td class="tot"><b id="btSum">${fa(p.items.reduce((a,it)=>a+n0(it.cq)*n0(it.price),0))||0}</b></td><td></td></tr></tfoot></table></div>
  <div class="tools"><button type="button" class="btn2 add" data-g="addI">+ فقرة</button><button type="button" class="btn2 pri" data-g="imp">استيراد ملف Word أو Excel</button><button type="button" class="btn2" data-g="paste">لصق فقرات من Excel</button></div>
  <input type="file" id="impFile" accept=".xlsx,.xlsm,.docx,.csv,.txt" hidden><div id="impBox"></div>
  <div class="paste" id="paste"><p class="hint">انسخ من Excel أعمدة: اسم الفقرة، الوحدة، الكمية حسب الكشف، سعر الوحدة — والصقها هنا.</p><textarea id="pasteTa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-g="doPaste">إضافة الفقرات</button></div></div>
@@ -452,10 +468,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-d
   if(used){say('لا تُحذف فقرة لها ذرعات في سلفة. احذف ذرعاتها أولاً.','err');return}
   p.items=p.items.filter(i=>i.id!==id);save();renderProject();return}
  if(g==='addI'){p.items.push(newItem());save();renderProject();const ta=$$('.boq textarea');ta[ta.length-1].focus()}
+ else if(g==='addSub'){const it=itemById(p,t.dataset.id);let i=p.items.indexOf(it);while(i+1<p.items.length&&p.items[i+1].sub)i++;const ni=newItem({sub:true});p.items.splice(i+1,0,ni);save();renderProject();const ta=$(`textarea[data-b="it:${ni.id}:name"]`);if(ta){ta.scrollIntoView({block:'center'});ta.focus()}}
+ else if(g==='tgSub'){const it=itemById(p,t.dataset.id);if(!it.sub&&p.items.indexOf(it)===0){say('الفقرة الأولى لا تكون فرعاً.','err');return}it.sub=!it.sub;save();renderProject()}
  else if(g==='paste')$('#paste').classList.toggle('on');
  else if(g==='imp')$('#impFile').click();
  else if(g==='cancelImp'){IMP=null;renderImp()}
- else if(g==='doImp'){const R=impRows();R.forEach(x=>p.items.push(newItem(x)));IMP=null;save();renderProject();say(`استُوردت ${R.length} فقرة إلى جدول الكميات.`,'ok')}
+ else if(g==='doImp'){const R=impRows();R.forEach(x=>{const o={...x};delete o.head;if(!o.no)delete o.no;if(!o.sub)delete o.sub;p.items.push(newItem(o))});IMP=null;save();renderProject();const h=R.filter(x=>x.head).length;say(`استُوردت ${R.length-h} فقرة${h?` و ${h} عنوان فقرة رئيسية بفروعها`:''} إلى جدول الكميات.`,'ok')}
  else if(g==='doPaste'){const n=pasteItems(p,$('#pasteTa').value);save();renderProject();say(`أُضيفت ${n} فقرة.`,'ok')}});
 /* ===== import BOQ from Word / Excel ===== */
 let IMP=null;
@@ -486,9 +504,10 @@ async function readDocx(buf){const E=readZip(buf),d=pXml(await zget(E,'word/docu
  if(out.length>1)out.unshift({name:'كل جداول الملف معاً',rows:out.flatMap(t=>t.rows)});
  return out}
 const KW={name:/تفاصيل|وصف|الفقر|البند|الأعمال|الاعمال|نوع العمل|description|item|work/i,unit:/وحد|unit/i,qty:/كمي|qty|quant/i,price:/سعر|فئة|price|rate/i};
-function guessMap(rows){let best={h:-1,sc:0,m:{name:-1,unit:-1,qty:-1,price:-1}};
- rows.slice(0,25).forEach((r,h)=>{const m={name:-1,unit:-1,qty:-1,price:-1};let sc=0;
+function guessMap(rows){let best={h:-1,sc:0,m:{no:-1,name:-1,unit:-1,qty:-1,price:-1}};
+ rows.slice(0,25).forEach((r,h)=>{const m={no:-1,name:-1,unit:-1,qty:-1,price:-1};let sc=0;
   r.forEach((c,i)=>{const t=AD(c);if(!t||t.length>60)return;
+   if(m.no<0&&/^ت$|^ت\.?$|تسلسل|^رقم( الفقرة| البند)?$|^no\.?$/i.test(t)){m.no=i;return}
    if(m.unit<0&&KW.unit.test(t)){m.unit=i;sc++}
    else if(m.qty<0&&KW.qty.test(t)&&!/مبلغ/.test(t)){m.qty=i;sc++}
    else if(m.price<0&&KW.price.test(t)&&!/مبلغ|كلي|إجمالي|اجمالي|total|amount/i.test(t)){m.price=i;sc++}
@@ -503,19 +522,25 @@ function guessMap(rows){let best={h:-1,sc:0,m:{name:-1,unit:-1,qty:-1,price:-1}}
  if(m.price<0)m.price=nums.find(i=>i!==m.qty&&i>m.qty)??nums.find(i=>i!==m.qty)??-1;
  return{h:best.h,m}}
 function impRows(){if(!IMP)return[];const t=IMP.tables[IMP.t],m=IMP.m,g=(r,i)=>i>=0?(r[i]||''):'';
- return t.rows.slice(IMP.h+1).map(r=>({name:g(r,m.name).replace(/\s+/g,' ').trim(),unit:g(r,m.unit).trim(),cq:cleanNum(g(r,m.qty)),price:cleanNum(g(r,m.price))}))
-  .filter(x=>x.name&&(x.cq||x.price)&&!/^(ال)?(مجموع|إجمالي|اجمالي|المجموع)/.test(x.name))}
+ const all=t.rows.slice(IMP.h+1).map(r=>({no:String(g(r,m.no)).trim(),name:g(r,m.name).replace(/\s+/g,' ').trim(),unit:g(r,m.unit).trim(),cq:cleanNum(g(r,m.qty)),price:cleanNum(g(r,m.price))}))
+  .filter(x=>x.name&&!/^(ال)?(مجموع|إجمالي|اجمالي|المجموع|الكلي)/.test(x.name));
+ const out=[];let head=null;all.forEach(x=>{const isH=!x.cq&&!x.price;
+  if(isH){if(x.name.length>250)return;head={...x,head:true};out.push(head);return}
+  if(head&&x.no&&head.no&&!String(x.no).startsWith(String(head.no))&&/^\d+$/.test(x.no))head=null;
+  out.push(head?{...x,sub:true}:x)});
+ while(out.length&&out[out.length-1].head)out.pop();
+ return out.filter((x,i)=>!x.head||(out[i+1]&&out[i+1].sub))}
 function setImpT(i){IMP.t=i;const g=guessMap(IMP.tables[i].rows);IMP.h=g.h;IMP.m=g.m}
 function renderImp(){const b=$('#impBox');if(!b)return;if(!IMP){b.innerHTML='';return}
  const t=IMP.tables[IMP.t],nc=Math.max(0,...t.rows.map(r=>r.length)),hdr=t.rows[IMP.h]||t.rows[0]||[],R=impRows();
  const opt=k=>`<select data-im="${k}"><option value="-1">— لا يوجد —</option>${[...Array(nc)].map((_,i)=>`<option value="${i}" ${IMP.m[k]===i?'selected':''}>عمود ${i+1}${hdr[i]?': '+esc(String(hdr[i]).slice(0,30)):''}</option>`).join('')}</select>`;
  b.innerHTML=`<div class="impP"><p><b>استيراد: ${esc(IMP.file)}</b></p>
  ${IMP.tables.length>1?`<label class="f">الجدول أو الورقة<select data-im="t">${IMP.tables.map((x,i)=>`<option value="${i}" ${i===IMP.t?'selected':''}>${esc(x.name)} (${x.rows.length} صف)</option>`).join('')}</select></label>`:''}
- <p class="hint">تأكد من الأعمدة (حددها البرنامج تلقائياً ويمكنك تغييرها). تُستورد الصفوف التي فيها تفاصيل وكمية أو سعر، وتُترك العناوين وأسطر المجموع.</p>
- <div class="g2"><label class="f">عمود تفاصيل الفقرة${opt('name')}</label><label class="f">عمود الوحدة${opt('unit')}</label><label class="f">عمود الكمية${opt('qty')}</label><label class="f">عمود سعر الوحدة${opt('price')}</label></div>
- <div class="scrollx"><table class="boq"><thead><tr><th>ت</th><th>تفاصيل الفقرة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ الكلي</th></tr></thead><tbody>${R.slice(0,8).map((x,i)=>`<tr><td class="c">${i+1}</td><td style="padding:6px;min-width:190px">${esc(x.name.slice(0,140))}</td><td class="c">${esc(x.unit)}</td><td class="tot">${esc(x.cq)}</td><td class="tot">${fa(n0(x.price))}</td><td class="tot">${fa(n0(x.cq)*n0(x.price))}</td></tr>`).join('')||'<tr><td colspan="6" class="c">لا توجد فقرات بهذه الأعمدة — غيّر اختيار الأعمدة أو الجدول.</td></tr>'}${R.length>8?`<tr><td colspan="6" class="c">… و ${R.length-8} فقرة أخرى</td></tr>`:''}</tbody></table></div>
- <p><b>${R.length}</b> فقرة — مجموع المبالغ: <b>${fa(R.reduce((a,x)=>a+n0(x.cq)*n0(x.price),0))||0}</b> د.ع</p>
- <div class="tools"><button type="button" class="btn2 add" data-g="doImp" ${R.length?'':'disabled'}>إضافة ${R.length} فقرة إلى جدول الكميات</button><button type="button" class="btn2" data-g="cancelImp">إلغاء</button></div></div>`}
+ <p class="hint">تأكد من الأعمدة (حددها البرنامج تلقائياً ويمكنك تغييرها). تُستورد الفقرات بأرقامها، وعنوان الفقرة الذي ليس له كمية ولا سعر يُستورد فقرةً رئيسية وما بعده فروعاً لها، وتُترك أسطر المجموع.</p>
+ <div class="g2"><label class="f">عمود رقم الفقرة${opt('no')}</label><label class="f">عمود تفاصيل الفقرة${opt('name')}</label><label class="f">عمود الوحدة${opt('unit')}</label><label class="f">عمود الكمية${opt('qty')}</label><label class="f">عمود سعر الوحدة${opt('price')}</label></div>
+ <div class="scrollx"><table class="boq"><thead><tr><th>ت</th><th>تفاصيل الفقرة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ الكلي</th></tr></thead><tbody>${R.slice(0,8).map((x,i)=>`<tr${x.head?' style="font-weight:700"':''}><td class="c">${esc(x.no||'')}</td><td style="padding:6px;min-width:190px">${x.sub?'↳ ':''}${esc(x.name.slice(0,140))}</td><td class="c">${esc(x.unit)}</td><td class="tot">${esc(x.cq)}</td><td class="tot">${fa(n0(x.price))}</td><td class="tot">${fa(n0(x.cq)*n0(x.price))}</td></tr>`).join('')||'<tr><td colspan="6" class="c">لا توجد فقرات بهذه الأعمدة — غيّر اختيار الأعمدة أو الجدول.</td></tr>'}${R.length>8?`<tr><td colspan="6" class="c">… و ${R.length-8} فقرة أخرى</td></tr>`:''}</tbody></table></div>
+ <p><b>${R.filter(x=>!x.head).length}</b> فقرة${R.some(x=>x.head)?` (منها فروع تحت ${R.filter(x=>x.head).length} عنوان)`:''} — مجموع المبالغ: <b>${fa(R.reduce((a,x)=>a+n0(x.cq)*n0(x.price),0))||0}</b> د.ع</p>
+ <div class="tools"><button type="button" class="btn2 add" data-g="doImp" ${R.length?'':'disabled'}>إضافة الفقرات إلى جدول الكميات</button><button type="button" class="btn2" data-g="cancelImp">إلغاء</button></div></div>`}
 document.addEventListener('change',async e=>{
  const k=e.target.dataset&&e.target.dataset.im;if(k&&IMP){if(k==='t')setImpT(+e.target.value);else IMP.m[k]=+e.target.value;renderImp();return}
  if(e.target.id!=='impFile')return;const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -528,7 +553,7 @@ document.addEventListener('change',async e=>{
   IMP={file:f.name,tables,t:0};let bi=0,bn=-1;tables.forEach((t,i)=>{setImpT(i);const n=impRows().length;if(n>bn){bn=n;bi=i}});setImpT(bi);
   renderImp();$('#impBox').scrollIntoView({block:'start',behavior:'smooth'})}
  catch(err){console.error(err);IMP=null;say('تعذّرت قراءة الملف. تأكد أنه ملف Word أو Excel سليم.','err')}});
-function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;p.items.push(newItem({name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()}));k++});return k}
+function pasteItems(p,txt){let k=0;txt.trim().split(/\r?\n/).forEach(line=>{const c=line.split('\t');if(!c[0]||!c[0].trim())return;const o={name:c[0].trim(),unit:(c[1]||'').trim(),cq:(c[2]||'').trim(),price:(c[3]||'').trim()};p.items.push(newItem(o));k++});return k}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const p=P(),S=p.names.S;const i=+b.dataset.i;
  if(b.dataset.sv==='add'){S.push('')}else{if(S[i]&&S[i].trim()&&!armed('sv'+i,'اضغط «حذف» مرة أخرى لحذف المشرف «'+S[i]+'».'))return;S.splice(i,1)}
@@ -536,7 +561,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!
 /* ---------- bindings ---------- */
 function bind(b,v){const p=P();const [k,a,c,d,e]=b.split(':');const rec=curRec();
  if(k==='p')p[a]=v;else if(k==='n')p.names[a]=v;else if(k==='ns')p.names.S[+a]=v;
- else if(k==='it'){const it=itemById(p,a);if(it)it[c]=v}
+ else if(k==='it'){const it=itemById(p,a);if(it)it[c]=(c==='sub'?!!v:v)}
  else if(k==='a')rec[a]=v;else if(k==='d')rec.ded[a]=v;else if(k==='cl'){rec.claim=rec.claim||{};rec.claim[a]=v}
  else if(k==='ln'){const ls=rec.lines[a]||(rec.lines[a]=[]);if(!ls[+c])ls[+c]=newLine();ls[+c][d]=v}
  else if(k==='c')rec[a]=v;else if(k==='x')rec.ext[a]=v;else if(k==='cm'){rec.mq=rec.mq||{};rec.mq[a]=v;if(rec.add)delete rec.add[a];if(rec.del)delete rec.del[a]}
@@ -564,13 +589,14 @@ function renderEditor(){const p=P(),R0=curRec();if(!p||!R0)return go({v:'home'})
  isA?renderAdvInputs():renderCOInputs();renderTabs();renderPreview()}
 function renderTabs(){$('#tabs').innerHTML=DOCS[V.rec.t].map(d=>`<button type="button" class="${d===V.doc?'on':''}" data-d="${d}">${DOCN[d]}</button>`).join('')}
 
-function itemCard(p,A,r){const it=r.it,c=r.c,k=KIND[c.kind],n=r.k+1;
+function itemCard(p,A,r){const it=r.it,c=r.c,k=KIND[c.kind],n=itemNos(p)[it.id];
+ if(isHead(p,it))return`<div class="item headc" data-id="${it.id}" id="it_${it.id}"><div class="hd"><span class="no">${esc(n)}</span><span class="nm">${esc(it.name)||'<i>فقرة رئيسية</i>'}</span><span class="chip c-z">فقرة رئيسية</span></div><p class="hint" style="margin:4px 0 0">عنوان بلا كمية ولا سعر — تُذرع فروعها أدناه.</p></div>`;
  const ls=A.lines[it.id]&&A.lines[it.id].length?A.lines[it.id]:[newLine()];
  return`<div class="item" data-id="${it.id}" id="it_${it.id}">
- <div class="hd"><span class="no">${n}</span><span class="nm" id="nm_${it.id}">${esc(it.name)||'<i>فقرة بلا اسم</i>'}</span><span class="chip ${k[1]}" id="k_${it.id}">${k[0]}</span></div>
+ <div class="hd"><span class="no">${esc(n)}</span><span class="nm" id="nm_${it.id}">${esc(it.name)||'<i>فقرة بلا اسم</i>'}</span><span class="chip ${k[1]}" id="k_${it.id}">${k[0]}</span></div>
  <div class="qs" id="qs_${it.id}">${qsHTML(r)}</div>
- <details class="meta" ${it.name.trim()?'':'open'}><summary>بيانات الفقرة (الاسم، الوحدة، الكمية، السعر)</summary><div class="g2">
- ${F(`it:${it.id}:name`,'اسم الفقرة',it.name,{cls:'full',ta:1})}${F(`it:${it.id}:unit`,'الوحدة',it.unit)}${F(`it:${it.id}:cq`,'الكمية حسب الكشف (فارغ = مستحدثة)',it.cq,{num:1})}
+ <details class="meta" ${it.name.trim()?'':'open'}><summary>بيانات الفقرة (الرقم، الاسم، الوحدة، الكمية، السعر)</summary><div class="g2">
+ ${F(`it:${it.id}:no`,'رقم الفقرة في العقد',it.no||'',{ph:n+' (تلقائي)'})}<label class="ck" style="align-self:end"><input type="checkbox" data-b="it:${it.id}:sub" ${it.sub?'checked':''}> فرع من الفقرة التي قبلها</label>${F(`it:${it.id}:name`,'اسم الفقرة',it.name,{cls:'full',ta:1})}${F(`it:${it.id}:unit`,'الوحدة',it.unit)}${F(`it:${it.id}:cq`,'الكمية حسب الكشف (فارغ = مستحدثة)',it.cq,{num:1})}
  ${F(`it:${it.id}:price`,'سعر الوحدة (د.ع)',it.price,{num:1})}${F(`it:${it.id}:np`,'السعر الجديد لما فوق 20%',it.np,{num:1})}${F(`it:${it.id}:note`,'ملاحظات',it.note,{cls:'full'})}</div>
  <p class="hint">بيانات الفقرة مشتركة بين كل سلف المشروع.</p></details>
  ${r.prevBy.length?`<details class="prev"><summary>ذرعات السلف السابقة: ${fq(r.prev)} ${esc(it.unit)}</summary><table class="ln ro"><tbody>${r.prevBy.map(x=>x.lines.map(l=>`<tr><td>س${esc(x.no)}</td><td class="d">${esc(l.d)}</td><td>${esc(l.n)}</td><td>${esc(l.l)}</td><td>${esc(l.w)}</td><td>${esc(l.h)}</td><td><b>${fq(lineQ(l))}</b></td></tr>`).join('')).join('')}</tbody></table></details>`:''}
@@ -589,11 +615,12 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
  ${rg('k','حجم خط الجداول والنصوص',70,150,5,'%')}${rg('itfs','حجم خط وصف الفقرة',9,20,1,' pt')}
  ${rg('lhH','ارتفاع الترويسة',20,50,2,' mm')}${rg('lhk','حجم خط الترويسة',70,150,5,'%')}
  ${rg('sigH','ارتفاع مكان التوقيع',10,40,2,' mm')}${rg('sigk','حجم خط التواقيع',70,150,5,'%')}
+ ${rg('dec','تقريب الكميات (مراتب عشرية)',0,4,1,' مرتبة')}
  <p class="hint">الإعدادات عامة لكل المشاريع، وتُطبَّق على المعاينة والطباعة وPDF. الخطوط المكتوب بجانبها (ويندوز) موجودة في ويندوز فقط.</p>
  <div class="tools"><button type="button" class="btn2" data-st="reset">إرجاع الإعدادات الافتراضية</button></div></div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const t=ST();
  if(b.dataset.st==='reset'){DB.settings=Object.assign({},SDEF);const o=$('#stSec').open;applyST();save();renderEditor();$('#stSec').open=o;return}
- const k=b.dataset.st;t[k]=Math.min(+b.dataset.max,Math.max(+b.dataset.min,t[k]+ +b.dataset.v));$('#st_'+k).textContent=t[k]+({k:'%',lhk:'%',sigk:'%',itfs:' pt'}[k]||' mm');applyST();save();later()});
+ const k=b.dataset.st;t[k]=Math.min(+b.dataset.max,Math.max(+b.dataset.min,t[k]+ +b.dataset.v));$('#st_'+k).textContent=t[k]+({k:'%',lhk:'%',sigk:'%',itfs:' pt',dec:' مرتبة'}[k]||' mm');applyST();save();later()});
 document.addEventListener('change',e=>{if(V.v!=='ed'||!V.rec||V.rec.t!=='adv')return;const A=curRec();
  if(e.target.id==='advType'){A.final=e.target.value==='1';save();renderEditor();return}
  if(e.target.classList.contains('svck')){const k=+e.target.dataset.i;A.svOff=(A.svOff||[]).filter(x=>x!==k);if(!e.target.checked)A.svOff.push(k);save();later()}});
@@ -626,33 +653,33 @@ function applyFilter(){const p=P(),A=curRec();const q=filt.q.trim();
  $$('#items .item').forEach(el=>{const it=itemById(p,el.dataset.id);const m=p.advances.slice(0,p.advances.indexOf(A)+1).some(a=>linesQ(a.lines[it.id])>0);
   el.hidden=(q&&!it.name.includes(q))||(filt.only&&!m)})}
 function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(p,A,R);
- R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=$('#k_'+id);if(!ch)return;ch.textContent=k[0];ch.className='chip '+k[1];
+ R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=$('#k_'+id);if(!ch||!$('#iw_'+id))return;ch.textContent=k[0];ch.className='chip '+k[1];
   $('#qs_'+id).innerHTML=qsHTML(r);$('#nm_'+id).innerHTML=esc(r.it.name)||'<i>فقرة بلا اسم</i>';
   (A.lines[id]||[]).forEach((l,j)=>{const e=$(`#lq_${id}_${j}`);if(e)e.textContent=fq(lineQ(l))});
   const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
  $('#warns').innerHTML=W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`;
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
 function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
- const e=C.ext,old=R.rows.filter(r=>(!r.isNew||r.it.boq)&&coInc(C,r.it.id)),nw=R.rows.filter(r=>r.isNew&&!r.it.boq);
+ const e=C.ext,old=R.rows.filter(r=>(!r.isNew||r.it.boq)&&coInc(C,r.it.id)),nw=R.rows.filter(r=>r.isNew&&!r.it.boq&&!isHead(p,r.it));
  const pick=p.items.filter(it=>n0(it.cq)>0&&!coInc(C,it.id));
  $('#inp').innerHTML=stHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
  ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}</div><div class="qs" id="coSum"></div></div></details>
  <details class="sec" open><summary>فقرات الزيادة والحذف – النموذج 4 (${old.length})</summary><div class="in">
  <p class="hint">أضف كل فقرة تغيّرت كميتها واكتب: الكمية حسب الكشف (العقد) والكمية حسب الذرعة. البرنامج يحسب الفرق: إن زادت قُسمت الزيادة إلى ضمن 20% وفوق 20% (فوق 20% بالسعر الجديد)، وإن نقصت فهي حذف بسعر الكشف دون نسبة 20%.</p>
  ${old.length>4?`<div class="filt"><input type="search" id="coq" placeholder="بحث في الفقرات…" aria-label="بحث"></div>`:''}
- <div id="coOld">${old.map(r=>{const id=r.it.id,lg=!(C.mq&&id in C.mq),mv=lg?(r.changed?String(r.c.m):''):C.mq[id];return`<div class="item cor" data-id="${id}"><div class="hd"><span class="no">${r.k+1}</span><span class="nm" id="con_${id}">${esc(r.it.name)||'<i>فقرة بلا اسم</i>'}</span><span class="chip c-z" id="ck_${id}"></span><button type="button" class="btn2 del" data-e="rmCI" data-id="${id}">إزالة</button></div>
- <div class="g2">${F('it:'+id+':name','تفاصيل الفقرة بموجب جدول الكميات',r.it.name,{cls:'full',ta:1})}${F('it:'+id+':unit','الوحدة',r.it.unit)}${F('it:'+id+':price','سعر الوحدة حسب الكشف (د.ع)',r.it.price,{num:1})}
+ <div id="coOld">${(()=>{const NO=itemNos(p);return old.map(r=>{const id=r.it.id,lg=!(C.mq&&id in C.mq),mv=lg?(r.changed?String(r.c.m):''):C.mq[id];return`<div class="item cor" data-id="${id}"><div class="hd"><span class="no">${esc(NO[id])}</span><span class="nm" id="con_${id}">${esc(r.it.name)||'<i>فقرة بلا اسم</i>'}</span><span class="chip c-z" id="ck_${id}"></span><button type="button" class="btn2 del" data-e="rmCI" data-id="${id}">إزالة</button></div>
+ <div class="g2">${F('it:'+id+':no','رقم الفقرة في العقد',r.it.no||'',{ph:NO[id]+' (تلقائي)'})}${F('it:'+id+':name','تفاصيل الفقرة بموجب جدول الكميات',r.it.name,{cls:'full',ta:1})}${F('it:'+id+':unit','الوحدة',r.it.unit)}${F('it:'+id+':price','سعر الوحدة حسب الكشف (د.ع)',r.it.price,{num:1})}
  ${F('it:'+id+':cq','الكمية حسب الكشف (العقد)',r.it.cq,{num:1})}${F('cm:'+id,'الكمية حسب الذرعة',mv,{num:1})}
  ${F('it:'+id+':np','السعر الجديد (للزيادة فوق 20% فقط)',r.it.np,{num:1})}${F('it:'+id+':note','الملاحظات',r.it.note)}</div>
  <div class="qs"><span id="cbf_${id}"></span><span>المنفذ في السلف: <b>${fq(done[id])||'0'}</b>${done[id]>0?` <button type="button" class="btn2" data-e="useDone" data-id="${id}" data-q="${done[id]}">اعتمادها كمية الذرعة</button>`:''}</span></div>
- <div class="qs" id="ca_${id}"></div></div>`}).join('')}</div>
+ <div class="qs" id="ca_${id}"></div></div>`}).join('')})()}</div>
  <p class="empty" id="coEmpty" ${old.length?'hidden':''}>${old.length?'لا توجد فقرات تطابق البحث.':'لم تُضف فقرات زيادة أو حذف بعد. اضغط «+ فقرة زيادة أو حذف» واكتب الفقرة والكمية حسب الكشف والكمية حسب الذرعة.'}</p>
  <div class="tools"><button type="button" class="btn2 add" data-e="addCI">+ فقرة زيادة أو حذف</button><button type="button" class="btn2" data-e="pasteCI">لصق من Excel</button></div>
  ${pick.length?`<label class="f">أو اختر فقرة موجودة من جدول كميات المشروع<select id="coPick"><option value="">— اختر فقرة —</option>${pick.map(it=>`<option value="${it.id}">${esc(it.name.slice(0,90))}${it.unit?' ('+esc(it.unit)+')':''}</option>`).join('')}</select></label>`:''}
  <div class="paste" id="pasteCI"><p class="hint">انسخ من Excel الأعمدة بالترتيب: تفاصيل الفقرة، الوحدة، الكمية حسب الكشف، الكمية حسب الذرعة، سعر الوحدة، السعر الجديد (اختياري) — والصقها هنا.</p><textarea id="pasteCITa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-e="doPasteCI">إضافة الفقرات</button></div></div></div></details>
  <details class="sec" open><summary>الفقرات المستحدثة (${nw.length})</summary><div class="in">
  <p class="hint">الفقرة المستحدثة تُضاف إلى جدول كميات المشروع (بلا كمية عقد)، فتظهر في السلف اللاحقة وتُذرع فيها.</p>
- ${nw.map(r=>`<div class="item"><div class="hd"><span class="no">${r.k+1}</span><span class="nm">فقرة مستحدثة</span><span class="chip c-n" id="cn_${r.it.id}"></span><button type="button" class="btn2 del" data-e="delNI" data-id="${r.it.id}">حذف</button></div>
+ ${nw.map(r=>`<div class="item"><div class="hd"><span class="no">${esc(itemNos(p)[r.it.id])}</span><span class="nm">فقرة مستحدثة</span><span class="chip c-n" id="cn_${r.it.id}"></span><button type="button" class="btn2 del" data-e="delNI" data-id="${r.it.id}">حذف</button></div>
  <div class="g2">${F('it:'+r.it.id+':name','تفاصيل الفقرة',r.it.name,{cls:'full',ta:1})}${F('it:'+r.it.id+':unit','الوحدة',r.it.unit)}${F('cn:'+r.it.id,'الكمية',(C.nq||{})[r.it.id]??((C.qty||{})[r.it.id]??''),{num:1})}
  ${F('it:'+r.it.id+':price','سعر الوحدة (د.ع)',r.it.price,{num:1})}${F('it:'+r.it.id+':note','الملاحظات والمسوغات',r.it.note)}</div></div>`).join('')||'<p class="empty">لا توجد فقرات مستحدثة.</p>'}
  <div class="tools"><button type="button" class="btn2 add" data-e="addNI">+ فقرة مستحدثة</button></div></div></details>
@@ -756,33 +783,37 @@ function docTitle(X,d){const a=X.rec.no||'   ',nm=X.final?'السلفة النه
  return{salfa:`${nm} رقم ( ${a} )`,daftar:`دفتر الذرعة – ${nm} رقم ( ${a} )`,khulasa:`خلاصة ${nm} رقم ( ${a} )`,mulakhas:`ملخص أمر التغيير رقم ( ${a} )`,
  f4:'أمر تغيير بالفقرات التي زادت كمياتها أو قلت عن جدول الكميات المعتمد – النموذج ( 4 )',f4a:'كشف أمر التغيير بالفقرات المستحدثة – النموذج ( 4 - أ )',f10:'استمارة طلب تمديد مدة المقاولة – نموذج رقم ( ١٠ )'}[d]}
 const td=(v,c='')=>`<td class="${c}">${v}</td>`;
-function build(X,d){const R=X.R,T=R.T;
+function build(X,d){const R=X.R,T=R.T,NO=itemNos(X.p),hd=(it,n)=>`<tr class="hdr">${td(esc(NO[it.id]),'c')}${td(esc(it.name),'it')}${'<td></td>'.repeat(n-2)}</tr>`;
  if(d==='salfa'){const co=esc(R.coNo||'   ');
   const cols=[5,34,7,10,10,10,11,13];
   const head=`<tr><th>ت</th><th>اسم الفقرة</th><th>الوحدة</th><th>الكمية حسب الذرعة</th><th>الكمية حسب الكشف</th><th>سعر الوحدة (د.ع)</th><th>المبلغ (د.ع)</th><th>الملاحظات</th></tr>`;
   const rows=[];
-  R.done.forEach(r=>{const c=r.c,it=r.it;const g=[];rows.push(g);
+  withHeads(X.p,R.done).forEach(r=>{if(r.head){rows.push(hd(r.it,8));return}const c=r.c,it=r.it;const g=[];rows.push(g);
    const note=c.kind==='new'?`كمية مستحدثة بموجب أمر التغيير رقم ( ${co} )`:(c.w||c.o)?`يُحتسب ( ${fq(c.cq)} ) ضمن الكشف، والزيادة أدناه`:esc(it.note);
-   g.push(`<tr>${td(r.k+1,'c')}${td(esc(it.name),'it')}${td(esc(it.unit),'c')}${td(fq(c.m),'num')}${td(fq(c.cq),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(note,'nt')}</tr>`);
+   g.push(`<tr>${td(esc(NO[it.id]),'c')}${td(esc(it.name),'it')}${td(esc(it.unit),'c')}${td(fq(c.m),'num')}${td(fq(c.cq),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(note,'nt')}</tr>`);
    if(c.w)g.push(`<tr class="sub">${td('')}${td('↳ زيادة ضمن 20% من كمية الكشف')}${td(esc(it.unit),'c')}${td(fq(c.w),'num')}${td('')}${td(fa(c.pr),'num')}${td(fa(c.wAmt),'num')}${td(`زيادة ضمن 20% بموجب أمر التغيير رقم ( ${co} )`,'nt')}</tr>`);
    if(c.o)g.push(`<tr class="sub2">${td('')}${td('↳ زيادة أكثر من 20% من كمية الكشف')}${td(esc(it.unit),'c')}${td(fq(c.o),'num')}${td('')}${td(fa(c.np),'num')}${td(fa(c.oAmt),'num')}${td(`زيادة أكثر من 20% بموجب أمر التغيير رقم ( ${co} )`+(c.np!==c.pr?' – بالسعر الجديد':''),'nt')}</tr>`)});
   if(!R.done.length)rows.push(`<tr><td colspan="8" class="c">لا توجد كميات منفذة بعد — اكتب الذرعة في لوحة الإدخال.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="6">مجموع مبالغ الأعمال المنجزة لغاية هذه السلفة</td>${td(fa(T.done),'num')}${td('')}</tr>`);
   return{cols,head,rows}}
  if(d==='daftar'){
-  const cols=[5,33,7,7,8,8,8,10,9,13];
-  const head=`<tr><th rowspan="2">ت</th><th rowspan="2">اسم الفقرة / تفاصيل الذرعة</th><th rowspan="2">الوحدة</th><th rowspan="2">العدد</th><th colspan="3">الأبعاد</th><th rowspan="2">الكمية حسب الذرعة</th><th rowspan="2">الكمية حسب الكشف</th><th rowspan="2">الملاحظات</th></tr><tr><th class="n2">طول</th><th class="n2">عرض</th><th class="n2">ارتفاع</th></tr>`;
-  const rows=[];const lnRow=(l,lab)=>`<tr class="ln">${td(lab||'','c')}${td(esc(l.d))}${td('')}${td(esc(l.n),'num')}${td(esc(l.l),'num')}${td(esc(l.w),'num')}${td(esc(l.h),'num')}${td(fq(lineQ(l)),'num')}${td('')}${td('')}</tr>`;
-  R.done.forEach(r=>{const c=r.c,it=r.it;const g=[];rows.push(g);
-   g.push(`<tr class="ih">${td(r.k+1,'c')}${td(esc(it.name),'it')}${td(esc(it.unit),'c')}${td('')}${td('')}${td('')}${td('')}${td(fq(c.m),'num')}${td(c.cq?fq(c.cq):'استحداث','num')}${td(esc(it.note),'nt')}</tr>`);
+  const cols=[4,25,5,5,6,6,6,8,8,8,10,9],E='<td></td>';
+  const head=`<tr><th rowspan="2">ت</th><th rowspan="2">اسم الفقرة / تفاصيل الذرعة</th><th rowspan="2">الوحدة</th><th rowspan="2">العدد</th><th colspan="3">الأبعاد</th><th rowspan="2">الكمية حسب الذرعة</th><th rowspan="2">الكمية حسب الكشف</th><th rowspan="2">سعر الوحدة (د.ع)</th><th rowspan="2">المبلغ (د.ع)</th><th rowspan="2">الملاحظات</th></tr><tr><th class="n2">طول</th><th class="n2">عرض</th><th class="n2">ارتفاع</th></tr>`;
+  const rows=[];const dims=l=>`${td(esc(l.n),'num')}${td(esc(l.l),'num')}${td(esc(l.w),'num')}${td(esc(l.h),'num')}`;
+  const lnRow=(l,lab)=>`<tr class="ln">${td(lab||'','c')}${td(esc(l.d))}${E}${dims(l)}${td(fq(lineQ(l)),'num')}${E.repeat(4)}</tr>`;
+  withHeads(X.p,R.done).forEach(r=>{if(r.head){rows.push(hd(r.it,12));return}const c=r.c,it=r.it;const g=[];rows.push(g);
+   const all=[...r.prevBy.flatMap(x=>x.lines.map(l=>({l,lab:'س'+x.no}))),...r.curLines.filter(l=>lineQ(l)!==null||l.d.trim()).map(l=>({l,lab:''}))];
+   const one=all.length===1&&lineQ(all[0].l)!==null?all[0].l:null;
+   g.push(`<tr class="ih">${td(esc(NO[it.id]),'c')}${td(esc(it.name)+(one&&one.d.trim()?`<div class="ld">${esc(one.d)}</div>`:''),'it')}${td(esc(it.unit),'c')}${one?dims(one):E.repeat(4)}${td(fq(c.m),'num')}${td(c.cq?fq(c.cq):'استحداث','num')}${td(fa(c.pr),'num')}${td(fa(c.total),'num')}${td(esc(it.note),'nt')}</tr>`);
+   if(one)return;
    const more=[];
-   if(r.prev){if(true)r.prevBy.forEach(x=>x.lines.forEach(l=>more.push(lnRow(l,'س'+esc(x.no)))));
-    else more.push(`<tr class="pv">${td('')}${td(`الكمية السابقة لغاية ${R.idx>0?'السلفة رقم ( '+esc(R.prevNo)+' )':''}`)}${td('')}${td('')}${td('')}${td('')}${td('')}${td(fq(r.prev),'num')}${td('')}${td('')}</tr>`)}
+   r.prevBy.forEach(x=>x.lines.forEach(l=>more.push(lnRow(l,'س'+esc(x.no)))));
    const cl=r.curLines.filter(l=>lineQ(l)!==null||l.d.trim());
-   if(r.prev&&cl.length)more.push(`<tr class="pv">${td('')}${td(`ذرعة ${X.final?'السلفة النهائية':'هذه السلفة'} رقم ( ${esc(X.rec.no)} ): ${fq(r.cur)||'0'}`)}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}${td('')}</tr>`);
+   if(r.prev&&cl.length)more.push(`<tr class="pv">${E}${td(`ذرعة ${X.final?'السلفة النهائية':'هذه السلفة'} رقم ( ${esc(X.rec.no)} ): ${fq(r.cur)||'0'}`)}${E.repeat(10)}</tr>`);
    cl.forEach(l=>more.push(lnRow(l)));
    if(more.length)g.push(more.shift());rows.push(...more)});
-  if(!R.done.length)rows.push(`<tr><td colspan="10" class="c">لا توجد ذرعات بعد.</td></tr>`);
+  if(!R.done.length)rows.push(`<tr><td colspan="12" class="c">لا توجد ذرعات بعد.</td></tr>`);
+  else rows.push(`<tr class="tot"><td colspan="10">مجموع مبالغ الأعمال المنجزة لغاية هذه السلفة</td>${td(fa(T.done),'num')}${E}</tr>`);
   return{cols,head,rows}}
  if(d==='khulasa'){const pc=v=>T.done?(v/T.done*100).toFixed(2)+'%':'';
   const L=[['',1,'مبلغ العقد مع أوامر التغيير','',fa(T.amount),''],['',2,'مجموع مبالغ الأعمال المنجزة لغاية هذه السلفة','',fa(T.done),''],
@@ -797,14 +828,14 @@ function build(X,d){const R=X.R,T=R.T;
   return{cls,cols,head,rows,tail:`<div class="words">المبلغ الصافي كتابةً: فقط ( ${T.net>0?words(T.net):'..........'} ) دينار عراقي لا غير</div>`}}
  if(d==='f4'){const cols=[5,22,5,6.5,6.5,6.5,6.5,6.5,6.5,6.5,7.5,7.5,7.5,10];
   const head=`<tr><th>تسلسل الفقرة بالعقد</th><th>تفاصيل الفقرة بموجب جدول الكميات</th><th>الوحدة</th><th>الكمية بموجب العقد (1)</th><th>الكمية الكلية بعد التغيير (2)</th><th>الكمية الإضافية لغاية 20% (3)</th><th>الكمية الإضافية فوق 20% (4)</th><th>الكمية المحذوفة (5)</th><th>سعر الكشف (6)</th><th>السعر الجديد (7)</th><th>مبلغ الزيادة ضمن 20% (8)=(3)×(6)</th><th>مبلغ الوفرات (9)=(5)×(6)</th><th>مبلغ الزيادة فوق 20% (10)=(4)×(7)</th><th>الملاحظات</th></tr>`;
-  const rows=T.co4.map(r=>{const c=r.c;return`<tr>${td(r.k+1,'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.cq),'num')}${td(fq(c.m),'num')}${td(fq(c.w),'num')}${td(fq(c.o),'num')}${td(fq(c.del),'num')}${td(fa(c.pr),'num')}${td(c.o?fa(c.np):'','num')}${td(fa(c.wAmt),'num')}${td(fa(c.del*c.pr),'num')}${td(fa(c.oAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
+  const rows=withHeads(X.p,T.co4).map(r=>{if(r.head)return hd(r.it,14);const c=r.c;return`<tr>${td(esc(NO[r.it.id]),'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.cq),'num')}${td(fq(c.m),'num')}${td(fq(c.w),'num')}${td(fq(c.o),'num')}${td(fq(c.del),'num')}${td(fa(c.pr),'num')}${td(c.o?fa(c.np):'','num')}${td(fa(c.wAmt),'num')}${td(fa(c.del*c.pr),'num')}${td(fa(c.oAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="14" class="c">لا توجد فقرات تغيّرت كمياتها عن الكشف.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="10">مجموع المبالغ (د.ع)</td>${td(fa(T.k8),'num')}${td(fa(T.k9),'num')}${td(fa(T.k10),'num')}${td('')}</tr>`);
   rows.push(`<tr class="tot"><td colspan="10">صافي قيمة أمر التغيير (الزيادة / النقصان) = (8) + (10) − (9)</td><td colspan="3" class="num">${T.qNet<0?'−':''}${fa(Math.abs(T.qNet))||'0'}</td>${td('')}</tr>`);
   return{cols,head,rows}}
  if(d==='f4a'){const cols=[5,40,7,10,11,12,15];
   const head=`<tr><th>ت</th><th>تفاصيل الفقرة المستحدثة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة (د.ع)</th><th>المبلغ الإجمالي (د.ع)</th><th>الملاحظات والمسوغات</th></tr>`;
-  const rows=T.co4a.map((r,k)=>{const c=r.c;return`<tr>${td(k+1,'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.m),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
+  const rows=withHeads(X.p,T.co4a).map((r,k)=>{if(r.head)return hd(r.it,7);const c=r.c;return`<tr>${td(esc(NO[r.it.id]),'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.m),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="7" class="c">لا توجد فقرات مستحدثة.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="5">الإجمالي الكلي للفقرات المستحدثة</td>${td(fa(T.newSum),'num')}${td('')}</tr>`);
   return{cols,head,rows}}
@@ -842,8 +873,21 @@ function paginate(X,d,host){const b=build(X,d),pages=[];
  const over=()=>{const l=body.lastElementChild;return!!l&&l.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom-3};
  if(b.blocks){let cnt=0;for(const h of b.blocks){body.insertAdjacentHTML('beforeend',h);if(over()&&cnt>0){body.lastElementChild.remove();body=newPage(false);body.insertAdjacentHTML('beforeend',h);cnt=0}cnt++}}
  else{let tb=body.querySelector('tbody'),cnt=0;
-  for(const r0 of b.rows){const arr=[].concat(r0),r=arr.join('');tb.insertAdjacentHTML('beforeend',r);
-   if(over()&&cnt>0){for(let q=0;q<arr.length;q++)tb.lastElementChild.remove();body=newPage(true);tb=body.querySelector('tbody');tb.insertAdjacentHTML('beforeend',r);cnt=0}cnt++}
+  const lim=()=>body.getBoundingClientRect().bottom-3;
+  const splitFit=trs=>{const i=trs.findIndex(tr=>tr.getBoundingClientRect().bottom>lim());if(i<0)return null;const tr=trs[i],tds=[...tr.children];
+   const tdx=tr.querySelector('td.it')||tds.reduce((a,b)=>b.textContent.length>a.textContent.length?b:a),ti=tds.indexOf(tdx);
+   const words=tdx.textContent.split(/\s+/).filter(Boolean);let lo=0,hi=words.length;
+   while(lo<hi){const mid=Math.ceil((lo+hi)/2);tdx.textContent=words.slice(0,mid).join(' ')+' …';if(tr.getBoundingClientRect().bottom<=lim())lo=mid;else hi=mid-1}
+   const take=t=>{const h=t.outerHTML;t.remove();return h};
+   if(lo===0&&i>0){tdx.textContent=words.join(' ');return trs.slice(i).map(take)}
+   const k=Math.max(1,lo);if(k>=words.length){tdx.textContent=words.join(' ');return i+1<trs.length?trs.slice(i+1).map(take):null}
+   tdx.textContent=words.slice(0,k).join(' ')+' …';const cl=tr.cloneNode(true);[...cl.children].forEach((c,j)=>{c.textContent=j===ti?'… '+words.slice(k).join(' '):''});cl.classList.add('cont');
+   return[cl.outerHTML,...trs.slice(i+1).map(take)]};
+  for(const r0 of b.rows){const arr=[].concat(r0),r=arr.join('');let nIns=arr.length;tb.insertAdjacentHTML('beforeend',r);
+   if(over()&&cnt>0){const ins=[...tb.children].slice(-nIns),bh=body.getBoundingClientRect().height,big=ins.some(t=>t.getBoundingClientRect().height>bh*0.35),room=lim()-ins[0].getBoundingClientRect().top;
+    if(!(big&&room>bh*0.2)){for(let q=0;q<arr.length;q++)tb.lastElementChild.remove();body=newPage(true);tb=body.querySelector('tbody');tb.insertAdjacentHTML('beforeend',r);cnt=0}}
+   let guard=0;while(over()&&guard++<40){const rest=splitFit([...tb.children].slice(-nIns));if(!rest||!rest.length)break;body=newPage(true);tb=body.querySelector('tbody');tb.insertAdjacentHTML('beforeend',rest.join(''));nIns=rest.length;cnt=0}
+   cnt++}
   if(b.tail){body.insertAdjacentHTML('beforeend',b.tail);if(over()){body.lastElementChild.remove();body=newPage(false);body.insertAdjacentHTML('beforeend',b.tail)}}}
  return pages}
 function renderDocs(host,docs){host.innerHTML='';const X=ctx();let all=[];
@@ -973,22 +1017,30 @@ async function fillWorkbook(buf, kind, names) {
 
 
 const cellX=(r,s,v)=>{if(v===null||v===undefined||v==='')return`<c r="${r}"${s}/>`;
+ if(typeof v==='object'&&v.f)return`<c r="${r}"${s}><f>${v.f.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</f></c>`;
  if(typeof v==='number')return`<c r="${r}"${s}><v>${v}</v></c>`;
  return`<c r="${r}"${s} t="inlineStr"><is><t xml:space="preserve">${String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</t></is></c>`};
 const fillSheet=(xml,map)=>xml.replace(/<c r="([A-Z]+\d+)"([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g,(m,r,at)=>map.has(r)?cellX(r,(at.match(/ s="\d+"/)||[''])[0],map.get(r)):m);
 const nv=v=>{const n=num(v);return n===null?(String(v||'').trim()||null):n};
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?'final':'salfa'):'change';const warn=[];
- const maps={};const M=k=>maps[k]||(maps[k]=new Map());
+ const maps={};const M=k=>maps[k]||(maps[k]=new Map());const rmMerge=[];
  if(X.isA){const A=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml');
   [p.name,p.company,p.contract,T.amount||null,A.date,nv(A.no),R.coNo].forEach((v,i)=>a.set('H'+(i+1),v||null));
-  if(R.done.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');let warnMore=false;
-  R.done.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;
-   if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('B'+row,it.name.trim());a.set('C'+row,it.unit.trim()||null);a.set('D'+row,r.c.m||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
-   b.set('J'+dr,it.note.trim()||null);
-   const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];let ls=all;
-   if(all.length>5){ls=all.slice(0,4);const rest=all.slice(4);ls.push({d:`مجموع ${rest.length} أسطر ذرعة أخرى (تفاصيلها في دفتر الذرعة PDF)`,n:'',l:String(linesQ(rest)),w:'',h:''});warnMore=true}
-   ls.forEach((l,j)=>{const x=dr+1+j;b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h))})});
+  let warnMore=false;
+  const DF="'دفتر الذرعة'",dc=DEC(),NO=itemNos(p),rows=withHeads(p,R.done);if(rows.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');
+  rows.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;a.set('A'+row,nv(NO[it.id]));b.set('A'+dr,nv(NO[it.id]));a.set('B'+row,it.name.trim());
+   if(r.head){a.set('C'+row,it.unit.trim()||null);return}
+   if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('C'+row,it.unit.trim()||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
+   const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];
+   const note=it.note.trim();
+   if(all.length===1){const l=all[0];rmMerge.push(`D${dr}:F${dr}`);b.set('D'+dr,num(l.l));b.set('E'+dr,num(l.w));b.set('F'+dr,num(l.h));b.set('G'+dr,num(l.n));
+    b.set('L'+dr,[note,l.d.trim()].filter(Boolean).join(' – ')||null);
+    a.set('D'+row,{f:`IF(COUNT(${DF}!D${dr}:G${dr})=0,"",ROUND(PRODUCT(${DF}!D${dr}:G${dr}),${dc}))`});return}
+   b.set('L'+dr,note||null);
+   let ls=all;if(all.length>5){ls=all.slice(0,4);const rest=all.slice(4);ls.push({d:`مجموع ${rest.length} أسطر ذرعة أخرى (تفاصيلها في دفتر الذرعة PDF)`,n:'',l:String(linesQ(rest)),w:'',h:''});warnMore=true}
+   ls.forEach((l,j)=>{const x=dr+1+j;b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h));b.set('H'+x,{f:`IF(COUNT(D${x}:G${x})=0,"",ROUND(PRODUCT(D${x}:G${x}),${dc}))`})});
+   a.set('D'+row,ls.length?{f:`IF(COUNT(${DF}!H${dr+1}:H${dr+5})=0,"",ROUND(SUM(${DF}!H${dr+1}:H${dr+5}),${dc}))`}:(r.c.m||null))});
   if(warnMore)warn.push('بعض الفقرات لها أكثر من 5 أسطر ذرعة: جُمعت الأسطر الزائدة في سطر واحد بملف Excel، والتفاصيل كاملة في PDF');
   [[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)c.set('F'+r,R.coNo?`بموجب أمر التغيير رقم ( ${R.coNo} )`:'⚠ لا يوجد أمر تغيير');else{c.set('D'+r,null);c.set('E'+r,null);c.set('F'+r,null)}});
   c.set('F16',R.prevNo?`لغاية السلفة رقم ( ${R.prevNo} )`:null);
@@ -998,8 +1050,10 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   [p.name,p.company,nv(C.no),C.date,n0(p.amount)||null].forEach((v,i)=>a.set('G'+(i+1),v||null));
   for(let r=11;r<=110;r++)'BCDEG'.split('').forEach(x=>b.set(x+r,null));
   for(let r=12;r<=111;r++)'BCDEFGHIJN'.split('').forEach(x=>c.set(x+r,null));
-  T.co4a.slice(0,100).forEach((r,k)=>{const x=11+k;b.set('B'+x,r.it.name.trim());b.set('C'+x,r.it.unit||null);b.set('D'+x,r.c.m);b.set('E'+x,r.c.pr);b.set('G'+x,r.it.note||null)});
-  T.co4.slice(0,100).forEach((r,k)=>{const x=12+k,q=r.c;c.set('B'+x,r.it.name.trim());c.set('C'+x,r.it.unit||null);c.set('D'+x,q.cq);c.set('E'+x,q.m);c.set('F'+x,q.w||null);c.set('G'+x,q.o||null);c.set('H'+x,q.del||null);c.set('I'+x,q.pr);c.set('J'+x,q.o?q.np:null);c.set('N'+x,r.it.note||null)});
+  const NO=itemNos(p);withHeads(p,T.co4a).slice(0,100).forEach((r,k)=>{const x=11+k;b.set('A'+x,nv(NO[r.it.id]));b.set('B'+x,r.it.name.trim());if(r.head)return;b.set('C'+x,r.it.unit||null);b.set('D'+x,r.c.m);b.set('E'+x,r.c.pr);b.set('G'+x,r.it.note||null)});
+  withHeads(p,T.co4).slice(0,100).forEach((r,k)=>{const x=12+k,q=r.c;c.set('A'+x,nv(NO[r.it.id]));c.set('B'+x,r.it.name.trim());if(r.head)return;c.set('C'+x,r.it.unit||null);c.set('D'+x,q.cq);c.set('E'+x,q.m);
+   if(Math.abs(r.before-q.cq)<1e-9){c.set('F'+x,{f:`IF(N(E${x})>N(D${x})+${EPS()},MIN(E${x}-D${x},0.2*D${x}),"")`});c.set('G'+x,{f:`IF(N(E${x})>1.2*N(D${x})+${EPS()},E${x}-1.2*D${x},"")`});c.set('H'+x,{f:`IF(N(D${x})>N(E${x})+${EPS()},D${x}-E${x},"")`})}
+   else{c.set('F'+x,q.w||null);c.set('G'+x,q.o||null);c.set('H'+x,q.del||null)}c.set('I'+x,q.pr);c.set('J'+x,q.o?q.np:null);c.set('N'+x,r.it.note||null)});
   const x=C.ext,dot='........................';
   {const v=f10Vals(X);if(v.nm)e.set('D10',v.nm);if(v.co)e.set('D11',v.co);
   e.set('D12',v.start||dot);e.set('D13',(v.dur||dot)+' يوماً');e.set('D14',v.end||dot);e.set('D15',v.actual||dot);
@@ -1011,6 +1065,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
  for(const z of entries){if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;
   const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;let t=new TextDecoder().decode(raw);
   for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);if(maps[z.name])t=fillSheet(t,maps[z.name]);
+  if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
   const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
 async function doXls(){try{say('جارٍ تجهيز ملف Excel…');const r=await exportXlsx();await saveFile(fname('xlsx'),r.blob);if(r.warn.length)say('تنبيه: '+r.warn.join('؛ '),'err')}catch(e){fail(e)}}

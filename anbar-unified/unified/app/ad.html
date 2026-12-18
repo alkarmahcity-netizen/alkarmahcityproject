@@ -2997,7 +2997,7 @@ let view='home',curId=null,saveT=null;
 const main=document.getElementById('main');
 const DESK=window.desktop||null;
 function load(){try{let s=null;if(DESK){s=DESK.load();if(!s){try{s=localStorage.getItem(LS);}catch(_){}if(s)DESK.save(s);}}else s=localStorage.getItem(LS);
-  if(s){const d=JSON.parse(s);DB.records=(Array.isArray(d.records)?d.records:[]).map(migrate);DB.settings=Object.assign({lastSerial:0,fs:1},d.settings||{});}}catch(e){}}
+  if(s){const d=JSON.parse(s);DB.records=(Array.isArray(d.records)?d.records:[]).map(migrate);DB.settings=Object.assign({lastSerial:0,fs:1},d.settings||{});}}catch(e){}ordFix();}
 const payload=()=>JSON.stringify({app:'anbar-advances',version:1,saved:new Date().toISOString(),records:DB.records,settings:DB.settings});
 function persist(){try{syncLinks();}catch(_){}const t=payload();
   if(DESK){DESK.save(t).then(ok=>{if(!ok)flash('تعذّر حفظ ملف البيانات. تحقق من صلاحية الكتابة في مجلد البرنامج.',true);});return;}
@@ -3063,6 +3063,9 @@ function newAdvance(noSer){return {id:uid(),serial:noSer?'':(+DB.settings.lastSe
 /* أمر تشكيل لجنة تدقيق السلف: ثابت لكل الملفات (يُغيَّر من «اللجنة والمصادقات» ← «اعتماده أمراً ثابتاً») — الملف الذي لم يُكتب فيه أمر يأخذه في العرض والطباعة */
 const ORD_DEF={no:'18243',date:'2026-07-22'};
 const ordDef=()=>{const d=DB&&DB.settings&&DB.settings.ordDef;return d&&(d.no||d.date)?{no:String(d.no||''),date:String(d.date||'')}:Object.assign({},ORD_DEF);};
+/* 2.26.5: الأمر الإداري للجنة السلف ١٨٢٤٣ في ٢٠٢٦/٧/٢٢ — يُصحَّح مرة واحدة ما ضُبط قبله، ويبقى قابلاً للتغيير بزر الاعتماد */
+function ordFix(){const s=DB.settings;if((s.ordDefV|0)<1){s.ordDef={...ORD_DEF};s.ordDefV=1;}}
+let _ordSeen=null;
 const ordOf=r=>{const o=r&&r.order||{};return String(o.no||'').trim()||String(o.date||'').trim()?{no:o.no||'',date:o.date||''}:ordDef();};
 /* المدد: «42+589+31» تُجمع؛ المدة الكلية = التعاقدية + الإضافية + التوقف، وتاريخ الانجاز المخطط من تاريخ المباشرة التعاقدي،
    والمدة التأخيرية = تاريخ الانجاز الفعلي − تاريخ الانجاز المخطط (إن تأخر) */
@@ -3237,7 +3240,7 @@ function durFld(label,k,P){const ex=k==='extra'?'extraExpr':'stopExpr',nm=k==='e
 function durPaint(r){const el=document.getElementById('durInfo');if(!el||!r)return;const x=durOf(r.project),D=v=>v?v.split('-').reverse().join('/'):'—';
   el.innerHTML=`<div class="durbox"><span>المدة الإضافية: <b>${x.e}</b> يوم</span><span>التوقف: <b>${x.s}</b> يوم</span><span>المدة الكلية (التعاقدية + الإضافية + التوقف): <b>${x.total||'—'}</b> يوم</span><span>تاريخ الانجاز المخطط (من تاريخ المباشرة التعاقدي): <b dir="ltr">${D(x.end)}</b></span><span>المدة التأخيرية لغاية تاريخ الانجاز الفعلي: <b>${x.delay==null?'— (أدخل تاريخ المباشرة التعاقدي والمدة وتاريخ الانجاز الفعلي)':x.delay+' يوم'}</b></span></div>`;
   const dl=document.querySelector('#form input[data-b="project.delayDays"]');if(dl){dl.readOnly=x.delay!=null;dl.title=x.delay!=null?'محسوبة تلقائياً':'';if(x.delay!=null)dl.value=String(x.delay);}}
-function renderForm(){const r=R();if(!r)return;const c=calc(r);if(r.order&&!String(r.order.no||'').trim()&&!String(r.order.date||'').trim())r.order=ordDef();
+function renderForm(){const r=R();if(!r)return;const c=calc(r);if(_ordSeen!==r.id||!r.order||!String(r.order.no||'').trim()&&!String(r.order.date||'').trim()){_ordSeen=r.id;r.order=ordDef();}
   const advs=r.advances.map((a,i)=>{const x=c.rows[i];return `<div class="adv ${i===r.printIdx?'cur':''}" id="adv-${i}"><div class="adv-h"><b>السلفة ${esc(advName(a,i))}</b>
     <span><button class="btn sm" data-act="show" data-i="${i}">عرض</button>${r.advances.length>1?` <button class="btn sm danger" data-act="deladv" data-i="${i}">حذف</button>`:''}</span></div>
     <div class="grid3">${f(!String(a.serial||'').trim()&&a.legacy&&a.legacy.id?'رقم الاستمارة — في الأرشيف القديم: '+a.legacy.id:'رقم الاستمارة (تلقائي من العداد)',`advances.${i}.serial`)}${f('تاريخ السلفة',`advances.${i}.date`,'date')}${f('المبلغ التراكمي (دينار)',`advances.${i}.cumulative`,'money')}</div>
@@ -3285,7 +3288,7 @@ function renderForm(){const r=R();if(!r)return;const c=calc(r);if(r.order&&!Stri
   <details class="sec" open><summary>السلف</summary><div class="sec-body">${advs}<button class="btn sm primary" data-act="addadv">+ سلفة جديدة</button>
     <p class="hint">يُحتسب الصافي = التراكمي − السابقة، والسابقة تؤخذ تلقائياً من تراكمي السلفة التي قبلها.</p></div></details>
   <details class="sec"><summary>خيارات الطباعة والخط</summary><div class="sec-body">${poHtml()}</div></details>
-  <details class="sec"><summary>اللجنة والمصادقات</summary><div class="sec-body"><div class="grid2">${f('عدد أمر تشكيل اللجنة','order.no')}${f('تاريخه','order.date','date')}<div class="full row" style="gap:6px;align-items:center"><button class="btn sm" data-act="orddef" title="يُستعمل هذا الأمر تلقائياً في كل ملف جديد وفي كل ملف لم يُكتب فيه أمر">💾 اعتماده أمراً ثابتاً لكل الملفات</button><small class="hint">الأمر الثابت الآن: ${esc(ordDef().no)} في ${esc(ordDef().date.split('-').reverse().join('/'))}</small></div></div>
+  <details class="sec"><summary>اللجنة والمصادقات</summary><div class="sec-body"><div class="grid2">${f('عدد أمر تشكيل اللجنة','order.no')}${f('تاريخه','order.date','date')}<div class="full row" style="gap:6px;align-items:center"><button class="btn sm" data-act="orddef" title="عند صدور أمر تشكيل جديد: اكتب العدد والتاريخ في الحقلين أعلاه ثم اضغط هنا — يُطبع في توصيات كل الملفات">💾 اعتماده أمراً ثابتاً لكل الملفات</button><small class="hint">الأمر الثابت الآن (يُطبع في التوصية): <b>${esc(ordDef().no)}</b> في <b dir="ltr">${esc(toYMD(ordDef().date))}</b></small>${(()=>{const o=r.order||{},F=ordDef();return (String(o.no||'').trim()&&String(o.no).trim()!==F.no)||(o.date&&o.date!==F.date)?`<div class="full mnwarn ordwarn" style="margin-top:4px">⚠ الأمر المكتوب أعلاه (${esc(o.no||'—')} في ${esc(toYMD(o.date)||'—')}) يختلف عن الأمر الثابت، والتوصية تُطبع بالأمر الثابت. لاعتماد الأمر الجديد اضغط «💾 اعتماده أمراً ثابتاً لكل الملفات».</div>`:''})()}</div></div>
     <p class="hint">أعضاء اللجنة (اللقب ثم الصفة ثم الاسم) — اللقب «المهندس» أو اتركه فارغاً لمن ليس مهندساً:</p>${r.committee.map((m,k)=>`<div class="pair h"><input data-b="committee.${k}.hon" value="${esc(m.hon)}" placeholder="اللقب" aria-label="اللقب (المهندس أو فارغ)"><input data-b="committee.${k}.role" value="${esc(m.role)}" aria-label="الصفة"><input data-b="committee.${k}.name" value="${esc(m.name)}" aria-label="الاسم"><button class="btn sm danger" data-act="delcom" data-k="${k}">×</button></div>`).join('')}
     <button class="btn sm" data-act="addcom">+ عضو</button>
     <p class="hint">المصادقات:</p>${r.approvals.map((m,k)=>`<div class="pair h2"><input data-b="approvals.${k}.hon" value="${esc(m.hon)}" placeholder="اللقب" aria-label="اللقب (المهندس أو فارغ)"><input data-b="approvals.${k}.title" value="${esc(m.title)}" aria-label="الجهة"><input data-b="approvals.${k}.name" value="${esc(m.name)}" aria-label="الاسم"><input data-b="approvals.${k}.mark" value="${esc(m.mark)}" placeholder="اصادق" style="max-width:80px"></div>`).join('')}
@@ -3310,22 +3313,26 @@ function mnPaint(r){const w=document.getElementById('mnWarn'),b=document.getElem
   if(b)b.innerHTML=L.length?`<span class="mnbad">⚠ غير مكتمل (${L.length})</span>`:'<span class="mnok">✓ مكتمل</span>';
   if(w)w.innerHTML=L.length?`<div class="warn mnwarn"><b>⚠ محضر لجنة التدقيق إلزامي ويُطبع مع القرار — على المدقق إكمال:</b><ul>${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<div class="mnokbox">✓ المحضر مكتمل ويُطبع بعد استمارة السلفة.</div>';}
 /* ===================== الصفحة المطبوعة ===================== */
-const D=s=>s?`<span dir="ltr">${esc(s)}</span>`:'';
+/* التاريخ في المطبوع والمخرجات: السنة يساراً واليوم يميناً (٢٠٢٦/٧/٢٢) بلا أصفار زائدة */
+const toYMD=s=>{const t=String(s==null?'':s).trim();const m=t.match(/^([0-9٠-٩]{4})\s*[-\/.]\s*([0-9٠-٩]{1,2})\s*[-\/.]\s*([0-9٠-٩]{1,2})$/);const z=x=>x.replace(/^[0٠](?=.)/,'');return m?`${m[1]}/${z(m[2])}/${z(m[3])}`:t;};
+const D=s=>s?`<span dir="ltr">${esc(toYMD(s))}</span>`:'';
 const BASIS=['دفتر الذرعة وجدول الكميات والفحوصات المختبرية','دفتر الذرعة وجدول الكميات وأوامر التغيير والفحوصات المختبرية','دفتر الذرعة وجدول الكميات واوامر التغيير ومستندات الادخال المخزني والفحوصات المختبرية','دفتر الذرعة النهائي وجدول الكميات ومحضر لجنة الاستلام الاولي وأوامر التغيير ومستندات الادخال المخزني والفحوصات المختبرية','دفتر الذرعة النهائي وجدول الكميات ومحضر لجنة الاستلام الاولي وأوامر التغيير والفحوصات المختبرية','دفتر الذرعة وعقد الاشراف','دفتر الذرعة وجدول الكميات وذرعة المحطات وأوامر التغيير والفحوصات المختبرية','دفتر الذرعة النهائي وجدول الكميات ومحضر لجنة الاستلام الاولي وذرعة المحطات وأوامر التغيير ومستندات الادخال المخزني والفحوصات المختبرية','دفتر الذرعة النهائي وجدول الكميات ومحضر لجنة الاستلام الاولي وذرعة المحطات وأوامر التغيير والفحوصات المختبرية','دفتر الذرعة النهائي وجدول الكميات وشهادة لجنة الاستلام الاولي وذرعة المحطات وأوامر التغيير ومستندات الادخال المخزني والفحوصات المختبرية'];
 const basisOf=a=>String((a&&a.basis)||'').trim().replace(/[.،,\s]+$/,'')||BASIS[2];
 const dedTxt=a=>{const v=num(a&&a.ded);if(!v)return '';const w=String((a.dedNote)||'').trim();return ` مع استقطاع الخصومات البالغة ( ${fmt(v)} ) فقط ${AnbarAnnex.tafqit(v)} دينار${w?' عن '+esc(w):''}`;};
-const defRec=(r,i)=>{const O=ordOf(r);return `توصي لجنة تدقيق السلف والمشكلة بموجب الامر الاداري ذي العدد ( ${esc(O.no)||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} ) في ${O.date?D(O.date.replace(/-/g,'/')):'<span dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;</span>'} بترويج السلفة رقم ( ${esc(advNo(r.advances[i|0],i|0))} ) وحسب ${esc(basisOf(r.advances[i|0]))}${dedTxt(r.advances[i|0])} وتتحمل د.م.م للمشروع والشركة المنفذة صحة الوثائق المقدمة.`;};
+const defRec=(r,i)=>{const O=ordDef();return `توصي لجنة تدقيق السلف والمشكلة بموجب الامر الاداري ذي العدد ( ${esc(O.no)||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} ) في ${O.date?D(O.date):'<span dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;</span>'} بترويج السلفة رقم ( ${esc(advNo(r.advances[i|0],i|0))} ) وحسب ${esc(basisOf(r.advances[i|0]))}${dedTxt(r.advances[i|0])} وتتحمل د.م.م للمشروع والشركة المنفذة صحة الوثائق المقدمة.`;};
+/* التوصية: الأمر الإداري ثابت دائماً (الأمر المعتمد) — حتى في التوصية المكتوبة يدوياً يُستبدل رقم الأمر وتاريخه بالثابت */
+const recFix=t=>{const O=ordDef();return String(t).replace(/(ال[اأ]مر ال[اإ]داري ذي العدد\s*\(\s*)[^)]*?(\s*\)\s*في\s*)([0-9٠-٩]{1,4}\s*[\/\-]\s*[0-9٠-٩]{1,2}\s*[\/\-]\s*[0-9٠-٩]{1,4}|\.{2,}|…)?/,(m,p1,p2,d)=>p1+O.no+p2+(O.date&&d!==undefined?D(O.date):(d||'')));};
 let _qrInit=false;
 function qrSvg(text){try{if(!_qrInit){if(qrcode.stringToBytesFuncs&&qrcode.stringToBytesFuncs['UTF-8'])qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];_qrInit=true;}
   const q=qrcode(0,'M');q.addData(text,'Byte');q.make();return q.createSvgTag(3,0);}catch(e){return '';}}
 const tile=(l,v,cls='',lt=false)=>`<div class="tile ${cls}"><i>${l}</i><b class="fit${lt?' lt':''}">${v===''||v==null?'&nbsp;':v}</b></div>`;
 function cleanUrl(v){v=String(v||'').replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim();if(!v)return '';const m=v.match(/https?:\/\/[^\s"'<>]+/i);if(m)return m[0];if(/^(drive|docs)\.google\.com\//i.test(v))return 'https://'+v.split(/\s/)[0];return '';}
-const annexTxt=x=>'ملحق رقم '+esc(x.no||'—')+(x.year?' لسنة '+esc(x.year):'')+(x.date?' بتاريخ '+esc(x.date):'')+(x.subject?' — '+esc(x.subject):'');
+const annexTxt=x=>'ملحق رقم '+esc(x.no||'—')+(x.year?' لسنة '+esc(x.year):'')+(x.date?' بتاريخ '+esc(toYMD(x.date)):'')+(x.subject?' — '+esc(x.subject):'');
 const annexTile=P=>{const A=(P.annexes||[]).filter(x=>x.no||x.year||x.date||x.subject);return !A.length?'—':A.length===1?esc(A[0].no||'')+(A[0].year?' / '+esc(A[0].year):'')+(A[0].date?' — '+esc(A[0].date):''):A.length+' ملاحق (أدناه)';};
 const hn=(m)=>esc(m.name);
 const honL=(m)=>`<div class="hon">${m.hon?esc(m.hon):'&nbsp;'}</div>`;
 function pageAdvance(r,c,i){const P=r.project,DU=durOf(P),a=r.advances[i],x=c.rows[i],issue=x.issues.filter(t=>!/أدخل كلفة/.test(t));
-  const stops=P.stops.length?`<div class="stops"><div class="r h"><span>فترة التوقف</span><span>من</span><span>الى</span><span>الامر الاداري</span><span>بتاريخ</span></div>${P.stops.map((st,k)=>`<div class="r"><span>${ord(k)}</span><span class="lt">${esc(st.from)}</span><span class="lt">${esc(st.to)}</span><span>${esc(st.no)}</span><span class="lt">${esc(st.date)}</span></div>`).join('')}</div>`:'';
+  const stops=P.stops.length?`<div class="stops"><div class="r h"><span>فترة التوقف</span><span>من</span><span>الى</span><span>الامر الاداري</span><span>بتاريخ</span></div>${P.stops.map((st,k)=>`<div class="r"><span>${ord(k)}</span><span class="lt">${esc(st.from)}</span><span class="lt">${esc(st.to)}</span><span>${esc(st.no)}</span><span class="lt">${esc(toYMD(st.date))}</span></div>`).join('')}</div>`:'';
   const yr=(String(a.date||'').match(/^(\d{4})/)||[])[1]||String(new Date().getFullYear()),sgDate=`<div class="dt"><span>${yr}/<i></i>/&nbsp;&nbsp;&nbsp;</span></div>`;
   /* السلف السابقة: رقم السلفة / مبلغها الصافي فقط (بلا تاريخ) — مختصرة فتظهر كلها في الصف */
   const pv=c.rows.slice(0,i).filter(y=>y.cum).map(y=>`<div class="pv"><b>السلفة ${esc(advNo(r.advances[y.i],y.i))}</b><span>/</span><span><em>${fmt(y.net)}</em> د.ع</span></div>`).join(''),
@@ -3343,13 +3350,13 @@ function pageAdvance(r,c,i){const P=r.project,DU=durOf(P),a=r.advances[i],x=c.ro
   const blk=!!PO().blank,dl=cleanUrl(a.driveUrl),qr=qrSvg(dl||['قرار لجنة تدقيق السلف - محافظة الانبار',P.name,'الشركة: '+(P.contractor||''),'السلفة رقم '+(i+1)+(serOf(a)?' / التسلسل '+serOf(a):''),'الصافي: '+fmt(x.net)+' دينار','التاريخ: '+(a.date||'')].join('\n'));
   return `<div class="pg" data-i="${i}" style="--n:${r.committee.length};--na:${apL.length};${poStyle()}"><div class="wm"><img src="${IMG_WM}" alt=""></div>
    ${PO().hd2?`<div class="hd2"><div class="ar">جمهورية العراق<br>محافظة الانبار<br>قسم الشؤون الهندسية</div><div class="lg"><img src="${IMG_LOGO}" alt=""></div><div class="q">${qr?`<small>${dl?'امسح لفتح الملف':'رمز التحقق'}</small><div class="qs">${qr}</div>`:''}</div></div>`:`<div class="hd"><img class="lh" src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية"></div>`}
-   <div class="top"><div class="badges"><span class="pill au"><em>رقم الاستمارة</em> ${blk||!serOf(a)?'<span class="wr"></span>':esc(serOf(a))}</span><span class="pill"><em>رقم السلفة</em> ${esc(advNo(a,i))} <small>(${esc(advName(a,i))})</small></span><span class="pill ln"><em>تاريخ السلفة</em> ${blk||!a.date?'<span class="wr"></span>':`<span dir="ltr">${esc(a.date)}</span>`}</span></div><div class="ttl"><div class="tx"><h2>قرار لجنة تدقيق السلف</h2><div class="sub">استمارة تدقيق سلفة مشروع</div></div></div><div class="tl"><div class="gov"><b class="idms">IDMS</b>الاستمارة خالية من الحك والشطب والاضافة</div>${qr&&!PO().hd2?`<div class="qr"><div class="qs">${qr}</div><small>${dl?'امسح لفتح الملف':'رمز التحقق من القرار'}</small></div>`:''}</div></div>
+   <div class="top"><div class="badges"><span class="pill au"><em>رقم الاستمارة</em> ${blk||!serOf(a)?'<span class="wr"></span>':esc(serOf(a))}</span><span class="pill"><em>رقم السلفة</em> ${esc(advNo(a,i))} <small>(${esc(advName(a,i))})</small></span><span class="pill ln"><em>تاريخ السلفة</em> ${blk||!a.date?'<span class="wr"></span>':`<span dir="ltr">${esc(toYMD(a.date))}</span>`}</span></div><div class="ttl"><div class="tx"><h2>قرار لجنة تدقيق السلف</h2><div class="sub">استمارة تدقيق سلفة مشروع</div></div></div><div class="tl"><div class="gov"><b class="idms">IDMS</b>الاستمارة خالية من الحك والشطب والاضافة</div>${qr&&!PO().hd2?`<div class="qr"><div class="qs">${qr}</div><small>${dl?'امسح لفتح الملف':'رمز التحقق من القرار'}</small></div>`:''}</div></div>
    ${issue.length?`<div class="alert">⚠ ${esc(issue[0])}</div>`:''}<div class="proj"><div class="nm">${esc(P.name)||'&nbsp;'}</div><div class="mt"><span>الشركة المنفذة: <b>${esc(P.contractor)}</b></span><span>جهة التخصيص: <b>${esc(P.fund)}</b></span><span>رقم العقد: <b>${esc(P.contractNo)}${P.contractYear?' لسنة '+esc(P.contractYear):''}</b></span></div></div>
    <div class="pnls">
     <div class="pnl ct"><div class="ph"><span class="pi">§</span>البيانات التعاقدية</div>
-     ${kv('رقم العقد',esc(P.contractNo)+(P.contractYear?' لسنة '+esc(P.contractYear):''))}${kv('تاريخ المباشرة التعاقدي',esc(P.startContract),1)}${kv('تاريخ المباشرة الفعلي',esc(P.startActual),1)}${kv('مدة المشروع التعاقدية',esc(P.duration)?esc(P.duration)+' يوم':'')}${kv('المدة الاضافية الممنوحة',DU.e+' يوم')}${DU.s?kv('فترة التوقف',DU.s+' يوم'):''}${kv('المدة الكلية',DU.total?DU.total+' يوم':'—')}${(P.annexes||[]).some(x=>x.no||x.year||x.date||x.subject)?kv('ملاحق العقد',annexTile(P)):''}</div>
+     ${kv('رقم العقد',esc(P.contractNo)+(P.contractYear?' لسنة '+esc(P.contractYear):''))}${kv('تاريخ المباشرة التعاقدي',esc(toYMD(P.startContract)),1)}${kv('تاريخ المباشرة الفعلي',esc(toYMD(P.startActual)),1)}${kv('مدة المشروع التعاقدية',esc(P.duration)?esc(P.duration)+' يوم':'')}${kv('المدة الاضافية الممنوحة',DU.e+' يوم')}${DU.s?kv('فترة التوقف',DU.s+' يوم'):''}${kv('المدة الكلية',DU.total?DU.total+' يوم':'—')}${(P.annexes||[]).some(x=>x.no||x.year||x.date||x.subject)?kv('ملاحق العقد',annexTile(P)):''}</div>
     <div class="pnl ad"><div class="ph"><span class="pi">◆</span>البيانات الإدارية</div>
-     ${DU.end?kv('تاريخ الانجاز المخطط',esc(DU.end),1):''}${kv('تاريخ الانجاز الفعلي',esc(P.finishActual),1)}${kv('المدة التأخيرية',(DU.delay!=null?DU.delay:(num(P.delayDays)||0))+' يوم')}${kv('المهندس المقيم ودائرته',esc(P.resident),0,1)}${kv('المشرفون ودوائرهم',esc(P.supervisor),0,1)}</div>
+     ${DU.end?kv('تاريخ الانجاز المخطط',esc(toYMD(DU.end)),1):''}${kv('تاريخ الانجاز الفعلي',esc(toYMD(P.finishActual)),1)}${kv('المدة التأخيرية',(DU.delay!=null?DU.delay:(num(P.delayDays)||0))+' يوم')}${kv('المهندس المقيم ودائرته',esc(P.resident),0,1)}${kv('المشرفون ودوائرهم',esc(P.supervisor),0,1)}</div>
     <div class="pnl fn"><div class="ph"><span class="pi">د.ع</span>البيانات المالية</div>
      ${kv('كلفة المشروع التعاقدية',fmt(P.cost),1)}${kv('الكلفة بعد اوامر التغيير',num(P.costAfter)?fmt(P.costAfter):'0',1)}${kv('السلف السابقة',fmt(x.prev),1)}${kv('التراكمي',x.cum?fmt(x.cum):'—',1)}
      <div class="netb"><i>صافي السلفة ${esc(advName(a,i))} (دينار)</i><b class="fit">${x.cum?fmt(x.net):'—'}</b></div></div>
@@ -3358,7 +3365,7 @@ function pageAdvance(r,c,i){const P=r.project,DU=durOf(P),a=r.advances[i],x=c.ro
    ${stops}
    <div class="pcts">${pct('نسبة الانجاز المالي',finP,'fin')}${pct('نسبة الانجاز الفعلي',acP,'act')}${pct('نسبة الانجاز المخطط',plP,'pln')}${dev}</div>
    ${prevBoxes}
-   <div class="dec"><div class="rh"><span>قرار اللجنة</span><span class="rn">السلفة رقم ( ${esc(advNo(a,i))} )</span></div><div class="rb">${a.rec?esc(a.rec).replace(/\n/g,'<br>'):defRec(r,i)}</div></div>
+   <div class="dec"><div class="rh"><span>قرار اللجنة</span><span class="rn">السلفة رقم ( ${esc(advNo(a,i))} )</span></div><div class="rb">${a.rec?recFix(esc(a.rec)).replace(/\n/g,'<br>'):defRec(r,i)}</div></div>
    <div class="sigs">${sig}</div><div class="apps">${app}</div>
 <div class="lhf"><img src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq"></div></div>`;}
 function fitBoxes(root){root.querySelectorAll('.fit').forEach(el=>{el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize),n=0;
@@ -3380,11 +3387,11 @@ const mnRole=t=>{t=String(t||'').trim();if(/معاون/.test(t))return 'معاو
 const MN_ORD={'رئيس اللجنة':0,'معاون رئيس اللجنة':1,'عضو':2,'سكرتير':3,'مدقق السلفة':4};
 function mnFromForm(r){const L=(r.committee||[]).filter(m=>(m.name||'').trim()).map(m=>({title:mnRole(m.role),name:String(m.name).trim()}));
   L.sort((a,b)=>(MN_ORD[a.title]??2)-(MN_ORD[b.title]??2));const aud=(r.minutes&&r.minutes.members||[]).find(x=>/مدقق/.test(x.title||''));L.push({title:'مدقق السلفة',name:aud?aud.name:''});return L;}
-function pageMinutes(r,c,i){const P=r.project,a=r.advances[i],x=c.rows[i],M=r.minutes||{},B=v=>v?`<b>${esc(v)}</b>`:'<span class="mnb"></span>';
+function pageMinutes(r,c,i){const P=r.project,a=r.advances[i],x=c.rows[i],M=r.minutes||{},O=ordDef(),B=v=>v?`<b>${esc(v)}</b>`:'<span class="mnb"></span>';
   const rows=(M.members||[]).filter(m=>m&&((m.name||'').trim()||(m.title||'').trim()));if(!rows.length)rows.push(...mnFromForm(r));
   return `<div class="pg mnpg" data-i="${i}"><div class="mn">
    <h2>محضر لجنة تدقيق السلف</h2>
-   <p class="mnt">اجتمعت اللجنة المشكلة بموجب الأمر الإداري ذي العدد ${B(ordOf(r).no)} في ${B(ordOf(r).date)} وتم تدقيق السلفة المقدمة المرفوعة من قبل ${B(M.dept)} لمشروع ${B(P.name)} والمحال بعهدة شركة ${B(P.contractor)} بموجب كتابها العدد ${B(M.letterNo)} في ${B(M.letterDate)}، وتم تدقيق متطلبات السلفة وتكون:</p>
+   <p class="mnt">اجتمعت اللجنة المشكلة بموجب الأمر الإداري ذي العدد ${B(O.no)} في ${B(toYMD(O.date))} وتم تدقيق السلفة المقدمة المرفوعة من قبل ${B(M.dept)} لمشروع ${B(P.name)} والمحال بعهدة شركة ${B(P.contractor)} بموجب كتابها العدد ${B(M.letterNo)} في ${B(toYMD(M.letterDate))}، وتم تدقيق متطلبات السلفة وتكون:</p>
    <table class="mna"><tr><th>رقم السلفة</th><th>مبلغ السلفة التراكمي (دينار)</th><th>مبلغ السلفة الصافي (دينار)</th></tr><tr><td>${esc(advNo(a,i))} (${esc(advName(a,i))})</td><td>${fmt(x.cum)}</td><td>${fmt(x.net)}</td></tr></table>
    <table class="mnd"><thead><tr><th style="width:6%">ت</th><th style="width:32%">المستند</th><th style="width:10%">يوجد</th><th style="width:10%">لا يوجد</th><th>الملاحظات</th></tr></thead>
     <tbody>${MIN_DOCS.map((d,k)=>{const D=(M.docs||[])[k]||{},bx=on=>`<span class="box${on?' on':''}">${on?'✓':''}</span>`;return `<tr><td>${k+1}</td><td class="dn">${esc(d)}</td><td>${bx(D.v==='y')}</td><td>${bx(D.v==='n')}</td><td class="nt">${esc(D.note||'')}</td></tr>`;}).join('')}</tbody></table>
@@ -3415,6 +3422,8 @@ main.addEventListener('focusin',e=>{const el=e.target;if(el.dataset&&el.dataset.
 main.addEventListener('focusout',e=>{const el=e.target;if(el.dataset&&el.dataset.m){const v=getPath(R(),el.dataset.b);el.value=v?fmt(v):'';}});
 main.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.mn!=='on'||view!=='edit')return;const r=R();r.minutes=r.minutes||{};r.minutes.on=el.checked;if(el.checked&&!(r.minutes.members||[]).some(x=>(x.name||'').trim())){r.minutes.members=mnFromForm(r);touch();renderForm();}touch();renderPreview(true);});
 main.addEventListener('change',e=>{const el=e.target;if(!el.dataset||el.dataset.basis==null||view!=='edit')return;const a=R().advances[+el.dataset.basis];if(!a||!el.value)return;a.basis=el.value;touch();renderForm();renderPreview(true);});
+/* عند الخروج من حقلي أمر تشكيل اللجنة: إعادة الرسم لإظهار/إخفاء تنبيه الاختلاف عن الأمر الثابت */
+main.addEventListener('change',e=>{const p=e.target&&e.target.dataset&&e.target.dataset.b;if(view==='edit'&&(p==='order.no'||p==='order.date'))setTimeout(renderForm,0);});
 main.addEventListener('input',e=>{const el=e.target,p=el.dataset.b;if(!p||view!=='edit')return;const r=R();let v=el.value;
   if(el.dataset.n||el.dataset.m){v=num(v);if(v<0){v=Math.abs(v);el.value=String(v);}}
   if(el.dataset.dur)v=String(v).replace(/[^\d+٠-٩＋ ]/g,'');
@@ -3515,7 +3524,7 @@ function periodRows(from,to){const L=[];DB.records.forEach(r=>{const c=calc(r);c
 /* التراكمي لكل مشروع حتى تاريخ (فارغ = آخر سلفة) */
 function cumRows(to){const L=[];DB.records.forEach(r=>{const c=calc(r);let last=null;c.rows.forEach(x=>{const a=r.advances[x.i];if(!x.cum)return;if(to&&a.date&&a.date>to)return;last=x;});if(last)L.push({r,x:last,a:r.advances[last.i],P:r.project,n:c.rows.filter(y=>y.cum&&(!to||!r.advances[y.i].date||r.advances[y.i].date<=to)).length});});
   return L.sort((p,q)=>q.x.cum-p.x.cum);}
-const fdt=s=>s?String(s).replace(/-/g,'/'):'';
+const fdt=s=>s?toYMD(s):'';
 function showReports(){const f0=DB.settings.repFrom||'',t0=DB.settings.repTo||today();
   document.getElementById('modalHost').innerHTML=`<div class="modal"><div class="box rep"><h3>📊 تقارير السلف</h3>
    <div class="grid2"><label class="fld"><span>من تاريخ</span><input type="date" id="rpF" value="${esc(f0)}"></label><label class="fld"><span>الى تاريخ</span><input type="date" id="rpT" value="${esc(t0)}"></label></div>
@@ -3608,7 +3617,7 @@ function demo(){const r=newRecord();r.status='review';Object.assign(r.project,{n
   startContract:'2024-07-10',startActual:'2024-07-10',duration:'300',cost:4467421000,resident:'محمد غازي غطاس',supervisor:'وفاء محمود حمد'});
   r.order={no:'6462',date:'2024-03-18'};Object.assign(r.advances[0],{serial:'5030',date:'2024-08-07',cumulative:1198415000,plan:'6',actual:'29'});return r;}
 try{load();}catch(_){}
-if(!DESK)idbGet().then(t=>{if(!t)return;try{const d=JSON.parse(t),n=Array.isArray(d.records)?d.records.length:0;if(n>=DB.records.length){DB.records=(d.records||[]).map(migrate);DB.settings=Object.assign({lastSerial:0,fs:1},d.settings||{});if(view==='home')renderHome();}}catch(_){}});
+if(!DESK)idbGet().then(t=>{if(!t)return;try{const d=JSON.parse(t),n=Array.isArray(d.records)?d.records.length:0;if(n>=DB.records.length){DB.records=(d.records||[]).map(migrate);DB.settings=Object.assign({lastSerial:0,fs:1},d.settings||{});ordFix();if(view==='home')renderHome();}}catch(_){}});
 if(DESK){const lb=document.getElementById('localBadge');if(lb)lb.textContent='محفوظ تلقائياً في ملف البيانات';}
 renderHome();
 /* عند التشغيل: ربط الملفات (ومنها الأرشيف القديم) بمشاريع الموقف؛ ويُحفظ الملف إن كُتبت فيه اضبارة جديدة */

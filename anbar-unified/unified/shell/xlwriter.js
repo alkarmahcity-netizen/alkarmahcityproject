@@ -85,8 +85,11 @@ function sheetXml(sh){const rows=sh.rows||[],nc=Math.max(1,...rows.map(r=>r?r.le
 ${sh.filter?`<autoFilter ref="${sh.filter}"/>`:''}${sh.merges&&sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}${cf}
 <printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.55" header="0.25" footer="0.25"/>
 <pageSetup paperSize="${sh.paper||9}" orientation="${sh.portrait?'portrait':'landscape'}" fitToWidth="1" fitToHeight="${sh.fitH?1:0}"/>
-<headerFooter><oddFooter>&amp;C&amp;8صفحة &amp;P من &amp;N&amp;R&amp;8${esc(sh.footer||'')}</oddFooter></headerFooter>
+<headerFooter${sh.wm?' scaleWithDoc="0"':''}>${sh.wm?'<oddHeader>&amp;C&amp;G</oddHeader>':''}<oddFooter>&amp;C&amp;8صفحة &amp;P من &amp;N&amp;R&amp;8${esc(sh.footer||'')}</oddFooter></headerFooter>${sh.wm?'<legacyDrawingHF r:id="rIdWmH"/><picture r:id="rIdWmB"/>':''}
 </worksheet>`;}
+/* العلامة المائية (اختيارية — meta.watermark={land:{png,w,h},port:{png,w,h}}، w/h بالنقاط): صورة في وسط ترويسة الصفحة تُطبع خلف الجدول
+   في كل صفحة (طريقة Excel المعتادة للعلامة المائية)، والصورة نفسها خلفيةً للورقة لتظهر على الشاشة أيضاً. بلا watermark لا يتغير شيء. */
+function wmVml(w,h){return `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype><v:shape id="CH" o:spid="_x0000_s1025" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:${w}pt;height:${h}pt;z-index:1"><v:imagedata o:relid="rId1" o:title="watermark"/><o:lock v:ext="edit" rotation="t"/></v:shape></xml>`;}
 function cleanName(n,used){let s=String(n||'ورقة').replace(/[\[\]:*?\/\\']/g,' ').replace(/\s+/g,' ').trim().slice(0,31)||'ورقة',b=s,i=2;while(used.has(s)){const t=' ('+i+++')';s=b.slice(0,31-t.length)+t;}used.add(s);return s;}
 function book(sheets,meta){const used=new Set();sheets.forEach((s,i)=>{s.name=cleanName(s.name,used);if(i===0)s.first=true;});
   const F={};
@@ -99,14 +102,23 @@ function book(sheets,meta){const used=new Set();sheets.forEach((s,i)=>{s.name=cl
   F['xl/workbook.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${esc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${dn?`<definedNames>${dn}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
   F['xl/_rels/workbook.xml.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   F['xl/styles.xml']=STYLES;
-  sheets.forEach((s,i)=>{F[`xl/worksheets/sheet${i+1}.xml`]=sheetXml(s);});
+  const WM=meta&&meta.watermark;
+  if(WM){const RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+    F['[Content_Types].xml']=F['[Content_Types].xml'].replace('<Default Extension="xml"','<Default Extension="png" ContentType="image/png"/><Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/><Default Extension="xml"');
+    ['land','port'].forEach(k=>{const m=WM[k];if(!m||!m.png)return;F[`xl/media/watermark-${k}.png`]=m.png;
+      F[`xl/drawings/vmlDrawingWm${k}.vml`]=wmVml(m.w,m.h);
+      F[`xl/drawings/_rels/vmlDrawingWm${k}.vml.rels`]=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}image" Target="../media/watermark-${k}.png"/></Relationships>`;});
+    sheets.forEach(s=>{const k=s.portrait?'port':'land';if(WM[k]&&WM[k].png)s.wm=k;});}
+  sheets.forEach((s,i)=>{F[`xl/worksheets/sheet${i+1}.xml`]=sheetXml(s);
+    if(s.wm){const RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+      F[`xl/worksheets/_rels/sheet${i+1}.xml.rels`]=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdWmH" Type="${RT}vmlDrawing" Target="../drawings/vmlDrawingWm${s.wm}.vml"/><Relationship Id="rIdWmB" Type="${RT}image" Target="../media/watermark-${s.wm}.png"/></Relationships>`;delete s.wm;}});
   return zip(F);}
 /* ZIP بلا ضغط (Stored) — يقبله Excel ولا يحتاج مكتبة */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (~c)>>>0;};
 function zip(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
   const u16=(a,o,v)=>{a[o]=v&255;a[o+1]=(v>>>8)&255;},u32=(a,o,v)=>{a[o]=v&255;a[o+1]=(v>>>8)&255;a[o+2]=(v>>>16)&255;a[o+3]=(v>>>24)&255;};
-  for(const [name,txt] of Object.entries(files)){const d=te.encode(txt),nb=te.encode(name),c=crc32(d),lh=new Uint8Array(30);
+  for(const [name,txt] of Object.entries(files)){const d=txt instanceof Uint8Array?txt:te.encode(txt),nb=te.encode(name),c=crc32(d),lh=new Uint8Array(30);
     u32(lh,0,0x04034b50);u16(lh,4,20);u16(lh,6,0x0800);u16(lh,8,0);u32(lh,10,0x00210000);u32(lh,14,c);u32(lh,18,d.length);u32(lh,22,d.length);u16(lh,26,nb.length);
     parts.push(lh,nb,d);const ch=new Uint8Array(46);u32(ch,0,0x02014b50);u16(ch,4,20);u16(ch,6,20);u16(ch,8,0x0800);u16(ch,10,0);u32(ch,12,0x00210000);u32(ch,16,c);u32(ch,20,d.length);u32(ch,24,d.length);u16(ch,28,nb.length);u32(ch,42,off);
     cen.push(ch,nb);off+=30+nb.length+d.length;}

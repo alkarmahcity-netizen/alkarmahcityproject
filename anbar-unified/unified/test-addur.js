@@ -29,6 +29,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   // ملف قديم بلا أمر: يأخذ الأمر الثابت في العرض
   const old = await V(`(()=>{const r=R();r.order={no:'',date:''};return defRec(r,0)})()`);
   ok('an old file with no order shows the fixed order', /18243/.test(old), old.slice(0, 120));
+  // الأمر الإداري ثابت في التوصية: ملف فيه أمر مختلف، وتوصية مكتوبة يدوياً بأمر آخر ← تُطبع بالأمر الثابت
+  const fx = await V(`(()=>{const r=R();r.order={no:'555',date:'2025-01-05'};const a=r.advances[0];const d1=defRec(r,0);a.rec='توصي لجنة تدقيق السلف والمشكلة بموجب الامر الاداري ذي العدد ( 777 ) في 2025/3/1 بترويج السلفة';renderPreview(true);return JSON.stringify({d1,a:a.rec})})()`); await sleep(1200);
+  const FX = JSON.parse(fx); const dec2 = await V(`document.querySelector('#pages .pg .dec').innerText.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))`);
+  ok('file with a different order (555): recommendation still uses 18243', /18243/.test(FX.d1) && !/555/.test(FX.d1), FX.d1.slice(0, 120));
+  ok('hand-typed recommendation with order 777 prints with 18243 في 2026/7/22, typed text kept as saved', /18243/.test(dec2) && /2026\/7\/22/.test(dec2) && !/777/.test(dec2) && /777/.test(FX.a), dec2.slice(0, 160));
+  // 2.26.5: سطر «اجتمعت اللجنة» يستعمل الأمر الثابت، وأمر ثابت قديم مضبوط قبل الإصدار يُصحَّح إلى 18243 في 2026/7/22
+  const mn = await V(`(()=>{const r=R();r.order={no:'555',date:'2025-01-05'};const d=document.createElement('div');d.innerHTML=pageMinutes(r,calc(r),0);return d.textContent.replace(/\\s+/g,' ')})()`);
+  ok('minutes line uses 18243 في 2026/7/22 even when the file has order 555', /اجتمعت اللجنة المشكلة بموجب الأمر الإداري ذي العدد 18243 في 2026\/7\/22/.test(mn) && !/555/.test(mn), (mn.match(/اجتمعت اللجنة.{0,90}/)||[''])[0]);
+  const sf = await V(`(()=>{DB.settings.ordDef={no:'9999',date:'2025-02-02'};delete DB.settings.ordDefV;ordFix();const a=JSON.stringify(DB.settings.ordDef);DB.settings.ordDef={no:'30000',date:'2028-01-01'};ordFix();const b=DB.settings.ordDef.no;DB.settings.ordDef={no:'18243',date:'2026-07-22'};return a+'|'+b})()`);
+  ok('a stale fixed order (9999) from before is corrected once to 18243/2026-07-22; a later adopted order stays', sf === '{"no":"18243","date":"2026-07-22"}|30000', sf);
+  const ro = await V(`(()=>{const r=R();r.order={no:'555',date:'2025-01-05'};_ordSeen=null;renderForm();return JSON.stringify(R().order)})()`);
+  ok('opening a file with an old order shows the fixed order in the field', ro === '{"no":"18243","date":"2026-07-22"}', ro);
+  // تعديل الأمر الإداري عند صدور أمر جديد: يظهر تنبيه الاختلاف، والاعتماد يغيّر التوصية في كل الملفات
+  const w1 = await V(`(()=>{const r=R();r.order={no:'20500',date:'2027-01-10'};renderForm();const w=document.querySelector('#form .ordwarn');return w?w.textContent:''})()`);
+  ok('typing a new order shows a warning that the recommendation still uses the fixed order', /20500/.test(w1) && /اعتماده أمراً ثابتاً/.test(w1), w1.slice(0, 160));
+  const w2 = await V(`(()=>{document.querySelector('[data-act=orddef]').click();const r=R();r.advances[0].rec='';return JSON.stringify({f:DB.settings.ordDef,rec:defRec(r,0),warn:!!document.querySelector('#form .ordwarn'),hint:document.querySelector('[data-act=orddef]').parentNode.textContent})})()`);
+  const W2 = JSON.parse(w2);
+  ok('«اعتماده أمراً ثابتاً» changes the fixed order; recommendation prints 20500 في 2027/1/10; warning gone', W2.f.no === '20500' && /20500/.test(W2.rec) && /2027\/1\/10/.test(W2.rec) && !W2.warn && /20500/.test(W2.hint), JSON.stringify({rec:W2.rec.slice(60,200),warn:W2.warn,hint:W2.hint.slice(0,200)}));
   const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));
   await app.close();
   R.forEach(x => console.log(x[0], x[1], x[2] ? '— ' + String(x[2]).slice(0, 300) : '')); console.log(`${R.filter(x => x[0] === 'PASS').length}/${R.length}`); process.exit(R.every(x => x[0] === 'PASS') ? 0 : 1);

@@ -26,6 +26,7 @@ function node(name) {
   A.s.stop && A.s.stop(); B.s.stop && B.s.stop();
   /* خادم بإصدار آخر يعلن مجموعة لكنه يرد «nf» عليها (الخلل في 2.17–2.18.4): لا تظهر الحاسبة «غير متصل» وتُزامن الباقي */
   const P2 = 48492; const srv = http.createServer((q, s) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { const J = (c, o) => { s.writeHead(c, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(o)); };
+    if (q.headers['x-sync-key'] !== 'k-zc') return J(403, { error: 'key' });   // خادم بإصدار قديم (قبل 2.27.0): يطلب الرمز في الطلب — والحاسبة الجديدة ترجع إليه لأنه العنوان اليدوي
     if (q.url === '/sync/ping') return J(200, { ok: true, time: Date.now(), name: 'قديم', sets: ['co', 'du', 'zc'] });
     if (/^\/sync\/zc\//.test(q.url)) return J(404, { error: 'nf' });
     if (/\/digest$/.test(q.url)) return J(200, { items: [], tomb: {}, want: [] }); return J(200, { ok: true }); }); });

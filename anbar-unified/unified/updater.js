@@ -8,6 +8,7 @@
 //    (فلا يُغلق معه)، وينتظر مُشغّل البرنامج أيضاً، وإن بقي الملف القديم مقفلاً يُشغَّل الإصدار الجديد من ملفه وتُوجَّه اختصارات سطح المكتب إليه.
 //    عند كل تشغيل: تُحذف بقايا «.part» القديمة، وإن وُجد تحديث منزّل لم يُثبَّت يظهر «إعادة التشغيل الآن» دون تنزيل جديد.
 const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), http = require('http');
+const lan = require('./lanauth');
 
 const cmpVer = (a, b) => { const x = String(a || '').split('.').map(n => +n || 0), y = String(b || '').split('.').map(n => +n || 0); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; } return 0; };
 
@@ -25,23 +26,22 @@ module.exports = function createUpdater(ctx) {
     return { ver: String(ctx.version || ''), size: shaCache.size, sha256: shaCache.sha, name: path.basename(f) };
   }
   // يُستدعى من خادم المزامنة بعد التحقق من رمز القسم
-  async function serve(kind, res) {
+  /* wrap (البروتوكول 2): يشفّر معلومات التحديث ويربطها بطلب حاسبة اللجنة — فبصمة الملف (SHA-256) التي تتحقق بها
+     حاسبة اللجنة من الملف المنزّل لا يستطيع أن يرسلها إلا من يعرف رمز القسم */
+  async function serve(kind, res, wrap) {
     const o = await offer().catch(() => null);
     if (!o) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'none' })); }
-    if (kind === 'info') { const b = Buffer.from(JSON.stringify(o)); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length }); return res.end(b); }
+    if (kind === 'info') { if (wrap) { const w = wrap(o); res.writeHead(200, Object.assign({ 'Content-Length': w.body.length }, w.headers)); return res.end(w.body); } const b = Buffer.from(JSON.stringify(o)); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length }); return res.end(b); }
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': o.size });
     fs.createReadStream(ctx.exePath()).pipe(res);
   }
   /* ---------- جهة حاسبة اللجنة ---------- */
   const state = { avail: null, phase: '', got: 0, size: 0, error: '', ready: null };
-  function getJSON(base, key, p, ms = 15000) {
-    return new Promise((resolve, reject) => {
-      const u = new URL(base + p);
-      const rq = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers: { 'x-sync-key': key }, timeout: ms }, r => {
-        const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => { if (r.statusCode !== 200) return reject(new Error('code ' + r.statusCode)); try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8'))); } catch (e) { reject(e); } });
-      });
-      rq.on('timeout', () => rq.destroy(new Error('انتهت المهلة'))); rq.on('error', reject); rq.end();
-    });
+  /* 2.27.0: معلومات التحديث تُطلب بالبروتوكول 2 فقط (طلب موقّع ورد مشفّر يُتحقق منه) — لا تحديث من حاسبة لا تعرف رمز القسم */
+  async function getJSON(base, key, p, ms = 15000) {
+    const u = new URL(base + p), x = await lan.getJSON(key, u.hostname, +u.port || 80, u.pathname, ms);
+    if (x.status !== 200 || !x.json) throw new Error('code ' + x.status);
+    return x.json;
   }
   // يُستدعى بعد كل مزامنة ناجحة: هل لدى حاسبة القسم إصدار أحدث؟
   async function check(base, key, serverVer) {
@@ -55,7 +55,7 @@ module.exports = function createUpdater(ctx) {
     return new Promise((resolve, reject) => {
       const u = new URL(o.base + '/sync/update/file'), h = crypto.createHash('sha256'); let got = 0;
       const out = fs.createWriteStream(dest);
-      const rq = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers: { 'x-sync-key': o.key }, timeout: 60000 }, r => {
+      const rq = http.request({ hostname: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers: lan.sign(o.key, 'GET', u.pathname).headers, timeout: 60000 }, r => {
         if (r.statusCode !== 200) { r.resume(); out.destroy(); return reject(new Error('حاسبة القسم لم ترسل الملف (' + r.statusCode + ')')); }
         r.on('data', c => { got += c.length; h.update(c); onProg(got); });
         r.pipe(out);

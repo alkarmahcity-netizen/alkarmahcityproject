@@ -25,7 +25,7 @@ const VIEWER = !!process.env.UNI_VIEWER || (() => { try { return !!require('./pa
    بكلمة سر خاصة بها، تتبادل الإحالات والقرارات مع حاسبة القسم عبر Google Drive ببريد القسم. البرنامج الكامل لا يتأثر (ZCAPP = false) */
 const ZCAPP = !VIEWER && (!!process.env.UNI_ZCAPP || (() => { try { return !!require('./package.json').anbarZc; } catch (_) { return false; } })());
 if (VIEWER) {
-  const VWB = /^(reg:save|data:(save|saveSync|tomb|load|peek|openFolder)|report:data|pph:(save|del)|pl:(import|cmpOpen|cmpSave|clean|export)|pp:save|fin:unlock|finx:(use|choose|link|search)|xl:merge|comtpl:(choose|reset|save)|eng:rate|file:save|mapkey:set|earth:(write|pro|save)|jsonimp:|ad:(purgeLegacy|accessImport)|co:accessImport|auth:(change|reset|master)|mgr:numUnlock|bk:|xb:(set|run|pick)|upd:(fetch|apply)|sync:(set|now|discover|mode)|mr:|arch:|wf:(move|add|remove|unlock|annPublish|annHide|set|web)|gd:|mail:|guide:(add|docx|del)|audit:openDir|ac:)/;
+  const VWB = /^(reg:save|data:(save|saveSync|tomb|load|peek|openFolder)|report:data|pph:(save|del)|pl:(import|cmpOpen|cmpSave|clean|export)|pp:save|fin:unlock|finx:(use|choose|link|search)|xl:merge|comtpl:(choose|reset|save)|eng:rate|file:save|mapkey:set|earth:(write|pro|save)|jsonimp:|ad:(purgeLegacy|accessImport)|co:accessImport|auth:(change|reset|master)|mgr:numUnlock|bk:|cb:|xb:(set|run|pick)|upd:(fetch|apply)|sync:(set|now|discover|mode)|mr:|arch:|wf:(move|add|remove|unlock|annPublish|annHide|set|web)|gd:|mail:|guide:(add|docx|del)|audit:openDir|ac:)/;
   const h0 = ipcMain.handle.bind(ipcMain), o0 = ipcMain.on.bind(ipcMain);
   ipcMain.handle = (ch, fn) => h0(ch, VWB.test(ch) ? () => null : fn);
   ipcMain.on = (ch, fn) => o0(ch, VWB.test(ch) ? (e => { e.returnValue = null; }) : fn);
@@ -171,7 +171,20 @@ function regFile() {
 /* ---------------- كلمات السر (لكل نظام كلمة) ---------------- */
 // تُحفظ بصيغة هاش مملّح لا كنص صريح. (القيم الافتراضية لا تُكتب هنا — غيّرها من «🔑 تغيير كلمة السر».)
 const SALT = 'AnbarEng.v1';
-const hashPw = (id, pw) => crypto.createHash('sha256').update(`${SALT}:${id}:${pw}`).digest('hex');
+/* 2.27.0: كلمات السر الجديدة والمتغيّرة تُحفظ scrypt بملح عشوائي لكل كلمة (s2$ملح$هاش) — بطيئة على من يحاول تخمينها من نسخة auth.json.
+   الهاش القديم (SHA-256) يبقى مقبولاً، ويُحوَّل تلقائياً إلى الجديد عند أول دخول صحيح دون أن يُطلب من أحد تغيير كلمته */
+const legacyPw = (id, pw) => crypto.createHash('sha256').update(`${SALT}:${id}:${pw}`).digest('hex');
+const scryptPw = (salt, id, pw) => crypto.scryptSync(`${id}:${pw}`, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+const hashPw = (id, pw) => { const salt = crypto.randomBytes(16).toString('hex'); return `s2$${salt}$${scryptPw(salt, id, pw)}`; };
+const eqHex = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const isLegacyHash = h => typeof h === 'string' && !h.startsWith('s2$');
+function pwMatch(id, pw, stored) {
+  if (typeof stored !== 'string' || !stored) return false;
+  if (stored.startsWith('s2$')) { const [, salt, h] = stored.split('$'); return !!(salt && h) && eqHex(scryptPw(salt, id, pw), h); }
+  return eqHex(legacyPw(id, pw), stored);
+}
+/* القفل بعد المحاولات الخاطئة: 5 محاولات ← 30 ثانية، ويتضاعف مع كل دفعة خاطئة تالية حتى 15 دقيقة؛ ويعود عند الدخول الصحيح */
+const lockFor = (f, base) => { f.lvl = (f.lvl | 0) + 1; f.until = Date.now() + Math.min(base * Math.pow(2, f.lvl - 1), 15 * 60 * 1000); f.n = 0; };
 const DEFAULT_AUTH = { ad: 'bed5a885897e6e256caa8f1299440d68fb40a89b35b20fbc2bd2f3862f96d6b2', co: '73fb5acec9790b71012b681239de71abd1e719887e3a027a8ff459765a4d3f0f', du: 'a5f1c4b02c38ebe0e7a6f882d3bc0e3b022ca533e1b4798060588a246193ccfe', ac: '8b2085222a21b0af1e1bc0bb83cedcf16f1731fb70c3148fa42683946d7130a0', in: '835bc809ffde5cc8c27a6ccb092de71b8ad2c424429f4d7335c0ff69d3576d54' };
 const IDLE_LOCK_MS = +process.env.UNI_IDLE_LOCK_MS || 20 * 60 * 1000;   // قفل تلقائي بعد 20 دقيقة بلا نشاط (UNI_IDLE_LOCK_MS للاختبار فقط)
 const unlocked = new Set();
@@ -195,9 +208,9 @@ function checkPw(id, pw) {
   const f = failed[id] || { n: 0, until: 0 };
   if (Date.now() < f.until) return 'wait';
   if (id === 'zc' && !authTable().zc) { const m = checkMaster(pw); if (m === true) { unlocked.add(id); return true; } return m; }
-  const ok = hashPw(id, String(pw == null ? '' : pw)) === authTable()[id];
-  if (ok) { failed[id] = { n: 0, until: 0 }; unlocked.add(id); return true; }
-  f.n++; if (f.n >= 5) { f.until = Date.now() + 30000; f.n = 0; } failed[id] = f; return false;
+  const P = String(pw == null ? '' : pw), stored = authTable()[id], ok = pwMatch(id, P, stored);
+  if (ok) { failed[id] = { n: 0, until: 0 }; unlocked.add(id); if (isLegacyHash(stored)) { try { saveAuthOverride(id, hashPw(id, P)); } catch (_) {} } return true; }
+  f.n++; if (f.n >= 5) lockFor(f, 30000); failed[id] = f; return false;
 }
 function lockAll() { unlocked.clear(); audit.clearWho(); finOpen = false; numOpen = false; try { if (views.lt) views.lt.webContents.executeJavaScript('window.__numRelock&&window.__numRelock()').catch(() => {}); } catch (_) {} try { sendFin(); } catch (_) {} if (!PAGES.has(current) && needsAuth(current)) go('home'); else sendState(); }
 function sendState() { if (win && !win.isDestroyed()) win.webContents.send('nav:state', { current, locked: Object.keys(APPS).filter(i => !APPS[i].parent && needsAuth(i) && !unlocked.has(i)) }); }
@@ -220,8 +233,9 @@ ipcMain.handle('auth:change', (_e, id, oldPw, newPw) => {
 const DEFAULT_MASTER = '9b38cf30da09fdd2faa15f1ffe2c7def5f63b2c6cf74b9eb37ca90e2f1d38ebc';
 function masterHash() { try { const j = JSON.parse(fs.readFileSync(authFile(), 'utf8')); if (typeof j.master === 'string') return j.master; } catch (_) {} return DEFAULT_MASTER; }
 function checkMaster(pw) { const f = failed.master || { n: 0, until: 0 }; if (Date.now() < f.until) return 'wait';
-  if (hashPw('master', String(pw == null ? '' : pw)) === masterHash()) { failed.master = { n: 0, until: 0 }; return true; }
-  f.n++; if (f.n >= 5) { f.until = Date.now() + 60000; f.n = 0; } failed.master = f; return false; }
+  const P = String(pw == null ? '' : pw), mh = masterHash();
+  if (pwMatch('master', P, mh)) { failed.master = { n: 0, until: 0 }; if (isLegacyHash(mh)) { try { let j = {}; try { j = JSON.parse(fs.readFileSync(authFile(), 'utf8')); } catch (_) {} j.master = hashPw('master', P); atomicWrite(authFile(), JSON.stringify(j)); authCache = null; } catch (_) {} } return true; }
+  f.n++; if (f.n >= 5) lockFor(f, 60000); failed.master = f; return false; }
 function resetAuth(id) { let j = {}; try { j = JSON.parse(fs.readFileSync(authFile(), 'utf8')); } catch (_) {} delete j[id]; atomicWrite(authFile(), JSON.stringify(j)); authCache = null; }
 ipcMain.handle('auth:reset', (_e, id, masterPw, newPw) => {
   id = AUTHID(id);
@@ -796,6 +810,32 @@ ipcMain.handle('xb:set', (_e, c) => xbEnsure().set(c || {}));
 ipcMain.handle('xb:run', () => xbEnsure().run());
 ipcMain.handle('xb:pick', async () => { if (process.env.UNI_TEST_PICK_DIR) return process.env.UNI_TEST_PICK_DIR; const r = await dialog.showOpenDialog(win, { title: 'اختر مكان النسخة الاحتياطية (فلاشة أو قرص ثانٍ أو مجلد شبكة)', properties: ['openDirectory', 'createDirectory'] }); return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0]; });
 ipcMain.handle('xb:open', () => { const st = xbEnsure().state(); if (st.folder && fs.existsSync(st.folder)) shell.openPath(st.folder); else if (st.dest) shell.openPath(st.dest); return true; });
+/* ---------- النسخة الاحتياطية المشفّرة على Google Drive (cloudbackup.js) ----------
+   النسخة اليومية نفسها (كل الأنظمة، بلا مرفقات الأرشيف) تُشفَّر بكلمة سر النسخة ثم تُرفع إلى مجلد خاص ببريد القسم */
+let cb = null; const cbTmp = [];
+const cbEnsure = () => { if (!cb) cb = require('./cloudbackup')({ build: () => bsEnsure().build({ attachments: false }), gd: () => gdEnsure(), safeStorage, device: () => deviceName(),
+  getCfg: () => prefs().cloudBackup || {}, setCfg: c => { try { const p = prefs(); p.cloudBackup = c; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} },
+  changedSince: t => Object.keys(APPS).concat(Object.keys(EXTRA_DATA)).some(id => { try { return fs.statSync(dataFile(id)).mtimeMs > t; } catch (_) { return false; } }) || (() => { try { return fs.statSync(regFile()).mtimeMs > t; } catch (_) { return false; } })(),
+  log: m => logError('cloudbackup', m),
+  onState: st => { try { if (win && !win.isDestroyed()) win.webContents.send('cb:state', st); } catch (_) {} } }); return cb; };
+const cbFromShell = e => !!(win && !win.isDestroyed() && e.sender === win.webContents);
+ipcMain.on('cb:get', e => { e.returnValue = cbFromShell(e) ? cbEnsure().state() : null; });
+/* التفعيل والإيقاف وتغيير كلمة سر النسخة: بكلمة سر المدير */
+ipcMain.handle('cb:set', (e, o, pw) => { if (!cbFromShell(e)) return { error: 'غير مسموح' };
+  const m = checkMaster(pw); if (m !== true) return { error: m === 'wait' ? 'محاولات كثيرة — انتظر دقيقة' : 'كلمة سر المدير غير صحيحة' };
+  const r = cbEnsure().set(o || {}); if (!r.error) audit.note('home', 'cloudbackup', o && o.accept ? 'اعتماد نقص البيانات في النسخة المشفّرة (مقصود)' : o && o.on === false ? 'إيقاف النسخة المشفّرة على Google Drive' : (o && o.pass ? 'ضبط كلمة سر النسخة المشفّرة على Google Drive' : 'تفعيل النسخة المشفّرة على Google Drive')).catch(() => {}); return r; });
+ipcMain.handle('cb:run', e => cbFromShell(e) ? cbEnsure().run() : { ok: false, msg: 'غير مسموح' });
+ipcMain.handle('cb:list', async e => { if (!cbFromShell(e)) return { error: 'غير مسموح' }; try { return await cbEnsure().list(); } catch (ex) { return { error: String(ex && ex.message || ex) }; } });
+/* تنزيل نسخة من Drive وفكّها إلى ملف مؤقت ← تُضاف إلى قائمة الاسترجاع (bkList) فتُعرض أنظمتها وتُسترجع بالطريقة المعتادة */
+ipcMain.handle('cb:fetch', async (e, id, pass) => { if (!cbFromShell(e)) return { error: 'غير مسموح' };
+  try { const buf = await cbEnsure().fetch(String(id || ''), pass); bsEnsure()._zip.readZip(buf);
+    const f = path.join(app.getPath('temp'), 'anbar-cloud-' + Date.now() + '.zip'); fs.writeFileSync(f, buf); cbTmp.push(f);
+    let man = {}; try { man = JSON.parse(bsEnsure()._zip.readZip(buf)['manifest.json'].toString('utf8')); } catch (_) {}
+    bkList.push({ kind: 'zip', file: f, where: 'Google Drive (مشفّرة)', at: man.at || '', size: buf.length, sys: man.sys || {}, device: man.device || '' });
+    audit.note('home', 'cloudbackup', 'تنزيل نسخة مشفّرة من Google Drive للاسترجاع').catch(() => {});
+    return { key: bkList.length - 1, at: man.at || '', device: man.device || '', sys: man.sys || {} }; }
+  catch (ex) { return { error: String(ex && ex.message || ex) }; } });
+app.on('will-quit', () => { for (const f of cbTmp) { try { fs.unlinkSync(f); } catch (_) {} } });
 /* ---------- التحديث من حاسبة القسم عبر الشبكة (updater.js) ---------- */
 const APP_VER = () => process.env.UNI_FAKE_VER || app.getVersion();
 let upd = null;
@@ -1407,9 +1447,9 @@ ipcMain.handle('wf:unlock', (_e, sys, pw) => {
   sys = String(sys || ''); if (!['ad', 'co', 'du', 'ac'].includes(sys)) return false;
   const raw = String(pw == null ? '' : pw), west = raw.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776);
   const id = AUTHID(sys), cand = [...new Set([raw, raw.trim(), west, west.trim()])];
-  const hit = needsAuth(id) ? cand.find(v => hashPw(id, v) === authTable()[id]) : raw;
+  const hit = needsAuth(id) ? cand.find(v => pwMatch(id, v, authTable()[id])) : raw;
   if (hit != null) { const r = checkPw(sys, hit); sendState(); return r; }
-  const mh = masterHash(); const mHit = cand.find(v => hashPw('master', v) === mh);
+  const mh = masterHash(); const mHit = cand.find(v => pwMatch('master', v, mh));
   if (mHit != null) { const r = checkMaster(mHit); if (r === true) { unlocked.add(id); audit.note(sys, 'flow', 'فتح النظام من لوحة سير المعاملات بكلمة سر المدير').catch(() => {}); sendState(); } return r; }
   const r = checkPw(sys, raw); sendState(); return r;
 });
@@ -1884,6 +1924,7 @@ else {
     if (ZCAPP) { try { dailyBackup(); } catch (_) {} zcAppStart(); return; }
     dailyBackup();
     try { xbEnsure().start(); } catch (_) {}
+    try { cbEnsure().start(); } catch (_) {}
     acStarting = startAcceptance();
     // أي تنزيل (تصدير JSON وغيره من صفحات الاستلام) يمر بنافذة حفظ واضحة باسم الملف المقترح
     session.defaultSession.on('will-download', (_e, item) => {
@@ -1910,6 +1951,7 @@ else {
         { label: 'المزامنة بين أجهزة اللجان', click: () => uiCmd('sync') },
         { label: 'حالة الحاسبات المتصلة بحاسبة القسم', click: () => uiCmd('peers') },
         { label: 'النسخ الاحتياطي الخارجي (فلاشة / قرص ثانٍ)', click: () => uiCmd('xbackup') },
+        { label: '☁ النسخة المشفّرة على Google Drive', click: () => uiCmd('cbackup') },
         { label: '↺ استرجاع نسخة احتياطية', click: () => uiCmd('restore') },
         { label: '💾 حفظ نسخة احتياطية كاملة (ملف واحد)', click: () => uiCmd('bksave') },
         { label: '👁 نسخة الاطلاع (المحافظ والنائب والمعاون)…', click: () => uiCmd('viewer') },

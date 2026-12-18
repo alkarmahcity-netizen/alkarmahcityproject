@@ -17,7 +17,7 @@
   const mkOv = (id, html) => { let o = $(id); if (!o) { o = document.createElement('div'); o.className = 'ov'; o.id = id; o.hidden = true; document.body.appendChild(o); } o.innerHTML = html; return o; };
   const open = id => { if (typeof openOv === 'function') openOv(id); else $(id).hidden = false; };
   const close = id => { if (typeof closeOv === 'function') closeOv(id); else $(id).hidden = true; };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['xbOv', 'pzOv', 'rbOv']) if ($(id) && !$(id).hidden) { close(id); break; } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['cbpOv', 'cbOv', 'xbOv', 'pzOv', 'rbOv']) if ($(id) && !$(id).hidden) { close(id); break; } });
 
   /* ---------- النسخ الاحتياطي الخارجي ---------- */
   function xbHtml(st) {
@@ -32,7 +32,7 @@
       <label class="ml">الاحتفاظ بالنسخ اليومية (أيام)<input id="xbKeep" inputmode="numeric" value="${esc(st.keepDays)}" style="width:90px;text-align:center"></label>
       <div class="adm-box">${status}${st.dest && st.lastOk ? `<br><small>عدد الملفات: ${st.files} — نُسخ في آخر مرة: ${st.copied} ملف (${mb(st.bytes)})</small>` : ''}${st.folder ? `<br><small style="direction:ltr;display:inline-block">${esc(st.folder)}</small>` : ''}</div>
       <p class="hint">المجلد: «نسخة-نظام-الشؤون-الهندسية» ← اسم هذه الحاسبة ← «الأحدث» (صورة كاملة لمجلد البيانات) و«يومي» (ملف واحد لكل يوم يضم كل الأنظمة). للاسترجاع: «↺ استرجاع نسخة…». إن لم تُعمل النسخة يومين يظهر تنبيه أحمر أعلى البرنامج.</p>
-      <div class="row"><button class="btn" id="xbNo">إغلاق</button>${D.bkList ? '<button class="btn" id="xbRestore">↺ استرجاع نسخة…</button>' : ''}${st.dest ? '<button class="btn" id="xbOpen">📁 فتح مجلد النسخة</button>' : ''}<button class="btn pri" id="xbRun"${st.dest ? '' : ' disabled'}>💾 نسخ الآن</button></div></div>`;
+      <div class="row"><button class="btn" id="xbNo">إغلاق</button>${D.bkList ? '<button class="btn" id="xbRestore">↺ استرجاع نسخة…</button>' : ''}${D.cbGet ? '<button class="btn" id="xbCloud">☁ النسخة المشفّرة على Drive…</button>' : ''}${st.dest ? '<button class="btn" id="xbOpen">📁 فتح مجلد النسخة</button>' : ''}<button class="btn pri" id="xbRun"${st.dest ? '' : ' disabled'}>💾 نسخ الآن</button></div></div>`;
   }
   function xbShow() {
     const o = mkOv('xbOv', xbHtml(D.xbGet())); open('xbOv');
@@ -42,6 +42,7 @@
       if (b.id === 'xbPick') { const d = await D.xbPick(); if (d) { await D.xbSet({ dest: d, keepDays: +$('xbKeep').value || 30 }); o.innerHTML = xbHtml(D.xbGet()); fl('اختير مكان النسخة الاحتياطية — اضغط «نسخ الآن» للنسخة الأولى'); } return; }
       if (b.id === 'xbOpen') return D.xbOpen();
       if (b.id === 'xbRestore') { close('xbOv'); return rbShow(); }
+      if (b.id === 'xbCloud') { close('xbOv'); return cbShow(); }
       if (b.id === 'xbRun') { await D.xbSet({ keepDays: +$('xbKeep').value || 30 }); b.disabled = true; o.innerHTML = xbHtml(Object.assign(D.xbGet(), { running: true }));
         const r = await D.xbRun(); o.innerHTML = xbHtml(D.xbGet()); fl(r && r.ok ? `✔ تمت النسخة الاحتياطية: ${r.copied} ملف جديد أو معدّل من ${r.files}` : '✗ ' + ((r && r.msg) || 'تعذّرت النسخة'), !(r && r.ok)); banner(D.xbGet()); }
     };
@@ -63,6 +64,96 @@
   }
   D.onXb(st => { banner(st); if ($('xbOv') && !$('xbOv').hidden && !st.running) $('xbOv').innerHTML = xbHtml(st); });
   setTimeout(() => banner(D.xbGet()), 4000); setInterval(() => banner(D.xbGet()), 600000);
+
+
+  /* ---------- النسخة المشفّرة على Google Drive ---------- */
+  function cbHtml(st) {
+    st = st || {};
+    const status = !st.drive ? '<span class="adm-warn">⚠ البرنامج غير مربوط ببريد القسم في Google Drive — اربطه أولاً من «🔄 المزامنة» ← «☁ القناة الاحتياطية عبر Google Drive» ← «🔗 ربط هذه الحاسبة ببريد القسم»</span>'
+      : !st.on ? '<span class="adm-warn">⏸ غير مفعّلة</span>'
+      : st.running ? '<span class="adm-warn">⏳ التشفير والرفع جارٍ الآن…</span>'
+      : st.lastErr ? `<span class="adm-bad">✗ آخر محاولة فشلت: ${esc(st.lastErr)}</span>`
+      : st.stale ? `<span class="adm-bad">⚠ لم تُرفع نسخة منذ ${st.ageDays == null ? 'التفعيل' : st.ageDays + ' يوم'}</span>`
+      : `<span class="adm-ok">✔ آخر نسخة مشفّرة رُفعت: ${tm(st.lastOk)} (${ago(st.lastOk)}) — ${mb(st.lastSize)}</span>`;
+    return `<div class="dlg" style="width:min(640px,100%);max-height:92vh;overflow:auto"><h3>☁ النسخة الاحتياطية المشفّرة على Google Drive</h3>
+      <p>يرفع البرنامج <b>كل يوم</b> نسخة من كل الأنظمة إلى بريد القسم في Google Drive${st.email ? ` (<span dir="ltr">${esc(st.email)}</span>)` : ''}، <b>مشفّرة على هذه الحاسبة قبل خروجها</b> بكلمة سر النسخة — فلا يقرؤها Google ولا من يطّلع على المجلد.
+      تبقى سليمة إن تعطلت الحاسبة أو سُرقت أو أصابها فيروس فدية. يُحتفظ بنسخة لكل يوم (30 يوماً) ونسخة لكل شهر (12 شهراً)، ولا تُكتب نسخة فوق أخرى.</p>
+      <div class="adm-box">${status}${st.suspect ? `<br><span class="adm-bad">⚠ آخر نسخة موسومة «مشبوهة» لأن بيانات نقصت فجأة (${esc(st.suspect)}) — لم يُحذف أي نسخة قديمة. تأكد من البيانات، والنسخ السابقة السليمة باقية للاسترجاع. إن كان النقص مقصوداً (حذف سجلات عمداً) اكتب كلمة سر المدير واضغط «✔ النقص مقصود».</span>` : ''}${st.lastName ? `<br><small>${esc(st.lastName)}</small>` : ''}<br><small>المجلد في Drive: «${esc(st.folder || '')}» (خاص ببريد القسم، بلا مشاركة)</small></div>
+      <label class="ml">كلمة سر النسخة ${st.hasPass ? '<small class="adm-ok">(مضبوطة — اكتب جديدة لتغييرها)</small>' : '<small class="adm-warn">(12 حرفاً فأكثر)</small>'}<input id="cbP1" type="password" autocomplete="new-password" style="width:260px"></label>
+      <label class="ml">تأكيد كلمة سر النسخة<input id="cbP2" type="password" autocomplete="new-password" style="width:260px"></label>
+      <p class="hint" style="color:#8b1a1a"><b>مهم:</b> اكتب كلمة سر النسخة على ورقة واحفظها عند مدير القسم بعيداً عن الحاسبة. هي اللازمة لفتح النسخ من أي حاسبة أخرى، ولا توجد طريقة لفتحها إن ضاعت. تغييرها لا يغيّر النسخ القديمة (تبقى بكلمتها القديمة).</p>
+      <label class="ml">كلمة سر المدير (للتفعيل أو الإيقاف أو تغيير كلمة سر النسخة)<input id="cbM" type="password" autocomplete="off" style="width:220px"></label>
+      <div class="row"><button class="btn" id="cbNo">إغلاق</button><button class="btn" id="cbRestore">↺ استرجاع من Drive…</button>
+        ${st.suspect ? '<button class="btn" id="cbAccept">✔ النقص مقصود</button>' : ''}${st.on ? '<button class="btn" id="cbOff">⏸ إيقاف</button>' : ''}<button class="btn" id="cbSave">${st.on ? '🔑 حفظ كلمة السر الجديدة' : '✔ تفعيل'}</button><button class="btn pri" id="cbRun"${st.on && st.drive && st.hasPass ? '' : ' disabled'}>☁ نسخ ورفع الآن</button></div></div>`;
+  }
+  function cbShow() {
+    const o = mkOv('cbOv', cbHtml(D.cbGet())); open('cbOv');
+    o.onclick = async e => {
+      const b = e.target.closest('button'); if (e.target === o) return close('cbOv'); if (!b) return;
+      if (b.id === 'cbNo') return close('cbOv');
+      if (b.id === 'cbRestore') { close('cbOv'); return rbShow(true); }
+      if (b.id === 'cbAccept') { if (!confirm('اعتماد البيانات الحالية؟ تُقارن النسخ القادمة بها، ويُستأنف حذف النسخ الأقدم حسب مدة الاحتفاظ.')) return;
+        const r = await D.cbSet({ accept: true }, $('cbM').value); if (r && r.error) return fl('✗ ' + r.error, true); o.innerHTML = cbHtml(r); fl('✔ اعتُمدت البيانات الحالية'); return; }
+      if (b.id === 'cbSave' || b.id === 'cbOff') { const p1 = $('cbP1').value, p2 = $('cbP2').value, m = $('cbM').value, st = D.cbGet() || {}, q = {};
+        if (b.id === 'cbOff') { if (!confirm('إيقاف النسخة المشفّرة على Google Drive؟ النسخ المرفوعة سابقاً تبقى في Drive.')) return; q.on = false; }
+        else { if (p1 || p2 || !st.hasPass) { if (p1.length < 12) return fl('كلمة سر النسخة 12 حرفاً على الأقل', true); if (p1 !== p2) return fl('تأكيد كلمة سر النسخة غير مطابق', true); q.pass = p1; } q.on = true; }
+        const r = await D.cbSet(q, m); if (r && r.error) return fl('✗ ' + r.error, true);
+        o.innerHTML = cbHtml(r); fl(q.on === false ? 'أُوقفت النسخة المشفّرة على Drive' : q.pass ? '✔ حُفظت كلمة سر النسخة وفُعّلت النسخة المشفّرة — اكتبها على ورقة واحفظها' : '✔ فُعّلت النسخة المشفّرة على Drive'); return; }
+      if (b.id === 'cbRun') { b.disabled = true; o.innerHTML = cbHtml(Object.assign(D.cbGet(), { running: true }));
+        const r = await D.cbRun(); o.innerHTML = cbHtml(D.cbGet()); fl(r && r.ok ? '✔ رُفعت نسخة مشفّرة إلى Google Drive (' + mb(r.size) + ')' + (r.suspect ? ' — موسومة مشبوهة: ' + r.suspect : '') : '✗ ' + ((r && r.msg) || 'تعذّر الرفع'), !(r && r.ok) || !!r.suspect); }
+    };
+  }
+  /* اختيار نسخة من Drive للاسترجاع: القائمة ← كلمة سر النسخة ← تنزيل وفك ← تُضاف إلى قائمة الاسترجاع */
+  async function cbPick() {
+    const L = await D.cbList(); if (!Array.isArray(L)) { fl('✗ ' + ((L && L.error) || 'تعذّرت قراءة Drive'), true); return null; }
+    if (!L.length) { fl('لا توجد نسخ مشفّرة في Drive بعد', true); return null; }
+    return await new Promise(res => { const o = mkOv('cbpOv', `<div class="dlg" style="width:min(680px,100%);max-height:92vh;overflow:auto"><h3>☁ اختيار نسخة من Google Drive</h3>
+      <div style="max-height:300px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px"><table class="adm-t" style="margin:0"><thead><tr><th></th><th>التاريخ</th><th>الوقت</th><th>الحاسبة</th><th>الحجم</th></tr></thead><tbody>
+      ${L.map((f, i) => `<tr><td><input type="radio" name="cbF" value="${i}" ${i ? '' : 'checked'}></td><td dir="ltr" style="text-align:right">${esc(f.day)}</td><td dir="ltr" style="text-align:right">${esc(f.time)}</td><td>${esc(f.device)}${f.suspect ? ' <small class="adm-bad">(مشبوهة)</small>' : ''}</td><td>${mb(f.size)}</td></tr>`).join('')}</tbody></table></div>
+      <label class="ml">كلمة سر النسخة <small>(اتركها فارغة لاستعمال المحفوظة في هذه الحاسبة)</small><input id="cbpP" type="password" autocomplete="off" style="width:260px"></label>
+      <div class="row"><button class="btn" id="cbpNo">إلغاء</button><button class="btn pri" id="cbpGo">⬇ تنزيل وفتح</button></div></div>`); open('cbpOv');
+      o.onclick = async e => { const b = e.target.closest('button'); if (e.target === o || (b && b.id === 'cbpNo')) { close('cbpOv'); return res(null); } if (!b || b.id !== 'cbpGo') return;
+        const i = +((o.querySelector('[name=cbF]:checked') || {}).value || 0); b.disabled = true; b.textContent = '⏳ جارٍ التنزيل وفك التشفير…';
+        const r = await D.cbFetch(L[i].id, $('cbpP').value); if (r && r.error) { b.disabled = false; b.textContent = '⬇ تنزيل وفتح'; fl('✗ ' + r.error, true); return; }
+        close('cbpOv'); res(r); }; });
+  }
+  if (D.onCb) D.onCb(st => { if ($('cbOv') && !$('cbOv').hidden && !st.running) $('cbOv').innerHTML = cbHtml(st); });
+
+  /* ---------- «☁ القناة الاحتياطية عبر Google Drive» داخل نافذة المزامنة: الربط ببريد القسم ومشاركته مع حاسبات اللجان ---------- */
+  async function rlBox() {
+    const ov = $('syOv'); if (!ov || !D.gdStatus) return; let box = $('syRl');
+    if (!box) { box = document.createElement('div'); box.id = 'syRl'; box.className = 'adm-box'; const at = $('syStat'); at.parentNode.insertBefore(box, at); }
+    const mode = ($('syMode') || {}).value || 'off'; if (mode === 'off') { box.hidden = true; return; } box.hidden = false;
+    const st = (await D.gdStatus()) || {}, sh = (await D.gdShareState()) || {}, sy = (D.syncGet && D.syncGet()) || {}, savedMode = sy.mode || 'off';
+    const line = st.connected ? `<span class="adm-ok">✔ هذه الحاسبة مربوطة ببريد القسم <b dir="ltr">${esc(st.email || '')}</b></span>`
+      : st.configured ? '<span class="adm-warn">أُدخل معرّف التطبيق — بقي تسجيل الدخول ببريد القسم</span>' : '<span class="adm-warn">⚠ هذه الحاسبة غير مربوطة ببريد القسم في Google Drive</span>';
+    let body = '';
+    if (mode === 'server') {
+      body = !st.connected ? '<p class="hint" style="margin:4px 0">اربط حاسبة القسم أولاً (أدناه)، ثم فعّل المشاركة.</p>'
+        : savedMode !== 'server' ? '<p class="hint" style="margin:4px 0">احفظ هذا الجهاز «حاسبة القسم» أولاً («حفظ وتشغيل») ثم افتح النافذة من جديد لتفعيل المشاركة.</p>'
+        : sh.on ? `<div class="adm-ok">✔ القناة الاحتياطية مفعّلة — حاسبات اللجان تأخذ الربط تلقائياً عند اتصالها بالشبكة الداخلية، وتستعمل Drive وحدها إن انقطعت الشبكة.</div>
+             <div class="row" style="justify-content:flex-start;margin:4px 0"><input id="rlPw" type="password" placeholder="كلمة سر المدير" autocomplete="off" style="width:170px;letter-spacing:normal;font-family:inherit;text-align:right;direction:rtl"><button class="btn" id="rlOff" type="button">⏸ إيقاف القناة الاحتياطية</button></div>`
+        : `<div class="adm-warn">القناة الاحتياطية غير مفعّلة.</div>
+             <div class="row" style="justify-content:flex-start;margin:4px 0"><input id="rlPw" type="password" placeholder="كلمة سر المدير" autocomplete="off" style="width:170px;letter-spacing:normal;font-family:inherit;text-align:right;direction:rtl"><button class="btn pri" id="rlOn" type="button">☁ تفعيل القناة الاحتياطية ومشاركة الربط مع اللجان</button></div>`;
+    } else {
+      body = st.connected ? '<div class="adm-ok">✔ القناة الاحتياطية جاهزة: إن تعذّر الوصول إلى حاسبة القسم عبر الشبكة الداخلية تتم المزامنة عبر الانترنت تلقائياً.</div>'
+        : '<p class="hint" style="margin:4px 0">لا حاجة لعمل شيء هنا عادةً: إذا فعّل مدير القسم القناة الاحتياطية في حاسبة القسم يصل الربط إلى هذه الحاسبة تلقائياً عند أول اتصال بالشبكة الداخلية. أو اربطها يدوياً أدناه.</p>';
+    }
+    const setup = st.connected ? '' : `<details style="margin-top:4px"${mode === 'server' ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">🔗 ربط هذه الحاسبة ببريد القسم</summary>
+      <label class="ml">رمز إعداد Drive (من حاسبة مربوطة — يبدأ بـ GD1.)<input id="rlImp" dir="ltr" placeholder="GD1.…" style="width:100%"></label><button class="btn" id="rlImpGo" type="button">تطبيق الرمز</button>
+      <details style="margin:6px 0"><summary style="cursor:pointer">أو معرّف التطبيق من Google Cloud (أول مرة فقط)</summary>
+        <label class="ml">Client ID<input id="rlId" dir="ltr" placeholder="....apps.googleusercontent.com" style="width:100%"></label><label class="ml">Client secret<input id="rlSec" type="password" dir="ltr" autocomplete="off" style="width:100%"></label><button class="btn" id="rlSave" type="button">حفظ معرّف التطبيق</button></details>
+      <button class="btn pri" id="rlGo" type="button"${st.configured ? '' : ' disabled'}>تسجيل الدخول ببريد القسم (يفتح المتصفح)</button></details>`;
+    box.innerHTML = `<b>☁ القناة الاحتياطية عبر Google Drive</b> <small>(تعمل فقط عند انقطاع الشبكة الداخلية — كل ما يمر فيها مشفّر)</small><br>${line}${body}${setup}<div id="rlMsg" class="adm-bad" style="min-height:1.2em"></div>`;
+  }
+  const rlMsg = (t, good) => { const m = $('rlMsg'); if (m) { m.className = good ? 'adm-ok' : 'adm-bad'; m.textContent = t || ''; } };
+  document.addEventListener('click', async e => { const t = e.target; if (!t || !t.closest || !t.closest('#syRl')) { if (t && (t.id === 'bSync' || (t.closest && t.closest('#bSync')))) setTimeout(rlBox, 60); return; }
+    if (t.id === 'rlImpGo') { const r = await D.gdImport($('rlImp').value); if (r && r.error) return rlMsg(r.error); await rlBox(); return rlMsg('✔ طُبّق الرمز — اضغط «تسجيل الدخول ببريد القسم»', true); }
+    if (t.id === 'rlSave') { const r = await D.gdSetApp($('rlId').value, $('rlSec').value); if (r && r.error) return rlMsg(r.error); await rlBox(); return rlMsg('✔ حُفظ معرّف التطبيق — اضغط «تسجيل الدخول ببريد القسم»', true); }
+    if (t.id === 'rlGo') { t.disabled = true; t.textContent = '⏳ أكمل تسجيل الدخول في المتصفح…'; const r = await D.gdConnect(''); if (r && r.error) { t.disabled = false; t.textContent = 'تسجيل الدخول ببريد القسم (يفتح المتصفح)'; return rlMsg(r.error); } await rlBox(); return rlMsg('✔ رُبطت الحاسبة ببريد القسم', true); }
+    if (t.id === 'rlOn' || t.id === 'rlOff') { const on = t.id === 'rlOn'; if (!on && !confirm('إيقاف القناة الاحتياطية؟ تبقى المزامنة عبر الشبكة الداخلية كما هي.')) return;
+      const r = await D.gdShare(on, ($('rlPw') || {}).value || ''); if (r && r.error) return rlMsg(r.error); await rlBox(); return rlMsg(on ? '✔ فُعّلت القناة الاحتياطية — تبدأ خلال دقيقة' : 'أُوقفت القناة الاحتياطية', true); } });
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'syMode') rlBox(); });
 
   /* ---------- حالة الحاسبات المتصلة ---------- */
   function pzHtml() {
@@ -124,19 +215,21 @@
     return `<div class="dlg" style="width:min(820px,100%);max-height:92vh;overflow:auto"><h3>↺ استرجاع نسخة احتياطية</h3>
       <p class="hint" style="margin-top:0">كل نسخة <b>ملف واحد</b> يضم كل الأنظمة. اختر النسخة، ثم الأنظمة التي تُسترجع. قبل الاسترجاع يحفظ البرنامج تلقائياً نسخة «قبل الاسترجاع» من الحالة الحالية، فيمكن التراجع باسترجاعها.</p>
       <div style="max-height:260px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px"><table class="adm-t" style="margin:0"><thead><tr><th></th><th>التاريخ</th><th>المكان</th><th>المحتوى</th><th>الحجم</th></tr></thead><tbody>${rows || '<tr><td colspan="5">لا توجد نسخ بعد — تُعمل أول نسخة يومية بعد دقيقة من تشغيل البرنامج.</td></tr>'}</tbody></table></div>
-      <div class="row" style="justify-content:flex-start"><button class="btn" id="rbPick">📂 ملف نسخة آخر…</button><button class="btn" id="rbSave">💾 حفظ نسخة كاملة الآن (ملف واحد)</button></div>
+      <div class="row" style="justify-content:flex-start"><button class="btn" id="rbPick">📂 ملف نسخة آخر…</button>${D.cbList ? '<button class="btn" id="rbCloud">☁ نسخة من Google Drive…</button>' : ''}<button class="btn" id="rbSave">💾 حفظ نسخة كاملة الآن (ملف واحد)</button></div>
       ${det}
       ${rbInfo && !rbInfo.error ? `<label class="ml">كلمة سر المدير (للاسترجاع)<input id="rbPw" type="password" autocomplete="off" style="width:220px"></label>
       <p class="hint">السجلات في الأنظمة المختارة تُستبدل بما في النسخة. إن كانت الحاسبة متزامنة مع حاسبات أخرى فقد تعيد المزامنة إليها التعديلات الأحدث الموجودة على تلك الحاسبات.</p>` : ''}
       <div class="row"><button class="btn" id="rbNo">إغلاق</button>${rbInfo && !rbInfo.error ? '<button class="btn pri" id="rbGo">↺ استرجاع الأنظمة المحددة</button>' : ''}</div></div>`;
   }
-  async function rbShow() { rbSel = null; rbInfo = null; const L = await D.bkList(); rbL = Array.isArray(L) ? L : []; const o = mkOv('rbOv', rbHtml()); open('rbOv');
+  async function rbShow(cloud) { rbSel = null; rbInfo = null; const L = await D.bkList(); rbL = Array.isArray(L) ? L : []; const o = mkOv('rbOv', rbHtml()); open('rbOv');
+    if (cloud === true && D.cbList) setTimeout(() => { const x = $('rbCloud'); if (x) x.click(); }, 50);
     o.onclick = async e => { const b = e.target.closest('button'), tr = e.target.closest('[data-rb]');
       if (e.target === o) return close('rbOv');
       if (tr && !b) { rbSel = +tr.dataset.rb; rbInfo = { rows: [] }; o.innerHTML = rbHtml(); rbInfo = await D.bkInspect(rbSel); o.innerHTML = rbHtml(); return; }
       if (e.target.id === 'rbAll') { o.querySelectorAll('[data-rbs]:not([disabled])').forEach(c => { c.checked = e.target.checked; }); return; }
       if (!b) return;
       if (b.id === 'rbNo') return close('rbOv');
+      if (b.id === 'rbCloud') { const r = await cbPick(); if (!r) return; rbL.push({ key: r.key, where: 'Google Drive (مشفّرة)', at: r.at, size: 0, sys: r.sys || {}, device: r.device }); rbSel = r.key; rbInfo = await D.bkInspect(r.key); o.innerHTML = rbHtml(); return; }
       if (b.id === 'rbPick') { const k = await D.bkPick(); if (k == null) return; rbL.push({ key: k, where: 'ملف مختار', at: '', size: 0, sys: {} }); rbSel = k; rbInfo = await D.bkInspect(k); o.innerHTML = rbHtml(); return; }
       if (b.id === 'rbSave') { const r = await D.bkSave(true); if (r && r.ok) fl('✔ حُفظت نسخة كاملة بملف واحد: ' + r.file + ' (' + mb(r.size) + ')'); else if (r && r.error) fl('✗ ' + r.error, true); return; }
       if (b.id === 'rbGo') { const ids = [...o.querySelectorAll('[data-rbs]:checked')].map(c => c.dataset.rbs); if (!ids.length) return fl('اختر نظاماً واحداً على الأقل', true);
@@ -147,6 +240,6 @@
         else { b.disabled = false; b.textContent = '↺ استرجاع الأنظمة المحددة'; fl('✗ ' + ((r && r.error) || 'تعذّر الاسترجاع'), true); } } };
   }
   async function bkSave() { const r = await D.bkSave(true); if (r && r.ok) fl('✔ حُفظت نسخة كاملة بملف واحد: ' + r.file + ' (' + mb(r.size) + ')'); else if (r && r.error) fl('✗ ' + r.error, true); }
-  if (D.onCmd) D.onCmd(c => { if (c === 'xbackup') xbShow(); else if (c === 'peers') pzShow(); else if (c === 'restore' && D.bkList) rbShow(); else if (c === 'bksave' && D.bkSave) bkSave(); });
-  window.AnbarAdmin = { xbShow, pzShow, rbShow, bkSave, banner: () => banner(D.xbGet()), updBar: () => updBar(D.updGet()) };
+  if (D.onCmd) D.onCmd(c => { if (c === 'xbackup') xbShow(); else if (c === 'cbackup' && D.cbGet) cbShow(); else if (c === 'peers') pzShow(); else if (c === 'restore' && D.bkList) rbShow(); else if (c === 'bksave' && D.bkSave) bkSave(); });
+  window.AnbarAdmin = { rlBox, cbShow, xbShow, pzShow, rbShow, bkSave, banner: () => banner(D.xbGet()), updBar: () => updBar(D.updGet()) };
 })();

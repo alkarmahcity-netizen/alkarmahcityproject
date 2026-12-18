@@ -3946,7 +3946,7 @@ function migrate2(){
   S.m=Object.assign(defM(),S.m||{});S.L2=Object.assign(defL2(),S.L2||{});if(!Array.isArray(S.L2.cc))S.L2.cc=defL2().cc;
   if(!S.s.hs)S.s.hs=100;
   if(S.s.trioV!==2){S.s.trioH=30;S.s.trioV=2}   // supervising / resident engineer / beneficiary signing space: 3 cm
-  if(S.recV!==3){S.recV=3;S.cases.forEach(d=>{if(d.type==='stop'&&d.recsAuto!==false)d.recs=defRecs(d)})}if(S.s.dordV!==2){S.s.dord='ymd';S.s.dordV=2}   // printed dates: day on the right, year on the left (٢٠٢٦/٦/٤)
+  if(S.recV!==3){S.recV=3;S.cases.forEach(d=>{if(d.type==='stop'&&d.recsAuto!==false)d.recs=defRecs(d)})}if(S.s.dordV!==2){S.s.dord='ymd';S.s.dordV=2}if((S.s.dordV|0)<4){S.s.dord='ymd';S.s.dordV=4}   // 2.26.4: العودة الى السنة يساراً واليوم يميناً (٢٠٢٦/٦/٤) بطلب القسم — يصحح ما ضبطه 2.26.3   // printed dates: day on the right, year on the left (٢٠٢٦/٦/٤)
   (S.exts||[]).forEach(e=>(e.decs||[]).forEach(x=>{if(x.t)x.t=x.t.replace('في 9/9/2025','في 2025/9/9')}));if(S.s.qr===undefined)S.s.qr=true;
   if(!S.s.v4font){if(!S.s.tf||S.s.tf==='Cairo')S.s.tf='inherit';S.s.v4font=1}
   S.exts.forEach(e=>{if(e.fromCase===undefined)e.fromCase=''});

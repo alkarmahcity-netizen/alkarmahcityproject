@@ -30,7 +30,7 @@ main{padding:12px 14px 40px;max-width:1600px;margin:0 auto}
 .kpi{background:#fff;border:1px solid #ddd3c1;border-radius:8px;padding:10px 14px}
 .kpi b{display:block;font-size:clamp(16px,1.6vw,21px);line-height:1.3;color:#6a430f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
 .kpi span{font-size:12px;color:#6b6457}
-.kpi.bad b{color:#b42318}.kpi.bad{border-color:#e9b1aa;background:#fff7f6}
+.kpi.bad b{color:#b42318}.kpi.bad{border-color:#e9b1aa;background:#fff7f6}.kpi.good{border-color:#9fd0ae;background:#f2fbf4}.kpi.good b{color:#1f7a3d}.netc .kpi b[dir=ltr]{text-align:right}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}}
@@ -362,8 +362,32 @@ function cleanAdvDups(){let n=0;P().forEach(p=>{const L=p.advances||[],out=[];L.
 const dupsOf=p=>P().filter(x=>x.dupOf===p.id).sort((a,b)=>(a.orderDate||'').localeCompare(b.orderDate||''));
 
 /* ---------- الحسابات ---------- */
-function calc(p){const adv=Array.isArray(p.advances)?p.advances:[];const raised=adv.reduce((a,x)=>a+num(x.raised),0),paid=adv.reduce((a,x)=>a+num(x.paid),0),amt=num(p.amount);
+function calc(p){const adv=Array.isArray(p.advances)?p.advances:[];const raised=adv.reduce((a,x)=>a+num(x.raised),0),paid=adv.reduce((a,x)=>a+num(x.paid),0),amt=num(p.amount)+(p.kind!=='add'&&p.id?addOf(p.id).live:0);
   return {raised,paid,amt,rem:amt-paid,fin:amt?paid/amt*100:0,n:adv.length,prog:num(p.progress)};}
+/* ---------- الملاحق (أوامر تعديل المبلغ) ----------
+   «ملحق الأمر الإداري N …» يُربط بالأمر N (السنة نفسها أولاً، وإلا أقرب سنة سابقة) فيُضاف مبلغه الى مبلغ المشروع في كل المجاميع والمتبقي ونسبة الصرف.
+   ملحق تعديل اللجان فقط (اعفاء/بديلاً) لا يُضاف مبلغه. p.addOf يحدد الأمر الأصلي يدوياً. */
+const AN=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[إأآ]/g,'ا').replace(/ة/g,'ه');
+const addRef=p=>{if(p.addOf)return String(p.addOf).replace(/\D/g,'');const m=/ملحق\S*\s*(?:(?:ال|لل|ل|ب|بال)?(?:امر|اوامر)\S*|امرنا)[^\d]{0,30}(\d{3,6})(?![\d\/\-.])/.exec(AN(p.name+' '+(p.notes||'')));return m?m[1]:'';};
+const isAmtAdd=p=>p.kind==='add'&&num(p.amount)>0&&!REPL.test([...(p.exec||[]),...(p.recv||[])].join(' '));
+let _adx=null,_adxS='';
+function addIdx(){const L=DB.records,sig=L.length+'|'+L.reduce((a,r)=>Math.max(a,+(r&&r.updated)||0),0);if(_adx&&_adxS===sig)return _adx;_adxS=sig;
+  const by=new Map();L.forEach(p=>{if(p&&p.type==='p'&&p.kind!=='add'&&p.orderNo){const n=String(p.orderNo).replace(/\D/g,'');if(n){if(!by.has(n))by.set(n,[]);by.get(n).push(p);}}});
+  const par=new Map(),un=[],ln=new Map(),base=L.filter(p=>p&&p.type==='p'&&p.kind!=='add'&&!p.dupOf&&p.name).map(p=>({p,k:nk(AN(p.name)).replace(/\s+/g,'')}));
+  /* بلا رقم أمر: «ملحق <اسم المشروع>» يُربط بالمشروع الذي يطابق اسمه (بداية أحد الاسمين الآخر) إن كان واحداً */
+  const byName=(a,y)=>{const r=nk(AN(a.name).replace(/^\s*ملحق\S*\s*/,'')).replace(/\s+/g,'');if(r.length<12)return [];const c=base.filter(x=>x.k.length>=12&&(r.startsWith(x.k)||x.k.startsWith(r))&&(!y||yearOf(x.p)<=y)).map(x=>x.p);return c.length===1?c:[];};
+  L.forEach(a=>{if(!a||a.type!=='p'||!isAmtAdd(a))return;const n=addRef(a),y=yearOf(a);let c=(n&&by.get(n))||(n?[]:byName(a,y));
+    let q=c.find(x=>yearOf(x)===y)||c.filter(x=>!y||yearOf(x)<=y).sort((u,v)=>yearOf(v)-yearOf(u))[0]||c[0];if(q&&q.dupOf)q=L.find(x=>x.id===q.dupOf)||q;
+    const v=num(a.amount),cx=isCancelled(a);if(!q){un.push(a);return;}ln.set(a.id,q.id);
+    const e=par.get(q.id)||{live:0,all:0,cx:0,list:[]};e.all+=v;if(cx)e.cx+=v;else e.live+=v;e.list.push(a);par.set(q.id,e);});
+  return _adx={par,un,ln};}
+const ADD0={live:0,all:0,cx:0,list:[]};
+const addOf=id=>addIdx().par.get(id)||ADD0;
+/* صافي مبالغ الأوامر: الإجمالي (الأوامر الأصلية بما فيها الملغاة) − الملغى + الملاحق */
+function netAmounts(){const O=P().filter(p=>p.kind!=='add'&&(!p.dupOf||isCancelled(p))&&inYear(p)),ax=addIdx();let G=0,A=0,C=0,nA=0,nC=0;
+  O.forEach(p=>{const e=addOf(p.id),v=num(p.amount);G+=v;A+=e.all;nA+=e.list.length;if(isCancelled(p)){C+=v+e.all;nC++;}else C+=e.cx;});
+  const U=ax.un.filter(inYear);U.forEach(a=>{A+=num(a.amount);nA++;if(isCancelled(a))C+=num(a.amount);});
+  return {G,A,C,net:G+A-C,nO:O.length,nA,nC,nU:U.length,uLive:U.filter(a=>!isCancelled(a)).reduce((s,a)=>s+num(a.amount),0)};}
 /* قيد «لا يتكرر عضو لجنة التنفيذ في أكثر من 3 مشاريع» = سقف للمشاريع الجارية في آن واحد لا في السنة:
    المشروع يُحسب على العضو ما دام قيد التنفيذ (لم يباشر، قيد التنفيذ، متوقف)، ويخرج من حسابه حين يصبح «منجزاً» أو «مستلماً»؛
    فيجوز إشراكه في مشروع رابع بعد إنجاز أحد الثلاثة. «لم يباشر» يُحسب قيد التنفيذ (اللجنة مكلّفة به)؛ يمكن استثناؤه من الإعدادات (countNew=false). */
@@ -417,17 +441,17 @@ function reconHtml(){const rs=S().regStats||{},ys=years().filter(y=>YEAR==='all'
    <tbody>${ys.map(row).join('')}</tbody></table></div><p class="hint">الملاحق (اسم يبدأ بـ«ملحق» أو لجنة فيها «اعفاء/بديلاً/الغاء») والأوامر السابقة لنفس المشروع تبقى في البرنامج لكن لا تُعدّ مشاريع جديدة؛ تُعرض من «📁 المشاريع» ← قائمة النوع.</p></div>`;}
 function rDash(){const all=P().filter(isProj),ps=all.filter(inYear);if(!all.length)return `<div class="card empty"><h3>لا توجد مشاريع بعد</h3><p>ابدأ بـ «📥 استيراد Excel» واختر سجل الأوامر الإدارية (الصادر 2024 / 2025 / 2026) وملف التخصيصات معاً، أو أضف مشروعاً يدوياً بـ «＋ مشروع جديد».</p><button class="pri" data-a="import">📥 استيراد Excel</button></div>`;
   const pm=people(),ov=overSet(pm),mx=S().maxCom;let amt=0,raised=0,paid=0,prog=0,coords=0,flagged=0;const mem=new Set();
-  ps.forEach(p=>{const c=calc(p);amt+=c.amt;raised+=c.raised;paid+=c.paid;prog+=c.prog;if(p.lat&&p.lng)coords++;if(projFlags(p,ov).length)flagged++;[...(p.exec||[]),...(p.recv||[])].forEach(r=>{const k=memberInfo(r).key;if(k)mem.add(k);});});
+  const NA=netAmounts();ps.forEach(p=>{const c=calc(p);amt+=c.amt;raised+=c.raised;paid+=c.paid;prog+=c.prog;if(p.lat&&p.lng)coords++;if(projFlags(p,ov).length)flagged++;[...(p.exec||[]),...(p.recv||[])].forEach(r=>{const k=memberInfo(r).key;if(k)mem.add(k);});});
   const cnt={eng:0,staff:0,tech:0};mem.forEach(k=>{const e=pm.get(k);const r=e&&(e.role==='staff'||e.role==='tech')?e.role:'eng';cnt[r]++;});
   const overList=[...pm.values()].filter(e=>e.act.length>mx),overEng=overList.filter(e=>roleG(e)==='eng'),overOth=overList.filter(e=>roleG(e)==='other');
   const st={};ps.forEach(p=>{const k=p.status||'new';st[k]=(st[k]||0)+1;});const cxl=P().filter(p=>inYear(p)&&isCxOrder(p));st.cancel=cxl.length;
   const byYear=groupBy(all,p=>String(yearOf(p)||'')).sort((a,b)=>a.k.localeCompare(b.k));
   return `<div class="kpis">
    <div class="kpi"><b>${ps.length}</b><span>مشروع ${YEAR==='all'?'(كل السنوات)':'لعام '+YEAR}</span></div>
-   <div class="kpi"><b>${fm(amt)}</b><span>مجموع مبالغ الأوامر الإدارية (دينار)</span></div>
+   <div class="kpi"><b>${fm(NA.net)}</b><span>صافي مبالغ الأوامر الإدارية (بعد الإلغاء والملاحق)</span></div>
    <div class="kpi"><b>${fm(raised)}</b><span>المبلغ المرفوع</span></div>
-   <div class="kpi"><b>${fm(paid)}</b><span>المبلغ المصروف — ${pc(amt?paid/amt*100:0)}</span></div>
-   <div class="kpi"><b>${fm(amt-paid)}</b><span>المتبقي</span></div>
+   <div class="kpi"><b>${fm(paid)}</b><span>المبلغ المصروف — ${pc(NA.net?paid/NA.net*100:0)}</span></div>
+   <div class="kpi"><b>${fm(NA.net-paid)}</b><span>المتبقي (الصافي − المصروف)</span></div>
    <div class="kpi"><b>${pc(ps.length?prog/ps.length:0)}</b><span>معدل نسبة الإنجاز الفعلي</span></div>
    <div class="kpi" data-a="goRole" data-r="eng" style="cursor:pointer"><b>${cnt.eng}</b><span>مهندس في لجان التنفيذ والتسلم ←</span></div>
    <div class="kpi" data-a="goRole" data-r="other" style="cursor:pointer"><b>${cnt.staff+cnt.tech}</b><span>موظف وفني في اللجان (السيد ${cnt.staff} — الفني ${cnt.tech}) ←</span></div>
@@ -435,7 +459,14 @@ function rDash(){const all=P().filter(isProj),ps=all.filter(inYear);if(!all.leng
    <div class="kpi${overOth.length?' bad':''}" data-a="goOver" data-r="other" style="cursor:pointer"><b>${overOth.length}</b><span>موظف وفني في لجان تنفيذ أكثر من ${mx} مشاريع قيد التنفيذ في آن واحد ←</span></div>
    <div class="kpi${flagged?' bad':''}"><b>${flagged}</b><span>مشروع عليه ملاحظة</span></div>
    <div class="kpi"><b>${coords} / ${ps.length}</b><span>مشروع له إحداثيات</span></div>
-   <div class="kpi" data-a="goCancel" style="cursor:pointer"><b>⛔ ${cxl.length}</b><span>أمر إداري ملغى (${fm(cxl.reduce((a,p)=>a+num(p.amount),0))} د) — لا يُحسب في المبالغ ولا على اللجان ←</span></div></div>
+</div>
+  <div class="card netc"><h4>مبالغ الأوامر الإدارية: الإجمالي والملغى والمعدّل والصافي ${YEAR==='all'?'(كل السنوات)':'لعام '+YEAR}</h4><div class="kpis" style="margin:0">
+   <div class="kpi"><b>${fm(NA.G)}</b><span>إجمالي مبالغ الأوامر الإدارية (${NA.nO} أمر، قبل الإلغاء والتعديل)</span></div>
+   <div class="kpi bad" data-a="goCancel" style="cursor:pointer"><b dir="ltr">− ${fm(NA.C)}</b><span>⛔ مجموع المبالغ الملغاة (${NA.nC} أمر ملغى) — لا تُحسب ولا على اللجان ←</span></div>
+   <div class="kpi" data-a="goAdd" style="cursor:pointer"><b dir="ltr">+ ${fm(NA.A)}</b><span>✚ مجموع المبالغ المعدّلة (${NA.nA} ملحق بزيادة المبلغ) ←</span></div>
+   <div class="kpi good"><b>${fm(NA.net)}</b><span>= المجموع الصافي المتبقي</span></div></div>
+   ${NA.nU?`<p class="warn" style="margin:6px 0 0">⚠ ${NA.nU} ملحق لم يُعرف أمره الأصلي (${fm(NA.uLive)} د): محسوب في الصافي، ويُربط بكتابة رقم الأمر الأصلي في بطاقة الملحق.</p>`:''}
+   <p class="hint" style="margin:6px 0 0">الصافي = الإجمالي − الملغى + الملاحق. مبلغ الملحق يُضاف لمشروعه (رقم الأمر في اسم الملحق: «ملحق الأمر الإداري 7691»)، وملحق تعديل اللجان فقط لا يُضاف. الأمر المكرر لنفس المشروع لا يُحسب، والملغى منه يظهر في الإجمالي والملغى معاً.</p></div>
   ${reconHtml()}
   <div class="card"><h4>حالة المشاريع</h4><div class="row">${Object.entries(STATUS).map(([k,v])=>`<span class="pill ${v[1]}">${v[0]}: ${st[k]||0}</span>`).join(' ')}</div></div>
   ${YEAR==='all'?grpTable('حسب السنة',byYear,'السنة'):''}
@@ -526,7 +557,8 @@ function openProj(id){const isNew=!id;const p=isNew?{id:uid(),type:'p',kind:'p',
    <label class="w3">اسم المشروع<input data-f="name" value="${esc(p.name)}"></label>
    <label>القضاء<input data-f="district" list="dl1" value="${esc(p.district)}"></label>
    <label class="w2">الجهة المستفيدة<input data-f="beneficiary" list="dl2" value="${esc(p.beneficiary)}"></label>
-   <label>مبلغ الأمر الإداري (دينار)<input data-f="amount" inputmode="numeric" value="${p.amount?fm(p.amount):''}"></label>
+   <label>مبلغ الأمر الإداري (دينار)<input data-f="amount" inputmode="numeric" value="${p.amount?fm(p.amount):''}">${(()=>{if(p.kind==='add'){const q=P().find(x=>x.id===addIdx().ln.get(p.id));return `<span class="sub">${isAmtAdd(p)?(q?`ملحق مضاف لمبلغ الأمر ${esc(q.orderNo)} — ${esc(q.name.slice(0,40))}`:'⚠ لم يُعرف الأمر الأصلي — اكتب رقمه أدناه'):'ملحق تعديل لجان: لا يُضاف مبلغه'}</span>`;}const e=addOf(p.id);return e.list.length?`<span class="sub">+ ملاحق ${e.list.map(a=>esc(a.orderNo)+(isCancelled(a)?' (ملغى)':'')).join('، ')}: <b>${fm(e.live)}</b> ⇐ المبلغ مع الملاحق <b>${fm(num(p.amount)+e.live)}</b></span>`:'';})()}</label>
+   ${p.kind==='add'?`<label>رقم الأمر الأصلي لهذا الملحق<input data-f="addOf" inputmode="numeric" value="${esc(p.addOf||addRef(p)||'')}" placeholder="مثل 7691"></label>`:''}
    <label>نسبة الإنجاز الفعلي %<input data-f="progress" type="number" min="0" max="100" step="0.1" value="${num(p.progress)||''}"></label>
    <label>الحالة<select data-f="status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${k===(p.status||'new')?' selected':''}>${v[0]}</option>`).join('')}</select></label>
    <label>تاريخ المباشرة<input type="date" data-f="startDate" value="${esc(p.startDate||'')}"></label>
@@ -554,7 +586,7 @@ function openProj(id){const isNew=!id;const p=isNew?{id:uid(),type:'p',kind:'p',
   const drawAdv=()=>{d.querySelector('#advB').innerHTML=(p.advances||[]).map(advRow).join('');sum();};
   const readAdv=()=>{p.advances=[...d.querySelectorAll('#advB tr')].map(tr=>{const g=k=>tr.querySelector(`[data-af="${k}"]`).value;const o=(p.advances||[]).find(x=>x.id===tr.dataset.aid)||{};return Object.assign(o,{id:tr.dataset.aid,no:g('no'),date:g('date'),raised:num(g('raised')),paid:num(g('paid')),cheque:g('cheque'),note:g('note')});});};
   const read=()=>{['year','orderNo','orderDate','kind','name','district','beneficiary','status','startDate','doneDate','recvDate','notes','lat','lng'].forEach(k=>{p[k]=fv(k).value.trim();});p.year=+p.year;p.district=fixDist(p.district);
-    p.amount=num(fv('amount').value);p.progress=Math.max(0,Math.min(100,num(fv('progress').value)));p.exec=splitLines(fv('exec').value);p.recv=splitLines(fv('recv').value);readAdv();};
+    p.amount=num(fv('amount').value);if(fv('addOf'))p.addOf=String(fv('addOf').value||'').replace(/\D/g,'');p.progress=Math.max(0,Math.min(100,num(fv('progress').value)));p.exec=splitLines(fv('exec').value);p.recv=splitLines(fv('recv').value);readAdv();};
   const sum=()=>{readAdv();const c=calc(Object.assign({},p,{amount:num(fv('amount').value)}));d.querySelector('#advT').innerHTML=`المرفوع: <b>${fm(c.raised)}</b> — المصروف: <b>${fm(c.paid)}</b> — المتبقي من مبلغ الأمر: <b>${fm(c.rem)}</b> — نسبة الصرف: <b>${pc(c.fin)}</b>`;};
   const mems=()=>{const pm=people(),mx=S().maxCom,gid=p.dupOf||p.id,actNow=isActive({status:fv('status').value});
     const one=(k,box)=>{const html=splitLines(fv(k).value).map(raw=>{const mi=memberInfo(raw),e=pm.get(mi.key)||{act:[],fin:[],idle:[],recv:[]};let c=e.act.filter(x=>x!==gid).length+(actNow?1:0);const rc=e.recv.length;
@@ -957,7 +989,7 @@ function applySit(sit,advx){const now=Date.now(),byId=new Map(P().map(p=>[p.id,p
   sit.forEach(it=>{let p=(it.id&&byId.get(it.id))||(it.orderNo&&byKey.get(key(it.year,it.orderNo)));
     if(!p){p={id:uid(),type:'p',kind:'p',year:it.year||new Date().getFullYear(),orderNo:'',orderDate:'',name:'',district:'',sector:'',beneficiary:'',amount:0,exec:[],recv:[],advances:[],progress:0,status:'new',lat:'',lng:'',notes:'',src:'ملف الموقف'};DB.records.push(p);byId.set(p.id,p);st.add++;}else st.upd++;
     if(it.year)p.year=it.year;if(it.orderNo)p.orderNo=it.orderNo;if(it.orderDate)p.orderDate=it.orderDate;if(it.name)p.name=it.name;if(it.district)p.district=fixDist(it.district);if(it.sector)p.sector=it.sector;if(it.beneficiary)p.beneficiary=it.beneficiary;
-    if(has(it.amount)&&num(it.amount))p.amount=num(it.amount);if(has(it.progress)){const v=Math.max(0,Math.min(100,num(it.progress)));if(v!==num(p.progress))st.prog++;p.progress=v;}
+    if(has(it.amount)&&num(it.amount)){const ad=p.kind!=='add'?addOf(p.id).live:0;p.amount=ad&&num(it.amount)>ad?num(it.amount)-ad:num(it.amount);}if(has(it.progress)){const v=Math.max(0,Math.min(100,num(it.progress)));if(v!==num(p.progress))st.prog++;p.progress=v;}
     let lat=num(it.lat),lng=num(it.lng);if(!(lat&&lng)&&it.link){const ll=parseLL(it.link);if(ll){lat=ll.lat;lng=ll.lng;}}
     if(lat&&lng){if(String(lat)!==String(p.lat)||String(lng)!==String(p.lng))st.ll++;p.lat=lat;p.lng=lng;}
     {const k=stLabel(it.status);if(k&&k!==(p.status||'new'))xlStatus(p,k,'الحالة «'+it.status+'» في ملف الموقف');}
@@ -1440,7 +1472,7 @@ function applyFill(list){const st={upd:0,ll:0,prog:0,dates:0,ben:0,adv:0,low:0,m
   const byNo=new Map(),byName=new Map();P().filter(p=>isProj(p)).forEach(p=>{const n=String(p.orderNo||'').replace(/\D/g,'');if(n)byNo.set(n,byNo.has(n)?null:p);const k=nk(p.name);if(k)byName.set(k,byName.has(k)?null:p);});
   list.forEach(it=>{const n=String(it.orderNo||'').replace(/\D/g,'');let p=(it.id&&byId.get(it.id))||(n&&it.year&&byKey.get(key(it.year,n)))||(n&&(q=>q&&(!it.year||yearOf(q)===it.year)?q:null)(byNo.get(n)))||(it.name&&(q=>q&&(!it.year||yearOf(q)===it.year)?q:null)(byName.get(nk(it.name))));
     if(!p){if(!n&&!it.name){st.none++;return;}const y=it.year||(it.odate?+it.odate.slice(0,4):0)||new Date().getFullYear();
-      p={id:(it.id&&!byId.has(it.id))?it.id:uid(),type:'p',kind:'p',year:y,orderNo:n||'',orderDate:it.odate||'',name:it.name||('أمر '+n),district:it.dist?fixDist(it.dist):'',sector:'',beneficiary:'',amount:num(it.amount)||0,exec:[],recv:[],advances:[],progress:0,status:'new',lat:'',lng:'',notes:'',src:'fill',updated:Date.now()};
+      p={id:(it.id&&!byId.has(it.id))?it.id:uid(),type:'p',kind:/^\s*ملحق/.test(it.name||'')?'add':'p',year:y,orderNo:n||'',orderDate:it.odate||'',name:it.name||('أمر '+n),district:it.dist?fixDist(it.dist):'',sector:'',beneficiary:'',amount:num(it.amount)||0,exec:[],recv:[],advances:[],progress:0,status:'new',lat:'',lng:'',notes:'',src:'fill',updated:Date.now()};
       DB.records.push(p);byId.set(p.id,p);if(n){byKey.set(key(y,n),p);byNo.set(n,p);}st.add++;}if(p.dupOf)p=byId.get(p.dupOf)||p;const b0=JSON.stringify(p);
     if(it.dist&&fixDist(it.dist)!==p.district){p.district=fixDist(it.dist);st.ben++;}
     if(it.ben&&it.ben!==benOf(p)){p.beneficiary=it.ben;st.ben++;}
@@ -1513,7 +1545,7 @@ $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');
     document.body.appendChild(d);d.addEventListener('click',ev=>{if(ev.target.closest('[data-x]'))return d.remove();const t=ev.target.closest('[data-pi]');if(!t)return;const [p,r]=L[+t.dataset.pi];d.remove();alertDlg(p.id,r,key);});return;}}
   const a=e.target.closest('[data-a]');if(a){const k=a.dataset.a;
     if(k==='dups'){const r=dedupe();persist(true);render();showDups(r);return;}
-    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}else if(k==='fin')finDialog();else if(k==='goNoPh'){TAB='eng';ENG.role='';ENG.over=false;ENG.noPh=true;render();}
+    if(k==='import')$('#fileIn').click();else if(k==='new')openProj('');else if(k==='goOver'||k==='goRole'){TAB='eng';ENG.over=k==='goOver';ENG.role=a.dataset.r||'';render();}else if(k==='goCancel'){TAB='proj';F.kind='cancel';render();}else if(k==='goAdd'){TAB='proj';F.kind='add';render();}else if(k==='fin')finDialog();else if(k==='goNoPh'){TAB='eng';ENG.role='';ENG.over=false;ENG.noPh=true;render();}
     else if(k==='jsonOut')saveFile(`AmanaProjects-نسخة_${today()}.json`,new TextEncoder().encode(JSON.stringify(DB,null,1)));else if(k==='jsonIn')$('#jsonIn').click();else if(k==='folder')DESK.openDataFolder();
     else if(k==='wipe'){if(!confirm('حذف كل المشاريع؟ لا يمكن التراجع.'))return;P().forEach(p=>{try{DESK&&DESK.tomb&&DESK.tomb(p.id);}catch(_){}});DB.records=DB.records.filter(r=>r.type!=='p');persist(true);render();}return;}
   const ad=e.target.closest('[data-aud]');if(ad){[AUD.pid,AUD.aid]=ad.dataset.aud.split('|');render();setTimeout(()=>{const x=$('#audEd')||$('#main .card:last-child');if(x)x.scrollIntoView({behavior:'smooth',block:'start'});},50);return;}
@@ -1540,6 +1572,7 @@ load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)
   /* استمارة قرار تدقيق السلف بلا توقيع الرقابة المالية / الرقابة والتدقيق الداخلي (يُرفع من الإعدادات المحفوظة مرة واحدة) */
   if(s0&&!s0.audGov){s0.audGov=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.map(m=>/نائب\s+المحافظ/.test(m.title||'')?Object.assign({},m,{title:'محافظ الأنبار',name:''}):m);s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audDiv){s0.audDiv=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/شعبة تنفيذ/.test(m.title||'')))s0.audApp=[{mark:'',name:s0.divMgr||DEF_SET.divMgr,title:'مدير شعبة تنفيذ العمل أمانة'},...s0.audApp];s0.updated=Date.now();persist(true);}
+  if(s0&&!s0.addKindV){s0.addKindV=1;const t=Date.now();DB.records.forEach(r=>{if(r&&r.type==='p'&&r.kind!=='add'&&/^\s*ملحق/.test(r.name||'')){r.kind='add';if(r.dupOf)delete r.dupOf;r.updated=t;}});s0.updated=t;persist(true);}
   if(s0&&!s0.audMoa){s0.audMoa=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/معاون\s+المحافظ/.test(m.title||''))){const L=s0.audApp.slice(),g=L.findIndex(m=>/^\s*(السيد\s+)?محافظ/.test(m.title||''));L.splice(g<0?L.length:g,0,{mark:'',name:'',title:'معاون المحافظ للشؤون الفنية'});s0.audApp=L;}s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audNoCtl){s0.audNoCtl=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.filter(m=>!/رقابة|الرقابه|الرقابة/.test((m.title||'')+' '+(m.mark||'')));s0.updated=Date.now();persist(true);}}render();
 </script>

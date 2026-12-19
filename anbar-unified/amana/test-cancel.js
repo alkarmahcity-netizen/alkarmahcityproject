@@ -28,7 +28,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await am(`(()=>{TAB='eng';ENG.role='';ENG.q='';ENG.over=false;render();return 1})()`); await sleep(200);
   ok('engineers tab marks «⛔ … (الأمر ملغى — لجنة تنفيذ / تسلم)»', await am(`/الأمر ملغى — لجنة تنفيذ/.test(document.body.textContent)&&/الأمر ملغى — لجنة تسلم/.test(document.body.textContent)`));
   await am(`(()=>{TAB='dash';render();return 1})()`); await sleep(200);
-  ok('dashboard: cancelled orders KPI and status count', await am(`(()=>{const k=document.querySelector('[data-a=goCancel]');return !!k&&/⛔ 2/.test(k.textContent)&&/ملغى: 2/.test(document.body.textContent)})()`));
+  ok('dashboard: cancelled orders KPI and status count', await am(`(()=>{const k=document.querySelector('[data-a=goCancel]');return !!k&&/\(2 أمر ملغى\)/.test(k.textContent)&&/ملغى: 2/.test(document.body.textContent)})()`));
   /* إلغاء يدوي من بطاقة المشروع */
   await am(`(()=>{openProj(P().find(p=>p.orderNo==='5001').id);document.querySelector('#pm [data-pa=cancel]').click();const m=document.getElementById('cxm');m.querySelector('[data-c=no]').value='6100';m.querySelector('[data-c=date]').value='2026-05-10';m.querySelector('[data-c=reason]').value='لعدم توفر التخصيص المالي';m.querySelector('[data-c=ok]').click();return 1})()`); await sleep(600);
   const m1 = await am(`(()=>{const p=P().find(p=>p.orderNo==='5001');return {st:p.status,by:p.cancel&&p.cancel.by,no:p.cancel&&p.cancel.no,prev:p.cancel&&p.cancel.prev,banner:!!document.querySelector('#pm .cxl')&&/6100/.test(document.querySelector('#pm .cxl').textContent),btn:!!document.querySelector('#pm [data-pa=unCancel]')}})()`);

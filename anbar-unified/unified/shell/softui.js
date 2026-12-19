@@ -78,13 +78,17 @@
   /* الرموز التعبيرية ← أيقونات (تُحفظ النصوص الأصلية فتعود عند الإطفاء) */
   const AR = /[؀-ۿ]/;
   const label = t => { const i = t.search(AR); return i < 0 ? t.trim() : t.slice(i).trim(); };
-  const on = () => document.documentElement.getAttribute('data-ui') === 'soft';
+  const MODES = ['soft', 'orbit', 'day'];   /* «نهاري»: shell/day-vars.css + shell/day.css */
+    /* «مداري»: نفس الأيقونات الخطية في الشريط، وأيقونات ثلاثية لامعة في بطاقات الرئيسية (shell/orbit.css) */
+  const on = () => MODES.includes(document.documentElement.getAttribute('data-ui'));
+  const T3 = { co: 'docEdit', du: 'clock', ad: 'coins', in: 'shield', ac: 'building', lt: 'mail', fu: 'clipboard', ar: 'archive', fv: 'pin', mr: 'chart', at: 'calendar', zc: 'puzzle', dm: 'sheet', cm: 'sheet', wf: 'chart', sit: 'chart', pl: 'sheet', calc: 'file', guide: 'file', cc: 'pin' };
+  const tileIc = k => document.documentElement.getAttribute('data-ui') === 'orbit' ? i3(T3[k] || 'file') : svg(k);
   let busy = false;
   function swapTab(b) {
     if (b.querySelector('.ui-i')) return; const t = b.textContent; b.dataset.uiOrig = t;
     b.innerHTML = svg(/🔒/.test(t) ? 'lock' : (b.dataset.go || 'home')) + `<span>${label(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</span>`;
   }
-  function swapTiles() { document.querySelectorAll('#tiles .tile').forEach(t => { const ic = t.querySelector('.ic'); if (ic && !ic.querySelector('.ui-i')) { ic.dataset.uiOrig = ic.textContent; ic.innerHTML = svg(t.dataset.go); } const l = t.querySelector('.lock'); if (l && !l.querySelector('.ui-i')) { l.dataset.uiOrig = l.textContent; l.innerHTML = svg('lock'); } }); }
+  function swapTiles() { document.querySelectorAll('#tiles .tile').forEach(t => { const ic = t.querySelector('.ic'); if (ic && !ic.querySelector('.ui-i,.i3')) { ic.dataset.uiOrig = ic.textContent; ic.innerHTML = tileIc(t.dataset.go); } const l = t.querySelector('.lock'); if (l && !l.querySelector('.ui-i')) { l.dataset.uiOrig = l.textContent; l.innerHTML = svg('lock'); } }); }
   const BTN = [['bManual', 'manual'], ['bFolder', 'folder'], ['bPw', 'key'], ['bLock', 'lock'], ['bMail', 'mail']];
   function swapBtns() {
     BTN.forEach(([id, k]) => { const b = document.getElementById(id); if (b && !b.querySelector('.ui-i')) { b.dataset.uiOrig = b.innerHTML; b.innerHTML = svg(k); } });
@@ -103,9 +107,7 @@
   }
   const mo = new MutationObserver(() => { if (on() && !busy) apply(); });
   ['tabs', 'tiles', 'bWho', 'bSync'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true, characterData: true }); });
-  function set(mode) { if (mode === 'soft') { document.documentElement.setAttribute('data-ui', 'soft'); apply(); } else { document.documentElement.removeAttribute('data-ui'); restore(); } }
-  let mode = 'soft'; try { mode = D.uiTheme ? D.uiTheme() : 'soft'; } catch (_) {}
-  set(mode);
+  function set(mode) { const cur = document.documentElement.getAttribute('data-ui'); if (MODES.includes(mode)) { if (cur && cur !== mode) restore(); document.documentElement.setAttribute('data-ui', mode); apply(); } else { document.documentElement.removeAttribute('data-ui'); restore(); } }
 
   /* ---------- أيقونات ملوّنة ثلاثية الأبعاد في «الموقف العام» (مرسومة لهذا البرنامج: تدرج + لمعة + ظل) ---------- */
   const GR = { y: ['#ffe58f', '#f2b10a'], b: ['#8cc4ff', '#2b6fd6'], g: ['#8fe39d', '#2e9e48'], r: ['#ff9a8a', '#d93a2b'], o: ['#ffc98a', '#ef7a17'], p: ['#cdb0ff', '#7b4ce0'], br: ['#d3a173', '#7a4a26'], w: ['#ffffff', '#d9dde3'], k: ['#6b7787', '#2f3a48'], t: ['#8fe0d6', '#14998a'] };
@@ -130,6 +132,8 @@
     pin: `<path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z" ${f('r')}/><circle cx="12" cy="10" r="2.7" fill="#fff"/>${HL(10, 6.5, 3.5, 2)}`,
     user: `<circle cx="12" cy="8" r="4.5" ${f('b')}/><path d="M3.5 21a8.5 8.5 0 0 1 17 0z" ${f('b')}/>${HL(10.5, 6, 2.5, 1.6)}${HL(10, 15.5, 4, 1.6)}`,
     lock: `<rect x="4.5" y="10" width="15" height="11.5" rx="2.4" ${f('y')}/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="url(#i3k)" stroke-width="2.2"/><circle cx="12" cy="15" r="1.6" fill="#5a3a00"/><rect x="11.3" y="15.5" width="1.4" height="3" rx=".6" fill="#5a3a00"/>${HL(9.5, 12, 4, 1.5)}`,
+    mail: `<rect x="2.5" y="5" width="19" height="14" rx="2.4" ${f('b')}/><path d="M3.5 6.5l8.5 6.6 8.5-6.6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/>${HL(9, 7.5, 5, 1.6)}`,
+    archive: `<rect x="2.5" y="4" width="19" height="5" rx="1.3" ${f('br')}/><path d="M4.3 9h15.4v10.2A1.8 1.8 0 0 1 17.9 21H6.1a1.8 1.8 0 0 1-1.8-1.8z" ${f('o')}/><rect x="9.3" y="12" width="5.4" height="2" rx="1" fill="#fff"/>${HL(9, 5.6, 5, 1.2)}`,
     link: `<rect x="2.5" y="8" width="11" height="8" rx="4" fill="none" stroke="url(#i3t)" stroke-width="2.6"/><rect x="10.5" y="8" width="11" height="8" rx="4" fill="none" stroke="url(#i3b)" stroke-width="2.6"/>`
   };
   const i3 = (k, cls) => `<svg class="i3${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${I3[k] || ''}</svg>`;
@@ -150,8 +154,10 @@
   @media print{#pg-sit .i3{display:none!important}}`; document.head.appendChild(st3);
   let decoT = 0; const pgSit = document.getElementById('pg-sit');
   if (pgSit) new MutationObserver(() => { if (!on() || decoT) return; decoT = requestAnimationFrame(() => { decoT = 0; try { deco(); } catch (_) {} }); }).observe(pgSit, { childList: true, subtree: true });
+  let mode = 'soft'; try { mode = D.uiTheme ? D.uiTheme() : 'soft'; } catch (_) {}
+  set(mode);
   const set0 = set;
-  window.SoftUi = { set: m => { set0(m); if (m === 'soft') deco(); else undeco(); }, apply, svg, i3, deco };
+  window.SoftUi = { set: m => { set0(m); if (MODES.includes(m)) deco(); else undeco(); }, apply, svg, i3, deco };
   if (on()) deco();
 
 })();

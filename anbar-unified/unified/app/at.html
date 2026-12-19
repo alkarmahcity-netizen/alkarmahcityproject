@@ -213,6 +213,10 @@ function renderCReq() {
   const L = C.staff.filter(x => !x.off), keep = $('aE').value;
   $('aE').innerHTML = '<option value="">— المنتسب —</option>' + L.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join(''); if (keep) $('aE').value = keep;
   if (!$('aF').value) { $('aF').value = $('aTo').value = R.addD(R.today(), 1); }
+  renderCReqT();
+}
+/* جدول طلبات اللجنة وحده (أزرار فقط، بلا حقول): يُحدَّث عند وصول قرار المدير حتى لو كان المؤشر في حقل التاريخ أو المنتسب */
+function renderCReqT() {
   const rows = Object.keys(C.reqs).map(k => Object.assign({ id: k }, C.reqs[k])).filter(r => !r.del).sort((a, b) => b.at - a.at);
   $('reqT').innerHTML = rows.length ? '<table class="acc"><thead><tr><th>المنتسب</th><th>الطلب</th><th>التاريخ</th><th>قرار مدير القسم</th><th></th></tr></thead><tbody>' + rows.map(r => { const e = C.staff.find(x => x.id === r.emp) || {}, d = C.dec[r.id];
     return `<tr><td>${esc(e.name || '—')}</td><td>${R.reqText(r)}</td><td style="white-space:nowrap">${R.DMY(r.from)}${r.to && r.to !== r.from ? ' — ' + R.DMY(r.to) : ''}${lateTag(r)}</td>
@@ -293,7 +297,11 @@ $('fCom').onsubmit = async e => { e.preventDefault(); const r = await D.atLogin(
 $('fMgr').onsubmit = async e => { e.preventDefault(); const r = await D.atLoginMgr($('mp').value); if (r === true) { $('mp').value = ''; return boot(); } $('gerr').textContent = MSG[r] || MSG.wrong; $('mp').select(); };
 $('toMgr').onclick = () => { $('fCom').hidden = true; $('fMgr').hidden = false; $('toMgr').hidden = true; $('gerr').textContent = ''; $('mp').focus(); };
 /* بيانات وصلت بالمزامنة، أو قفل تلقائي بعد عدم النشاط */
-window.__syncReload = () => { if (!$('ui').hidden && !open && !document.activeElement.matches('input,textarea,select')) load(); };
+/* إن كان المستخدم يكتب في حقل: لا تُعاد الصفحة كلها (لئلا يضيع ما يكتبه)، لكن جدول الطلبات يُحدَّث فوراً، والباقي عند مغادرة الحقل */
+let syP = 0;
+window.__syncReload = () => { if ($('ui').hidden) return; if (!open && !document.activeElement.matches('input,textarea,select')) { syP = 0; return load(); }
+  syP = 1; if (WHO.role !== 'mgr' && tab === 'creq') D.atData().then(c => { if (c && WHO.role !== 'mgr' && tab === 'creq') { C = c; renderCReqT(); } }).catch(() => {}); };
+document.addEventListener('focusout', () => setTimeout(() => { if (syP && !$('ui').hidden && !open && !document.activeElement.matches('input,textarea,select')) { syP = 0; load(); } }, 250));
 setInterval(async () => { const w = await D.atWho(); if (w && w.role !== WHO.role) boot(); }, 5000);
 boot();
 </script>

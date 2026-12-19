@@ -78,6 +78,9 @@ const AC_TOKEN = crypto.randomBytes(16).toString('hex');
 const views = {};
 // أخطاء الجافا سكريبت في كل النوافذ تُجمع هنا (تقرؤها الاختبارات، وتُكتب في ملف سجل لتسهيل التشخيص)
 const uniErrors = (global.__uniErrors = []);
+/* 2.28.1: طبقة توافق BrowserView في Electron الحديث تضيف مستمعة 'closed' على النافذة مع كل تبديل تبويب ولا تحذفها — تُحذف القديمة هنا (لا أثر في Electron 22) */
+let bvClosed = [];   // مستمعات اللوحة المعروضة الآن تُبقى (يحتاجها Electron عند إغلاق النافذة)، وتُحذف مستمعات اللوحات السابقة فقط
+function setBV(v) { const before = new Set(win.listeners('closed')); win.setBrowserView(v); for (const l of bvClosed) win.removeListener('closed', l); bvClosed = win.listeners('closed').filter(l => !before.has(l)); }
 function logError(src, msg) {
   const line = `${new Date().toISOString()} [${src}] ${msg}`;
   uniErrors.push(line); if (uniErrors.length > 200) uniErrors.shift();
@@ -758,7 +761,7 @@ ipcMain.handle('arch:importPicked', (_e, rec, key) => {
   try { const st = fs.statSync(f); if (st.size > 100 * 1024 * 1024) return { name: path.basename(f), error: 'أكبر من 100 ميغابايت' }; return archPut(rec, path.basename(f), fs.readFileSync(f)); } catch (e) { return { name: path.basename(f), error: String(e.message || e) }; }
 });
 ipcMain.handle('arch:put', (_e, rec, name, data) => { if (!okRec(rec)) return null; const b = Buffer.from(data); if (b.length > 100 * 1024 * 1024) return { name, error: 'أكبر من 100 ميغابايت' }; return archPut(rec, name, b); });
-ipcMain.handle('arch:open', async (_e, rec, name) => { if (!okRec(rec)) return 'bad'; const f = path.join(archDir(), rec, cleanName(name)); if (!fs.existsSync(f)) return 'missing'; const err = await shell.openPath(f); return err ? err : 'ok'; });
+ipcMain.handle('arch:open', async (_e, rec, name) => { if (!okRec(rec)) return 'bad'; const f = path.join(archDir(), rec, cleanName(name)); if (!fs.existsSync(f)) return 'missing'; const err = await safeOpen(f); return err ? err : 'ok'; });
 ipcMain.handle('arch:show', (_e, rec, name) => { if (!okRec(rec)) return false; const f = path.join(archDir(), rec, cleanName(name)); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(archDir()); return true; });
 ipcMain.handle('arch:del', (_e, rec, name) => { if (!okRec(rec)) return false; try { fs.unlinkSync(path.join(archDir(), rec, cleanName(name))); return true; } catch (_) { return false; } });
 /* 2.20.3: «الملف لم يصل»: مزامنة فورية ثم إعادة الفحص، وإن لم يصل يُذكر السبب (المزامنة معطلة، غير متصل، تعذّر نقل المرفقات وسببه، أو جزء منه وصل) */
@@ -868,8 +871,12 @@ ipcMain.handle('arch:exportFn', async (_e, title, items) => {
   if (!process.env.UNI_TEST_PICK_DIR) shell.openPath(dir);
   return { ok: true, dir, n, missing };
 });
-ipcMain.handle('file:open', async (_e, p) => { const err = await shell.openPath(String(p || '')); return err ? { ok: false, msg: err } : { ok: true }; });
-ipcMain.handle('file:show', (_e, p) => { shell.showItemInFolder(String(p || '')); return true; });
+/* 2.33.0: الأنظمة تفتح ملفات (PDF/Word/Excel/صور) لا برامج: يُرفض المسار الشبكي (\\\\جهاز\\…) والملف التنفيذي أو النصي القابل للتشغيل — يُعرض في مجلده بدل تشغيله */
+const RUNNABLE = /\.(exe|com|bat|cmd|scr|pif|cpl|msi|msp|msc|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|jar|scf|inf|appref-ms|application|gadget|settingcontent-ms|library-ms|search-ms|chm|dll|sys)$/i;
+const unsafeOpen = p => { const s = String(p || ''); return !s || /^(\\\\|\/\/)/.test(s) || /^[a-z][a-z0-9+.-]*:(?![\\/])/i.test(s) || !path.isAbsolute(s) || RUNNABLE.test(s.replace(/[\s.]+$/, '')); };
+async function safeOpen(p) { const s = String(p || ''); if (unsafeOpen(s)) { if (s && path.isAbsolute(s) && !/^(\\\\|\/\/)/.test(s) && fs.existsSync(s)) shell.showItemInFolder(s); return 'نوع الملف لا يُفتح من داخل البرنامج (برنامج أو اختصار) — عُرض في مجلده'; } return shell.openPath(s); }
+ipcMain.handle('file:open', async (_e, p) => { const err = await safeOpen(p); return err ? { ok: false, msg: err } : { ok: true }; });
+ipcMain.handle('file:show', (_e, p) => { const s = String(p || ''); if (!/^(\\\\|\/\/)/.test(s) && path.isAbsolute(s)) shell.showItemInFolder(s); return true; });
 
 /* ---------------- التقارير الشهرية لدوائر المقيم (mr) ----------------
    تُجلب من تطبيق Google Apps Script (رابط .../exec + رمز لوحة القسم) بطلب POST. الطلب يمر عبر السكربت لا عبر صلاحية البرنامج في Drive (drive.file)،
@@ -1137,8 +1144,8 @@ ipcMain.handle('ui:fullscreen', (_e, on) => { if (!win) return false; win.setFul
 const uiCmd = c => { if (win && !win.isDestroyed()) win.webContents.send('ui:cmd', c); };
 ipcMain.on('ui:modal', (_e, open) => {
   modalOpen = !!open; if (!win) return;
-  if (modalOpen) win.setBrowserView(null);
-  else if (!PAGES.has(current) && views[current]) { win.setBrowserView(views[current]); layout(); }
+  if (modalOpen) setBV(null);
+  else if (!PAGES.has(current) && views[current]) { setBV(views[current]); layout(); }
 });
 ipcMain.handle('nav:go', (_e, id, fileNo) => go(id, fileNo));
 
@@ -1272,7 +1279,7 @@ function external(wc) {
 function ensureView(id) {
   if (views[id]) return views[id];
   const a = APPS[id];
-  const wp = { contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: id === 'lt' || id === 'fu' || id === 'dm' || id === 'cm' };
+  const wp = { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: id === 'lt' || id === 'fu' || id === 'dm' || id === 'cm' };
   if (a.file) { wp.preload = path.join(__dirname, 'preload.js'); wp.additionalArguments = ['--app-id=' + id]; }
   else if (id === 'ac') wp.preload = path.join(__dirname, 'preload-ac.js');
   const v = new BrowserView({ webPreferences: wp });
@@ -1281,6 +1288,7 @@ function ensureView(id) {
   // window.print() لا تفتح نافذة الطباعة داخل BrowserView؛ تُحوَّل إلى طباعة البرنامج
   v.webContents.on('dom-ready', () => { v.webContents.executeJavaScript("if(window.desktop&&window.desktop.print){window.print=function(){return window.desktop.print();};}").catch(() => {}); });
   if (GLASS_IDS.has(id)) v.webContents.on('dom-ready', () => { v.webContents.__glassKey = null; applyGlass(v.webContents); });   // المظهر يُعاد بعد كل تحميل للصفحة
+  v.webContents.on('dom-ready', () => { v.webContents.__dayKey = null; applyDaySys(v.webContents, id); });   // «نهاري» داخل الأنظمة (shell/day-sys.css)
   if (['ad', 'co', 'du', 'ac'].includes(id)) v.webContents.on('did-finish-load', () => { const js = flowPanelJs(id); if (js) v.webContents.executeJavaScript(js).catch(e => logError('flowpanel-' + id, String(e && e.message || e))); });
   /* «📎 كشف كميات السلفة» و«📊 مقارنة كميات السلف» في تدقيق السلف (adqty.js) */
   if (id === 'ad') v.webContents.on('did-finish-load', () => { try { v.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'adqty.js'), 'utf8') + ';1').catch(e => logError('adqty', String(e && e.message || e))); } catch (_) {} });
@@ -1300,7 +1308,7 @@ function ensureView(id) {
          بعد مرتين خلال 10 دقائق تُغلق، وتُفتح من جديد حين يختار المستخدم تبويبها */
       const now = Date.now(); v.__crashes = (v.__crashes || []).filter(t => now - t < 10 * 60 * 1000); v.__crashes.push(now);
       logError(id, 'background view render-process-gone (' + (d && d.reason || '') + ') #' + v.__crashes.length);
-      if (v.__crashes.length > 2) { try { if (views[id] === v) { delete views[id]; delete viewLeft[id]; } if (win && !win.isDestroyed() && win.getBrowserView() === v) win.setBrowserView(null); if (!v.webContents.isDestroyed()) v.webContents.destroy(); } catch (_) {} logError(id, 'background view closed after repeated crashes (reopens with its tab)'); return; }
+      if (v.__crashes.length > 2) { try { if (views[id] === v) { delete views[id]; delete viewLeft[id]; } if (win && !win.isDestroyed() && win.getBrowserView() === v) setBV(null); if (!v.webContents.isDestroyed()) v.webContents.destroy(); } catch (_) {} logError(id, 'background view closed after repeated crashes (reopens with its tab)'); return; }
       setTimeout(() => { try { if (!v.webContents.isDestroyed()) v.webContents.reload(); } catch (_) {} }, 3000); return; }
     dialog.showMessageBox(win, { type: 'error', title: 'خطأ', message: 'توقفت واجهة «' + a.title + '» بشكل غير متوقع. بياناتك محفوظة في ملف البيانات، وسيُعاد تحميلها الآن.' }).then(() => v.webContents.reload());
   });
@@ -1329,10 +1337,10 @@ async function go(id, fileNo) {
   if (!PAGES.has(id) && !isOpen(id)) { win.webContents.send('auth:ask', { id, title: APPS[id].title, fileNo: fileNo || '' }); sendState(); return false; }
   if (current !== id && views[current]) viewLeft[current] = Date.now();
   current = id;
-  if (PAGES.has(id)) { win.setBrowserView(null); if (id === 'sit' || id === 'cc') LINK_SYS.forEach(s => refreshLinksSoon(s, 300)); }
+  if (PAGES.has(id)) { setBV(null); if (id === 'sit' || id === 'cc') LINK_SYS.forEach(s => refreshLinksSoon(s, 300)); }
   else {
     const v = ensureView(id); v.webContents.__bgLinks = false;   /* فتحه المستخدم: يحفظ كالمعتاد */
-    if (!modalOpen) win.setBrowserView(v);
+    if (!modalOpen) setBV(v);
     layout(); if (!modalOpen) v.webContents.focus();
     if (fileNo && id !== 'ac') {
       await loaded(v);
@@ -1371,7 +1379,7 @@ async function refreshLinks(id, force) {
     await v.webContents.executeJavaScript('(()=>{try{if(typeof syncLinks==="function")syncLinks();}catch(_){}return 1})()', true);
     if (bg && current !== id && views[id] === v) {   /* تفريغ بلا حفظ: لم يُعدَّل شيء فيه، وحفظ الإغلاق يغيّر وقت الملف فيُرسل بالمزامنة بلا داعٍ */
       v.__noSave = true; delete views[id]; delete viewLeft[id];
-      try { if (win && !win.isDestroyed() && win.getBrowserView() === v) win.setBrowserView(null); } catch (_) {}
+      try { if (win && !win.isDestroyed() && win.getBrowserView() === v) setBV(null); } catch (_) {}
       try { if (typeof v.webContents.destroy === 'function') v.webContents.destroy(); else v.webContents.loadURL('about:blank'); } catch (_) {}
     }
     linksAt[id] = Math.max(Date.now(), dataMtime(id));
@@ -1391,7 +1399,7 @@ async function unloadView(id) {
   catch (_) { v.__unloading = false; return false; }   // لم يتأكد الحفظ: لا يُفرَّغ
   if (id === current) { v.__unloading = false; return false; }   // عاد إليه المستخدم أثناء الحفظ
   delete views[id]; delete viewLeft[id];
-  try { if (win && !win.isDestroyed() && win.getBrowserView() === v) win.setBrowserView(null); } catch (_) {}
+  try { if (win && !win.isDestroyed() && win.getBrowserView() === v) setBV(null); } catch (_) {}
   try { if (typeof wc.destroy === 'function') wc.destroy(); else wc.loadURL('about:blank'); } catch (_) {}
   return true;
 }
@@ -1616,7 +1624,7 @@ function zcAppStart() {
     { label: 'تحرير', submenu: [ { label: 'تراجع', role: 'undo' }, { label: 'إعادة', role: 'redo' }, { type: 'separator' }, { label: 'قص', role: 'cut' }, { label: 'نسخ', role: 'copy' }, { label: 'لصق', role: 'paste' }, { label: 'تحديد الكل', role: 'selectAll' } ] },
     { label: 'عرض', submenu: [ { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: () => win && win.webContents.setZoomLevel(win.webContents.getZoomLevel() + 0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: () => win && win.webContents.setZoomLevel(win.webContents.getZoomLevel() - 0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: () => win && win.webContents.setZoomLevel(0) } ] } ]));
   win = new BrowserWindow({ width: 1440, height: 920, minWidth: 980, minHeight: 640, show: false, title: 'اللجنة المركزية للمصادقة — محافظة الأنبار', icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#eef2ee',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), additionalArguments: ['--app-id=zc'], contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false } });
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), additionalArguments: ['--app-id=zc'], contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   win.webContents.on('dom-ready', () => { win.webContents.__glassKey = null; applyGlass(win.webContents); win.webContents.executeJavaScript("if(window.desktop&&window.desktop.print){window.print=function(){return window.desktop.print();};}").catch(() => {}); });
   external(win.webContents); watch(win.webContents, 'zc'); win.webContents.on('before-input-event', touchActivity);
   /* «☁ إصدار ورفع إلى Drive» لقرار اللجنة (رمز QR = رابط القرار نفسه، كما في المدد وأوامر التغيير) */
@@ -1797,14 +1805,18 @@ const flowPanelJs = id => { if (FLOWPANEL_JS == null) { try { FLOWPANEL_JS = fs.
 /* شاشة القاعة (تلفاز أو أي حاسبة): صفحة للقراءة فقط على الشبكة الداخلية، بلا مبالغ. معطّلة حتى تُفعَّل من اللوحة */
 const FLOW_PORT = +process.env.UNI_WF_PORT || 47910;
 let flowSrv = null;
-function flowWebInfo() { const on = !!flowSrv, addrs = []; try { const ni = require('os').networkInterfaces(); for (const k of Object.keys(ni)) for (const a of ni[k] || []) if (a.family === 'IPv4' && !a.internal) addrs.push(`http://${a.address}:${FLOW_PORT}/`); } catch (_) {} return { on, urls: addrs, port: FLOW_PORT }; }
+/* 2.33.0: لوحة القاعة على الشبكة تحت مسار سري (/<رمز>/) بدل أن تكون مكشوفة لأي جهاز في الشبكة */
+function flowWebKey() { let k = ''; try { k = String(prefs().wfWebKey || ''); } catch (_) {} if (!/^[a-z0-9]{12}$/.test(k)) { k = require('crypto').randomBytes(9).toString('base64').replace(/[^a-z0-9]/gi, '').toLowerCase().padEnd(12, '7').slice(0, 12); try { const p = prefs(); p.wfWebKey = k; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } return k; }
+function flowWebInfo() { const on = !!flowSrv, addrs = []; try { const ni = require('os').networkInterfaces(); for (const k of Object.keys(ni)) for (const a of ni[k] || []) if (a.family === 'IPv4' && !a.internal) addrs.push(`http://${a.address}:${FLOW_PORT}/${flowWebKey()}/`); } catch (_) {} return { on, urls: addrs, port: FLOW_PORT }; }
 function flowWebStart() {
   if (flowSrv) return;
   const files = { '/': ['flow-display.html', 'text/html; charset=utf-8'], '/flow.js': [fs.existsSync(path.join(__dirname, 'shell', 'flow-legacy.js')) ? 'flow-legacy.js' : 'flow.js', 'text/javascript; charset=utf-8'], '/logo.png': ['logo.png', 'image/png'] };
   flowSrv = http.createServer((req, res) => {
     try {
-      const u = String(req.url || '/').split('?')[0];
+      let u = String(req.url || '/').split('?')[0];
       if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+      { const K = '/' + flowWebKey(); if (u !== K && !u.startsWith(K + '/')) { const b = Buffer.from('<!doctype html><meta charset="utf-8"><p dir="rtl" style="font:20px sans-serif;padding:30px">اكتب عنوان اللوحة كاملاً كما يظهر في البرنامج (لوحة سير المعاملات ← العرض على شاشة القاعة).</p>'); res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': b.length }); return res.end(b); }
+        if (u === K) { res.writeHead(302, { Location: K + '/' }); return res.end(); } u = u.slice(K.length) || '/'; }
       if (u === '/data') { return flowBoard(false).then(d => { const b = Buffer.from(JSON.stringify(d)); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': b.length }); res.end(b); }).catch(() => { res.writeHead(500); res.end(); }); }
       { const m = /^\/ann\/([^/]+)\/(\d+)\.jpg$/.exec(decodeURIComponent(u)); if (m) { const b = wfaOne(m[1], m[2]); if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600', 'Content-Length': b.length }); return res.end(b); } }
       const f = files[u]; if (!f) { res.writeHead(404); return res.end(); }
@@ -1861,10 +1873,23 @@ ipcMain.handle('mail:capture', async () => {
 });
 ipcMain.handle('mail:send', async (_e, m) => { if (!mailPdf) return { ok: false, msg: 'لا يوجد مستند مجهّز للإرسال.' }; const r = await mailer.send(mailPdf.buf, m); return r; });
 
-/* «مظهر الواجهة» (عرض ← مظهر الواجهة): «ناعم ثلاثي الأبعاد» (افتراضي) أو «السابق» — للواجهة الموحدة فقط (shell/softui.js) */
-const uiTheme = () => { const t = prefs().uiTheme; return t === 'classic' ? 'classic' : 'soft'; };
+/* «مظهر الواجهة» (عرض ← مظهر الواجهة): «ناعم ثلاثي الأبعاد» (افتراضي) أو «مداري» (shell/orbit.css) أو «نهاري» (shell/day.css) أو «السابق» — للواجهة الموحدة فقط (shell/softui.js) */
+const uiTheme = () => { const t = prefs().uiTheme; return t === 'classic' || t === 'soft' || t === 'day' ? t : 'orbit'; };   // الافتراضي «مداري» (زجاج لامع) — ومن اختار مظهراً من القائمة يبقى على اختياره
 ipcMain.on('ui:theme', e => { e.returnValue = uiTheme(); });
-function setUiTheme(t) { try { const p = prefs(); p.uiTheme = t; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.SoftUi&&SoftUi.set(${JSON.stringify(t)})`).catch(() => {}); } catch (_) {} }
+function setUiTheme(t) { try { const p = prefs(); p.uiTheme = t; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.SoftUi&&SoftUi.set(${JSON.stringify(t)})`).catch(() => {}); } catch (_) {}
+  for (const id of Object.keys(views)) if (views[id]) applyDaySys(views[id].webContents, id, t === 'day'); }
+/* «نهاري» داخل الأنظمة (shell/day-sys.css): يُحقن في كل نظام عند اختياره ويُزال عند تغيير المظهر، دون تغيير ملفات الأنظمة.
+   صورة السماء مضمّنة في النص (data:) لتظهر في الأنظمة المحلية ونظام الاستلام معاً. لا يمس الورق والمعاينات ولا الطباعة. */
+let DAY_SYS = null;
+function daySysCss() { if (DAY_SYS == null) { try { const sky = fs.readFileSync(path.join(__dirname, 'shell', 'theme', 'sky.jpg')).toString('base64'); DAY_SYS = fs.readFileSync(path.join(__dirname, 'shell', 'day-sys.css'), 'utf8').replaceAll('__SKY__', 'data:image/jpeg;base64,' + sky); } catch (_) { DAY_SYS = ''; } } return DAY_SYS; }
+function applyDaySys(wc, id, force) {
+  try {
+    if (!wc || wc.isDestroyed()) return; const on = force != null ? force : uiTheme() === 'day'; const css = daySysCss();
+    const off = () => { const k = wc.__dayKey; wc.__dayKey = null; if (k && k !== 'p') wc.removeInsertedCSS(k).catch(() => {}); wc.executeJavaScript("document.documentElement.removeAttribute('data-sys')").catch(() => {}); };
+    if (on && css && !wc.__dayKey) { wc.__dayKey = 'p'; wc.executeJavaScript(`document.documentElement.setAttribute('data-sys',${JSON.stringify(id)})`).catch(() => {}); wc.insertCSS(css).then(k => { wc.__dayKey = k; if (uiTheme() !== 'day') off(); }).catch(() => { wc.__dayKey = null; }); }
+    if (!on && wc.__dayKey) off();
+  } catch (_) {}
+}
 /* المظهر الزجاجي الخفيف (shell/glass.css) بدل الخلفية الصفراء: للواجهة والأنظمة ذات الخلفية الصفراء فقط (لا الاستلام ولا الأرشيف) */
 const GLASS_IDS = new Set(['co', 'du', 'ad', 'in', 'lt', 'fu', 'dm', 'cm', 'zc']);
 let GLASS_CSS = null; const glassOn = () => !prefs().glassOff;
@@ -1882,7 +1907,7 @@ function createWindow() {
     title: VIEWER ? 'نسخة الاطلاع — نظام الشؤون الهندسية الموحد - محافظة الأنبار' : 'نظام الشؤون الهندسية الموحد - محافظة الأنبار',
     icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#eef2ee',
-    webPreferences: { preload: path.join(__dirname, 'shell-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false }
+    webPreferences: { preload: path.join(__dirname, 'shell-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   });
   win.webContents.on('dom-ready', () => { win.webContents.__glassKey = null; applyGlass(win.webContents); });
   win.loadFile(path.join(__dirname, 'shell', 'index.html'));
@@ -1961,7 +1986,7 @@ else {
         { label: 'فتح مجلد البيانات', click: () => uiCmd('folder') },
         { type: 'separator' },
         { label: 'مركز المتابعة بملء الشاشة', accelerator: 'F11', click: () => uiCmd('ccfull') } ] },
-      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
+      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'نهاري — غرفة تحكم، للواجهة والأنظمة (زجاج حي، أثقل على الحاسبات الضعيفة)', type: 'radio', checked: uiTheme() === 'day', click: () => setUiTheme('day') }, { label: 'مداري — الأرض من الفضاء (زجاج لامع)', type: 'radio', checked: uiTheme() === 'orbit', click: () => setUiTheme('orbit') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
     ]));
     createWindow();
     win.on('enter-full-screen', () => win.webContents.send('ui:fs', true)); win.on('leave-full-screen', () => win.webContents.send('ui:fs', false));
@@ -1970,7 +1995,7 @@ else {
     if (prefs().wfWeb) flowWebStart();
     try { vwPub().start(); } catch (e) { logError('viewer', String(e && e.message || e)); }
     try { zcDept().start(); } catch (e) { logError('zc-remote', String(e && e.message || e)); }
-    global.__uni = { fontCss, ensureView, zcDept, attStore, unlocked, manualWin: () => manualWin, openManual, manualPath, sync: () => sync, go, views, flow, unloadView, refreshLinks, linksAt, get viewLeft() { return viewLeft; }, get flowWin() { return flowWin; }, get win() { return win; }, APPS, layout, get current() { return current; } };
+    global.__uni = { fontCss, ensureView, zcDept, attStore, unlocked, manualWin: () => manualWin, openManual, manualPath, sync: () => sync, go, views, flow, unloadView, refreshLinks, linksAt, get viewLeft() { return viewLeft; }, get flowWin() { return flowWin; }, get win() { return win; }, APPS, layout, get current() { return current; }, setUiTheme };
   });
   app.on('before-quit', () => { try { if (sync) sync.stop(); } catch (_) {} flowWebStop(); stopAcceptance(); });
   app.on('window-all-closed', () => app.quit());

@@ -349,7 +349,9 @@ module.exports = function createSync(ctx) {
     server.on('error', e => { state.ok = false; state.error = 'تعذّر تشغيل الخادم: ' + (e.code === 'EADDRINUSE' ? 'المنفذ مشغول' : e.message); push(); });
     server.listen(cfg.port || DEFAULT_PORT, '0.0.0.0', () => { state.ok = true; state.error = ''; push(); });
   }
-  function stopServer() { if (server) { try { server.close(); } catch (_) {} server = null; } }
+  /* إيقاف الخادم يقطع الاتصالات المفتوحة أيضاً: Node الأحدث (مع Electron 44) يُبقي الاتصال مفتوحاً بين الطلبات (keep-alive)،
+     فكان الخادم «المتوقف» يبقى يجيب على اتصال قائم */
+  function stopServer() { if (server) { try { server.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); } catch (_) {} server = null; } }
 
   /* ---------- العميل ---------- */
   // عنوان الخادم: «192.168.1.10:47900» (شبكة محلية) أو «https://اسم.workers.dev» (سحابة)
@@ -408,8 +410,9 @@ module.exports = function createSync(ctx) {
   async function call(pathname, bodyObj) {
     const u = parseServer(); if (!u) throw new Error('أدخل عنوان الخادم');
     if (u.tls || legacyFor(u.hostname, u.port)) return callOnce(u, pathname, bodyObj, true);
-    try { return await callOnce(u, pathname, bodyObj, false); }
-    catch (e) { if (e && e.oldServer && trustedHost(u.hostname, u.port)) { LEG.set(hp(u.hostname, u.port), Date.now() + 10 * 60 * 1000); try { ctx.log && ctx.log('حاسبة القسم بإصدار أقدم (قبل 2.27.0): المزامنة بالطريقة القديمة حتى تُحدَّث'); } catch (_) {} return callOnce(u, pathname, bodyObj, true); }
+    try { const r = await callOnce(u, pathname, bodyObj, false); if (!cfg.v2ok) { cfg.v2ok = 1; try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch (_) {} } return r; }   // 2.33.0: نجحت الطريقة الموقّعة مرة ← لا رجوع للطريقة القديمة بعدها
+    catch (e) { if (e && e.oldServer && cfg.v2ok) throw new Error('جهاز على عنوان حاسبة القسم يطلب الطريقة القديمة للمزامنة، وحاسبة القسم محدّثة سابقاً — قد يكون جهازاً منتحلاً، فلم يُرسل رمز القسم');
+      if (e && e.oldServer && trustedHost(u.hostname, u.port)) { LEG.set(hp(u.hostname, u.port), Date.now() + 10 * 60 * 1000); try { ctx.log && ctx.log('حاسبة القسم بإصدار أقدم (قبل 2.27.0): المزامنة بالطريقة القديمة حتى تُحدَّث'); } catch (_) {} return callOnce(u, pathname, bodyObj, true); }
       if (e && e.oldServer) throw new Error('حاسبة القسم تعمل بإصدار أقدم من 2.27.0 — حدّث حاسبة القسم أولاً (أو اكتب عنوانها في «إعدادات متقدمة») وتعود المزامنة تلقائياً');
       throw e; }
   }
@@ -474,7 +477,7 @@ module.exports = function createSync(ctx) {
   function probeFixed(key) { const K = key == null ? cfg.key : key, m = /^([\d.]+|[\w.-]+)(?::(\d+))?$/.exec(FIXED_SERVER); if (!K || !m) return Promise.resolve(null);
     const ip = m[1], port = +m[2] || DEFAULT_PORT;
     /* 2.27.0: طلب موقّع أولاً؛ وحاسبة قسم بإصدار أقدم (403 بلا x-sync-v2) على العنوان الثابت تُسأل بالطريقة القديمة */
-    return lan.getJSON(K, ip, port, '/sync/ping', 2500).then(x => x.status === 200 && x.json && x.json.ok ? { address: ip, port, name: x.json.name || '', fixed: true } : x.status === 403 && !x.v2 ? legacyPing() : null);
+    return lan.getJSON(K, ip, port, '/sync/ping', 2500).then(x => x.status === 200 && x.json && x.json.ok ? { address: ip, port, name: x.json.name || '', fixed: true } : x.status === 403 && !x.v2 && !cfg.v2ok ? legacyPing() : null);
     function legacyPing() { return new Promise(res => { const rq = http.request({ hostname: ip, port, path: '/sync/ping', method: 'GET', headers: { 'x-sync-key': K }, timeout: 2500 }, r => { let b = ''; r.on('data', c => { b += c; }); r.on('end', () => { try { const j = JSON.parse(b); res(r.statusCode === 200 && j.ok ? { address: ip, port, name: j.name || '', fixed: true } : null); } catch (_) { res(null); } }); });
       rq.on('timeout', () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); rq.end(); }); } }
   async function discover(ms, key) { const F = await probeFixed(key); if (F) return [F]; const L = await discoverUdp(ms, key); if (L.length) return L; return scanLan(key == null ? cfg.key : key, cfg.port || DEFAULT_PORT); }
@@ -568,7 +571,7 @@ module.exports = function createSync(ctx) {
     init() { loadCfg(); apply(); },
     getConfig: () => ({ ...cfg, addresses: addresses(), defaultPort: DEFAULT_PORT, fixed: FIXED_SERVER }),
     setConfig(c) {
-      cfg = { ...cfg, mode: ['off', 'server', 'client'].includes(c.mode) ? c.mode : 'off', port: +c.port || DEFAULT_PORT, key: String(c.key || ''), server: String(c.server || '').trim(), name: String(c.name || ''), secret: String(c.secret || '') };
+      cfg = { ...cfg, mode: ['off', 'server', 'client'].includes(c.mode) ? c.mode : 'off', port: +c.port || DEFAULT_PORT, key: String(c.key || ''), server: String(c.server || '').trim(), name: String(c.name || ''), secret: String(c.secret || ''), v2ok: String(c.key || '') === cfg.key ? cfg.v2ok : 0 };   // رمز جديد: يُعاد التحقق
       try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch (_) {}
       found = null; state.found = ''; apply(); return true;
     },

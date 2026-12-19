@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('desktop', {
   onJsonFound: cb => ipcRenderer.on('jsonimp:found', (_e, L) => cb(L)),
   finUnlock: (pw, always) => ipcRenderer.invoke('fin:unlock', pw, always),
   plan: { get: () => ipcRenderer.invoke('pl:get'), import: () => ipcRenderer.invoke('pl:import'), export: (u, o) => ipcRenderer.invoke('pl:export', u, o), clean: o => ipcRenderer.invoke('pl:clean', o), cmpOpen: projects => ipcRenderer.invoke('pl:cmpOpen', projects), cmpSave: o => ipcRenderer.invoke('pl:cmpSave', o), apSet: m => ipcRenderer.send('pl:apSet', m), finSet: f => ipcRenderer.invoke('pl:finSet', f) },
+  pathOf: f => { try { const w = require('electron').webUtils; if (w && w.getPathForFile) return w.getPathForFile(f) || ''; } catch (_) {} return (f && f.path) || ''; },   // 2.28.1: بديل file.path الملغى في Electron 32
   finx: { get: () => ipcRenderer.invoke('finx:get'), choose: () => ipcRenderer.invoke('finx:choose'), use: f => ipcRenderer.invoke('finx:use', f), link: (fileNo, fid) => ipcRenderer.invoke('finx:link', fileNo, fid), search: () => ipcRenderer.invoke('finx:search'), onProgress: cb => ipcRenderer.on('finx:progress', (_e, s) => cb(s)) },
   finHide: () => ipcRenderer.invoke('fin:hide'),
   onFin: cb => ipcRenderer.on('fin:state', (_e, s) => cb(s)),

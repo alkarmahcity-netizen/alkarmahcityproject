@@ -1,0 +1,39 @@
+/* «مظهر الواجهة: نهاري» — ملف المتغيرات (الألوان والزجاج والظلال). يُعدَّل الثيم كله من هنا.
+   كل المتغيرات مقيدة بـ html[data-ui="day"] فلا تمس المظاهر الأخرى. يُكمله shell/day.css (القواعد). */
+html:root[data-ui="day"]{
+  /* النصوص */
+  --d-ink:#0b2447;          /* كحلي داكن: النص الأساسي على الزجاج الفاتح */
+  --d-ink-2:#284a74;        /* نص ثانوي */
+  --d-muted:#4f6688;        /* وصف وتلميحات */
+  --d-on-accent:#ffffff;    /* نص فوق الأزرار الملونة */
+  /* مؤشرات الحالة */
+  --d-ok:#0f9d58;           /* إنجاز */
+  --d-warn:#c77700;         /* تنبيه (كهرماني) */
+  --d-bad:#d93025;          /* متأخر / خطأ */
+  --d-active:#1a73e8;       /* نشط */
+  --d-ret:#7b3fe4;          /* معاد */
+  --d-cyan:#0a9fd8;         /* خطوط القياس */
+  /* الزجاج */
+  --d-glass-top:rgba(255,255,255,.72);
+  --d-glass-bot:rgba(236,245,255,.52);
+  --d-glass:linear-gradient(180deg,var(--d-glass-top),var(--d-glass-bot));
+  --d-glass-strong:linear-gradient(180deg,rgba(255,255,255,.9),rgba(240,247,255,.8));
+  --d-spec:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0) 42%);   /* انعكاس علوي */
+  --d-edge:rgba(255,255,255,.7);          /* حد 1px شبه شفاف */
+  --d-edge-2:rgba(30,90,170,.18);
+  --d-blur:blur(18px) saturate(150%);
+  --d-radius:16px;
+  --d-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 30px rgba(20,60,120,.16),0 2px 6px rgba(20,60,120,.08);
+  --d-shadow-hi:0 1px 0 rgba(255,255,255,.95) inset,0 16px 40px rgba(20,60,120,.24),0 3px 8px rgba(20,60,120,.1);
+  /* زوايا القياس */
+  --d-bracket:rgba(10,120,200,.75);
+  --d-bk:12px;
+  /* شبكة القياس فوق السماء */
+  --d-grid-minor:rgba(255,255,255,.16);
+  --d-grid-major:rgba(255,255,255,.30);
+
+  /* ربط متغيرات البرنامج الأصلية بالثيم (الجداول والحقول والنوافذ تقرأ منها) */
+  --bg:#cfe3fa;--surface:rgba(255,255,255,.78);--ink:var(--d-ink);--muted:var(--d-muted);--line:rgba(30,90,170,.16);--field:rgba(235,244,255,.7);
+  --green:#0d8a4f;--green-2:var(--d-ok);--on-green:#fff;--gold:#a66d00;--red:var(--d-bad);--red-bg:rgba(217,48,37,.08);--amber:var(--d-warn);--blue:var(--d-active);--orange:#d2610a;
+  color-scheme:light;
+}

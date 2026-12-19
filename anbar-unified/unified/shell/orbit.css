@@ -1,0 +1,148 @@
+/* «مظهر الواجهة: مداري» (عرض ← مظهر الواجهة): الأرض من المدار خلف الواجهة، ألواح زجاجية داكنة لامعة بزوايا وعلامات قياس (HUD)،
+   بطاقات مؤشرات متوهجة بلون حالتها، أيقونات ثلاثية الأبعاد لامعة، شعار داخل حلقة زجاجية، وعنوان ثلث متوهج.
+   الشكل فقط: لا يغيّر منطق الأنظمة ولا بياناتها ولا نوافذ الأنظمة نفسها ولا «مركز المتابعة» ولا الطباعة.
+   للأداء: صورة خلفية ثابتة واحدة (shell/theme/earth.jpg، مرسومة لهذا البرنامج من خرائط ناسا المفتوحة)، بلا تمويه حي (backdrop-filter)
+   ولا حركة مستمرة ولا background-attachment:fixed. كل القواعد مقيدة بـ html[data-ui="orbit"] فلا تمس المظاهر الأخرى. */
+@media screen {
+html:root[data-ui="orbit"]{--bg:#050b18;--surface:rgba(9,20,42,.82);--ink:#e9f2ff;--muted:#9fb5d6;--line:rgba(150,205,255,.2);--field:rgba(120,175,255,.08);
+  --green:#1fbf8f;--green-2:#3ee0aa;--on-green:#02130c;--gold:#ffc861;--red:#ff6b7d;--red-bg:rgba(255,90,110,.13);--amber:#ffb547;--blue:#6cb6ff;--orange:#ff9a4d;
+  --o-glass:linear-gradient(165deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 38%,rgba(255,255,255,0) 60%);--o-edge:rgba(160,212,255,.34);--o-hud:#7fd6ff;
+  background:#040a16 url(theme/earth.jpg) center bottom/cover no-repeat!important;color-scheme:dark}
+html:root[data-ui="orbit"]>body{background:transparent!important}
+html[data-ui="orbit"] ::selection{background:rgba(90,180,255,.45);color:#fff}
+
+/* الشريط العلوي: كحلي شفاف، علامات قياس أسفله، والتبويب النشط حبة زجاجية */
+html[data-ui="orbit"] .bar{background:linear-gradient(180deg,rgba(5,13,30,.94),rgba(7,17,38,.84));border-bottom:1px solid rgba(130,195,255,.38);box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 -1px 0 rgba(56,200,255,.12)}
+html[data-ui="orbit"] .bar::after{content:"";position:absolute;inset:auto 0 -7px 0;height:6px;pointer-events:none;opacity:.55;
+  background:repeating-linear-gradient(90deg,rgba(140,210,255,.75) 0 1px,transparent 1px 12px) top/100% 3px no-repeat,repeating-linear-gradient(90deg,rgba(140,210,255,.9) 0 1px,transparent 1px 96px) top/100% 6px no-repeat}
+html[data-ui="orbit"] .brand{border-inline-end:1px solid rgba(140,200,255,.22)!important;color:#fff}
+html[data-ui="orbit"] .brand img{background:radial-gradient(circle at 35% 30%,#fff,#dfe9f7);box-shadow:0 0 0 1.5px rgba(170,225,255,.85),0 0 0 4px rgba(90,170,255,.16),0 0 14px rgba(70,180,255,.65)}
+html[data-ui="orbit"] .brand>div{text-shadow:0 0 12px rgba(120,200,255,.55)}html[data-ui="orbit"] .brand small{color:#9fb5d6}
+html[data-ui="orbit"] .tab{color:#b4c7e4;display:inline-flex;align-items:center;gap:6px;border-radius:10px;margin:7px 1px 8px;padding:0 11px;border:1px solid transparent;border-bottom-width:1px;position:relative}
+html[data-ui="orbit"] .tab .ui-i{width:16px;height:16px;flex:none;opacity:.9}
+html[data-ui="orbit"] .tab:hover{color:#fff;background:rgba(255,255,255,.05)}
+html[data-ui="orbit"] .tab.on{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.07) 55%,rgba(80,170,255,.12));border-color:rgba(165,220,255,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 16px rgba(60,180,255,.38);text-shadow:0 0 10px rgba(140,215,255,.8)}
+html[data-ui="orbit"] .tab.on::after{content:"";position:absolute;inset:auto 30% -9px 30%;height:2px;border-radius:2px;background:#7fd6ff;box-shadow:0 0 8px #38c8ff}
+html[data-ui="orbit"] .bar .btn{background:rgba(255,255,255,.06);border:1px solid rgba(150,205,255,.3);color:#dbe8ff;border-radius:10px;display:inline-flex;align-items:center;gap:4px}
+html[data-ui="orbit"] .bar .btn:hover{border-color:#7fd6ff;box-shadow:0 0 10px rgba(60,180,255,.35)}
+html[data-ui="orbit"] .bar .btn .ui-i{width:17px;height:17px}
+html[data-ui="orbit"] .bar .tabs::-webkit-scrollbar-track{background:rgba(255,255,255,.05)}html[data-ui="orbit"] .bar .tabs::-webkit-scrollbar-thumb{background:rgba(127,214,255,.45);background-clip:padding-box}
+
+/* التذييل: علامات قياس أعلاه */
+html[data-ui="orbit"] .foot{background:linear-gradient(0deg,rgba(5,13,30,.94),rgba(7,17,38,.82));border-top:1px solid rgba(130,195,255,.32);color:#9fb5d6}
+html[data-ui="orbit"] .foot::before{content:"";position:absolute;inset:-7px 0 auto 0;height:6px;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(90deg,rgba(140,210,255,.75) 0 1px,transparent 1px 12px) bottom/100% 3px no-repeat,repeating-linear-gradient(90deg,rgba(140,210,255,.9) 0 1px,transparent 1px 96px) bottom/100% 6px no-repeat}
+html[data-ui="orbit"] .foot b{color:#7fd6ff}
+
+/* الرئيسية: شعار في حلقة زجاجية بعلامات قياس، عنوان متوهج، بطاقات زجاجية بزوايا HUD */
+html[data-ui="orbit"] .hero img.lg{height:214px;width:214px;object-fit:contain;padding:26px;border-radius:50%;filter:drop-shadow(0 10px 26px rgba(0,0,0,.55));
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none'%3E%3Ccircle cx='100' cy='100' r='97' stroke='%23a6dcff' stroke-opacity='.75' stroke-width='1.2'/%3E%3Ccircle cx='100' cy='100' r='92' stroke='%23a6dcff' stroke-opacity='.6' stroke-width='5' stroke-dasharray='.7 4.12'/%3E%3Cpath d='M100 6a94 94 0 0 1 81 46' stroke='%2363d0ff' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M100 194a94 94 0 0 1-81-46' stroke='%2363d0ff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='100' cy='100' r='86' stroke='%23ffffff' stroke-opacity='.35'/%3E%3C/svg%3E") center/100% 100% no-repeat,
+  radial-gradient(circle at 34% 26%,rgba(255,255,255,.55),rgba(255,255,255,.14) 42%,rgba(140,200,255,.10) 70%,rgba(255,255,255,0) 72%),
+  radial-gradient(circle,rgba(20,60,120,.55) 0 70%,transparent 71%)}
+html[data-ui="orbit"] .hero h1{color:#fff;text-shadow:0 0 22px rgba(110,200,255,.85),0 0 6px rgba(190,235,255,.7),0 3px 3px rgba(0,0,0,.55)}
+html[data-ui="orbit"] .hero .sub{color:#cfdcf2;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+html[data-ui="orbit"] .tile{background:var(--o-glass),linear-gradient(180deg,rgba(10,24,52,.78),rgba(6,14,32,.86));border:1px solid var(--o-edge);border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 26px rgba(80,170,255,.07),0 14px 34px rgba(0,0,0,.5)}
+html[data-ui="orbit"] .tile::before{inset:0 18% auto 18%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--tc),transparent);box-shadow:0 0 14px var(--tc)}
+html[data-ui="orbit"] .tile::after{content:"";position:absolute;inset:6px;pointer-events:none;border-radius:13px;
+  background:linear-gradient(var(--o-hud),var(--o-hud)) top right/14px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) top right/1.5px 14px no-repeat,
+  linear-gradient(var(--o-hud),var(--o-hud)) top left/14px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) top left/1.5px 14px no-repeat,
+  linear-gradient(var(--o-hud),var(--o-hud)) bottom right/14px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) bottom right/1.5px 14px no-repeat,
+  linear-gradient(var(--o-hud),var(--o-hud)) bottom left/14px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) bottom left/1.5px 14px no-repeat;opacity:.55}
+html[data-ui="orbit"] .tile:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--tc) 60%,#bfe6ff);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 22px color-mix(in srgb,var(--tc) 45%,transparent),0 16px 36px rgba(0,0,0,.55)}
+html[data-ui="orbit"] .tile .ic{width:68px;height:68px;border-radius:50%;border:1px solid rgba(255,255,255,.4);
+  background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.55),rgba(255,255,255,.08) 52%),radial-gradient(circle,color-mix(in srgb,var(--tc) 55%,#0a1834),#071226);
+  box-shadow:inset 0 -6px 14px rgba(0,0,0,.35),0 0 18px color-mix(in srgb,var(--tc) 40%,transparent),0 6px 14px rgba(0,0,0,.45)}
+html[data-ui="orbit"] .tile .ic .i3{width:42px;height:42px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}html[data-ui="orbit"] .tile .ic .ui-i{width:32px;height:32px;color:#fff}
+html[data-ui="orbit"] .tile h3{color:#fff;text-shadow:0 0 12px rgba(120,200,255,.35)}html[data-ui="orbit"] .tile p{color:#aec2e0}
+html[data-ui="orbit"] .tile .ct{display:inline-block;margin-top:10px;padding:3px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tc) 55%,transparent);
+  background:color-mix(in srgb,var(--tc) 14%,rgba(0,0,0,.25));color:color-mix(in srgb,var(--tc) 45%,#fff)!important;text-shadow:0 0 8px color-mix(in srgb,var(--tc) 70%,transparent)}
+html[data-ui="orbit"] .tile .lock{color:#ffd88a}html[data-ui="orbit"] .tile .lock .ui-i{width:15px;height:15px}
+
+/* الصفحات: تعتيم خفيف فوق الأرض ليبقى النص واضحاً */
+html[data-ui="orbit"] main.page:not(#pg-home):not(#pg-cc){background:linear-gradient(180deg,rgba(3,8,20,.62),rgba(3,8,20,.42) 55%,rgba(3,8,20,.3))}
+html[data-ui="orbit"] h1.pt,html[data-ui="orbit"] .fb-h h1{color:#fff;text-shadow:0 0 16px rgba(110,200,255,.6)}
+html[data-ui="orbit"] .subtabs{border-bottom-color:rgba(150,205,255,.25)}
+html[data-ui="orbit"] .st{color:#a9bddb}html[data-ui="orbit"] .st.on{color:#fff;border-bottom-color:#7fd6ff;text-shadow:0 0 10px rgba(127,214,255,.8)}
+
+/* الألواح الزجاجية بزوايا HUD */
+html[data-ui="orbit"] :is(.card,.tw,.rbox,.dept,.comsel,.gd-ans,.kpi,.ft){border-color:rgba(150,205,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 26px rgba(0,0,0,.38);
+  background:linear-gradient(var(--o-hud),var(--o-hud)) top right/12px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) top right/1.5px 12px no-repeat,
+  linear-gradient(var(--o-hud),var(--o-hud)) bottom left/12px 1.5px no-repeat,linear-gradient(var(--o-hud),var(--o-hud)) bottom left/1.5px 12px no-repeat,
+  var(--o-glass),rgba(8,19,40,.84)}
+html[data-ui="orbit"] .kpi{border-inline-start:3px solid var(--kc,var(--green-2));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 22px color-mix(in srgb,var(--kc,var(--green-2)) 12%,transparent),0 0 16px color-mix(in srgb,var(--kc,var(--green-2)) 18%,transparent),0 10px 24px rgba(0,0,0,.38)}
+html[data-ui="orbit"] .kpi b{color:#fff;text-shadow:0 0 14px color-mix(in srgb,var(--kc,var(--green-2)) 75%,transparent)}
+html[data-ui="orbit"] .kpi.ekf.on{background:rgba(62,224,170,.12);outline-color:#3ee0aa}html[data-ui="orbit"] .kpi.ekbar{background:rgba(255,200,97,.08)}
+html[data-ui="orbit"] .kpi.finhid{background:repeating-linear-gradient(135deg,rgba(8,19,40,.85) 0 8px,rgba(255,200,97,.07) 8px 16px)}html[data-ui="orbit"] .kpi.finhid b{color:#ffd88a}
+html[data-ui="orbit"] .kpi .ekh,html[data-ui="orbit"] .kpi .stbt{color:#5fe3b0!important}html[data-ui="orbit"] .kpi .stcur,html[data-ui="orbit"] .kpi .stcur b{color:#8cc8ff}
+html[data-ui="orbit"] .kpi .stbi b{color:var(--ink)}html[data-ui="orbit"] .kpi .stbt.bad{color:var(--red)!important}
+html[data-ui="orbit"] .ft b{text-shadow:0 0 12px color-mix(in srgb,var(--fc) 70%,transparent);color:color-mix(in srgb,var(--fc) 60%,#fff)}
+
+/* الجداول */
+html[data-ui="orbit"] th,html[data-ui="orbit"] .mgt th,html[data-ui="orbit"] #st-co .cot th,html[data-ui="orbit"] .ctxT th,html[data-ui="orbit"] .pltab th{background:#0f2141;color:#cfe2ff;border-color:rgba(150,205,255,.22)}
+html[data-ui="orbit"] td{border-bottom-color:rgba(150,205,255,.12)}html[data-ui="orbit"] .mgt td,html[data-ui="orbit"] .ctxT td{border-color:rgba(150,205,255,.18)}
+html[data-ui="orbit"] tbody tr:hover td{background:rgba(90,170,255,.10)}
+html[data-ui="orbit"] .pltab tr.plp{background:rgba(255,255,255,.05)}html[data-ui="orbit"] .pltab tr.plp:hover{background:rgba(255,255,255,.09)}html[data-ui="orbit"] .pltab tr.plc.ours{background:rgba(90,150,255,.12)}
+html[data-ui="orbit"] .lgt{background:transparent}
+
+/* الحقول والأزرار */
+html[data-ui="orbit"] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){background:rgba(3,10,26,.72);border-color:rgba(150,205,255,.32);color:#e9f2ff}
+html[data-ui="orbit"] :is(input,textarea)::placeholder{color:#7f95b8}html[data-ui="orbit"] option{background:#0c1a34;color:#e9f2ff}
+html[data-ui="orbit"] :is(input,select,textarea):focus{border-color:#7fd6ff;box-shadow:0 0 0 2px rgba(127,214,255,.22)}
+html[data-ui="orbit"] .dlg label.ml :is(input,textarea,select){border-color:rgba(150,205,255,.32)}
+html[data-ui="orbit"] :is(.btn,.ar-btn,.dchip,.rc){background:rgba(255,255,255,.07);border-color:rgba(150,205,255,.3);color:#dfeaff}
+html[data-ui="orbit"] :is(.btn,.ar-btn,.dchip):hover{border-color:#7fd6ff;box-shadow:0 0 10px rgba(60,180,255,.3)}
+html[data-ui="orbit"] :is(.btn.pri,.ar-btn.p,.dchip.on){background:linear-gradient(180deg,#4fd8ff,#1d84d6 55%,#1668b4);border-color:#8fe2ff;color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 14px rgba(56,190,255,.45);text-shadow:0 1px 1px rgba(0,0,0,.35)}
+html[data-ui="orbit"] .rc:has(input:checked){background:rgba(62,224,170,.16);border-color:#3ee0aa}
+html[data-ui="orbit"] .ar-box{background:rgba(62,224,170,.06);border-color:rgba(62,224,170,.55)}
+
+/* الحالة الفارغة: شبكة تصويب */
+html[data-ui="orbit"] .empty{border:1px dashed rgba(127,214,255,.45);color:#b6c9e6;padding-top:96px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72' fill='none' stroke='%237fd6ff' stroke-width='1.4'%3E%3Ccircle cx='36' cy='36' r='22' stroke-opacity='.85'/%3E%3Ccircle cx='36' cy='36' r='12' stroke-opacity='.45' stroke-dasharray='2 3'/%3E%3Cpath d='M36 4v16M36 52v16M4 36h16M52 36h16' stroke-linecap='round'/%3E%3Ccircle cx='36' cy='36' r='2' fill='%237fd6ff'/%3E%3Cpath d='M8 16V8h8M56 8h8v8M64 56v8h-8M16 64H8v-8' stroke-opacity='.6'/%3E%3C/svg%3E") center 22px/64px 64px no-repeat,
+  var(--o-glass),rgba(8,19,40,.78)}
+
+/* النوافذ والدرج */
+html[data-ui="orbit"] .ov{background:rgba(2,6,16,.72)}
+html[data-ui="orbit"] .dlg,html[data-ui="orbit"] .dlg>.row:last-child{background:#0c1a34}
+html[data-ui="orbit"] .dlg{border:1px solid rgba(150,205,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 30px rgba(56,170,255,.18),0 18px 50px rgba(0,0,0,.6)}
+html[data-ui="orbit"] .dlg>.row:last-child{border-top-color:rgba(150,205,255,.22)}
+html[data-ui="orbit"] .drawer{background:#0b1730;border-inline-end-color:rgba(150,205,255,.3)}
+html[data-ui="orbit"] .sys{background:rgba(255,255,255,.05)}
+
+/* ألوان نصوص داكنة كانت مكتوبة داخل العناصر (تصبح فاتحة لتُقرأ على الزجاج الداكن) */
+html[data-ui="orbit"] :is(.rbadge,.rb.on,.gd-br .lnk,#repCust summary,.comsel label,.gd-h h3,.repn b,.sitpick b){color:#5fe3b0!important}
+html[data-ui="orbit"] :is(.pdays,.comsel .cominfo,.rcs .mu,.gd-pg,.rc small){color:var(--muted)}html[data-ui="orbit"] .pdays.late{color:var(--red)}
+html[data-ui="orbit"] :is(.gd-src,.gd-more summary){color:#b8c8e8}
+html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#5b66"],html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#5b6b"],html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#6b7a"]{color:var(--muted)!important}
+html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#1f5f36"],html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#1f6b3a"]{color:#5fe3b0!important}
+html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#1f4fa0"],html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#2563a8"]{color:#8cc8ff!important}
+html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#b42318"]{color:#ff8a98!important}html[data-ui="orbit"] main.page:not(#pg-cc) [style*="color:#b45309"]{color:#ffb547!important}
+
+/* صناديق الملاحظات الفاتحة (خلفيتها مكتوبة داخل العناصر): تبقى بطاقات فاتحة بنص داكن واضح */
+html[data-ui="orbit"] main.page:not(#pg-cc) :is([style*="background:#f"],[style*="background:#e"]),html[data-ui="orbit"] .ov :is([style*="background:#f"],[style*="background:#e"]),
+html[data-ui="orbit"] :is(.audnote,.repn,.repai,.issbox,.issok,.synote,.repk,.gd-note,.sitparts .pp){--ink:#17231d;--muted:#56665d;--line:#d5ddd7;color:#17231d}
+html[data-ui="orbit"] :is(.audnote,.repn,.repai,.issbox,.issok,.synote,.repk,.gd-note) :is(p,small,span:not([class])){color:inherit}
+
+/* لوحة «سير المعاملات» (FlowBoard) */
+html[data-ui="orbit"] :is(.fb,.fbv){--fb-card:rgba(8,19,40,.86);--fb-ink:#e9f2ff;--fb-mut:#9fb5d6;--fb-line:rgba(150,205,255,.22);--fb-col:rgba(5,13,30,.6);
+  --fb-ad:#5aa8ff;--fb-co:#ffb547;--fb-du:#3ee0aa;--fb-ac:#b48cff;--fb-late:#ff9a4d;--fb-ok:#3ee08f;--fb-ret:#c79bff}
+html[data-ui="orbit"] .fb-k div{background:var(--o-glass),var(--fb-card);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 24px rgba(0,0,0,.35)}
+html[data-ui="orbit"] .fb-k b{color:#fff;text-shadow:0 0 14px rgba(120,200,255,.6)}
+html[data-ui="orbit"] .fb-k .o{border-color:rgba(62,224,143,.55)!important;box-shadow:inset 0 0 22px rgba(62,224,143,.12),0 0 18px rgba(62,224,143,.22)!important}html[data-ui="orbit"] .fb-k .o b{color:#7dffb8;text-shadow:0 0 14px rgba(62,224,143,.9)}
+html[data-ui="orbit"] .fb-k .l{border-color:rgba(255,154,77,.6)!important;box-shadow:inset 0 0 22px rgba(255,154,77,.12),0 0 18px rgba(255,154,77,.25)!important}html[data-ui="orbit"] .fb-k .l b{color:#ffb27a;text-shadow:0 0 14px rgba(255,154,77,.9)}
+html[data-ui="orbit"] .fb-k .r b{color:#d8b6ff;text-shadow:0 0 14px rgba(199,155,255,.85)}
+html[data-ui="orbit"] .fb-c{box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+html[data-ui="orbit"] .fb-bar button.on{background:linear-gradient(180deg,#4fd8ff,#1d84d6);color:#fff;border-color:#8fe2ff}
+
+html[data-ui="orbit"] .fb-tk{background:var(--o-glass),rgba(8,19,40,.86);border:1px solid rgba(150,205,255,.24);color:#cfe2ff}
+html[data-ui="orbit"] .sitpick{background:rgba(62,224,170,.08);border-color:rgba(62,224,170,.45)}
+html[data-ui="orbit"] ::-webkit-scrollbar{width:11px;height:11px}html[data-ui="orbit"] ::-webkit-scrollbar-track{background:rgba(4,10,24,.5)}
+html[data-ui="orbit"] ::-webkit-scrollbar-thumb{background:rgba(127,214,255,.35);border-radius:6px;border:2px solid transparent;background-clip:padding-box}html[data-ui="orbit"] ::-webkit-scrollbar-thumb:hover{background:rgba(127,214,255,.6);background-clip:padding-box}
+
+/* أيقونات «الموقف العام» الثلاثية */
+html[data-ui="orbit"] #pg-sit .i3{width:19px;height:19px;flex:none;vertical-align:-4px;margin-inline-end:6px;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.5))}
+html[data-ui="orbit"] #pg-sit .kpi{position:relative}html[data-ui="orbit"] #pg-sit .kpi .i3k{position:absolute;top:10px;inset-inline-end:12px;width:34px;height:34px;margin:0;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+html[data-ui="orbit"] #pg-sit .kpi>span:first-of-type{padding-inline-end:40px}html[data-ui="orbit"] #pg-sit .i3.i3l{width:17px;height:17px;margin:0 2px;vertical-align:-3px}
+}

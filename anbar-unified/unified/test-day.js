@@ -5,7 +5,8 @@ const t = (c, m) => { if (c) { ok++; console.log('  ✓', m); } else { bad++; co
 (async () => {
   const strip = f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const css = strip('shell/day.css'), vars = strip('shell/day-vars.css');
-  t(/--d-blur:blur\(18px\) saturate\(150%\)/.test(vars) && /backdrop-filter:var\(--d-blur\)/.test(css), 'زجاج بتمويه حي blur(18px) saturate(150%)');
+  t(/--d-blur:none;/.test(vars) && /--d-glass-top:rgba\(255,255,255,\.84\)/.test(vars), 'زجاج ثابت بلا تمويه حي (2.33.3: كان يرمش مع التمرير وحركة الخريطة)');
+  { const ix = fs.readFileSync(path.join(__dirname, 'shell/index.html'), 'utf8'); t(!/\.hk\{[^}]*blur\(/.test(ix) && !/\.hb2\{[^}]*blur\(/.test(ix), 'أزرار الخريطة التفاعلية وإحصاءاتها بلا تمويه حي (لا رمش مع حركة الخريطة)'); t(!/backdrop-filter:blur/.test(ix), 'مركز المتابعة وكل الواجهة بلا تمويه حي'); }
   t(!/animation|@keyframes|background-attachment|perspective|rotate3d/.test(css), 'بلا حركة ولا ميلان ثلاثي (حسب الاختيار)');
   const sel = (css + vars).replace(/@media screen\s*\{/, '').match(/(^|\})\s*[^{}@]+\{/g).map(x => x.replace(/^\}?\s*/, '').slice(0, -1));
   t(sel.every(x => x.split(/,(?![^()]*\))/).every(p => /^\s*html(:root)?\[data-ui="day"\]/.test(p))), 'كل قواعد الواجهة مقيدة بمظهر «نهاري» فقط');
@@ -33,7 +34,7 @@ const t = (c, m) => { if (c) { ok++; console.log('  ✓', m); } else { bad++; co
     t(/sky\.jpg/.test(s.bg) && /repeating-linear-gradient/.test(s.bg), 'السماء النهارية وشبكة القياس ظاهرة');
     t(s.tiles > 0 && s.line === s.tiles && s.i3 === 0, `بطاقات الرئيسية بأيقونات هندسية نظيفة (${s.line}/${s.tiles})`);
     t(s.tabI > 0, 'أيقونات الشريط العلوي موحّدة');
-    t(/blur\(18px\)/.test(s.tileBg) && /saturate\(1\.5\)|saturate\(150%\)/.test(s.tileBg), 'البطاقات زجاج حي: ' + s.tileBg);
+    t(!s.tileBg || s.tileBg === 'none', 'البطاقات زجاج ثابت بلا تمويه حي: ' + s.tileBg);
     t(s.cc === 'rgb(3, 10, 20)', '«مركز المتابعة» بمظهره الخاص دون تغيير');
     await pg.emulateMedia({ media: 'print' }); const pbg = await pg.evaluate(() => getComputedStyle(document.documentElement).backgroundImage); await pg.emulateMedia({ media: 'screen' });
     t(!/sky\.jpg/.test(pbg), 'الطباعة لا تتأثر (بلا خلفية السماء)');
@@ -53,7 +54,7 @@ const t = (c, m) => { if (c) { ok++; console.log('  ✓', m); } else { bad++; co
     const sysSt = () => app.evaluate(async () => { const v = global.__uni.views.co; if (!v) return null; return v.webContents.executeJavaScript(`({ sys: document.documentElement.getAttribute('data-sys'), bg: getComputedStyle(document.documentElement).backgroundImage, bar: (document.querySelector('header,.topbar')&&getComputedStyle(document.querySelector('header,.topbar')).backdropFilter)||'' })`); });
     let v = await sysSt();
     t(v && v.sys === 'co' && /data:image\/jpeg/.test(v.bg), 'السماء داخل نظام السلف (co)');
-    t(v && /blur\(18px\)/.test(v.bar), 'شريط النظام زجاج حي: ' + (v && v.bar));
+    t(v && (!v.bar || v.bar === 'none'), 'شريط النظام زجاج ثابت بلا تمويه حي: ' + (v && v.bar));
     const pgBg = await app.evaluate(() => global.__uni.views.co.webContents.executeJavaScript(`(()=>{const d=document.createElement('div');d.className='page';document.body.appendChild(d);const c=document.createElement('div');c.className='card';d.appendChild(c);const r=[getComputedStyle(d).backdropFilter,getComputedStyle(c).backdropFilter];d.remove();return r;})()`));
     t(pgBg.every(x => !/blur/.test(x)), 'ورقة المحضر (.page) وما بداخلها بلا تأثير');
     await app.evaluate(() => global.__uni.setUiTheme('soft')); await sleep(1500); v = await sysSt();

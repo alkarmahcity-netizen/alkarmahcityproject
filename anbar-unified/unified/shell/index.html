@@ -133,10 +133,10 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 .mapel{position:absolute;inset:0;background:#0b1220}.mapel.leaflet-container{background:#0b1220;font-family:inherit}
 .hud{position:absolute;z-index:500;pointer-events:none}.hud>*{pointer-events:auto}
 .hud.tl{top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:60%}
-.hk{background:#08111fe6;border:1px solid #1d3257;border-radius:10px;padding:6px 12px;backdrop-filter:blur(4px);box-shadow:0 0 0 1px #00d4ff14,0 6px 18px #0008}
+.hk{background:#08111fe6;border:1px solid #1d3257;border-radius:10px;padding:6px 12px;backdrop-filter:none;box-shadow:0 0 0 1px #00d4ff14,0 6px 18px #0008}
 .hk span{display:block;color:#7f93b8;font-size:10.5px;letter-spacing:.4px}.hk b{font-size:20px;color:#67e8f9;text-shadow:0 0 12px #22d3ee66}.hk b.r{color:#fb7185}.hk small{display:block;color:#6f84a8;font-size:10.5px}
 .hud.tr{top:12px;left:12px;display:flex;gap:6px;align-items:center}.bases{display:flex;gap:4px}
-.hb2{background:#08111fe6;border:1px solid #1d3257;color:#cfe0ff;border-radius:8px;padding:5px 10px;font-size:12px;backdrop-filter:blur(4px)}.hb2.on{background:#0e7490;border-color:#22d3ee;color:#fff;box-shadow:0 0 12px #22d3ee55}.hb2:hover{border-color:#22d3ee}
+.hb2{background:#08111fe6;border:1px solid #1d3257;color:#cfe0ff;border-radius:8px;padding:5px 10px;font-size:12px;backdrop-filter:none}.hb2.on{background:#0e7490;border-color:#22d3ee;color:#fff;box-shadow:0 0 12px #22d3ee55}.hb2:hover{border-color:#22d3ee}
 .hud.bl{bottom:34px;right:12px;font-family:Consolas,monospace;font-size:12px;color:#7dd3fc;background:#08111fe6;border:1px solid #1d3257;border-radius:6px;padding:3px 10px;direction:ltr}
 .hud.note{bottom:70px;right:12px;background:#3b2a0a;border:1px solid #a16207;color:#fde68a;border-radius:8px;padding:6px 12px;font-size:12.5px;max-width:70%}
 .scan,.grid{position:absolute;inset:0;pointer-events:none;z-index:450}.grid{background:linear-gradient(#22d3ee0a 1px,transparent 1px),linear-gradient(90deg,#22d3ee0a 1px,transparent 1px);background-size:64px 64px;mix-blend-mode:screen}
@@ -172,7 +172,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 .cck .k span{font-size:11.5px;color:#6f93ad}.cck .kb{height:3px;background:rgba(56,232,255,.15);margin-top:7px}.cck .kb i{display:block;height:100%;background:#38e8ff;box-shadow:0 0 8px #38e8ff}
 .ccg{display:grid;grid-template-columns:260px 1fr 260px;gap:10px}
 .ccside{display:flex;flex-direction:column;gap:10px}
-.ccp{border:1px solid rgba(56,232,255,.28);background:rgba(6,20,42,.6);border-radius:4px;padding:11px}
+.ccp{border:1px solid rgba(56,232,255,.28);background:rgba(6,20,42,.74);border-radius:4px;padding:11px}
 .ccp h2{margin:0 0 9px;font-size:12.5px;color:#38e8ff;display:flex;align-items:center;gap:8px}.ccp h2:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(56,232,255,.3),transparent)}
 .ccp h2 em{font-style:normal;font-family:Consolas,monospace;color:#6f93ad;font-size:10.5px}
 .ccmapP{display:flex;flex-direction:column;min-height:max(600px,calc(100vh - 300px))}#ccMap{flex:1;width:100%;min-height:540px;display:block}
@@ -203,7 +203,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 .ccp,.cck .k,.cch{position:relative}
 .ccp:before,.cck .k:before{content:"";position:absolute;inset:-1px;pointer-events:none;
  background:linear-gradient(#38e8ff,#38e8ff) top right/12px 2px no-repeat,linear-gradient(#38e8ff,#38e8ff) top right/2px 12px no-repeat,linear-gradient(#38e8ff,#38e8ff) bottom left/12px 2px no-repeat,linear-gradient(#38e8ff,#38e8ff) bottom left/2px 12px no-repeat;opacity:.8}
-.ccp,.cck .k{backdrop-filter:blur(3px);box-shadow:inset 0 0 22px rgba(56,232,255,.05),0 0 0 1px rgba(56,232,255,.04)}
+.ccp,.cck .k{backdrop-filter:none;box-shadow:inset 0 0 22px rgba(56,232,255,.05),0 0 0 1px rgba(56,232,255,.04)}
 .cch:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,#38e8ff,transparent);animation:ccln 5s linear infinite;background-size:40% 100%;background-repeat:no-repeat}
 @keyframes ccln{from{background-position:-40% 0}to{background-position:140% 0}}
 .ccstage{position:relative;flex:1;display:flex;min-height:540px;overflow:hidden;border:1px solid rgba(56,232,255,.12);background:radial-gradient(ellipse at 40% 45%,rgba(14,111,143,.18),transparent 65%)}

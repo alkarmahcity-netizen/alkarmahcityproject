@@ -1,4 +1,4 @@
-// المدد: الإعفاء من الغرامات التأخيرية — إذا تجاوزت مدته (مع المدد الإضافية والإعفاءات السابقة) 25% من مدة العقد يُحال الى اللجنة المركزية وتُطبع صفحة قرارها
+// المدد: الإعفاء من الغرامات التأخيرية — يُحال الى اللجنة المركزية (وتُطبع صفحة قرارها) فقط إذا كانت المدد الإضافية التراكمية للمشروع تتجاوز 25% من مدة العقد (2.33.4)؛ الإعفاء نفسه لا يرفع النسبة
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
 (async () => { const T = fs.mkdtempSync(path.join(os.tmpdir(), 'dufine-')); const mk = n => { const d = path.join(T, n); fs.mkdirSync(d); return d; };
@@ -10,9 +10,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await V(`window.confirm=()=>true;document.getElementById('bDemo').click();1`); await sleep(2500);
   const st = () => V(`(()=>{const c=calc();const pz=document.querySelector('#out .page.pz'),pd=document.querySelector('#out .page.pd');return JSON.stringify({need:c.needCentral,pct:+c.pct.toFixed(2),cum:c.cum,lvl:c.lvl,msg:c.msg,pz:!!pz,pzT:pz?pz.textContent.replace(/\\s+/g,' '):'',pdT:pd?pd.textContent.replace(/\\s+/g,' '):'',status:document.getElementById('status').textContent})})()`).then(JSON.parse);
   // كما في الصورة: مدة العقد 100 يوم، طلب واحد «إعفاء من الغرامات» 241 يوماً
-  await V(`(()=>{S.p.dur='100';S.p.prior='0';S.p.regime='2025';const e=newExt(1);e.kind='fine';e.granted='241';e.from='2026-01-22';e.to='2026-09-19';S.exts=[e];selExt(0);return 1})()`); await sleep(1800);
+  await V(`(()=>{S.p.dur='100';S.p.prior='26';S.p.regime='2025';const e=newExt(1);e.kind='fine';e.granted='241';e.from='2026-01-22';e.to='2026-09-19';S.exts=[e];selExt(0);return 1})()`); await sleep(1800);
   let s = await st();
-  ok('fine exemption 241 days on a 100-day contract (241%) → referred to the central committee', s.need && s.lvl === 'warn' && /اللجنة المركزية/.test(s.msg), JSON.stringify({ need: s.need, pct: s.pct, lvl: s.lvl, msg: s.msg }));
+  ok('fine exemption with cumulative extensions 26% of the contract (> 25%) → referred to the central committee', s.need && s.lvl === 'warn' && /اللجنة المركزية/.test(s.msg), JSON.stringify({ need: s.need, pct: s.pct, lvl: s.lvl, msg: s.msg }));
   ok('the central committee page is printed for the fine exemption, with fine wording', s.pz && /محضر قرار اللجنة المركزية/.test(s.pzT) && /أسباب طلب الإعفاء من الغرامات التأخيرية/.test(s.pzT) && /إعفاء الشركة أعلاه من الغرامات التأخيرية/.test(s.pzT) && !/مدة إضافية قدرها/.test(s.pzT), s.pzT.slice(0, 300));
   ok('no «exceeds the limits» stamp for a fine exemption (no 30% cap)', !/يتجاوز الحدود المسموحة/.test(await V(`document.getElementById('out').textContent`)));
   ok('administrative order cites the central (approval) committee decision', /لجنة المصادقة/.test(s.pdT) && /اعفاء الشركة أعلاه من الغرامات التأخيرية/.test(s.pdT), s.pdT.slice(0, 300));
@@ -23,11 +23,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await V(`(()=>{S.exts[0].z.decision='reject';upd();return 1})()`); await sleep(1500); s = await st();
   ok('central committee rejects → order says the exemption is not granted', /عدم إعفاء الشركة من الغرامات التأخيرية لعدم مصادقة لجنة المصادقة/.test(s.pdT), s.pdT.slice(0, 200));
   // ضمن الحد: 20 يوماً من 100 → لا إحالة
-  await V(`(()=>{S.exts[0].z.decision='';S.exts[0].granted='20';upd();return 1})()`); await sleep(1500); s = await st();
+  await V(`(()=>{S.exts[0].z.decision='';S.exts[0].granted='20';S.p.prior='0';upd();return 1})()`); await sleep(1500); s = await st();
   ok('fine exemption within 25% (20 of 100 days) → no central committee page', !s.need && !s.pz, JSON.stringify({ need: s.need, pct: s.pct }));
   // مدد إضافية سابقة 15 + إعفاء 15 = 30% → إحالة
   await V(`(()=>{const a=newExt(1);a.granted='15';const b=newExt(2);b.kind='fine';b.granted='15';S.exts=[a,b];selExt(1);return 1})()`); await sleep(1500); s = await st();
-  ok('previous extensions count: 15 extra + 15 exemption = 30% → referred', s.need && s.pct === 30 && s.pz, JSON.stringify({ need: s.need, pct: s.pct }));
+  ok('15 extra + 15 exemption: extensions 15% only (≤ 25%) → NOT referred, no central box', !s.need && !s.pz, JSON.stringify({ need: s.need, pct: s.pct }));
+  // مدد إضافية 30 (30%) + إعفاء 5 → إحالة (النسبة من المدد الإضافية نفسها)
+  await V(`(()=>{const a=newExt(1);a.granted='30';const b=newExt(2);b.kind='fine';b.granted='5';S.exts=[a,b];selExt(1);return 1})()`); await sleep(1500); s = await st();
+  ok('30 extra (30%) + 5-day exemption → referred (extensions themselves exceed 25%)', s.need && s.pz, JSON.stringify({ need: s.need, pct: s.pct }));
+  // قرار بمدة إعفاء 34 يوماً على عقد 365 يوماً بلا مدد إضافية (9.3%) → بلا مربع اللجنة المركزية في القرار
+  await V(`(()=>{S.p.dur='365';const b=newExt(1);b.kind='fine';b.granted='34';S.exts=[b];selExt(0);return 1})()`); await sleep(1500); s = await st();
+  ok('34-day exemption on a 365-day contract with no extensions → no central committee box in the decision', !s.need && !(await V(`!!document.querySelector('#out .dec.zc')`)), JSON.stringify({ need: s.need, pct: s.pct }));
+  await V(`(()=>{S.p.dur='100';return 1})()`);
   // المدد الإضافية كما كانت: الإعفاء لا يُضاف الى نسبة المدد الإضافية
   await V(`(()=>{const a=newExt(1);a.kind='fine';a.granted='40';const b=newExt(2);b.granted='20';S.exts=[a,b];selExt(1);return 1})()`); await sleep(1500); s = await st();
   ok('extensions unchanged: a 20-day extension after a 40-day exemption is 20% (not referred)', !s.need && s.pct === 20, JSON.stringify({ need: s.need, pct: s.pct }));

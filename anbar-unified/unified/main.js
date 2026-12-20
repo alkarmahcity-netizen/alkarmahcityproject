@@ -111,11 +111,11 @@ const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'W
 const dataFile = id => path.join(dataDir, APPS[id] ? APPS[id].data : EXTRA_DATA[id]);
 /* نسخة من الإعدادات (المزامنة وعنوان حاسبة القسم، ورابط ورمز التقارير الشهرية…) في ملف المستخدم على الحاسبة:
    تشغيل نسخة جديدة من مجلد آخر (مجلد بيانات جديد) يستعيدها بدل أن تضيع */
-const MIRROR_FILES = ['prefs.json', 'sync-config.json'];
+const MIRROR_FILES = ['prefs.json', 'sync-config.json', 'auth.json'];   // 2.33.2: وكلمات سر الأنظمة (هاش مملّح) — نسخة من مجلد آخر كانت تفتح الأنظمة بلا كلماتها
 const mirrorDir = () => path.join(app.getPath('userData'), 'settings-mirror');
 function mirrorSave(name) { try { if (!dataDir || path.resolve(mirrorDir()) === path.resolve(dataDir)) return; const f = path.join(dataDir, name); if (!fs.existsSync(f)) return; fs.mkdirSync(mirrorDir(), { recursive: true }); fs.copyFileSync(f, path.join(mirrorDir(), name)); } catch (_) {} }
 function mirrorRestore() { for (const n of MIRROR_FILES) { try { const f = path.join(dataDir, n), m = path.join(mirrorDir(), n); if (!fs.existsSync(f) && fs.existsSync(m)) { fs.copyFileSync(m, f); } else if (fs.existsSync(f)) mirrorSave(n); } catch (_) {} } }
-function atomicWrite(file, text) { try { return atomicWrite0(file, text); } finally { if (dataDir && path.basename(file) === 'prefs.json' && path.dirname(path.resolve(file)) === path.resolve(dataDir)) mirrorSave('prefs.json'); } }
+function atomicWrite(file, text) { try { return atomicWrite0(file, text); } finally { if (dataDir && MIRROR_FILES.includes(path.basename(file)) && path.dirname(path.resolve(file)) === path.resolve(dataDir)) mirrorSave(path.basename(file)); } }
 function atomicWrite0(file, text) {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, text, 'utf8');

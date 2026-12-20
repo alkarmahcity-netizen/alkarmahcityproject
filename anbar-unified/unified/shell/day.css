@@ -90,9 +90,9 @@ html[data-ui="day"] :is(.btn.pri,.ar-btn.p,.dchip.on){background:linear-gradient
 
 /* النوافذ والدرج */
 html[data-ui="day"] .ov{background:rgba(120,160,210,.35)}
-html[data-ui="day"] .ov .dlg,html[data-ui="day"] .dlg>.row:last-child{background:rgba(250,252,255,.9)}
+html[data-ui="day"] .ov .dlg,html[data-ui="day"] .dlg>.row:last-child{background:#f9fbff}
 html[data-ui="day"] .ov .dlg{border:1px solid var(--d-edge);box-shadow:var(--d-shadow-hi)}
-html[data-ui="day"] .drawer{background:var(--d-spec),rgba(250,252,255,.86);border-inline-end:1px solid var(--d-edge)}
+html[data-ui="day"] .drawer{background:var(--d-spec),#f9fbff;border-inline-end:1px solid var(--d-edge)}
 
 /* لوحة «سير المعاملات» */
 html[data-ui="day"] :is(.fb,.fbv){--fb-card:rgba(255,255,255,.7);--fb-ink:var(--d-ink);--fb-mut:var(--d-muted);--fb-line:rgba(30,90,170,.16);--fb-col:rgba(255,255,255,.4);

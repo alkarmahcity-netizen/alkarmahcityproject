@@ -6,9 +6,9 @@
 @media screen {
 :root:root{
   --d-ink:#0b2447;--d-ink-2:#284a74;--d-muted:#4f6688;--d-ok:#0f9d58;--d-warn:#c77700;--d-bad:#d93025;--d-active:#1a73e8;--d-cyan:#0a9fd8;
-  --d-glass:linear-gradient(180deg,rgba(255,255,255,.74),rgba(236,245,255,.56));
+  --d-glass:linear-gradient(180deg,rgba(255,255,255,.84),rgba(236,245,255,.70));
   --d-spec:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0) 42%);
-  --d-edge:rgba(255,255,255,.75);--d-blur:blur(18px) saturate(150%);
+  --d-edge:rgba(255,255,255,.75);--d-blur:none;
   --d-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 28px rgba(20,60,120,.15),0 2px 6px rgba(20,60,120,.08);
   /* متغيرات الأنظمة الشائعة */
   --bg:transparent;--surface:rgba(255,255,255,.76);--field:rgba(244,249,255,.85);--ink:var(--d-ink);--muted:var(--d-muted);--line:rgba(30,90,170,.17);

@@ -14,14 +14,14 @@ html:root[data-ui="day"]{
   --d-ret:#7b3fe4;          /* معاد */
   --d-cyan:#0a9fd8;         /* خطوط القياس */
   /* الزجاج */
-  --d-glass-top:rgba(255,255,255,.72);
-  --d-glass-bot:rgba(236,245,255,.52);
+  --d-glass-top:rgba(255,255,255,.84);
+  --d-glass-bot:rgba(236,245,255,.70);
   --d-glass:linear-gradient(180deg,var(--d-glass-top),var(--d-glass-bot));
   --d-glass-strong:linear-gradient(180deg,rgba(255,255,255,.9),rgba(240,247,255,.8));
   --d-spec:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0) 42%);   /* انعكاس علوي */
   --d-edge:rgba(255,255,255,.7);          /* حد 1px شبه شفاف */
   --d-edge-2:rgba(30,90,170,.18);
-  --d-blur:blur(18px) saturate(150%);
+  --d-blur:none;   /* 2.33.3: كان blur(18px) saturate(150%) — التمويه الحي يُعاد رسمه مع كل تمرير وحركة خريطة فيرمش ويقطّع على حاسبات الدائرة؛ الزجاج صار أعتم قليلاً بدله */
   --d-radius:16px;
   --d-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 30px rgba(20,60,120,.16),0 2px 6px rgba(20,60,120,.08);
   --d-shadow-hi:0 1px 0 rgba(255,255,255,.95) inset,0 16px 40px rgba(20,60,120,.24),0 3px 8px rgba(20,60,120,.1);

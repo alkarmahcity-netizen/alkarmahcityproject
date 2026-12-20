@@ -19,6 +19,12 @@ function node(T, name) {
   await C.s.syncNow().catch(() => {});
   const cfgC = JSON.parse(fs.readFileSync(path.join(C.dir, 'sync-config.json'), 'utf8'));
   ok('بعد أول مزامنة موقّعة ناجحة تتذكر حاسبة اللجنة ذلك', cfgC.v2ok === 1, JSON.stringify({ v2ok: cfgC.v2ok }));
+  // 2.33.1 (CodeQL): حاسبة تملك الرمز وتُرسل اسماً مثل __proto__ لا تلوّث كائنات البرنامج في حاسبة القسم
+  const X = node(T, 'proto'); X.s.init(); X.s.setConfig({ mode: 'client', server: '127.0.0.1:' + PORT, key: KEY, name: '__proto__' }); await wait(200);
+  await X.s.syncNow().catch(() => {}); await wait(200); const pol = ['name', 'ip', 'ver', 'last', 'n', 'first'].filter(k => k in {});
+  ok('اسم حاسبة مثل __proto__ لا يلوّث كائنات البرنامج (CodeQL)', pol.length === 0, JSON.stringify(pol)); X.s.stop && X.s.stop();
+  const su = fs.readFileSync(path.join(__dirname, 'shell/softui.js'), 'utf8');
+  ok('اسم المعدِّل في المظهر الجديد يُعرض نصاً لا HTML (CodeQL)', !/\$\{label\(w\.textContent/.test(su) && /sp\.textContent = nm/.test(su));
   D.s.stop(); await wait(300);
   // جهاز منتحل على عنوان حاسبة القسم: يرد 403 بلا علامة البروتوكول الموقّع ويسجّل ما يصله
   const seen = []; const fake = http.createServer((req, res) => { seen.push(req.headers['x-sync-key'] || ''); req.resume(); res.writeHead(403, { 'Content-Type': 'application/json' }); res.end('{"error":"key"}'); });

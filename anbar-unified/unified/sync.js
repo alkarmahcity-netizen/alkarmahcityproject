@@ -294,6 +294,7 @@ module.exports = function createSync(ctx) {
       const P = peersLoad(), ip = String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
       let name = ''; try { name = decodeURIComponent(String(req.headers['x-sync-name'] || '')); } catch (_) {}
       const ver = String(req.headers['x-sync-ver'] || ''), k = (name || ip).slice(0, 80), now = Date.now();
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k in Object.prototype) return;   // 2.33.1: اسم مثل __proto__ يلوّث كائنات البرنامج (CodeQL)
       const p = P[k] || (P[k] = { first: now }); p.name = name; p.ip = ip; p.ver = ver; p.last = now; p.n = (p.n || 0) + 1;
       if (!peersSaveT) peersSaveT = setTimeout(() => { peersSaveT = null; try { fs.writeFileSync(peersFile(), JSON.stringify(PEERS)); } catch (_) {} }, 30000);
     } catch (_) {}

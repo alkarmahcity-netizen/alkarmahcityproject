@@ -93,7 +93,7 @@
   function swapBtns() {
     BTN.forEach(([id, k]) => { const b = document.getElementById(id); if (b && !b.querySelector('.ui-i')) { b.dataset.uiOrig = b.innerHTML; b.innerHTML = svg(k); } });
     const sy = document.getElementById('bSync'); if (sy && !sy.querySelector('.ui-i')) { sy.dataset.uiOrig = sy.innerHTML; const n = [...sy.childNodes].find(x => x.nodeType === 3 && /\S/.test(x.textContent)); if (n) n.replaceWith(document.createRange().createContextualFragment(svg('sync'))); }
-    const w = document.getElementById('bWho'); if (w && !w.querySelector('.ui-i') && /👤/.test(w.textContent)) { w.dataset.uiOrig = '1'; w.innerHTML = svg('user') + `<span>${label(w.textContent.replace('👤', '')) || '—'}</span>`; }
+    const w = document.getElementById('bWho'); if (w && !w.querySelector('.ui-i') && /👤/.test(w.textContent)) { w.dataset.uiOrig = '1'; const nm = label(w.textContent.replace('👤', '')) || '—', sp = document.createElement('span'); sp.textContent = nm; w.innerHTML = svg('user'); w.appendChild(sp); }   // 2.33.1: الاسم نصاً لا HTML
   }
   function apply() { if (!on() || busy) return; busy = true; try { document.querySelectorAll('#tabs .tab').forEach(swapTab); swapTiles(); swapBtns(); } finally { busy = false; } }
   function restore() {

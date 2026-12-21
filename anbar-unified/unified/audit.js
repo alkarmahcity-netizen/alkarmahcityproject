@@ -6,7 +6,9 @@
    - لكل تعديل صورته: تُلتقط صورة جديدة لكل قيد جديد (لا تُعاد صورة الدخول أو صورة قيد سابق)، وإذا استمر التعديل على القيد نفسه
      تُضاف إليه صورة جديدة مع كل حفظ يأتي بعد دقيقة على الأقل من آخر صورة له (photos)، فيظهر من عدّل فعلاً لا من دخل أولاً.
      الكاميرا لا تُشغَّل مرتين في الوقت نفسه (طابور)، وتُحفظ الصور ملفات في مجلد البيانات: audit/photos.
-   - السجل للقراءة فقط: لا يوجد في البرنامج ما يحذف قيداً أو صورة. */
+   - السجل للقراءة فقط: لا يوجد في البرنامج ما يحذف قيداً.
+   - 2.33.6: صور التوثيق تُحذف تلقائياً بعد 7 أيام من التقاطها (prunePhotos) لكي لا تتراكم في القرص؛ يبقى القيد نفسه
+     (المعدِّل والوقت والحاسبة والنظام) ويُكتب في خانة الصورة أنها حُذفت بعد 7 أيام. */
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -15,6 +17,7 @@ const crypto = require('crypto');
 const SYS = { co: 'أوامر التغيير', du: 'المدد والتوقف', ad: 'لجنة تدقيق السلف', ac: 'الاستلام' };
 const NOTE_SYS = { pl: 'مشاريع التخطيط', sit: 'الموقف العام', lt: 'المخاطبات', wf: 'سير المعاملات', at: 'الحضور والدوام' };   // أسماء القيود التي بلا تعديل بيانات
 const AC_KIND = { pac: 'استلام أولي', pap: 'استلام أولي جزئي', fac: 'استلام نهائي', fpa: 'استلام نهائي جزئي' };
+const PHOTO_KEEP_MS = 7 * 864e5;   // 2.33.6: مدة الاحتفاظ بصور التوثيق
 const GROUP_MS = 10 * 60 * 1000, PHOTO_EVERY_MS = 60 * 1000, MAX_PHOTOS = 30, MAX_ENTRIES = 20000;
 // حقول لا تُعدّ تعديلاً (وقت الحفظ، واختيار الصفحة المعروضة للطباعة، والحالة المؤقتة للواجهة)
 const IGN = /^(updated|created|printIdx|printAll|printOrder|cur|lastBackup|view|tab|sel|v2)$/;
@@ -142,8 +145,33 @@ module.exports = function createAudit(ctx) {
     if (ctx.notify) ctx.notify({ n: 1, sys: n.sysName, label, editor: name, photo: !!p.file, err: p.err || '', op });
     return n;
   }
+  /* 2.33.6: حذف صور التوثيق الأقدم من 7 أيام (حسب وقت الالتقاط = وقت كتابة الملف) وإفراغ إشاراتها في السجل */
+  function prunePhotos(now, keepMs) {
+    now = now || Date.now(); keepMs = keepMs || PHOTO_KEEP_MS;
+    if (!ctx.dir()) return 0;
+    const dir = path.join(root(), 'photos'), gone = new Set(), key = r => String(r || '').replace(/\\/g, '/');
+    let months = []; try { months = fs.readdirSync(dir); } catch (_) { return 0; }
+    for (const m of months) {
+      const md = path.join(dir, m); let files = []; try { files = fs.readdirSync(md); } catch (_) { continue; }
+      for (const f of files) {
+        if (!/\.jpg$/i.test(f)) continue; const fp = path.join(md, f);
+        try { if (now - fs.statSync(fp).mtimeMs > keepMs) { fs.unlinkSync(fp); gone.add(key(path.join('photos', m, f))); } } catch (_) {}
+      }
+      try { if (!fs.readdirSync(md).length) fs.rmdirSync(md); } catch (_) {}
+    }
+    if (gone.size) {
+      let ch = false;
+      load().forEach(e => {
+        if (e.photo && gone.has(key(e.photo))) { e.photo = ''; e.photoErr = 'حُذفت الصورة بعد 7 أيام'; ch = true; }
+        if (Array.isArray(e.photos) && e.photos.length) { const L = e.photos.filter(x => !(x && gone.has(key(x.file)))); if (L.length !== e.photos.length) { e.photos = L; ch = true; } }
+        if (!e.photo && Array.isArray(e.photos) && e.photos.length) { const x = e.photos.shift(); e.photo = x.file; e.photoErr = ''; ch = true; }
+      });
+      if (ch) persist(true);
+    }
+    return gone.size;
+  }
   return {
-    SYS, diff, record, setWho, note,
+    SYS, diff, record, setWho, note, prunePhotos,
     who: () => (who ? who.name : ''),
     clearWho: () => { who = null; lastPhoto = null; },
     names: () => [...new Set(load().map(e => e.editor).filter(Boolean))].slice(-60).reverse(),

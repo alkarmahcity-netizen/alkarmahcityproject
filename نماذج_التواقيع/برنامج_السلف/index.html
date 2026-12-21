@@ -108,6 +108,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy2);outline-o
 .boq tr.flash td{animation:fl 1.6s}@keyframes fl{from{background:#fde9a8}to{background:transparent}}
 .item .prs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 8px}.item .prs.miss{background:#fff4f2;border:1px dashed var(--danger);border-radius:8px;padding:6px}@media(max-width:560px){.item .prs{grid-template-columns:1fr 1fr}}
 .cumk{background:#fff8e6;border:1px solid #e9c46a;border-radius:8px;padding:8px 10px;display:block;margin-bottom:6px}
+.tbar button.snd,button.snd{background:#e8f4ec;border-color:#2e7d4f;color:#1f5e3a;font-weight:700}
 .item.headc{background:#eef2f7}
 .dt tr.hdr td{font-weight:700;background:#f3f5f9}.dt td .ld{font-size:.85em;color:#333;margin-top:1mm}.dt tr.cont td{border-top-style:dashed}
 .warnT{color:var(--danger);font-weight:600}
@@ -473,7 +474,7 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  $('#view').innerHTML=`<div class="home">
  <details class="sec" open><summary>بيانات المشروع</summary><div class="in"><div class="g2">
  ${F('p:name','اسم المشروع',p.name,{cls:'full'})}${F('p:company','الشركة المنفذة',p.company,{cls:'full'})}
- ${F('p:contract','رقم العقد وتاريخه',p.contract)}${F('p:amount','مبلغ العقد الأصلي (د.ع)',p.amount,{num:1})}</div>
+ ${F('p:fileNo','رقم الاضبارة (في قسم الشؤون الهندسية)',p.fileNo||'',{ph:'مفتاح الربط بالنظام الموحد'})}${F('p:contract','رقم العقد وتاريخه',p.contract)}${F('p:amount','مبلغ العقد الأصلي (د.ع)',p.amount,{num:1})}</div>
  <p class="hint">مبلغ العقد مع أوامر التغيير يُحسب تلقائياً في كل سلفة من آخر أمر تغيير قبلها.</p></div></details>
  <details class="sec" open><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>
  <details class="sec" open><summary>فقرات جدول الكميات (${p.items.length})</summary><div class="in">
@@ -485,7 +486,7 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  <input type="file" id="impFile" accept=".xlsx,.xlsm,.docx,.csv,.txt" hidden><div id="impBox"></div>
  <div class="paste" id="paste"><p class="hint">انسخ من Excel أعمدة: اسم الفقرة، الوحدة، الكمية حسب الكشف، سعر الوحدة — والصقها هنا.</p><textarea id="pasteTa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-g="doPaste">إضافة الفقرات</button></div></div>
  </div></details></div>`}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-dli]');if(!t)return;const p=P();const g=t.dataset.g;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-dli]');if(!t)return;if(t.dataset.g==='sndTest'){sndCheck();return}const p=P();const g=t.dataset.g;
  if(g==='home'){go({v:'home'});return}
  if(g==='expP'){exportJSON(p,`مشروع – ${(p.name||'بلا اسم').replace(/[\\/:*?"<>|]+/g,' ').slice(0,60)}.json`);return}
  if(V.v!=='project')return;
@@ -609,7 +610,7 @@ let filt={q:'',only:false};
 function renderEditor(){const p=P(),R0=curRec();if(!p||!R0)return go({v:'home'});
  const isA=V.rec.t==='adv';
  bar(`${p.name} — ${isA?(R0.final?'السلفة النهائية':'سلفة')+' رقم '+R0.no:'أمر تغيير رقم '+R0.no}`,
-  `<button type="button" data-g="home">‹ الرئيسية</button><button type="button" data-x="xls">Excel</button><button type="button" class="pri" data-x="pdf">PDF</button><button type="button" data-x="print">طباعة</button>`);
+  `<button type="button" data-g="home">‹ الرئيسية</button><button type="button" class="snd" data-x="send" title="إرسال PDF وExcel وبيانات المعاملة الى بريد قسم الشؤون الهندسية والنظام الموحد">📤 إرسال إلى القسم</button><button type="button" data-x="xls">Excel</button><button type="button" class="pri" data-x="pdf">PDF</button><button type="button" data-x="print">طباعة</button>`);
  $('#view').innerHTML=`<div class="mob"><button type="button" data-m="inp" class="on">الإدخال</button><button type="button" data-m="pre">المعاينة</button></div>
  <div class="wrap"><section class="inp" id="inp" aria-label="الإدخال"></section>
  <section class="pre" aria-label="المعاينة"><div class="tabs" id="tabs"></div><div class="pages" id="pages"></div></section></div>`;
@@ -637,6 +638,13 @@ function itemCard(p,A,r){const it=r.it,c=r.c,k=KIND[c.kind],n=itemNos(p)[it.id];
  <label class="f" style="flex:1;min-width:180px">الكمية المثبتة في السلفة (للمطابقة، اختياري)<input data-b="cl:${it.id}" value="${esc((A.claim||{})[it.id]??'')}" inputmode="decimal" placeholder="${fq(c.m)}"></label></div>
  <div class="iw" id="iw_${it.id}"></div></div>`}
 function qsHTML(r){const c=r.c;return`<span>السابقة: <b>${fq(r.prev)||'0'}</b></span><span>هذه السلفة: <b>${fq(r.cur)||'0'}</b></span><span>التراكمية: <b>${fq(c.m)||'0'}</b></span><span>الكشف: <b>${c.cq?fq(c.cq):'مستحدثة'}</b></span><span>المبلغ: <b>${fa(c.total)||'0'}</b> د.ع</span>`}
+function sndHTML(){const c=SND();return`<details class="sec" id="sndSec" ${c.url&&c.code?'':'open'}><summary>الإرسال إلى قسم الشؤون الهندسية ${c.url&&c.code?'✓':'(غير مضبوط)'}</summary><div class="in"><div class="g2">
+ <label class="f full"><span>رابط الإرسال (يعطيه القسم، ينتهي بـ ‎/exec)</span><input data-snd="url" value="${esc(c.url)}" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"></label>
+ <label class="f"><span>رمز الإرسال (يعطيه القسم)</span><input data-snd="code" type="password" value="${esc(c.code)}" autocomplete="off"></label>
+ <label class="f"><span>اسم المرسل</span><input data-snd="name" value="${esc(c.name)}" placeholder="المهندس …"></label>
+ <label class="f"><span>رقم الهاتف (اختياري)</span><input data-snd="phone" value="${esc(c.phone)}" inputmode="tel" dir="ltr"></label></div>
+ <div class="tools"><button type="button" class="btn2" data-g="sndTest">فحص الاتصال</button></div>
+ <p class="hint">بعد إكمال السلفة أو أمر التغيير اضغط «📤 إرسال إلى القسم» أعلى الشاشة: تصل نسخة PDF وExcel الى بريد القسم، وتظهر للجنة في النظام الموحد عند «جلب السلف الواردة» أو «جلب أوامر التغيير الواردة». اكتب رقم الاضبارة في بيانات المشروع ليُربط بملفه هناك.</p></div></details>`}
 function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng"><span>${l}</span><button type="button" data-st="${k}" data-v="${-step}" data-min="${min}" data-max="${max}" aria-label="تصغير ${l}">−</button><button type="button" data-st="${k}" data-v="${step}" data-min="${min}" data-max="${max}" aria-label="تكبير ${l}">+</button><output id="st_${k}">${t[k]}${u}</output></div>`;
  return`<details class="sec" id="stSec"><summary>إعدادات الطباعة (الخط، الترويسة، التواقيع)</summary><div class="in">
  <label class="f">نوع الخط<select id="stFont">${FONTS.map(f=>`<option value="${f[0]}" ${f[0]===t.font?'selected':''} style="font-family:'${f[0]}'">${f[1]}</option>`).join('')}</select></label>
@@ -654,7 +662,7 @@ document.addEventListener('change',e=>{if(V.v!=='ed'||!V.rec||V.rec.t!=='adv')re
  if(e.target.classList.contains('svck')){const k=+e.target.dataset.i;A.svOff=(A.svOff||[]).filter(x=>x!==k);if(!e.target.checked)A.svOff.push(k);save();later()}});
 document.addEventListener('change',e=>{if(e.target.id==='stFont'){ST().font=e.target.value;applyST();save();document.fonts&&document.fonts.load(`14pt "${e.target.value}"`,'عربي').finally(later)}});
 function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.advances[p.advances.length-1];
- $('#inp').innerHTML=stHTML()+`
+ $('#inp').innerHTML=stHTML()+sndHTML()+`
  ${last?'':`<p class="warns" style="color:var(--warn)">هذه ليست آخر سلفة: تعديل ذرعاتها يغيّر الكميات التراكمية في السلف التي بعدها.</p>`}
  <div id="warns"></div>
  <details class="sec" open><summary>بيانات ${A.final?'السلفة النهائية':'السلفة'}</summary><div class="in"><div class="g3">
@@ -694,7 +702,7 @@ function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(
 function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
  const e=C.ext,old=R.rows.filter(r=>(!r.isNew||r.it.boq)&&coInc(C,r.it.id)),nw=R.rows.filter(r=>r.isNew&&!r.it.boq&&!isHead(p,r.it));
  const pick=p.items.filter(it=>n0(it.cq)>0&&!coInc(C,it.id));
- $('#inp').innerHTML=stHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
+ $('#inp').innerHTML=stHTML()+sndHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
  ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}</div><div class="qs" id="coSum"></div></div></details>
  <details class="sec" open><summary>فقرات الزيادة والحذف – النموذج 4 (${old.length})</summary><div class="in">
  <p class="hint">أضف كل فقرة تغيّرت كميتها واكتب: الكمية حسب الكشف (العقد) والكمية حسب الذرعة. البرنامج يحسب الفرق: إن زادت قُسمت الزيادة إلى ضمن 20% وفوق 20% (فوق 20% بالسعر الجديد)، وإن نقصت فهي حذف بسعر الكشف دون نسبة 20%.</p>
@@ -759,7 +767,7 @@ document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.clos
  if(t.dataset.go){const el=$('#it_'+t.dataset.go);if(el){el.hidden=false;el.scrollIntoView({behavior:'smooth',block:'center'});const i=el.querySelector('input');if(i)i.focus({preventScroll:true})}return}
  if(t.dataset.d){V.doc=t.dataset.d;renderTabs();renderPreview();const fs=$('#f10sec');if(fs&&V.doc==='f10'&&document.body.dataset.m!=='pre'){fs.open=true;fs.scrollIntoView({behavior:'smooth',block:'start'})}return}
  if(t.dataset.m){document.body.dataset.m=t.dataset.m;$$('.mob button').forEach(x=>x.classList.toggle('on',x===t));if(t.dataset.m==='pre')renderPreview();return}
- if(t.dataset.x){({xls:doXls,pdf:doPdf,print:doPrint})[t.dataset.x]();return}
+ if(t.dataset.x){({xls:doXls,pdf:doPdf,print:doPrint,send:doSend})[t.dataset.x]();return}
  const a=t.dataset.e,id=t.dataset.id;
  if(a==='addL'){(R0.lines[id]||(R0.lines[id]=[newLine()])).push(newLine());if(R0.lines[id].length<2)R0.lines[id].push(newLine())}
  else if(a==='delL'){const ls=R0.lines[id]||[];ls.splice(+t.dataset.j,1)}
@@ -1100,6 +1108,42 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
   const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
+/* ---------- الإرسال إلى قسم الشؤون الهندسية (تطبيق Apps Script للقسم) ---------- */
+const SND=()=>DB.settings.send=Object.assign({url:'',code:'',name:'',phone:''},DB.settings.send||{});
+const sndOk=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(u||'').trim());
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.snd;if(!k)return;SND()[k]=e.target.value.trim();save()});
+async function sndPost(body){const c=SND();if(!sndOk(c.url))throw new Error('رابط الإرسال غير صحيح: انسخه كما أعطاه القسم (ينتهي بـ ‎/exec)');if(!c.code)throw new Error('اكتب رمز الإرسال الذي أعطاه القسم');
+ const data=JSON.stringify(Object.assign({sendCode:c.code},body));let txt;
+ if(api&&api.post)txt=await api.post(c.url.trim(),data);
+ else{const r=await fetch(c.url.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:data,redirect:'follow'});txt=await r.text()}
+ let j;try{j=JSON.parse(txt)}catch(_){throw new Error('ردّ غير مفهوم من رابط القسم — تأكد من الرابط')}
+ if(!j.ok)throw new Error(j.error||'رفض القسم الطلب');return j}
+const blobB64=async blob=>{const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+async function pdfBlob(){const docs=DOCS[V.rec.t];try{await document.fonts.ready}catch(e){}
+ if(api&&api.pdfBytes){const ps=renderDocs($('#exp'),docs);$('#printArea').replaceChildren(...ps);$('#exp').innerHTML='';try{return new Blob([await api.pdfBytes()],{type:'application/pdf'})}finally{$('#printArea').innerHTML=''}}
+ if(!window.html2canvas||!window.jspdf)throw new Error('مكتبة PDF لم تُحمَّل');
+ const host=$('#exp'),ps=renderDocs(host,docs),pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+ for(let i=0;i<ps.length;i++){const cv=await html2canvas(ps[i],{scale:2,backgroundColor:'#ffffff',logging:false});if(i)pdf.addPage('a4','landscape');pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,297,210)}
+ host.innerHTML='';return pdf.output('blob')}
+function sndMeta(X){const p=X.p,r=X.rec,T=X.R.T,m={project:p.name||'',company:p.company||'',contractNo:p.contract||'',fileNo:String(p.fileNo||'').trim(),no:String(r.no||'').trim(),date:r.date||''};
+ if(X.isA)Object.assign(m,{final:!!r.final,cumulative:Math.round(T.done||0),prev:Math.round(T.prev||0),net:Math.round(T.net||0),amount:Math.round(T.amount||0),pct:T.pct==null?'':Math.round(T.pct*10000)/100,coNo:X.R.coNo||''});
+ else Object.assign(m,{nw:Math.round(T.newSum||0),add:Math.round((T.k8||0)+(T.k10||0)),del:Math.round(T.k9||0),effect:Math.round(T.effect||0),amount:Math.round(T.amount||0),extraDays:num((r.ext||{}).days)??''});
+ return m}
+async function sndCheck(){try{say('جارٍ فحص الاتصال بالقسم…');await sndPost({action:'ping'});say('✓ الاتصال بالقسم يعمل والرمز صحيح.','ok')}catch(e){say('تعذّر الاتصال: '+(e.message||e),'err')}}
+async function doSend(){const c=SND();if(!sndOk(c.url)||!c.code){const d=$('#sndSec');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}say('اضبط رابط الإرسال ورمزه أولاً (يعطيهما قسم الشؤون الهندسية).','err');return}
+ const X=ctx(),m=sndMeta(X),what=X.isA?(m.final?'السلفة النهائية':'السلفة'):'أمر التغيير';
+ if(!m.project){say('اكتب اسم المشروع قبل الإرسال.','err');return}if(!m.no){say(`اكتب رقم ${what} قبل الإرسال.`,'err');return}
+ const sum=X.isA?`المبلغ التراكمي ${fa(m.cumulative)||0} — صافي السلفة ${fa(m.net)||0} د.ع`:`الأثر المالي ${fa(m.effect)||0} د.ع`;
+ if(!confirm(`إرسال ${what} رقم ${m.no} لمشروع «${m.project}» الى قسم الشؤون الهندسية؟\n${sum}${m.fileNo?'':'\n\nتنبيه: رقم الاضبارة فارغ — يُطابَق المشروع في القسم بالاسم ورقم العقد.'}${X.rec.sent?'\n\nأُرسلت سابقاً في '+X.rec.sent.at.slice(0,10)+' — الإرسال الجديد يحل محل السابق.':''}`))return;
+ const btn=$('[data-x="send"]');if(btn)btn.disabled=true;
+ try{say('جارٍ تجهيز PDF…');const pdf=await pdfBlob();say('جارٍ تجهيز Excel…');const xr=await exportXlsx();
+  say('جارٍ الإرسال إلى القسم…');
+  const json=JSON.stringify({app:'anbar-salaf',version:1,kind:X.isA?'ad':'co',meta:m,project:{name:X.p.name,company:X.p.company,contract:X.p.contract,amount:X.p.amount,fileNo:X.p.fileNo||''},record:X.rec});
+  const j=await sndPost({action:'submit',kind:X.isA?'ad':'co',meta:m,sender:c.name,phone:c.phone,pdf:'data:application/pdf;base64,'+await blobB64(pdf),xlsx:await blobB64(xr.blob),json,fileBase:fname('').replace(/\.$/,'')});
+  X.rec.sent={at:new Date().toISOString(),id:j.id||''};save();renderTabs&&renderTabs();
+  say(`✓ وصلت ${what} رقم ${m.no} الى قسم الشؤون الهندسية.`,'ok')}
+ catch(e){console.error(e);say('لم تُرسل: '+(e&&e.message||e)+(navigator.onLine===false?' — لا يوجد اتصال بالإنترنت':''),'err')}
+ finally{if(btn)btn.disabled=false}}
 async function doXls(){try{say('جارٍ تجهيز ملف Excel…');const r=await exportXlsx();await saveFile(fname('xlsx'),r.blob);if(r.warn.length)say('تنبيه: '+r.warn.join('؛ '),'err')}catch(e){fail(e)}}
 
 /* ================= start ================= */

@@ -52,6 +52,17 @@ ipcMain.handle('pdf', async (e, name) => {
   const data = await win.webContents.printToPDF({ landscape: true, pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
   fs.writeFileSync(p, data); return p;
 });
+/* الإرسال إلى قسم الشؤون الهندسية: PDF في الذاكرة دون نافذة حفظ، وطلب POST لتطبيق Apps Script للقسم فقط */
+ipcMain.handle('pdf-bytes', async () => win.webContents.printToPDF({ landscape: true, pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } }));
+ipcMain.handle('post', (e, url, body) => new Promise((resolve, reject) => {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(url))) return reject(new Error('رابط الإرسال غير صحيح'));
+  const req = require('electron').net.request({ method: 'POST', url, redirect: 'follow' });
+  req.setHeader('Content-Type', 'text/plain;charset=utf-8');
+  const timer = setTimeout(() => { try { req.abort(); } catch (_) {} reject(new Error('انتهت مهلة الاتصال')); }, 120000);
+  req.on('response', res => { const c = []; res.on('data', x => c.push(x)); res.on('end', () => { clearTimeout(timer); resolve(Buffer.concat(c).toString('utf8')); }); });
+  req.on('error', err => { clearTimeout(timer); reject(new Error('تعذر الاتصال: ' + (err && err.message || err))); });
+  req.write(String(body)); req.end();
+}));
 ipcMain.handle('print', () => new Promise(res => {
   win.webContents.print({ silent: false, printBackground: true, landscape: true, pageSize: 'A4', margins: { marginType: 'none' } }, ok => res(ok));
 }));

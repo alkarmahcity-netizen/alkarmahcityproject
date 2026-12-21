@@ -5,5 +5,7 @@ contextBridge.exposeInMainWorld('anbar', {
   print: () => ipcRenderer.invoke('print'),
   openPath: p => ipcRenderer.invoke('open-path', p),
   backup: json => ipcRenderer.invoke('backup', json),
-  readBackup: () => ipcRenderer.invoke('read-backup')
+  readBackup: () => ipcRenderer.invoke('read-backup'),
+  pdfBytes: () => ipcRenderer.invoke('pdf-bytes'),
+  post: (url, body) => ipcRenderer.invoke('post', url, body)
 });

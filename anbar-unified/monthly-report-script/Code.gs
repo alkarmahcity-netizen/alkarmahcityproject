@@ -294,7 +294,8 @@ function setFileNo(code, projectKey, fileNo) {
 
 function checkSend_(code) {
   if (!CONFIG.SEND_CODE || /^ضع-/.test(CONFIG.SEND_CODE)) throw new Error('لم يُضبط رمز إرسال المهندسين في السكربت');
-  if (!code || String(code) !== String(CONFIG.SEND_CODE)) throw new Error('رمز الإرسال غير صحيح');
+  // الأرقام العربية والإنكليزية سواء: «٢٠٢٧» = «2027»
+  if (!code || latin_(code).trim() !== latin_(CONFIG.SEND_CODE).trim()) throw new Error('رمز الإرسال غير صحيح');
 }
 function checkCode_(code) {
   if (!code || String(code) !== String(CONFIG.DASH_CODE)) throw new Error('رمز الدخول غير صحيح');

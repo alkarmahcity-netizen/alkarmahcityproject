@@ -71,6 +71,8 @@ const audit = createAudit({
   notify: info => { try { if (win && !win.isDestroyed()) win.webContents.send('audit:new', info); } catch (_) {} },
   ask: () => { try { if (win && !win.isDestroyed()) win.webContents.send('audit:ask'); } catch (_) {} }
 });
+/* 2.33.6: صور التوثيق تُحذف بعد 7 أيام — بعد دقيقتين من التشغيل ثم كل 6 ساعات (لا يؤخر فتح البرنامج) */
+{ const prune = () => { try { if (dataDir) audit.prunePhotos(); } catch (_) {} }; const t1 = setTimeout(prune, 120e3), t2 = setInterval(prune, 6 * 3600e3); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
 const AUDITED = new Set(['co', 'du', 'ad']);
 const auditSave = (id, oldText, text) => { if (AUDITED.has(id)) audit.record(id, oldText, text).catch(() => {}); };
 let sync = null;

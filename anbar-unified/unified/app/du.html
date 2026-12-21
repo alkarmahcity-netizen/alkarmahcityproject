@@ -2448,7 +2448,7 @@ table.rs td.d{text-align:center;width:28mm}
 .prl{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.prl label{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:10px;padding:8px 12px;border:1px solid #d6e0da;border-radius:8px;cursor:pointer;font-size:15px;color:#14201a!important;text-align:right}
 .prl label:has(input:checked){border-color:#1f6b3a;background:#eef7f0}.prl input[type=radio]{width:18px!important;height:18px!important;min-width:0!important;flex:0 0 18px;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;outline:none;accent-color:#1f6b3a}
 .prb{display:flex;gap:8px;justify-content:flex-start}.prb button{padding:7px 18px;border-radius:8px;border:1px solid #c5d3ca;background:#fff;cursor:pointer;font:inherit}.prb .pri{background:#1f6b3a;color:#fff;border-color:#1f6b3a}
-@media print{.prask{display:none!important}}
+@media print{.prask{display:none!important}.nscr{display:none!important}}
 @media print{.cross.empty{display:none!important}#crossBox{box-shadow:none!important;background:none!important}}
 .cross div,.decs div{padding-right:4mm;font-weight:700}
 .curfile{font-size:12.5px;line-height:1.7;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -4108,11 +4108,12 @@ function chain(){
      تُحال الى اللجنة المركزية وتُطبع صفحة قرارها (بلا سقف 30% — السقف للمدد الإضافية) */
   S.exts.forEach((e,i)=>{
     const k=e.kind||'ext',g=reqDays(e),isExt=isExtLike(e),isFine=k==='fine',moves=k==='custom'?e.cEffect!=='none':k!=='fine';
-    const cum=isExt?base+g:isFine?base+fineB+g:base,pct=dur?cum/dur*100:0,need=dur>0&&(isExt?pct>25:isFine?base/dur*100>25:false);   // 2.33.4: الإعفاء يُحال فقط إذا كانت المدد الإضافية التراكمية نفسها تتجاوز 25% (الإعفاء لا يرفع النسبة)
+    const cum=isExt?base+g:isFine?base+fineB+g:base,pct=dur?cum/dur*100:0,needA=dur>0&&(isExt?pct>25:isFine?base/dur*100>25:false);
+    const need=e.zRef==='no'?false:e.zRef==='yes'?dur>0:needA;   // 2.33.8: اختيار يدوي للإحالة الى اللجنة المركزية (لا تُحال = يُلغى قرارها من القرار والأمر)   // 2.33.4: الإعفاء يُحال فقط إذا كانت المدد الإضافية التراكمية نفسها تتجاوز 25% (الإعفاء لا يرفع النسبة)
     const zMax=reg==='2025'&&!isFine?Math.max(0,lim30-base):g;
     const zDays=need?zApproved(e,g,zMax,isFine?'2014':reg):g;
     const final=need?zDays:g;
-    out[i]={base,shift,g,cum,pct,need,zMax,zDays,final,kind:k,fineB};
+    out[i]={base,shift,g,cum,pct,need,needA,zMax,zDays,final,kind:k,fineB};
     if(e.active){if(isExt)base+=final;if(isFine)fineB+=final;if(moves)shift+=final}
   });
   return {dur,prior,reg,lim25,lim30,out};
@@ -4125,7 +4126,11 @@ function calc(){
   const {base,shift,g,cum,pct,zMax,zDays}=r,needCentral=r.need,before=base-prior;
   const extLike=isExtLike(cur),moves=kind==='custom'?cur.cEffect!=='none':kind!=='fine';
   let lvl='ok',msg=kind==='custom'?'قرار خاص: '+CEFF[cur.cEffect||'none']+'.':extLike?'ضمن صلاحية لجنة المدد الإضافية (لا تتجاوز 25% من مدة العقد).':kind==='fine'?'إعفاء من الغرامات التأخيرية: لا يغيّر مدة العقد ولا يُحسب ضمن نسبة المدد الإضافية.':'فترة توقف: تُضاف الى تاريخ الإنجاز ولا تُحسب ضمن نسبة المدد الإضافية (25%).',stamp='';
-  if(needCentral&&kind==='fine'){lvl='warn';msg='المدد الإضافية التراكمية للمشروع تتجاوز 25% من مدة العقد: يُرفع طلب الإعفاء من الغرامات التأخيرية الى اللجنة المركزية للمصادقة.'}
+  const bp=dur?(base/dur*100):0,why=` — المدد الإضافية التراكمية ${base} يوم = ${bp.toFixed(1)}% من مدة العقد ${dur} يوم (المدد السابقة ${prior}${coInfo().days?' + أوامر التغيير '+coInfo().days:''} + قرارات المدد)`;
+  /* scr: شرح على الشاشة فقط (لا يُطبع) — لماذا يُحال الطلب أو لا يُحال */
+  const scr=cur.zRef==='no'?'لا يُحال الى اللجنة المركزية (اختيار يدوي)'+why+(r.needA?' — تنبيه: النسبة التلقائية تتطلب الإحالة.':'.'):cur.zRef==='yes'?'يُحال الى اللجنة المركزية (اختيار يدوي)'+why+'.':(kind==='fine'||extLike)?'الإحالة تلقائية'+why+(needCentral?' — إن كانت لا تتجاوز 25% فعلاً، صحّح المدد السابقة أو اختر «لا تُحال».':'.'):'';
+  if(cur.zRef==='no'){}
+  else if(needCentral&&kind==='fine'){lvl='warn';msg='المدد الإضافية التراكمية للمشروع تتجاوز 25% من مدة العقد: يُرفع طلب الإعفاء من الغرامات التأخيرية الى اللجنة المركزية للمصادقة.'}
   else if(needCentral){
     if(reg==='2025'){
       if(pct<=30){lvl='warn';msg='تتجاوز 25% من مدة العقد: يُرفع الطلب الى اللجنة المركزية للمصادقة (لغاية 30%).'}
@@ -4143,7 +4148,7 @@ function calc(){
   const pFrom=cur.from||(extLike&&curEnd&&g?addDays(curEnd,1):'');
   const pTo=cur.to||(extLike&&curEnd&&g?addDays(curEnd,g):'');
   const rsum=(cur.reasons||[]).reduce((a,x)=>a+num(x.d),0);
-  return {dur,prior,before,base,shift,g,cum,pct,lim25,lim30,needCentral,zMax,zDays,fcum,fpct,origEnd,curEnd,newEnd,finalEnd,pFrom,pTo,cur,kind,active,rsum,lvl,msg,stamp,reg,fin:ch.out.map(x=>x.final)};
+  return {dur,prior,before,base,shift,g,cum,pct,lim25,lim30,needCentral,zMax,zDays,fcum,fpct,origEnd,curEnd,newEnd,finalEnd,pFrom,pTo,cur,kind,active,rsum,lvl,msg,scr,stamp,reg,fin:ch.out.map(x=>x.final)};
 }
 
 /* ---------- input panel ---------- */
@@ -4199,6 +4204,10 @@ function drawExts(){
       const untouched=!e.letters||e.letters.every(l=>!l.ref&&!l.prop&&!l.counted);if(untouched)e.letters=defLetters(e.kind);
       drawExts();drawCentral();upd()};
     kl.append(ks);d.append(kl);
+    {/* 2.33.8: الإحالة الى اللجنة المركزية — تلقائي حسب نسبة 25%، أو يدوياً */
+      const zl=document.createElement('label');zl.className='full';zl.textContent='الإحالة الى اللجنة المركزية';const zs=document.createElement('select');zs.className='zref';
+      [['','تلقائي (حسب نسبة 25% من مدة العقد)'],['no','لا تُحال — يُلغى قرار اللجنة المركزية'],['yes','تُحال الى اللجنة المركزية']].forEach(([v,t])=>zs.add(new Option(t,v)));zs.value=e.zRef||'';
+      zs.onchange=()=>{if(zs.value)e.zRef=zs.value;else delete e.zRef;drawExts();drawCentral();upd()};zl.append(zs);d.append(zl);}
     const ac=document.createElement('label');ac.className='chk full';const cb=document.createElement('input');cb.type='checkbox';cb.checked=e.active;cb.onchange=()=>{e.active=cb.checked;drawExts();upd()};ac.append(cb,' طلب نشط (يُحسب ضمن المدد ويظهر في الاستمارة)');d.append(ac);
     const k=e.kind||'ext';
     d.append(fld('رقم الطلب',e.no,v=>e.no=v,'number'),fld('رقم الاستمارة',e.formNo,v=>e.formNo=v));
@@ -4217,6 +4226,14 @@ function drawExts(){
     }
     if(k==='fine'){
       d.append(fld('سبب الإعفاء',e.fineCause,v=>e.fineCause=v,'text','full'));
+      {/* 2.33.6: فترات الإعفاء تُكتب يدوياً (لا تُسحب من أوامر التوقف والاستئناف ولا تُحتسب منها المدة) — تظهر في مربعي «الفترات من / ولغاية» ونص القرار والأمر الإداري */
+        const h=document.createElement('p');h.className='hint';h.style.gridColumn='1/-1';h.textContent='فترات الإعفاء (تُكتب يدوياً، فترة لكل سطر) — تظهر في مربعي «الفترات من / ولغاية» ونص القرار والأمر الإداري. مدة الإعفاء تُكتب في «المدة المحتسبة» ولا تُحسب من الفترات. فارغة = الفترات المكتوبة في نص السبب.';d.append(h);
+        (Array.isArray(e.finePer)?e.finePer:[]).forEach((x,j)=>{const r=document.createElement('div');r.className='rrow fprow';r.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 28px;gap:6px;align-items:end';
+          const a=fld(`${j+1}- من`,x.from,v=>{x.from=v},'date'),b=fld('ولغاية',x.to,v=>{x.to=v},'date');
+          const del=document.createElement('button');del.type='button';del.className='del';del.textContent='×';del.setAttribute('aria-label','حذف الفترة');del.onclick=()=>{e.finePer.splice(j,1);if(!e.finePer.length)delete e.finePer;drawExts();upd()};
+          r.append(a,b,del);d.append(r)});
+        const ad=document.createElement('button');ad.type='button';ad.className='fpadd';ad.style.gridColumn='1/-1';ad.textContent='+ إضافة فترة (من … ولغاية …)';ad.onclick=()=>{if(!Array.isArray(e.finePer))e.finePer=[];e.finePer.push({from:'',to:''});drawExts()};d.append(ad);
+        d.append(fld('تاريخ الإنجاز (يُكتب في مربع «تاريخ الإنجاز» — فارغ = تاريخ الإنجاز الحالي المحسوب)',e.fineEnd,v=>{if(v)e.fineEnd=v;else delete e.fineEnd},'date','full fineend'));}
       d.append(fld('السبب مؤكد حسب كتاب (الجهة)',e.confParty,v=>e.confParty=v,'text','full'),fld('عدده',e.confNo,v=>e.confNo=v),fld('تاريخه',e.confDate,v=>e.confDate=v,'date'));
       const dh=document.createElement('p');dh.className='hint';dh.textContent='سند الإعفاء — يُدرج داخل نص القرار: الأول بعد «في حالة سريان» والبقية بعد «او بموجب»';d.append(dh);
       e.decs.forEach((x,j)=>{const r=document.createElement('div');r.className='rrow';r.style.gridTemplateColumns='1fr 28px';
@@ -4358,7 +4375,11 @@ function headZ(z){
 }
 const gbar=`<div class="gbar lhb"><img src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq"></div>`;
 /* 2.33.4: فترات الإعفاء من الغرامات المذكورة في نص القرار (سبب الإعفاء): «من 14\1\2025 ولغاية 3\2\2025 والفترة من 7\8\2025 ولغاية …» — أكثر من فترة تُذكر كلها في مربعي «الفترة من» و«ولغاية» */
-function finePers(e){const t=String((e&&e.fineCause)||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+/* 2.33.6: قرار إعفاء لعدة توقفات واستئنافات — الفترات المكتوبة يدوياً (e.finePer) تتقدم على ما يُقرأ من نص السبب */
+function finePerSel(e){return Array.isArray(e&&e.finePer)?e.finePer.filter(x=>x&&x.from&&x.to):[]}
+function finePerPhrase(c,paren,red){if(c.kind!=='fine')return null;const L=finePers(c.cur);if(L.length<2&&finePerSel(c.cur).length!==1)return null;const q=v=>paren?`( ${dt(v)} )`:dt(v);
+  const t=L.map((x,i)=>`${i?'و':''}من ${q(x.from)} ولغاية ${q(x.to)}`).join(' ');return ` ${L.length>1?'للفترات':'للفترة'} ${red?`<span class="red">${t}</span>`:t}`;}
+function finePers(e){if(finePerSel(e).length)return finePerSel(e);const t=String((e&&e.fineCause)||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
   const D='(\\d{1,4}\\s*[\\/\\\\\\-.]\\s*\\d{1,2}\\s*[\\/\\\\\\-.]\\s*\\d{1,4})',re=new RegExp('من\\s*\\(?\\s*'+D+'\\s*\\)?\\s*(?:و\\s*)?(?:لغاية|إلى|الى|حتى)\\s*\\(?\\s*'+D,'g');
   const iso=x=>{const p=x.split(/\s*[\/\\\-.]\s*/).map(Number);let y,m,d;if(p[0]>31){[y,m,d]=p;}else{[d,m,y]=p;}if(!(y>1900&&y<2200&&m>=1&&m<=12&&d>=1&&d<=31))return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');};
   const out=[];let m;while((m=re.exec(t))){const f=iso(m[1]),g=iso(m[2]);if(f&&g)out.push({from:f,to:g});}return out;}
@@ -4425,7 +4446,7 @@ function decisionText(c){
   const e=c.cur,P=S.p,k=c.kind,d=c.g;
   const ord=`والمشكلة بموجب الامر الإداري ذي العدد ( ${ar(dots(S.d.orderNo,6))} ) في ${dt(S.d.orderDate)}${S.d.annexNo?` وملحقه ذي العدد ( ${ar(esc(S.d.annexNo))} ) في ${dt(S.d.annexDate)}`:''}`;
   const days=`( ${ar(d)||'......'} ) يوم${d?` <span class="red">( ${daysWords(d)} )</span>`:''}`;
-  const per=(c.pFrom||c.pTo)?` للفترة من <span class="red">${dt(c.pFrom)} ولغاية ${dt(c.pTo)}</span>`:'';
+  const per=finePerPhrase(c,0,1)||((c.pFrom||c.pTo)?` للفترة من <span class="red">${dt(c.pFrom)} ولغاية ${dt(c.pTo)}</span>`:'');
   const re=`وحسب كتاب دائرة المهندس المقيم ${k==='custom'?'':k==='fine'?'( '+KINDS.fine.req+' )':'ل'+KINDS[k].req} ذي العدد ( ${ar(dots(e.reNo,4))} ) في ${dt(e.reDate)}`;
   const plan=P.fund||P.planYear?` ضمن ${esc(P.planWord||'خطة')} ( ${esc(P.fund)||'......'} ) لعام ( ${ar(esc(P.planYear))||'......'} )`:'';
   const proj=` لمشروع : <span class="red">( ${dots(P.name,30)} )</span> والمحال بعهدة شركة <span class="red">( ${dots(P.contractor,20)} )</span>${plan} والمبينة تفاصيله أعلاه.`;
@@ -4461,7 +4482,7 @@ function pageCommittee(c){
   let five;
   if(k==='custom')five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('المدة',gr?ar(gr)+' يوم':'—','#d6e6f7','#cfe1f5')}${box('الفترة من',bxd(c.pFrom)||'—','#c9bde6','#ddd5f0')}${box('ولغاية',bxd(c.pTo)||'—','#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز',bxd(c.needCentral?c.finalEnd:c.newEnd)||'—','#d8e8b8','#e6f0d0')}`;
   else if(k==='ext')five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box(c.needCentral?'المدة الموصى بها':'المدة الممنوحة بهذا القرار',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box('المدد الإضافية التراكمية',ar(c.cum)+' يوم','#c9bde6','#ddd5f0')}${box('نسبة المدد من مدة العقد',ar(c.pct.toFixed(2))+'%','#f3dfb8',pctCol)}${box(c.needCentral?'يحال الى':'تاريخ الانتهاء بعد التمديد',c.needCentral?'<span>اللجنة المركزية</span>':bxd(c.newEnd),'#d8e8b8','#e0453a;color:#fff')}`;
-  else if(k==='fine'){const FP=finePers(e),mp=FP.length>1;five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('مدة الإعفاء من الغرامات',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box(mp?'الفترات من':'الفترة من',mp?perBox(FP,'from'):bxd(c.pFrom),'#c9bde6','#ddd5f0')}${box('ولغاية',mp?perBox(FP,'to'):bxd(c.pTo),'#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز','<span>لا يتغير</span> '+bxd(c.curEnd),'#d8e8b8','#e6f0d0')}`;}
+  else if(k==='fine'){const FP=finePers(e),mp=FP.length>1,one=finePerSel(e).length===1?finePerSel(e)[0]:null;five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('مدة الإعفاء من الغرامات',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box(mp?'الفترات من':'الفترة من',mp?perBox(FP,'from'):bxd(one?one.from:c.pFrom),'#c9bde6','#ddd5f0')}${box('ولغاية',mp?perBox(FP,'to'):bxd(one?one.to:c.pTo),'#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز',bxd(e.fineEnd||c.curEnd),'#d8e8b8','#e6f0d0')}`;}   /* 2.33.9: بلا «لا يتغير» — التاريخ الذي تكتبه اللجنة (فارغ = تاريخ الإنجاز الحالي) */
   else five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box(k==='partial'?'فترة التوقف الجزئي الممنوحة':'فترة التوقف الممنوحة',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box(k==='partial'?'نسبة التوقف الجزئي':'الفترة',k==='partial'?ar(num(e.pct))+'%':per,'#c9bde6','#ddd5f0')}${box(k==='partial'?'الفترة':'فترات التوقف الكلية',k==='partial'?per:ar(c.shift-c.base+gr)+' يوم','#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز بعد التوقف',bxd(c.newEnd),'#d8e8b8','#e0453a;color:#fff')}`;
   return `<div class="page${S.s.boxes===false?' nobox':''}${(S.s.qrPos||'l')==='l'?' qrl':''}" data-p="c">${c.stamp?`<div class="stamp">${c.stamp}</div>`:''}${head()}
   ${(()=>{const t=`<div>لجنة تدقيق المدد الإضافية<br>لمشاريع ديوان محافظة الانبار<br>رقم الاستمارة ( ${ar(esc(e.formNo))||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} )</div>`,q=qrBlock('qrC',e.qr?'رابط القرار':'بيانات القرار'),qp=S.s.qrPos||'l';
@@ -4480,7 +4501,7 @@ function pageCommittee(c){
   <div class="cross${(e.cross||'').trim()?'':' empty'}"><b>- الشرح التفصيلي للتقاطعات :</b><div id="crossBox" contenteditable="true" spellcheck="false" title="انقر واكتب الشرح التفصيلي للتقاطعات" data-ph="انقر هنا واكتب الشرح التفصيلي للتقاطعات (سطر لكل نقطة). إذا بقي فارغاً لا يُطبع.">${(e.cross||'').trim().split('\n').map(x=>x.trim()).filter(Boolean).map(x=>`<div>- ${ar(esc(x))}</div>`).join('')}</div></div>
   <div class="fp${e.recText?' custom':''}" id="recBox" contenteditable="true" spellcheck="false" title="انقر لتعديل نص القرار مباشرة">${e.recText?cleanRec(e.recText):decisionText(c)}</div>
   <div class="fboxes five">${five}</div>
-  <div class="note ${c.lvl==='ok'?'':c.lvl}">${c.msg} (${REG[c.reg]})</div>
+  <div class="note ${c.lvl==='ok'?'':c.lvl}">${c.msg} (${REG[c.reg]})${c.scr?`<span class="nscr"><br>ⓘ ${esc(c.scr)}</span>`:''}</div>
   ${c.needCentral?`<div class="dec zc"><h4>قرار اللجنة المركزية للمراجعة والمصادقة${e.z.formNo?' ( العدد '+ar(esc(e.z.formNo))+' )':''}${e.z.date?' في '+dt(e.z.date):''} :</h4><p class="fp">قررت اللجنة المركزية للمراجعة والمصادقة ${zText(c)}.</p><p class="fp zn"><b>أعضاء اللجنة المركزية :</b> ${S.z.mems.filter(m=>m.name).map(m=>esc(m.name)+(m.role!=='عضو'?' ('+esc(m.role)+')':'')).join('، ')}</p></div>`:''}
   ${e.notes?`<p class="fp"><b>ملاحظات اللجنة :</b> ${esc(e.notes)}</p>`:''}
   <div class="bottom">${sigRow(S.mems)}${appRow(S.apps)}</div>${gbar}</div>`;
@@ -4489,7 +4510,7 @@ function pageCommittee(c){
 const zFrom=c=>c.curEnd?addDays(c.curEnd,1):'';
 function zAuto(c){
   const e=c.cur,z=e.z,zd=c.zDays;
-  if(c.kind==='fine'){const per=(c.pFrom||c.pTo)?` للفترة من ( ${dt(c.pFrom)} ) ولغاية ( ${dt(c.pTo)} )`:'';
+  if(c.kind==='fine'){const per=finePerPhrase(c,1)||((c.pFrom||c.pTo)?` للفترة من ( ${dt(c.pFrom)} ) ولغاية ( ${dt(c.pTo)} )`:'');
     if(z.decision==='reject'||zd<=0)return `<b>عدم المصادقة</b> على طلب إعفاء الشركة من الغرامات التأخيرية`;
     return `<b>المصادقة على إعفاء الشركة أعلاه من الغرامات التأخيرية عن مدة قدرها ( ${ar(zd)} يوماً فقط )</b>${zd<c.g?` من أصل ( ${ar(c.g)} ) يوماً أوصت بها لجنة المدد`:''}${per}`;}
   if(z.decision==='reject')return `<b>عدم المصادقة</b> على طلب منح الشركة مدة إضافية، وتبقى المدد الإضافية التراكمية ( ${ar(c.base)} ) يوماً`;
@@ -4500,7 +4521,7 @@ function zText(c){const t=(c.cur.z.text||'').trim();return t?esc(t).replace(/\n/
 function zShort(c){
   const t=(c.cur.z.short||'').trim();if(t)return esc(t).replace(/\n/g,'<br>');
   if(c.kind==='fine'){if(c.cur.z.decision==='reject'||c.zDays<=0)return 'عدم المصادقة على طلب الإعفاء من الغرامات التأخيرية';
-    return `إعفاء الشركة أعلاه من الغرامات التأخيرية عن مدة ( ${ar(c.zDays)} يوم فقط )${(c.pFrom||c.pTo)?` للفترة من ${dt(c.pFrom)} ولغاية ${dt(c.pTo)}`:''}`;}
+    return `إعفاء الشركة أعلاه من الغرامات التأخيرية عن مدة ( ${ar(c.zDays)} يوم فقط )${finePerPhrase(c)||((c.pFrom||c.pTo)?` للفترة من ${dt(c.pFrom)} ولغاية ${dt(c.pTo)}`:'')}`;}
   if(c.cur.z.decision==='reject'||c.zDays<=0)return 'عدم المصادقة على طلب المدة الإضافية';
   return `منح الشركة أعلاه مدة إضافية لمدة ( ${ar(c.zDays)} يوم فقط ) للفترة من ${dt(zFrom(c))} ولغاية ${dt(c.finalEnd)}`;
 }
@@ -4613,7 +4634,7 @@ function pageOrder(c){
   <p class="dp">واشارة الى ${T.reLetter} ${T.committee}${T.central}، تقرر ما يلي :</p>
   ${ordList(e,T.items)}
   ${clauses}
-  <div class="sigrow"><div class="att">${atts.length?`<b>المرفقات:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
+  <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
   <div class="bottom"><div class="endrow"><div class="ccb"><b>صورة عنه الى</b><div class="ccw">
    ${L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
 </div></div>
@@ -4622,7 +4643,7 @@ function pageOrder(c){
 /* أمر الإعفاء من الغرامات التأخيرية — بصيغة الأمر الإداري المعتمد في القسم («امر اداري»: بناءً على كتاب م.م … واستناداً الى قرار لجنة المصادقة ومطالعة لجنة المدد وقراري مجلس الوزراء … تقرر ما يلي) */
 function fineItems(c,T){const e=c.cur;
   const why=e.fineCause?ar(esc(e.fineCause))+confText(e):((e.reasons||[]).filter(r=>r.t).map(r=>ar(esc(r.t))).join('، '));
-  const d=T.fin,per=(c.pFrom||c.pTo)?` للفترة من ${dt(c.pFrom)} ولغاية ${dt(c.pTo)}`:'';
+  const d=T.fin,per=finePerPhrase(c)||((c.pFrom||c.pTo)?` للفترة من ${dt(c.pFrom)} ولغاية ${dt(c.pTo)}`:'');
   return c.needCentral&&d<=0?['عدم إعفاء الشركة من الغرامات التأخيرية لعدم مصادقة لجنة المصادقة.']
     :[`اعفاء الشركة أعلاه من الغرامات التأخيرية المترتبة على الفترة البالغ مقدارها ( <b>${ar(d)}</b> ) يوم${d?' ( '+daysWords(d)+' )':''}${per}${why?' بسبب '+why:''}، على ان لا تترتب أي التزامات مالية لصالح الشركة.`,
       'تتحمل دائرة المهندس المقيم المسؤولية القانونية عن صحة الأوراق والوثائق لمدة الإعفاء أعلاه.'];}
@@ -4652,7 +4673,7 @@ function pageOrderFine(c,T,no,date,atts,blocked){
   <p class="dp">بناءً على ما جاء بكتاب دائرة المهندس المقيم ذي العدد ( ${ar(dots(e.reNo,6))} ) في ${dt(e.reDate)} والمتضمن طلب اعفاء الشركة من الغرامات التأخيرية لمشروع : ( <b>${dots(P.name,40)}</b> ) والمحال بعهدة شركة ( <b>${dots(P.contractor,16)}</b> ).</p>
   <p class="dp">واستناداً الى ${zRef}${comm} واستناداً الى ${T.art}، تقرر ما يلي : -</p>
   ${ordList(e,items)}
-  <div class="sigrow"><div class="att">${atts.length?`<b>المرفقات:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
+  <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
   <div class="bottom"><div class="endrow"><div class="ccb"><b>صورة عنه الى</b><div class="ccw">
    ${L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
 </div></div>

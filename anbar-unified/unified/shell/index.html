@@ -428,7 +428,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <p>حاسبة القسم تكون «الخادم»، وحاسبات اللجان «تنضم تلقائياً» عبر الراوتر نفسه. لا حاجة لكتابة عناوين: يكفي <b>رمز القسم</b> نفسه في كل الحاسبات.</p>
 <label class="ml">نوع هذا الجهاز<select id="syMode"><option value="off">معطّلة (هذا الجهاز مستقل)</option><option value="server">🏢 حاسبة القسم (الخادم)</option><option value="client">💻 حاسبة لجنة (تنضم تلقائياً)</option></select></label>
 <label class="ml">اسم هذا الجهاز<input id="syName" placeholder="مثلاً: لجنة الكرمة — أو: حاسبة القسم الهندسي"></label>
-<label class="ml">رمز القسم (نفسه في كل الحاسبات)<input id="syKey" placeholder="مثلاً: ANBAR-2026" autocomplete="off" style="direction:ltr;text-align:center;font-family:Consolas,monospace;font-size:16px"></label>
+<label class="ml">رمز القسم (نفسه في كل الحاسبات)<input id="syKey" type="password" placeholder="مثلاً: ANBAR-2026" autocomplete="new-password" spellcheck="false" oncopy="return false" oncut="return false" ondragstart="return false" style="direction:ltr;text-align:center;font-family:Consolas,monospace;font-size:16px"><!-- 2.33.6: رمز القسم يظهر نجوماً كحقل كلمة السر ولا يُنسخ --></label>
 <div id="syServerBox"><p class="synote">✅ الحاسبات الأخرى تجد هذا الجهاز وحدها. اكتب فيها <b>رمز القسم</b> نفسه واختر «حاسبة لجنة».</p>
  <details class="syadv"><summary>إعدادات متقدمة</summary><label class="ml">المنفذ<input id="syPort" placeholder="47900" inputmode="numeric" style="direction:ltr;text-align:center"></label><p id="syAddr" class="hint"></p></details></div>
 <div id="syClient"><div class="syfind"><button class="btn" id="syFind" type="button">🔍 بحث عن حاسبة القسم</button><span id="syFound"></span></div>

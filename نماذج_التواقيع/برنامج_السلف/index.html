@@ -1115,7 +1115,9 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
 /* ---------- الإرسال إلى قسم الشؤون الهندسية (تطبيق Apps Script للقسم) ---------- */
-const SND=()=>DB.settings.send=Object.assign({url:'',code:'',name:'',phone:''},DB.settings.send||{});
+/* رابط ورمز إرسال القسم مثبّتان في البرنامج (يُستعملان إن كان الحقل فارغاً) */
+const SND_URL='https://script.google.com/macros/s/AKfycbz2YZZIJg_g5WTr_0qlFMfMlUlrQyarQDmaMD0HheuEAElVihDFIqEVpy8UD3Uo8PJ2ug/exec',SND_CODE='2027';
+const SND=()=>{const c=DB.settings.send=Object.assign({url:'',code:'',name:'',phone:''},DB.settings.send||{});if(!c.url)c.url=SND_URL;if(!c.code)c.code=SND_CODE;return c};
 const sndOk=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(u||'').trim());
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.snd;if(!k)return;SND()[k]=e.target.value.trim();save()});
 async function sndPost(body){const c=SND();if(!sndOk(c.url))throw new Error('رابط الإرسال غير صحيح: انسخه كما أعطاه القسم (ينتهي بـ ‎/exec)');if(!c.code)throw new Error('اكتب رمز الإرسال الذي أعطاه القسم');

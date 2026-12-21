@@ -997,6 +997,56 @@ ipcMain.handle('mr:card', async (e, fn) => {
 });
 ipcMain.handle('mr:pdf', async (e, r) => { if (!mrFromView(e) || !r || !r.pdfId) return { error: 'غير مسموح' };
   try { return { ok: true, path: await mrFetchPdf(r) }; } catch (err) { return { error: err.message }; } });
+/* ---------------- السلف وأوامر التغيير الواردة من «برنامج السلف وأوامر التغيير» (in) ----------------
+   من تطبيق Apps Script نفسه (رابط ورمز التقارير الشهرية): action=inbox (السجل)، ifile (PDF/Excel)، take (تأشير «أُدخلت» عند الجميع).
+   الملفات تُنزَّل الى «الوارد» في مجلد البيانات. حالة الإشعار محلية لكل حاسبة (inbox-local.json). يُفحص الوارد كل 10 دقائق،
+   والجديد (غير المُدخل) يظهر شارةً على زر الجلب في النظامين وإشعاراً في ويندوز يفتح النظام عند الضغط. */
+const inFromView = e => ['ad', 'co'].some(k => views[k] && e.sender === views[k].webContents);
+const inLocalFile = () => path.join(dataDir, 'inbox-local.json');
+const inLocal = () => { try { return JSON.parse(fs.readFileSync(inLocalFile(), 'utf8')) || {}; } catch (_) { return {}; } };
+const inSaveLocal = o => { try { atomicWrite(inLocalFile(), JSON.stringify(o)); } catch (_) {} };
+const inPath = (r, ext) => path.join(dataDir, 'الوارد', mrSafe(r.project), mrSafe((r.kind === 'ad' ? (r.final === true ? 'السلفة النهائية' : 'سلفة') : 'أمر تغيير') + ' ' + r.no + ' - ' + (r.sender || 'مهندس')) + '-' + (r.updated || 0) + '.' + ext);
+async function inFetch(r, ext) {
+  const id = ext === 'pdf' ? r.pdfId : r.xlsxId; if (!id) return '';
+  const f = inPath(r, ext); if (fs.existsSync(f)) return f;
+  const j = await mrCall({ action: 'ifile', id }), b = Buffer.from(String(j.b64 || ''), 'base64');
+  if (ext === 'pdf' ? b.slice(0, 4).toString() !== '%PDF' : b.slice(0, 2).toString() !== 'PK') throw new Error('ملف غير صالح');
+  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); return f;
+}
+let inBadgeNow = { ad: 0, co: 0 };
+function inSendBadge() { for (const k of ['ad', 'co']) { try { const v = views[k]; if (v && !v.webContents.isDestroyed()) v.webContents.send('in:badge', inBadgeNow); } catch (_) {} } }
+async function inCheck() {
+  const p = prefs(); if (!p.mrUrl || !p.mrCode) return;
+  let recs; try { recs = (await mrCall({ action: 'inbox' })).records || []; } catch (_) { return; }
+  const L = inLocal(), told = L.told || {}, fresh = recs.filter(r => r && r.id && !r.taken);
+  inBadgeNow = { ad: fresh.filter(r => r.kind === 'ad').length, co: fresh.filter(r => r.kind === 'co').length }; inSendBadge();
+  const news = fresh.filter(r => told[r.id] !== r.updated);
+  if (news.length) {
+    news.forEach(r => { told[r.id] = r.updated; }); L.told = told; inSaveLocal(L);
+    try { const { Notification } = require('electron'); if (Notification.isSupported()) {
+      const k = news.some(r => r.kind === 'ad') ? 'ad' : 'co', one = news.length === 1 ? news[0] : null;
+      const n = new Notification({ title: 'نظام الشؤون الهندسية الموحد',
+        body: one ? `وصلت إليك ${one.kind === 'ad' ? (one.final === true ? 'السلفة النهائية' : 'سلفة جديدة') : 'أمر تغيير جديد'} رقم ${one.no} — ${one.project}${one.sender ? '\nمن ' + one.sender : ''}`
+                  : `وصلت إليك ${news.length} معاملات جديدة (سلف ${news.filter(r => r.kind === 'ad').length}، أوامر تغيير ${news.filter(r => r.kind === 'co').length})` });
+      n.on('click', () => { try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } go(k); } catch (_) {} }); n.show(); } } catch (_) {}
+  }
+}
+app.whenReady().then(() => { setTimeout(() => inCheck().catch(() => {}), 25000); setInterval(() => inCheck().catch(() => {}), +(process.env.UNI_IN_MS || 600000)); });
+ipcMain.handle('in:badge', e => (inFromView(e) ? inBadgeNow : null));
+ipcMain.handle('in:pull', async (e, kind) => { if (!inFromView(e) || !['ad', 'co'].includes(kind)) return { error: 'غير مسموح' };
+  try { const recs = ((await mrCall({ action: 'inbox', kind })).records || []).filter(r => r && r.id && r.kind === kind); let failed = 0;
+    for (const r of recs) { if (r.taken && !fs.existsSync(inPath(r, 'pdf'))) continue;   // المُدخلة سابقاً: لا تُنزَّل ملفاتها إلا إن وُجدت
+      for (const ext of ['pdf', 'xlsx']) { try { r[ext] = await inFetch(r, ext); } catch (_) { failed++; } } }
+    recs.forEach(r => { if (!r.pdf && fs.existsSync(inPath(r, 'pdf'))) r.pdf = inPath(r, 'pdf'); if (!r.xlsx && r.xlsxId && fs.existsSync(inPath(r, 'xlsx'))) r.xlsx = inPath(r, 'xlsx'); });
+    inBadgeNow[kind] = recs.filter(r => !r.taken).length; inSendBadge();
+    return { ok: true, records: recs, failed }; }
+  catch (err) { return { error: err.message }; } });
+ipcMain.handle('in:take', async (e, id) => { if (!inFromView(e) || !id) return { error: 'غير مسموح' };
+  try { const by = audit.who() || (() => { try { return (sync && sync.getConfig && (sync.getConfig() || {}).name) || require('os').hostname(); } catch (_) { return ''; } })();
+    const j = await mrCall({ action: 'take', id: String(id), by }); setTimeout(() => inCheck().catch(() => {}), 500);
+    audit.note && audit.note(e.sender === (views.ad && views.ad.webContents) ? 'ad' : 'co', 'inbox', 'إدخال معاملة واردة من برنامج السلف: ' + id).catch(() => {});
+    return { ok: true, taken: j.taken }; }
+  catch (err) { return { error: err.message }; } });
 ipcMain.handle('mr:local', (e, list) => { if (!mrFromView(e) || !Array.isArray(list)) return {}; const o = {};
   list.forEach(r => { try { if (r && r.id && fs.existsSync(mrPath(r))) o[r.id] = mrPath(r); } catch (_) {} }); return o; });
 ipcMain.on('spell:langs', e => { try { e.returnValue = session.defaultSession.getSpellCheckerLanguages(); } catch (_) { e.returnValue = []; } });
@@ -1292,6 +1342,8 @@ function ensureView(id) {
   if (['ad', 'co', 'du', 'ac'].includes(id)) v.webContents.on('did-finish-load', () => { const js = flowPanelJs(id); if (js) v.webContents.executeJavaScript(js).catch(e => logError('flowpanel-' + id, String(e && e.message || e))); });
   /* «📎 كشف كميات السلفة» و«📊 مقارنة كميات السلف» في تدقيق السلف (adqty.js) */
   if (id === 'ad') v.webContents.on('did-finish-load', () => { try { v.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'adqty.js'), 'utf8') + ';1').catch(e => logError('adqty', String(e && e.message || e))); } catch (_) {} });
+  /* «📥 جلب السلف الواردة» و«📥 جلب أوامر التغيير الواردة» (inbox.js) */
+  if (id === 'ad' || id === 'co') v.webContents.on('did-finish-load', () => { try { v.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'inbox.js'), 'utf8') + ';1').catch(e => logError('inbox-' + id, String(e && e.message || e))); } catch (_) {} });
   /* كاتب Excel المشترك لأوامر التغيير («⬇ حفظ المراجعة (Excel)») */
   if (id === 'co') v.webContents.on('did-finish-load', () => { try { v.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'shell', 'xlwriter.js'), 'utf8') + ';1').catch(e => logError('xlw-co', String(e && e.message || e))); } catch (_) {} });
   /* «☁ إصدار ورفع إلى Drive» في المخاطبات والمطالعات والسلف والمدد وتقارير الزيارة (gdissue.js) */

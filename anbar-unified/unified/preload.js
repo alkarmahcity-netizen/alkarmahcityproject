@@ -57,7 +57,10 @@ contextBridge.exposeInMainWorld('desktop', {
   atList: () => ipcRenderer.invoke('at:list'), atData: () => ipcRenderer.invoke('at:data'), atSetCom: (id, p) => ipcRenderer.invoke('at:setCom', id, p), atDecide: (id, rq, ok, note) => ipcRenderer.invoke('at:decide', id, rq, ok, note),
   atStaff: list => ipcRenderer.invoke('at:staff', list), atDay: (d, m) => ipcRenderer.invoke('at:day', d, m), atReq: p => ipcRenderer.invoke('at:req', p), atCancel: id => ipcRenderer.invoke('at:cancel', id), atSync: () => ipcRenderer.invoke('at:sync'),
   /* التقارير الشهرية لدوائر المقيم */
-  mrCfg: set => ipcRenderer.invoke('mr:cfg', set), mrShare: (on, pw) => ipcRenderer.invoke('mr:share', on, pw), mrPull: () => ipcRenderer.invoke('mr:pull'), mrPdf: rec => ipcRenderer.invoke('mr:pdf', rec), mrLocal: list => ipcRenderer.invoke('mr:local', list)
+  mrCfg: set => ipcRenderer.invoke('mr:cfg', set), mrShare: (on, pw) => ipcRenderer.invoke('mr:share', on, pw), mrPull: () => ipcRenderer.invoke('mr:pull'), mrPdf: rec => ipcRenderer.invoke('mr:pdf', rec), mrLocal: list => ipcRenderer.invoke('mr:local', list),
+  /* السلف وأوامر التغيير الواردة من برنامج السلف (inbox.js) */
+  inPull: kind => ipcRenderer.invoke('in:pull', kind), inTake: id => ipcRenderer.invoke('in:take', id), inBadge: () => ipcRenderer.invoke('in:badge'),
+  onInBadge: cb => ipcRenderer.on('in:badge', (_e, b) => cb(b))
 });
 
 /* نشاط المستخدم (الفأرة والتمرير واللمس، لا لوحة المفاتيح فقط) يمدّ مهلة القفل التلقائي */

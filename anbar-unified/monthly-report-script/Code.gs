@@ -11,6 +11,11 @@
  *  3) يصل PDF إلى بريد القسم الهندسي من حساب مالك السكربت.
  *  4) صور الموقع (حتى 4، كل صورة 300 كيلوبايت كحد أقصى) تُحفظ ملفات مستقلة في مجلد الشهر، فتظهر في بطاقة المشروع
  *     في «الموقف العام» ببرنامج الشؤون الهندسية.
+ *
+ * السلف وأوامر التغيير الواردة من «برنامج السلف وأوامر التغيير» (doPost action=submit برمز إرسال المهندسين SEND_CODE):
+ *  1) تُحفظ PDF وExcel وملف البيانات في Drive (مجلد «السلف وأوامر التغيير الواردة» ثم المشروع).
+ *  2) تُسجَّل في سجل الوارد Inbox-Data.json، وتصل الى بريد القسم بمرفقاتها.
+ *  3) يجلبها البرنامج الموحد برمز لوحة القسم: «جلب السلف الواردة» في لجنة تدقيق السلف و«جلب أوامر التغيير الواردة» في أوامر التغيير.
  */
 
 const CONFIG = {
@@ -24,8 +29,14 @@ const CONFIG = {
   ROOT_FOLDER_ID: '',
 
   // أكبر حجم مقبول لملف PDF المرسل (بالميغابايت)
-  MAX_PDF_MB: 20
+  MAX_PDF_MB: 20,
+
+  // رمز إرسال المهندسين: يُكتب في «برنامج السلف وأوامر التغيير» (إعداد الإرسال). غير رمز لوحة القسم.
+  SEND_CODE: 'ضع-رمز-إرسال-المهندسين-هنا'
 };
+
+const INBOX_FILE = 'Inbox-Data.json';
+const INBOX_FOLDER = 'السلف وأوامر التغيير الواردة';
 
 const DATA_FILE = 'MonthlyReports-Data.json';
 
@@ -43,7 +54,20 @@ function doGet(e) {
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d.action === 'ping') { checkSend_(d.sendCode); return json_({ ok: true }); }
+    if (d.action === 'submit') { checkSend_(d.sendCode); return json_(submitInbox_(d)); }
     checkCode_(d.code);
+    if (d.action === 'inbox') {
+      const data = loadInbox_(rootFolder_());
+      return json_({ ok: true, records: data.records.filter(function (r) { return !d.kind || r.kind === d.kind; }), saved: data.saved || '' });
+    }
+    if (d.action === 'ifile') {
+      const known = loadInbox_(rootFolder_()).records.some(function (r) { return r.pdfId === d.id || r.xlsxId === d.id; });
+      if (!known) throw new Error('الملف غير مسجّل في سجل الوارد');
+      const g = DriveApp.getFileById(d.id);
+      return json_({ ok: true, name: g.getName(), b64: Utilities.base64Encode(g.getBlob().getBytes()) });
+    }
+    if (d.action === 'take') return json_(takeInbox_(d.id, d.by));
     if (d.action === 'list') {
       const r = listReports(d.code);
       return json_({ ok: true, records: r.records, saved: r.saved });
@@ -137,6 +161,115 @@ function submitReport(d) {
   return { ok: true, url: pdfFile.getUrl(), folder: folder.getUrl() };
 }
 
+/* ---------- السلف وأوامر التغيير الواردة ---------- */
+/** d = {kind:'ad'|'co', meta:{project,company,contractNo,fileNo,no,date,final,amount,cumulative,net,effect,del,add,nw,...},
+ *       sender, phone, note, pdf (data:application/pdf;base64,…), xlsx (base64), json (نص), fileBase} */
+function submitInbox_(d) {
+  if (d.kind !== 'ad' && d.kind !== 'co') throw new Error('نوع المعاملة غير معروف');
+  if (typeof d.pdf !== 'string' || d.pdf.indexOf('data:application/pdf;base64,') !== 0) throw new Error('ملف PDF غير صالح');
+  const lim = CONFIG.MAX_PDF_MB * 1024 * 1024 * 1.4;
+  if (d.pdf.length > lim || String(d.xlsx || '').length > lim || String(d.json || '').length > 2e6) throw new Error('حجم الملف كبير جداً');
+  const m = d.meta || {};
+  const no = String(m.no || '').trim();
+  if (!String(m.project || '').trim()) throw new Error('اسم المشروع فارغ');
+  if (!no) throw new Error('رقم ' + (d.kind === 'ad' ? 'السلفة' : 'أمر التغيير') + ' فارغ');
+
+  const fileNo = String(m.fileNo || '').trim();
+  const ckey = contractKey_(m.contractNo);
+  const pkey = fileNo ? 'f:' + fileNo : ckey ? 'c:' + ckey : 'n:' + normName_(m.project);
+  const root = rootFolder_();
+  const folder = sub_(sub_(root, INBOX_FOLDER), safeName_(m.project));
+  const what = d.kind === 'ad' ? (m.final ? 'السلفة النهائية' : 'سلفة') : 'أمر تغيير';
+  const base = safeName_(what + ' ' + no + ' - ' + (d.sender || 'مهندس'));
+
+  const pdfFile = folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.pdf.split(',')[1]), 'application/pdf', base + '.pdf'));
+  let xlsxFile = null;
+  if (typeof d.xlsx === 'string' && d.xlsx) {
+    xlsxFile = folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.xlsx.replace(/^data:[^,]*,/, '')),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', base + '.xlsx'));
+  }
+  if (d.json) folder.createFile(base + '.json', String(d.json), 'application/json');
+  try { pdfFile.addViewer(CONFIG.DEPT_EMAIL); folder.addViewer(CONFIG.DEPT_EMAIL); } catch (err) { /* البريد ليس حساب Google */ }
+
+  const keep = ['project', 'company', 'contractNo', 'fileNo', 'no', 'date', 'final', 'amount', 'cumulative', 'prev', 'net', 'pct', 'effect', 'del', 'add', 'nw', 'coNo', 'extraDays'];
+  const rec = { id: 'in-' + md5_(d.kind + '|' + pkey + '|' + no), kind: d.kind, projectKey: pkey,
+    sender: String(d.sender || ''), phone: String(d.phone || ''), note: String(d.note || '').slice(0, 1000),
+    pdfId: pdfFile.getId(), pdfUrl: pdfFile.getUrl(), xlsxId: xlsxFile ? xlsxFile.getId() : '', folderUrl: folder.getUrl() };
+  keep.forEach(function (k) { if (m[k] !== undefined && m[k] !== null) rec[k] = typeof m[k] === 'boolean' ? m[k] : String(m[k]); });
+  upsertInbox_(root, rec);
+
+  const fa = function (v) { const n = Number(String(v || '').replace(/[^\d.-]/g, '')); return isFinite(n) && String(v || '') !== '' ? n.toLocaleString('en-US') : ''; };
+  const rows = d.kind === 'ad'
+    ? [['المبلغ التراكمي', fa(m.cumulative)], ['المصروف سابقاً', fa(m.prev)], ['صافي هذه السلفة', fa(m.net)], ['مبلغ العقد مع أوامر التغيير', fa(m.amount)]]
+    : [['المستحدثة', fa(m.nw)], ['المضافة (الزيادات)', fa(m.add)], ['المحذوفة (الوفورات)', fa(m.del)], ['الأثر المالي', fa(m.effect)]];
+  const atts = [pdfFile.getBlob()]; if (xlsxFile) atts.push(xlsxFile.getBlob());
+  MailApp.sendEmail({
+    to: CONFIG.DEPT_EMAIL,
+    subject: what + ' رقم ' + no + ' - ' + safeName_(m.project),
+    htmlBody:
+      '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:1.9">' +
+      '<p>السيد مسؤول القسم الهندسي المحترم،</p>' +
+      '<p>وردت ' + esc_(what) + ' رقم <b>' + esc_(no) + '</b> لمشروع:<br><b>' + esc_(m.project) + '</b><br>' +
+      'الشركة المنفذة: <b>' + esc_(m.company || '') + '</b>' + (fileNo ? ' — رقم الاضبارة: <b>' + esc_(fileNo) + '</b>' : '') + '<br>' +
+      'المرسل: <b>' + esc_(d.sender || '') + '</b>' + (d.phone ? ' — ' + esc_(d.phone) : '') + ' — التاريخ: ' + esc_(m.date || '') + '</p>' +
+      '<table style="border-collapse:collapse">' + rows.filter(function (r) { return r[1]; }).map(function (r) {
+        return '<tr><td style="border:1px solid #999;padding:3px 8px">' + r[0] + '</td><td style="border:1px solid #999;padding:3px 8px"><b>' + r[1] + '</b> د.ع</td></tr>'; }).join('') + '</table>' +
+      (d.note ? '<p>ملاحظة المرسل: ' + esc_(d.note) + '</p>' : '') +
+      '<p>الملفات مرفقة، ومحفوظة في Drive: <a href="' + folder.getUrl() + '">فتح المجلد</a>.<br>' +
+      'تُجلب الى البرنامج الموحد من «' + (d.kind === 'ad' ? 'جلب السلف الواردة' : 'جلب أوامر التغيير الواردة') + '».</p></div>',
+    attachments: atts
+  });
+  return { ok: true, id: rec.id, url: pdfFile.getUrl() };
+}
+
+/** تأشير المعاملة «أُدخلت في البرنامج» فتظهر كذلك في كل الحاسبات. */
+function takeInbox_(id, by) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const root = rootFolder_(), data = loadInbox_(root), r = data.records.filter(function (x) { return x.id === id; })[0];
+    if (!r) throw new Error('المعاملة غير موجودة في سجل الوارد');
+    r.taken = { at: Date.now(), by: String(by || '').slice(0, 80) }; r.updated = Date.now();
+    saveInbox_(root, data);
+    return { ok: true, taken: r.taken };
+  } finally { lock.releaseLock(); }
+}
+
+function upsertInbox_(root, rec) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const data = loadInbox_(root), now = Date.now();
+    const i = data.records.findIndex(function (r) { return r.id === rec.id; });
+    if (i >= 0) {   // إعادة إرسال المعاملة نفسها: تُستبدل ملفاتها، وتعود «جديدة» إن كانت قد أُدخلت
+      const old = data.records[i];
+      [old.pdfId, old.xlsxId].forEach(function (fid) { if (fid && fid !== rec.pdfId && fid !== rec.xlsxId) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } } });
+      rec.created = old.created || now; rec.resent = (old.resent || 0) + 1;
+      data.records[i] = rec;
+    } else {
+      rec.created = now;
+      data.records.push(rec);
+    }
+    rec.updated = now;
+    saveInbox_(root, data);
+  } finally { lock.releaseLock(); }
+}
+function loadInbox_(root) {
+  const it = root.getFilesByName(INBOX_FILE);
+  if (it.hasNext()) {
+    try {
+      const d = JSON.parse(it.next().getBlob().getDataAsString('UTF-8'));
+      if (d && Array.isArray(d.records)) return d;
+    } catch (e) { }
+  }
+  return { app: 'anbar-inbox', version: 1, saved: '', records: [] };
+}
+function saveInbox_(root, data) {
+  data.saved = new Date().toISOString();
+  const s = JSON.stringify(data), it = root.getFilesByName(INBOX_FILE);
+  if (it.hasNext()) it.next().setContent(s); else root.createFile(INBOX_FILE, s, 'application/json');
+}
+
 /* ---------- لوحة التقارير الشهرية الدورية ---------- */
 function listReports(code) {
   checkCode_(code);
@@ -159,6 +292,10 @@ function setFileNo(code, projectKey, fileNo) {
   return { ok: true };
 }
 
+function checkSend_(code) {
+  if (!CONFIG.SEND_CODE || /^ضع-/.test(CONFIG.SEND_CODE)) throw new Error('لم يُضبط رمز إرسال المهندسين في السكربت');
+  if (!code || String(code) !== String(CONFIG.SEND_CODE)) throw new Error('رمز الإرسال غير صحيح');
+}
 function checkCode_(code) {
   if (!code || String(code) !== String(CONFIG.DASH_CODE)) throw new Error('رمز الدخول غير صحيح');
 }

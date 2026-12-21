@@ -640,8 +640,8 @@ function itemCard(p,A,r){const it=r.it,c=r.c,k=KIND[c.kind],n=itemNos(p)[it.id];
  <div class="iw" id="iw_${it.id}"></div></div>`}
 function qsHTML(r){const c=r.c;return`<span>السابقة: <b>${fq(r.prev)||'0'}</b></span><span>هذه السلفة: <b>${fq(r.cur)||'0'}</b></span><span>التراكمية: <b>${fq(c.m)||'0'}</b></span><span>الكشف: <b>${c.cq?fq(c.cq):'مستحدثة'}</b></span><span>المبلغ: <b>${fa(c.total)||'0'}</b> د.ع</span>`}
 function sndHTML(){const c=SND();return`<details class="sec" id="sndSec" ${c.url&&c.code?'':'open'}><summary>الإرسال إلى قسم الشؤون الهندسية ${c.url&&c.code?'✓':'(غير مضبوط)'}</summary><div class="in"><div class="g2">
- <label class="f full"><span>رابط الإرسال (يعطيه القسم، ينتهي بـ ‎/exec)</span><input data-snd="url" value="${esc(c.url)}" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"></label>
- <label class="f"><span>رمز الإرسال (يعطيه القسم)</span><input data-snd="code" type="password" value="${esc(c.code)}" autocomplete="off"></label>
+ <label class="f full"><span>رابط الإرسال (مضبوط مسبقاً)</span><input data-snd="url" value="${esc(c.url)}" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec"></label>
+ <label class="f"><span>رمز الإرسال (مضبوط مسبقاً)</span><input data-snd="code" type="password" value="${esc(c.code)}" autocomplete="off"></label>
  <label class="f"><span>اسم المرسل</span><input data-snd="name" value="${esc(c.name)}" placeholder="المهندس …"></label>
  <label class="f"><span>رقم الهاتف (اختياري)</span><input data-snd="phone" value="${esc(c.phone)}" inputmode="tel" dir="ltr"></label></div>
  <div class="tools"><button type="button" class="btn2" data-g="sndTest">فحص الاتصال</button></div>

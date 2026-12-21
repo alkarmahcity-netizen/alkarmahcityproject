@@ -1066,11 +1066,14 @@ const nv=v=>{const n=num(v);return n===null?(String(v||'').trim()||null):n};
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?'final':'salfa'):'change';const warn=[];
  const maps={};const M=k=>maps[k]||(maps[k]=new Map());const rmMerge=[];
+ /* الصفوف الظاهرة فقط: الفقرات المملوءة وسطر المجموع؛ الباقي يُخفى (مرشّح القالب على عمود العلامة يبقى، و«مسح التصفية» يظهرها) */
+ const VIS={};const vis=(k,from,to)=>VIS[k]||(VIS[k]={from,to,rows:new Set()});
  if(X.isA){const A=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml');
   [p.name,p.company,p.contract,T.amount||null,A.date,nv(A.no),R.coNo].forEach((v,i)=>a.set('H'+(i+1),v||null));
   let warnMore=false;
   const DF="'دفتر الذرعة'",dc=DEC(),NO=itemNos(p),rows=withHeads(p,R.done);if(rows.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');
-  rows.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;a.set('A'+row,nv(NO[it.id]));b.set('A'+dr,nv(NO[it.id]));a.set('B'+row,it.name.trim());
+  const v1=vis('xl/worksheets/sheet1.xml',11,611),v2=vis('xl/worksheets/sheet2.xml',12,1211),nR=Math.min(rows.length,200);v1.rows.add(nR?11+3*nR:11);
+  rows.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;v1.rows.add(row);v2.rows.add(dr);{const cq=num(r.c&&r.c.cq)||0,mq=num(r.c&&r.c.m)||0;if(!r.head&&cq>0&&mq>cq+0.01)v1.rows.add(row+1);if(!r.head&&cq>0&&mq>1.2*cq+0.01)v1.rows.add(row+2)}a.set('A'+row,nv(NO[it.id]));b.set('A'+dr,nv(NO[it.id]));a.set('B'+row,it.name.trim());
    if(r.head){a.set('C'+row,it.unit.trim()||null);return}
    if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('C'+row,it.unit.trim()||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
    const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];
@@ -1080,7 +1083,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
     a.set('D'+row,{f:`IF(COUNT(${DF}!D${dr}:G${dr})=0,"",ROUND(PRODUCT(${DF}!D${dr}:G${dr}),${dc}))`});return}
    b.set('L'+dr,note||null);
    let ls=all;if(all.length>5){ls=all.slice(0,4);const rest=all.slice(4);ls.push({d:`مجموع ${rest.length} أسطر ذرعة أخرى (تفاصيلها في دفتر الذرعة PDF)`,n:'',l:String(linesQ(rest)),w:'',h:''});warnMore=true}
-   ls.forEach((l,j)=>{const x=dr+1+j;b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h));b.set('H'+x,{f:`IF(COUNT(D${x}:G${x})=0,"",ROUND(PRODUCT(D${x}:G${x}),${dc}))`})});
+   ls.forEach((l,j)=>{const x=dr+1+j;v2.rows.add(x);b.set('B'+x,l.d.trim()||null);b.set('G'+x,num(l.n));b.set('D'+x,num(l.l));b.set('E'+x,num(l.w));b.set('F'+x,num(l.h));b.set('H'+x,{f:`IF(COUNT(D${x}:G${x})=0,"",ROUND(PRODUCT(D${x}:G${x}),${dc}))`})});
    a.set('D'+row,ls.length?{f:`IF(COUNT(${DF}!H${dr+1}:H${dr+5})=0,"",ROUND(SUM(${DF}!H${dr+1}:H${dr+5}),${dc}))`}:(r.c.m||null))});
   if(warnMore)warn.push('بعض الفقرات لها أكثر من 5 أسطر ذرعة: جُمعت الأسطر الزائدة في سطر واحد بملف Excel، والتفاصيل كاملة في PDF');
   [[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)c.set('F'+r,R.coNo?`بموجب أمر التغيير رقم ( ${R.coNo} )`:'⚠ لا يوجد أمر تغيير');else{c.set('D'+r,null);c.set('E'+r,null);c.set('F'+r,null)}});
@@ -1091,7 +1094,9 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   [p.name,p.company,nv(C.no),C.date,n0(p.amount)||null].forEach((v,i)=>a.set('G'+(i+1),v||null));
   for(let r=11;r<=110;r++)'BCDEG'.split('').forEach(x=>b.set(x+r,null));
   for(let r=12;r<=111;r++)'BCDEFGHIJN'.split('').forEach(x=>c.set(x+r,null));
-  const NO=itemNos(p);withHeads(p,T.co4a).slice(0,100).forEach((r,k)=>{const x=11+k;b.set('A'+x,nv(NO[r.it.id]));b.set('B'+x,r.it.name.trim());if(r.head)return;b.set('C'+x,r.it.unit||null);b.set('D'+x,r.c.m);b.set('E'+x,r.c.pr);b.set('G'+x,r.it.note||null)});
+  const NO=itemNos(p);{const n4a=Math.min(withHeads(p,T.co4a).length,100),n4=Math.min(withHeads(p,T.co4).length,100),w2=vis('xl/worksheets/sheet2.xml',11,110),w3=vis('xl/worksheets/sheet3.xml',12,111);
+   for(let r=11;r<=11+n4a;r++)w2.rows.add(r);for(let r=12;r<=13+n4;r++)w3.rows.add(r)}
+  withHeads(p,T.co4a).slice(0,100).forEach((r,k)=>{const x=11+k;b.set('A'+x,nv(NO[r.it.id]));b.set('B'+x,r.it.name.trim());if(r.head)return;b.set('C'+x,r.it.unit||null);b.set('D'+x,r.c.m);b.set('E'+x,r.c.pr);b.set('G'+x,r.it.note||null)});
   withHeads(p,T.co4).slice(0,100).forEach((r,k)=>{const x=12+k,q=r.c;c.set('A'+x,nv(NO[r.it.id]));c.set('B'+x,r.it.name.trim());if(r.head)return;c.set('C'+x,r.it.unit||null);c.set('D'+x,q.cq);c.set('E'+x,q.m);
    if(Math.abs(r.before-q.cq)<1e-9){c.set('F'+x,{f:`IF(N(E${x})>N(D${x})+${EPS()},MIN(E${x}-D${x},0.2*D${x}),"")`});c.set('G'+x,{f:`IF(N(E${x})>1.2*N(D${x})+${EPS()},E${x}-1.2*D${x},"")`});c.set('H'+x,{f:`IF(N(D${x})>N(E${x})+${EPS()},D${x}-E${x},"")`})}
    else{c.set('F'+x,q.w||null);c.set('G'+x,q.o||null);c.set('H'+x,q.del||null)}c.set('I'+x,q.pr);c.set('J'+x,q.o?q.np:null);c.set('N'+x,r.it.note||null)});
@@ -1106,6 +1111,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
  for(const z of entries){if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;
   const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;let t=new TextDecoder().decode(raw);
   for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);if(maps[z.name])t=fillSheet(t,maps[z.name]);
+  if(VIS[z.name]){const V2=VIS[z.name];t=t.replace(/<row r="(\d+)"([^>]*?)(\/?)>/g,(m,r,at,sl)=>{r=+r;if(r<V2.from||r>V2.to)return m;at=at.replace(/ hidden="[^"]*"/,'');return`<row r="${r}"${at}${V2.rows.has(r)?'':' hidden="1"'}${sl}>`})}
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
   const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}

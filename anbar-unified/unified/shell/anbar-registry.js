@@ -45,6 +45,8 @@ function parseState(t){var s=blank();try{if(t){var d=JSON.parse(t);if(d&&Array.i
 /* الحفظ: إن تغيّر ملف الموقف منذ قراءته (مزامنة أو نافذة أخرى كتبت فيه) لا يُكتب فوقه بنسخة قديمة،
    بل تُنقل تعديلات هذه النافذة وحدها (لكل مشروع ولكل لجنة ولكل ربط نظام) إلى النسخة الأحدث ثم تُحفظ */
 function J(x){try{return JSON.stringify(x===undefined?null:x);}catch(_){return '';}}
+function coFT(o,f){return !o?0:o[f+'At']!=null?(+o[f+'At']||0):(+o.at||0);}
+function coMerge1(cur,inc){if(!cur||typeof cur!=='object')return inc;if(!inc||typeof inc!=='object')return cur;var x={name:(+inc.at||0)>=(+cur.at||0)?(inc.name||cur.name||''):(cur.name||inc.name||''),at:Math.max(+cur.at||0,+inc.at||0)};[['manager','m'],['phone','p']].forEach(function(z){var a=coFT(cur,z[1]),b=coFT(inc,z[1]),src=b>=a?inc:cur;x[z[0]]=String(src[z[0]]||'');x[z[1]+'At']=Math.max(a,b);});return x;}
 function mergeStale(mine,base,fresh){var ch=function(a,b){return J(a)!==J(b);};
   ['links','meta','parts'].forEach(function(k){var M=mine[k]||{},B=base[k]||{};fresh[k]=fresh[k]||{};
     Object.keys(M).concat(Object.keys(B)).forEach(function(id){if(k==='links'){var m=M[id]||{},b=B[id]||{};Object.keys(m).concat(Object.keys(b)).forEach(function(sys){if(ch(m[sys],b[sys])){fresh.links[id]=fresh.links[id]||{};if(m[sys]===undefined)delete fresh.links[id][sys];else fresh.links[id][sys]=m[sys];}});}
@@ -53,7 +55,7 @@ function mergeStale(mine,base,fresh){var ch=function(a,b){return J(a)!==J(b);};
   else if(ch(mine.projects,base.projects)){fresh.projects=mine.projects;fresh.projectsAt=mine.projectsAt;fresh.source=mine.source;}
   if(ch(mine.engineers,base.engineers)){fresh.engineers=mine.engineers;fresh.engineersAt=mine.engineersAt;}
   if(ch(mine.roster,base.roster)){fresh.roster=mine.roster;fresh.rosterAt=mine.rosterAt;fresh.rosterSrc=mine.rosterSrc;}
-  {var MC=mine.companies||{},BC=base.companies||{},cc=0;fresh.companies=fresh.companies||{};Object.keys(MC).concat(Object.keys(BC)).forEach(function(k){if(ch(MC[k],BC[k])){cc++;if(MC[k]===undefined)delete fresh.companies[k];else fresh.companies[k]=MC[k];}});if(cc)fresh.companiesAt=Math.max(+fresh.companiesAt||0,+mine.companiesAt||0);}
+  {var MC=mine.companies||{},BC=base.companies||{},cc=0;fresh.companies=fresh.companies||{};Object.keys(MC).concat(Object.keys(BC)).forEach(function(k){if(ch(MC[k],BC[k])){cc++;if(MC[k]===undefined)delete fresh.companies[k];else fresh.companies[k]=coMerge1(fresh.companies[k],MC[k]);}});if(cc)fresh.companiesAt=Math.max(+fresh.companiesAt||0,+mine.companiesAt||0);}
   return fresh;}
 function put(s){var st=regStamp();if(st!=null&&REGC.stamp!=null&&st!==REGC.stamp&&REGC.text!=null){var t0=tLoad();if(t0&&t0!==REGC.text){try{s=mergeStale(s,parseState(REGC.text),parseState(t0));}catch(_){}}}
   s.updated=new Date().toISOString();var t=JSON.stringify(s),ok=tSave(t);if(ok)REGC={text:t,stamp:regStamp(),s:s,chk:nowMs()};return ok;}
@@ -254,7 +256,9 @@ function companies(){return state().companies||{};}
 function coOf(p){var CM=state().companies||{},k=p&&p.contractor?coKey(p.contractor):'',c=Object.assign({},k?CM[k]:null);
   if(k&&(!c.manager||!c.phone)){try{var R=coRep(),r=R.m[k]||k;[r].concat(R.g[r]||[]).forEach(function(x){var o=CM[x]||{};if(!c.manager&&o.manager)c.manager=o.manager;if(!c.phone&&o.phone)c.phone=o.phone;});}catch(_){}}
   return {manager:String(c.manager||(p&&p.coManager)||'').trim(),phone:String(c.phone||(p&&p.coPhone)||'').trim()};}
-function setCompanies(map){var s=state(),now=Date.now(),n=0;s.companies=s.companies||{};Object.keys(map||{}).forEach(function(k){var v=map[k];if(!k)return;if(v==null){if(s.companies[k]){delete s.companies[k];n++;}return;}var o=s.companies[k]||{},x={name:String(v.name||o.name||'').trim(),manager:String(v.manager!=null?v.manager:o.manager||'').trim(),phone:String(v.phone!=null?v.phone:o.phone||'').trim(),at:now};if(!x.manager&&!x.phone&&!s.companies[k])return;if(o.name!==x.name||o.manager!==x.manager||o.phone!==x.phone){s.companies[k]=x;n++;}});if(n){s.companiesAt=now;put(s);}return n;}
+/* لكل شركة وقت (at) ولكل حقل وقته (mAt للمدير، pAt للهاتف) — المزامنة تدمج لكل حقل فلا يمحو تعديلٌ لحقل حقلاً آخر أُدخل في حاسبة أخرى.
+   الحذف يُفرغ الحقلين (بوقت) بدل إزالة المفتاح، ليصل الحذف بالمزامنة ولا تعيده حاسبة أخرى */
+function setCompanies(map){var s=state(),now=Date.now(),n=0;s.companies=s.companies||{};Object.keys(map||{}).forEach(function(k){var v=map[k];if(!k)return;var o=s.companies[k]||{};if(v==null){if(s.companies[k]&&(o.manager||o.phone)){s.companies[k]={name:o.name||'',manager:'',phone:'',mAt:now,pAt:now,at:now};n++;}return;}var x={name:String(v.name||o.name||'').trim(),manager:String(v.manager!=null?v.manager:o.manager||'').trim(),phone:String(v.phone!=null?v.phone:o.phone||'').trim(),at:now};if(!x.manager&&!x.phone&&!s.companies[k])return;x.mAt=x.manager!==(o.manager||'')?now:coFT(o,'m');x.pAt=x.phone!==(o.phone||'')?now:coFT(o,'p');if(o.name!==x.name||o.manager!==x.manager||o.phone!==x.phone){s.companies[k]=x;n++;}});if(n){s.companiesAt=now;put(s);}return n;}
 function setRoster(list,src){var s=state();s.roster=list||[];s.rosterAt=Date.now();s.rosterSrc=src||'';put(s);return s.roster.length;}
 function parseDelim(text){var sep=text.indexOf('\t')>=0?'\t':',',rows=[],row=[],cur='',q=false;
   for(var i=0;i<text.length;i++){var ch=text[i];

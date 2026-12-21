@@ -47,4 +47,16 @@ assert.strictEqual(L.length, 1); assert.strictEqual(L[0].cumulative, '125000000'
 assert.ok(files[a.pdfId].trashed && files[a.xlsxId].trashed);
 assert.match(post({ action: 'submit', sendCode: 'SEND', kind: 'ad', meta: { project: 'x' }, pdf }).error, /رقم السلفة فارغ/);
 assert.match(post({ action: 'submit', sendCode: 'SEND', kind: 'zz', meta, pdf }).error, /نوع/);
+// الحذف: يُزال من السجل وملفاته الى سلة المحذوفات، ويحتاج رمز اللوحة
+assert.match(post({ action: 'idel', code: 'SEND', id: L[0].id }).error, /رمز الدخول/);
+const del = L[0];
+assert.strictEqual(post({ action: 'idel', code: 'DASH', id: del.id }).ok, true);
+assert.strictEqual(post({ action: 'inbox', code: 'DASH', kind: 'ad' }).records.length, 0);
+assert.ok(files[del.pdfId].trashed && files[del.xlsxId].trashed);
+assert.strictEqual(post({ action: 'idel', code: 'DASH', id: del.id }).gone, true);
+assert.strictEqual(post({ action: 'inbox', code: 'DASH' }).records.length, 1);   // أمر التغيير باقٍ
+// ملف JSON يُحفظ معرّفه ويُحذف مع المعاملة
+r = post({ action: 'submit', sendCode: 'SEND', kind: 'ad', meta: Object.assign({}, meta, { no: '4' }), sender: 'م. علي', pdf, json: '{"b":2}' });
+const j4 = post({ action: 'inbox', code: 'DASH', kind: 'ad' }).records[0]; assert.ok(files[j4.jsonId]);
+post({ action: 'idel', code: 'DASH', id: j4.id }); assert.ok(files[j4.jsonId].trashed && files[j4.pdfId].trashed);
 console.log('inbox tests passed');

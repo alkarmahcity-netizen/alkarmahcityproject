@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld('desktop', {
   /* التقارير الشهرية لدوائر المقيم */
   mrCfg: set => ipcRenderer.invoke('mr:cfg', set), mrShare: (on, pw) => ipcRenderer.invoke('mr:share', on, pw), mrPull: () => ipcRenderer.invoke('mr:pull'), mrPdf: rec => ipcRenderer.invoke('mr:pdf', rec), mrLocal: list => ipcRenderer.invoke('mr:local', list),
   /* السلف وأوامر التغيير الواردة من برنامج السلف (inbox.js) */
-  inPull: kind => ipcRenderer.invoke('in:pull', kind), inTake: id => ipcRenderer.invoke('in:take', id), inBadge: () => ipcRenderer.invoke('in:badge'),
+  inPull: kind => ipcRenderer.invoke('in:pull', kind), inTake: id => ipcRenderer.invoke('in:take', id), inDel: r => ipcRenderer.invoke('in:del', r), inBadge: () => ipcRenderer.invoke('in:badge'),
   onInBadge: cb => ipcRenderer.on('in:badge', (_e, b) => cb(b))
 });
 

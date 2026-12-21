@@ -1,7 +1,7 @@
 /* «📥 جلب السلف الواردة» (لجنة تدقيق السلف ad) و«📥 جلب أوامر التغيير الواردة» (أوامر التغيير co).
    يرسلها المهندس من «برنامج السلف وأوامر التغيير» الى تطبيق Apps Script للقسم (رابط ورمز التقارير الشهرية نفسيهما)،
    فتصل بريد القسم وتُحفظ في Drive، ويجلبها هذا الزر: PDF وExcel في مجلد «الوارد» بمجلد البيانات، و«إدخال في ملف المشروع»
-   يضيف السلفة (أو أمر التغيير) بدوال الصفحة نفسها — العداد والتوقفات وسير المعاملات كما لو أُضيفت بالزر — ثم يؤشرها «أُدخلت» عند الجميع.
+   يضيف السلفة (أو أمر التغيير) بدوال الصفحة نفسها — العداد والتوقفات وسير المعاملات كما لو أُضيفت بالزر — ثم يؤشرها «أُدخلت» عند الجميع. و«🗑 حذف» يزيلها من الوارد عند الجميع (ملفاتها في Drive الى سلة المحذوفات).
    الشارة على الزر = الوارد الجديد الذي لم يُدخل بعد (يُفحص كل 10 دقائق وعند الفتح). */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
 #inbList{overflow:auto;padding:12px 16px;flex:1}#inbList .it{border:1px solid #d9dee5;border-radius:10px;padding:10px 12px;margin-bottom:10px}
 #inbList .it.new{border-color:#2e7d4f;background:#f2faf5}#inbList .t{font-weight:700}#inbList .m{color:#555;font-size:.92em;margin:3px 0}
 #inbList .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#inbList .acts button{border:1px solid #b8c2cc;background:#fff;border-radius:7px;padding:4px 10px;font:inherit;cursor:pointer}
-#inbList .acts button.go{background:#1f5e3a;color:#fff;border-color:#1f5e3a}#inbList .tag{display:inline-block;border-radius:9px;padding:0 8px;font-size:.85em;margin-inline-start:6px}
+#inbList .acts button.go{background:#1f5e3a;color:#fff;border-color:#1f5e3a}#inbList .acts button.del{color:#b3261e;border-color:#e3b4b0;margin-inline-start:auto}#inbList .tag{display:inline-block;border-radius:9px;padding:0 8px;font-size:.85em;margin-inline-start:6px}
 #inbList .tag.n{background:#d62828;color:#fff}#inbList .tag.d{background:#e6ece8;color:#1f5e3a}#inbList .empty{color:#666;text-align:center;padding:30px}`;
   document.head.appendChild(css);
   const btn = document.createElement('button');
@@ -49,7 +49,7 @@
       <div class="m">الشركة: ${esc(r.company || '—')} · العقد: ${esc(r.contractNo || '—')} · التاريخ: ${esc(dmy(r.date))} · المرسل: ${esc(r.sender || '—')}${r.phone ? ' ' + esc(r.phone) : ''} · وصلت: ${esc(dmy(new Date(r.updated || r.created || 0).toISOString()))}</div>
       <div class="m">${sums.filter(x => fa(x[1])).map(x => x[0] + ': <b>' + fa(x[1]) + '</b>').join(' · ')}</div>${r.note ? `<div class="m">ملاحظة: ${esc(r.note)}</div>` : ''}
       <div class="acts">${r.pdf ? '<button data-a="pdf">فتح PDF</button>' : ''}${r.xlsx ? '<button data-a="xlsx">فتح Excel</button>' : ''}
-        <button class="go" data-a="imp">${tk ? 'إدخال مرة أخرى' : 'إدخال في ملف المشروع'}</button>${tk ? '' : '<button data-a="take">تأشير كمُدخلة (أُدخلت يدوياً)</button>'}</div></div>`;
+        <button class="go" data-a="imp">${tk ? 'إدخال مرة أخرى' : 'إدخال في ملف المشروع'}</button>${tk ? '' : '<button data-a="take">تأشير كمُدخلة (أُدخلت يدوياً)</button>'}${D.inDel ? '<button class="del" data-a="del" title="حذف من الوارد عند القسم وكل الحاسبات">🗑 حذف</button>' : ''}</div></div>`;
   }
   function render(msg) {
     const L = $('#inbList'); if (!L) return;
@@ -74,8 +74,18 @@
     const id = b.closest('[data-id]') && b.closest('[data-id]').dataset.id, r = LIST.find(x => x.id === id); if (!r) return;
     if (a === 'pdf' || a === 'xlsx') { const o = await D.openFile(r[a]); if (o && o.ok === false) say(o.msg, true); return; }
     if (a === 'take') { if (!confirm('تأشير ' + ONE + ' رقم ' + r.no + ' «أُدخلت» دون إضافتها من هنا؟')) return; return mark(r); }
+    if (a === 'del') return delRec(r, b);
     if (a === 'imp') { try { if (importRec(r) !== false) { await mark(r); $('#inbBox').style.display = 'none'; } } catch (err) { say('تعذّر الإدخال: ' + (err && err.message || err), true); } }
   });
+  async function delRec(r, b) {
+    const what = (isAd && r.final === true ? 'السلفة النهائية' : ONE) + ' رقم ' + r.no + ' — ' + (r.project || '');
+    if (!confirm('حذف ' + what + ' من الوارد؟\n\nتُحذف من قائمة الوارد في كل حاسبات القسم، وتنتقل ملفاتها في Drive الى سلة المحذوفات.' +
+      (r.taken ? '\nما أُدخل منها في ملف المشروع يبقى كما هو.' : '\nلم تُدخل في ملف المشروع بعد.'))) return;
+    b.disabled = true;
+    const x = await D.inDel({ id: r.id, kind: r.kind, no: r.no, project: r.project, sender: r.sender, final: r.final, updated: r.updated }).catch(e => ({ error: String(e && e.message || e) }));
+    if (!x || x.error) { b.disabled = false; say('تعذّر الحذف: ' + (x && x.error || ''), true); return; }
+    LIST = LIST.filter(y => y.id !== r.id); render(); badge(LIST.filter(y => !y.taken).length); say('✓ حُذفت ' + what + ' من الوارد');
+  }
   async function mark(r) { const x = await D.inTake(r.id).catch(e => ({ error: String(e && e.message || e) }));
     if (x && x.error) { say('أُدخلت هنا، لكن تعذّر تأشيرها عند القسم: ' + x.error, true); return; }
     r.taken = x.taken || { at: Date.now() }; render(); badge(LIST.filter(y => !y.taken).length); }

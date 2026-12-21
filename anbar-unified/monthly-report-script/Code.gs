@@ -68,6 +68,7 @@ function doPost(e) {
       return json_({ ok: true, name: g.getName(), b64: Utilities.base64Encode(g.getBlob().getBytes()) });
     }
     if (d.action === 'take') return json_(takeInbox_(d.id, d.by));
+    if (d.action === 'idel') return json_(delInbox_(d.id));
     if (d.action === 'list') {
       const r = listReports(d.code);
       return json_({ ok: true, records: r.records, saved: r.saved });
@@ -188,13 +189,13 @@ function submitInbox_(d) {
     xlsxFile = folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.xlsx.replace(/^data:[^,]*,/, '')),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', base + '.xlsx'));
   }
-  if (d.json) folder.createFile(base + '.json', String(d.json), 'application/json');
+  const jsonFile = d.json ? folder.createFile(base + '.json', String(d.json), 'application/json') : null;
   try { pdfFile.addViewer(CONFIG.DEPT_EMAIL); folder.addViewer(CONFIG.DEPT_EMAIL); } catch (err) { /* البريد ليس حساب Google */ }
 
   const keep = ['project', 'company', 'contractNo', 'no', 'date', 'final', 'amount', 'cumulative', 'prev', 'net', 'pct', 'effect', 'del', 'add', 'nw', 'coNo', 'extraDays'];
   const rec = { id: 'in-' + md5_(d.kind + '|' + pkey + '|' + no), kind: d.kind, projectKey: pkey,
     sender: String(d.sender || ''), phone: String(d.phone || ''), note: String(d.note || '').slice(0, 1000),
-    pdfId: pdfFile.getId(), pdfUrl: pdfFile.getUrl(), xlsxId: xlsxFile ? xlsxFile.getId() : '', folderUrl: folder.getUrl() };
+    pdfId: pdfFile.getId(), pdfUrl: pdfFile.getUrl(), xlsxId: xlsxFile ? xlsxFile.getId() : '', jsonId: jsonFile ? jsonFile.getId() : '', folderUrl: folder.getUrl() };
   keep.forEach(function (k) { if (m[k] !== undefined && m[k] !== null) rec[k] = typeof m[k] === 'boolean' ? m[k] : String(m[k]); });
   upsertInbox_(root, rec);
 
@@ -235,6 +236,21 @@ function takeInbox_(id, by) {
   } finally { lock.releaseLock(); }
 }
 
+/** حذف معاملة واردة (سلفة أو أمر تغيير) من سجل الوارد، وملفاتها في Drive الى سلة المحذوفات. */
+function delInbox_(id) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const root = rootFolder_(), data = loadInbox_(root), i = data.records.findIndex(function (x) { return x.id === id; });
+    if (i < 0) return { ok: true, gone: true };   // محذوفة سابقاً (من حاسبة أخرى)
+    const r = data.records[i];
+    [r.pdfId, r.xlsxId, r.jsonId].forEach(function (fid) { if (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } } });
+    data.records.splice(i, 1);
+    saveInbox_(root, data);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
 function upsertInbox_(root, rec) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -243,7 +259,7 @@ function upsertInbox_(root, rec) {
     const i = data.records.findIndex(function (r) { return r.id === rec.id; });
     if (i >= 0) {   // إعادة إرسال المعاملة نفسها: تُستبدل ملفاتها، وتعود «جديدة» إن كانت قد أُدخلت
       const old = data.records[i];
-      [old.pdfId, old.xlsxId].forEach(function (fid) { if (fid && fid !== rec.pdfId && fid !== rec.xlsxId) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } } });
+      [old.pdfId, old.xlsxId, old.jsonId].forEach(function (fid) { if (fid && fid !== rec.pdfId && fid !== rec.xlsxId && fid !== rec.jsonId) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { } } });
       rec.created = old.created || now; rec.resent = (old.resent || 0) + 1;
       data.records[i] = rec;
     } else {

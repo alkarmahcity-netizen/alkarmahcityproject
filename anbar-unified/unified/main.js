@@ -998,7 +998,7 @@ ipcMain.handle('mr:card', async (e, fn) => {
 ipcMain.handle('mr:pdf', async (e, r) => { if (!mrFromView(e) || !r || !r.pdfId) return { error: 'غير مسموح' };
   try { return { ok: true, path: await mrFetchPdf(r) }; } catch (err) { return { error: err.message }; } });
 /* ---------------- السلف وأوامر التغيير الواردة من «برنامج السلف وأوامر التغيير» (in) ----------------
-   من تطبيق Apps Script نفسه (رابط ورمز التقارير الشهرية): action=inbox (السجل)، ifile (PDF/Excel)، take (تأشير «أُدخلت» عند الجميع).
+   من تطبيق Apps Script نفسه (رابط ورمز التقارير الشهرية): action=inbox (السجل)، ifile (PDF/Excel)، take (تأشير «أُدخلت» عند الجميع)، idel (حذف المعاملة من الوارد عند الجميع).
    الملفات تُنزَّل الى «الوارد» في مجلد البيانات. حالة الإشعار محلية لكل حاسبة (inbox-local.json). يُفحص الوارد كل 10 دقائق،
    والجديد (غير المُدخل) يظهر شارةً على زر الجلب في النظامين وإشعاراً في ويندوز يفتح النظام عند الضغط. */
 const inFromView = e => ['ad', 'co'].some(k => views[k] && e.sender === views[k].webContents);
@@ -1046,6 +1046,14 @@ ipcMain.handle('in:take', async (e, id) => { if (!inFromView(e) || !id) return {
     const j = await mrCall({ action: 'take', id: String(id), by }); setTimeout(() => inCheck().catch(() => {}), 500);
     audit.note && audit.note(e.sender === (views.ad && views.ad.webContents) ? 'ad' : 'co', 'inbox', 'إدخال معاملة واردة من برنامج السلف: ' + id).catch(() => {});
     return { ok: true, taken: j.taken }; }
+  catch (err) { return { error: err.message }; } });
+ipcMain.handle('in:del', async (e, r) => { if (!inFromView(e) || !r || typeof r.id !== 'string' || !r.id) return { error: 'غير مسموح' };
+  try { await mrCall({ action: 'idel', id: r.id });
+    for (const ext of ['pdf', 'xlsx']) { try { const f = inPath(r, ext); if (fs.existsSync(f)) fs.unlinkSync(f); } catch (_) {} }
+    const L = inLocal(); if (L.told && L.told[r.id] !== undefined) { delete L.told[r.id]; inSaveLocal(L); }
+    setTimeout(() => inCheck().catch(() => {}), 500);
+    audit.note && audit.note(e.sender === (views.ad && views.ad.webContents) ? 'ad' : 'co', 'inbox', 'حذف معاملة واردة من برنامج السلف: ' + (r.kind === 'co' ? 'أمر تغيير' : 'سلفة') + ' رقم ' + (r.no || '') + ' — ' + (r.project || '')).catch(() => {});
+    return { ok: true }; }
   catch (err) { return { error: err.message }; } });
 ipcMain.handle('mr:local', (e, list) => { if (!mrFromView(e) || !Array.isArray(list)) return {}; const o = {};
   list.forEach(r => { try { if (r && r.id && fs.existsSync(mrPath(r))) o[r.id] = mrPath(r); } catch (_) {} }); return o; });

@@ -162,7 +162,7 @@ function submitReport(d) {
 }
 
 /* ---------- السلف وأوامر التغيير الواردة ---------- */
-/** d = {kind:'ad'|'co', meta:{project,company,contractNo,fileNo,no,date,final,amount,cumulative,net,effect,del,add,nw,...},
+/** d = {kind:'ad'|'co', meta:{project,company,contractNo,no,date,final,amount,cumulative,net,effect,del,add,nw,...},
  *       sender, phone, note, pdf (data:application/pdf;base64,…), xlsx (base64), json (نص), fileBase} */
 function submitInbox_(d) {
   if (d.kind !== 'ad' && d.kind !== 'co') throw new Error('نوع المعاملة غير معروف');
@@ -174,9 +174,9 @@ function submitInbox_(d) {
   if (!String(m.project || '').trim()) throw new Error('اسم المشروع فارغ');
   if (!no) throw new Error('رقم ' + (d.kind === 'ad' ? 'السلفة' : 'أمر التغيير') + ' فارغ');
 
-  const fileNo = String(m.fileNo || '').trim();
-  const ckey = contractKey_(m.contractNo);
-  const pkey = fileNo ? 'f:' + fileNo : ckey ? 'c:' + ckey : 'n:' + normName_(m.project);
+  // المشروع يُعرَّف باسمه ورقم عقده وشركته المنفذة (إعادة إرسال السلفة نفسها تستبدل ملفاتها)
+  const ckey = contractKey_(m.contractNo) || latin_(m.contractNo).replace(/\D+/g, ' ').trim();
+  const pkey = 'p:' + normName_(m.project) + '|' + ckey + '|' + normName_(m.company);
   const root = rootFolder_();
   const folder = sub_(sub_(root, INBOX_FOLDER), safeName_(m.project));
   const what = d.kind === 'ad' ? (m.final ? 'السلفة النهائية' : 'سلفة') : 'أمر تغيير';
@@ -191,7 +191,7 @@ function submitInbox_(d) {
   if (d.json) folder.createFile(base + '.json', String(d.json), 'application/json');
   try { pdfFile.addViewer(CONFIG.DEPT_EMAIL); folder.addViewer(CONFIG.DEPT_EMAIL); } catch (err) { /* البريد ليس حساب Google */ }
 
-  const keep = ['project', 'company', 'contractNo', 'fileNo', 'no', 'date', 'final', 'amount', 'cumulative', 'prev', 'net', 'pct', 'effect', 'del', 'add', 'nw', 'coNo', 'extraDays'];
+  const keep = ['project', 'company', 'contractNo', 'no', 'date', 'final', 'amount', 'cumulative', 'prev', 'net', 'pct', 'effect', 'del', 'add', 'nw', 'coNo', 'extraDays'];
   const rec = { id: 'in-' + md5_(d.kind + '|' + pkey + '|' + no), kind: d.kind, projectKey: pkey,
     sender: String(d.sender || ''), phone: String(d.phone || ''), note: String(d.note || '').slice(0, 1000),
     pdfId: pdfFile.getId(), pdfUrl: pdfFile.getUrl(), xlsxId: xlsxFile ? xlsxFile.getId() : '', folderUrl: folder.getUrl() };
@@ -210,7 +210,7 @@ function submitInbox_(d) {
       '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:1.9">' +
       '<p>السيد مسؤول القسم الهندسي المحترم،</p>' +
       '<p>وردت ' + esc_(what) + ' رقم <b>' + esc_(no) + '</b> لمشروع:<br><b>' + esc_(m.project) + '</b><br>' +
-      'الشركة المنفذة: <b>' + esc_(m.company || '') + '</b>' + (fileNo ? ' — رقم الاضبارة: <b>' + esc_(fileNo) + '</b>' : '') + '<br>' +
+      'الشركة المنفذة: <b>' + esc_(m.company || '') + '</b> — رقم العقد: <b>' + esc_(m.contractNo || '') + '</b><br>' +
       'المرسل: <b>' + esc_(d.sender || '') + '</b>' + (d.phone ? ' — ' + esc_(d.phone) : '') + ' — التاريخ: ' + esc_(m.date || '') + '</p>' +
       '<table style="border-collapse:collapse">' + rows.filter(function (r) { return r[1]; }).map(function (r) {
         return '<tr><td style="border:1px solid #999;padding:3px 8px">' + r[0] + '</td><td style="border:1px solid #999;padding:3px 8px"><b>' + r[1] + '</b> د.ع</td></tr>'; }).join('') + '</table>' +

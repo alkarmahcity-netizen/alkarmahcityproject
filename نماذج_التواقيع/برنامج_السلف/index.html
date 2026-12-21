@@ -474,7 +474,7 @@ function renderProject(){const p=P();if(!p)return go({v:'home'});
  $('#view').innerHTML=`<div class="home">
  <details class="sec" open><summary>بيانات المشروع</summary><div class="in"><div class="g2">
  ${F('p:name','اسم المشروع',p.name,{cls:'full'})}${F('p:company','الشركة المنفذة',p.company,{cls:'full'})}
- ${F('p:fileNo','رقم الاضبارة (في قسم الشؤون الهندسية)',p.fileNo||'',{ph:'مفتاح الربط بالنظام الموحد'})}${F('p:contract','رقم العقد وتاريخه',p.contract)}${F('p:amount','مبلغ العقد الأصلي (د.ع)',p.amount,{num:1})}</div>
+ ${F('p:contract','رقم العقد وتاريخه',p.contract,{ph:'مثل: ٩١ لسنة ٢٠٢٤'})}${F('p:amount','مبلغ العقد الأصلي (د.ع)',p.amount,{num:1})}</div>
  <p class="hint">مبلغ العقد مع أوامر التغيير يُحسب تلقائياً في كل سلفة من آخر أمر تغيير قبلها.</p></div></details>
  <details class="sec" open><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>
  <details class="sec" open><summary>فقرات جدول الكميات (${p.items.length})</summary><div class="in">
@@ -1125,20 +1125,20 @@ async function pdfBlob(){const docs=DOCS[V.rec.t];try{await document.fonts.ready
  const host=$('#exp'),ps=renderDocs(host,docs),pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
  for(let i=0;i<ps.length;i++){const cv=await html2canvas(ps[i],{scale:2,backgroundColor:'#ffffff',logging:false});if(i)pdf.addPage('a4','landscape');pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,297,210)}
  host.innerHTML='';return pdf.output('blob')}
-function sndMeta(X){const p=X.p,r=X.rec,T=X.R.T,m={project:p.name||'',company:p.company||'',contractNo:p.contract||'',fileNo:String(p.fileNo||'').trim(),no:String(r.no||'').trim(),date:r.date||''};
+function sndMeta(X){const p=X.p,r=X.rec,T=X.R.T,m={project:p.name||'',company:p.company||'',contractNo:String(p.contract||'').trim(),no:String(r.no||'').trim(),date:r.date||''};
  if(X.isA)Object.assign(m,{final:!!r.final,cumulative:Math.round(T.done||0),prev:Math.round(T.prev||0),net:Math.round(T.net||0),amount:Math.round(T.amount||0),pct:T.pct==null?'':Math.round(T.pct*10000)/100,coNo:X.R.coNo||''});
  else Object.assign(m,{nw:Math.round(T.newSum||0),add:Math.round((T.k8||0)+(T.k10||0)),del:Math.round(T.k9||0),effect:Math.round(T.effect||0),amount:Math.round(T.amount||0),extraDays:num((r.ext||{}).days)??''});
  return m}
 async function sndCheck(){try{say('جارٍ فحص الاتصال بالقسم…');await sndPost({action:'ping'});say('✓ الاتصال بالقسم يعمل والرمز صحيح.','ok')}catch(e){say('تعذّر الاتصال: '+(e.message||e),'err')}}
 async function doSend(){const c=SND();if(!sndOk(c.url)||!c.code){const d=$('#sndSec');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}say('اضبط رابط الإرسال ورمزه أولاً (يعطيهما قسم الشؤون الهندسية).','err');return}
  const X=ctx(),m=sndMeta(X),what=X.isA?(m.final?'السلفة النهائية':'السلفة'):'أمر التغيير';
- if(!m.project){say('اكتب اسم المشروع قبل الإرسال.','err');return}if(!m.no){say(`اكتب رقم ${what} قبل الإرسال.`,'err');return}
+ if(!m.project||!m.company||!m.contractNo){say('اكتب اسم المشروع والشركة المنفذة ورقم العقد قبل الإرسال — بها يُربط المشروع في القسم.','err');return}if(!m.no){say(`اكتب رقم ${what} قبل الإرسال.`,'err');return}
  const sum=X.isA?`المبلغ التراكمي ${fa(m.cumulative)||0} — صافي السلفة ${fa(m.net)||0} د.ع`:`الأثر المالي ${fa(m.effect)||0} د.ع`;
- if(!confirm(`إرسال ${what} رقم ${m.no} لمشروع «${m.project}» الى قسم الشؤون الهندسية؟\n${sum}${m.fileNo?'':'\n\nتنبيه: رقم الاضبارة فارغ — يُطابَق المشروع في القسم بالاسم ورقم العقد.'}${X.rec.sent?'\n\nأُرسلت سابقاً في '+X.rec.sent.at.slice(0,10)+' — الإرسال الجديد يحل محل السابق.':''}`))return;
+ if(!confirm(`إرسال ${what} رقم ${m.no} لمشروع «${m.project}» الى قسم الشؤون الهندسية؟\n${sum}${X.rec.sent?'\n\nأُرسلت سابقاً في '+X.rec.sent.at.slice(0,10)+' — الإرسال الجديد يحل محل السابق.':''}`))return;
  const btn=$('[data-x="send"]');if(btn)btn.disabled=true;
  try{say('جارٍ تجهيز PDF…');const pdf=await pdfBlob();say('جارٍ تجهيز Excel…');const xr=await exportXlsx();
   say('جارٍ الإرسال إلى القسم…');
-  const json=JSON.stringify({app:'anbar-salaf',version:1,kind:X.isA?'ad':'co',meta:m,project:{name:X.p.name,company:X.p.company,contract:X.p.contract,amount:X.p.amount,fileNo:X.p.fileNo||''},record:X.rec});
+  const json=JSON.stringify({app:'anbar-salaf',version:1,kind:X.isA?'ad':'co',meta:m,project:{name:X.p.name,company:X.p.company,contract:X.p.contract,amount:X.p.amount,},record:X.rec});
   const j=await sndPost({action:'submit',kind:X.isA?'ad':'co',meta:m,sender:c.name,phone:c.phone,pdf:'data:application/pdf;base64,'+await blobB64(pdf),xlsx:await blobB64(xr.blob),json,fileBase:fname('').replace(/\.$/,'')});
   X.rec.sent={at:new Date().toISOString(),id:j.id||''};save();renderTabs&&renderTabs();
   say(`✓ وصلت ${what} رقم ${m.no} الى قسم الشؤون الهندسية.`,'ok')}

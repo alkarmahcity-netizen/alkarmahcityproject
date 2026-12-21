@@ -34,7 +34,7 @@ r = post({ action: 'submit', sendCode: 'SEND', kind: 'co', meta: { project: 'ط�
 assert.strictEqual(r.ok, true);
 let L = post({ action: 'inbox', code: 'DASH', kind: 'ad' });
 assert.strictEqual(L.records.length, 1); const a = L.records[0];
-assert.strictEqual(a.fileNo, '245'); assert.strictEqual(a.cumulative, '120000000'); assert.strictEqual(a.final, false); assert.strictEqual(a.projectKey, 'f:245');
+assert.strictEqual(a.contractNo, '91 لسنة 2026'); assert.strictEqual(a.cumulative, '120000000'); assert.strictEqual(a.final, false); assert.strictEqual(a.projectKey, 'p:انشاء مدرسه 18 صف|91/2026|شركه س');
 assert.strictEqual(post({ action: 'inbox', code: 'DASH' }).records.length, 2);
 const f = post({ action: 'ifile', code: 'DASH', id: a.xlsxId }); assert.strictEqual(Buffer.from(f.b64, 'base64').toString(), 'PK fake xlsx');
 assert.match(post({ action: 'ifile', code: 'DASH', id: 'f1' }).error || '', /غير مسجّل|غير/);

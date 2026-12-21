@@ -46,7 +46,7 @@
       : [['المستحدثة', r.nw], ['المضافة', r.add], ['المحذوفة', r.del], ['الأثر المالي', r.effect], ['المدة الإضافية (يوم)', r.extraDays]];
     return `<div class="it ${tk ? '' : 'new'}" data-id="${esc(r.id)}">
       <div class="t">${esc(isAd && r.final === true ? 'السلفة النهائية' : ONE)} رقم ${esc(r.no)} — ${esc(r.project)}${tk ? `<span class="tag d">أُدخلت ${esc(dmy(new Date(tk.at).toISOString()))}${tk.by ? ' — ' + esc(tk.by) : ''}</span>` : '<span class="tag n">جديدة</span>'}${r.resent ? `<span class="tag d">أُعيد إرسالها ${r.resent}×</span>` : ''}</div>
-      <div class="m">الشركة: ${esc(r.company || '—')} · الاضبارة: ${esc(r.fileNo || '— (يُطابَق بالاسم)')} · التاريخ: ${esc(dmy(r.date))} · المرسل: ${esc(r.sender || '—')}${r.phone ? ' ' + esc(r.phone) : ''} · وصلت: ${esc(dmy(new Date(r.updated || r.created || 0).toISOString()))}</div>
+      <div class="m">الشركة: ${esc(r.company || '—')} · العقد: ${esc(r.contractNo || '—')} · التاريخ: ${esc(dmy(r.date))} · المرسل: ${esc(r.sender || '—')}${r.phone ? ' ' + esc(r.phone) : ''} · وصلت: ${esc(dmy(new Date(r.updated || r.created || 0).toISOString()))}</div>
       <div class="m">${sums.filter(x => fa(x[1])).map(x => x[0] + ': <b>' + fa(x[1]) + '</b>').join(' · ')}</div>${r.note ? `<div class="m">ملاحظة: ${esc(r.note)}</div>` : ''}
       <div class="acts">${r.pdf ? '<button data-a="pdf">فتح PDF</button>' : ''}${r.xlsx ? '<button data-a="xlsx">فتح Excel</button>' : ''}
         <button class="go" data-a="imp">${tk ? 'إدخال مرة أخرى' : 'إدخال في ملف المشروع'}</button>${tk ? '' : '<button data-a="take">تأشير كمُدخلة (أُدخلت يدوياً)</button>'}</div></div>`;
@@ -80,17 +80,26 @@
     if (x && x.error) { say('أُدخلت هنا، لكن تعذّر تأشيرها عند القسم: ' + x.error, true); return; }
     r.taken = x.taken || { at: Date.now() }; render(); badge(LIST.filter(y => !y.taken).length); }
 
-  /* ملف المشروع: بالاضبارة (كما يفتحه الموقف)، وإلا بالاسم الموحّد، وإلا ملف جديد ببيانات الإرسال */
+  /* ملف المشروع: يُطابَق باسم المشروع ورقم العقد والشركة المنفذة.
+     الثلاثة متطابقة => الملف نفسه. اثنان منها في ملف واحد فقط => يُسأل المستخدم. وإلا يُفتح ملف جديد ببيانات الإرسال. */
+  const lat = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const nm = s => nn(lat(s)).replace(/[^ء-يa-zA-Z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !['شركه', 'مكتب', 'المقاول', 'مقاولات', 'للمقاولات', 'العامه', 'المحدوده', 'ذ', 'م', 'مشروع'].includes(w)).join(' ');
+  const sameTxt = (a, b) => { a = nm(a); b = nm(b); return !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a)))); };
+  const ckey = (...xs) => { const t = lat(xs.filter(Boolean).join(' ')), y = (/(?:19|20)\d{2}/.exec(t.replace(/^\D*\d+/, '')) || [])[0] || '', n = (/\d+/.exec(t) || [])[0] || '';
+    return { n: n ? String(+n) : '', y }; };
+  const sameCon = (a, b) => !!a.n && a.n === b.n && (!a.y || !b.y || a.y === b.y);
+  const recCon = x => ckey(x.project.contractNo, x.project.contractYear || x.project.contractDate);
   function projectFile(r) {
-    if (r.fileNo) { const f = findProjectFile(r.fileNo); if (f && f.r) { if (f.linked) f.r.project.fileNo = String(r.fileNo); return f.r; } }
-    const byName = DB.records.filter(x => nn(x.project && x.project.name) === nn(r.project));
-    if (byName.length === 1) return byName[0];
-    if (byName.length > 1) { const c = byName.filter(x => String(x.project.contractNo || '').replace(/\D/g, '') && String(r.contractNo || '').replace(/\D/g, '').startsWith(String(x.project.contractNo).replace(/\D/g, ''))); if (c.length === 1) return c[0]; }
+    const rc = ckey(r.contractNo), score = x => (sameTxt(x.project.name, r.project) ? 1 : 0) + (sameCon(recCon(x), rc) ? 1 : 0) + (sameTxt(x.project.contractor, r.company) ? 1 : 0);
+    const scored = DB.records.filter(x => x && x.project).map(x => ({ x, s: score(x) }));
+    const full = scored.filter(o => o.s === 3); if (full.length >= 1) return full[0].x;
+    const two = scored.filter(o => o.s === 2);
+    if (two.length === 1) { const x = two[0].x, P = x.project;
+      if (confirm(`لم يُعثر على مشروع يطابق الاسم ورقم العقد والشركة معاً.\nأقرب ملف (يطابق اثنين منها):\n«${P.name || '—'}» — عقد ${P.contractNo || '—'}${P.contractYear ? '/' + P.contractYear : ''} — ${P.contractor || '—'}\n\nالوارد: «${r.project}» — عقد ${r.contractNo || '—'} — ${r.company || '—'}\n\nموافق = الإدخال في هذا الملف، إلغاء = فتح ملف جديد`)) return x; }
     const x = newRecord();
     if (!isAd) x.orders[0].formNo = nextForm();
-    const p = r.fileNo && window.AnbarReg && AnbarReg.find(r.fileNo);
-    if (p) regFill(x, p);
-    else Object.assign(x.project, { fileNo: String(r.fileNo || ''), name: r.project || '', contractor: r.company || '', contractNo: r.contractNo || '' });
+    Object.assign(x.project, { name: r.project || '', contractor: r.company || '', contractNo: rc.n || r.contractNo || '' });
+    if (isAd && rc.y) x.project.contractYear = rc.y;
     DB.records.push(x); return x;
   }
   function importRec(r) {

@@ -1,0 +1,63 @@
+/* «مظهر الواجهة: نهاري» داخل الأنظمة (أوامر التغيير، المدد، السلف، التأمينات، المخاطبات، المطالعات، الأرشيف، تقارير الزيارة، تقارير المقيم، الحضور، المركزية، الاستلام).
+   يحقنه البرنامج الموحد (main.js: applyDaySys) في كل نظام عند اختيار «نهاري» ويزيله عند تغيير المظهر — لا يغيّر ملفات الأنظمة.
+   __SKY__ تُستبدل بصورة السماء (shell/theme/sky.jpg) مضمّنة، لتعمل في الأنظمة المحلية ونظام الاستلام معاً.
+   لا يمس: الورق والمعاينات (.page / .pg / .doc / .sheet / .prev-col)، ولا الطباعة (كل القواعد للشاشة فقط).
+   للأداء: التمويه الحي على الأشرطة والبطاقات والملخصات والنوافذ فقط؛ عناصر القوائم المتكررة (.rec والصفوف) زجاج بلا تمويه حي حتى لا يثقل التمرير. */
+@media screen {
+:root:root{
+  --d-ink:#0b2447;--d-ink-2:#284a74;--d-muted:#4f6688;--d-ok:#0f9d58;--d-warn:#c77700;--d-bad:#d93025;--d-active:#1a73e8;--d-cyan:#0a9fd8;
+  --d-glass:linear-gradient(180deg,rgba(255,255,255,.84),rgba(236,245,255,.70));
+  --d-spec:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0) 42%);
+  --d-edge:rgba(255,255,255,.75);--d-blur:none;
+  --d-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 28px rgba(20,60,120,.15),0 2px 6px rgba(20,60,120,.08);
+  /* متغيرات الأنظمة الشائعة */
+  --bg:transparent;--surface:rgba(255,255,255,.76);--field:rgba(244,249,255,.85);--ink:var(--d-ink);--muted:var(--d-muted);--line:rgba(30,90,170,.17);
+  /* الأرشيف (مظهره الداكن الخاص يتحول إلى نهاري) */
+  --pn:rgba(255,255,255,.66);--bd:rgba(30,90,170,.22);--cy:#0a7fc0;--gr:#0f9d58;--am:#b86e00;--rd:#d93025;--tx:#0b2447;--mu:#4f6688;
+}
+html:root{background:
+  repeating-linear-gradient(0deg,rgba(255,255,255,.28) 0 1px,transparent 1px 240px),repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1px,transparent 1px 240px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.14) 0 1px,transparent 1px 48px),repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 48px),
+  #bcd8f6 url(__SKY__) center bottom/cover no-repeat!important;min-height:100%}
+html:root>body{background:transparent!important}
+
+/* الأشرطة العلوية البيضاء والألواح الرئيسية: زجاج حي */
+:is(header.topbar,.hsum,.kpi,.card,.empty,.sbox,.tw,.tblw,.htile,aside.panel,.ed-bar,.sp-panel,.rv-sum,details.sec,.modal .box):not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet),
+html[data-sys="ar"] :is(.p,.lg,.dlg),html[data-sys="mr"] .p,html[data-sys="at"] .box{
+  -webkit-backdrop-filter:var(--d-blur);backdrop-filter:var(--d-blur);
+  background:var(--d-spec),var(--d-glass)!important;border-color:var(--d-edge)!important;box-shadow:var(--d-shadow)}
+header.topbar{border-bottom:1px solid var(--d-edge)!important;box-shadow:0 1px 0 rgba(30,90,170,.15),0 8px 22px rgba(20,60,120,.12)!important}
+.modal .box,html[data-sys="ar"] .dlg,html[data-sys="at"] .box{background:var(--d-spec),rgba(250,252,255,.9)!important}
+
+/* عناصر القوائم المتكررة: زجاج بلا تمويه حي */
+.rec:not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet){background:var(--d-spec),var(--d-glass)!important;border-color:var(--d-edge)!important;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,60,120,.1)}
+
+/* زوايا القياس */
+:is(.kpi,.card,.htile,.hsum):not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet){position:relative}
+:is(.kpi,.card,.htile,.hsum):not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet)::after{content:"";position:absolute;inset:5px;pointer-events:none;border-radius:inherit;opacity:.5;
+  background:linear-gradient(var(--d-cyan),var(--d-cyan)) top right/11px 1.5px no-repeat,linear-gradient(var(--d-cyan),var(--d-cyan)) top right/1.5px 11px no-repeat,
+  linear-gradient(var(--d-cyan),var(--d-cyan)) bottom left/11px 1.5px no-repeat,linear-gradient(var(--d-cyan),var(--d-cyan)) bottom left/1.5px 11px no-repeat}
+
+/* الجداول: رأس شبه معتم ليبقى مقروءاً أثناء التمرير */
+:is(.tw,.tblw) th{background:rgba(238,246,255,.97)}
+:is(.tw,.tblw) tbody tr:hover td{background:rgba(26,115,232,.07)}
+
+/* الحقول */
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea):not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet){background-color:rgba(255,255,255,.85)!important;color:var(--d-ink);border-color:rgba(30,90,170,.25)}
+:is(input,select,textarea):focus:not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet){border-color:var(--d-active)!important;box-shadow:0 0 0 3px rgba(26,115,232,.18)}
+
+/* العناوين والنصوص فوق السماء */
+:is(h1,h2):not(:is(.page,.pg,.doc,.sheet,.prev-col) *):not(.page,.pg,.doc,.sheet):not(header *):not(.modal *){text-shadow:0 0 12px rgba(255,255,255,.9),0 0 3px #fff}
+
+/* الأرشيف: ألوانه الداكنة المكتوبة داخل عناصره تصبح نهارية */
+/* شاشة الدخول تبقى معتمة تماماً (تحجب ما خلفها قبل كلمة السر) */
+html[data-sys="ar"] .login,html[data-sys="at"] .gate{background:radial-gradient(ellipse at 22% 8%,#ffffff 0,rgba(255,255,255,0) 30%),linear-gradient(180deg,#2f6fc8 0%,#7fb3ec 45%,#d6e9fb 75%,#eef6ff 100%)!important}
+html[data-sys="ar"] :is(header h1,.login h2,.box h3,.k b,.drop.on,.doc .t){color:var(--d-ink)!important;text-shadow:0 0 10px rgba(255,255,255,.9)!important}
+html[data-sys="ar"] .box{background:var(--d-spec),var(--d-glass)!important;border-color:var(--d-edge)!important;box-shadow:var(--d-shadow)}
+html[data-sys="ar"] .doc{background:rgba(255,255,255,.72)!important}
+html[data-sys="ar"] .fly{background:rgba(250,252,255,.95)!important;color:var(--d-ink)!important}
+html[data-sys="ar"] select option{background:#fff;color:var(--d-ink)}
+
+::-webkit-scrollbar-track{background:rgba(255,255,255,.3)}
+::-webkit-scrollbar-thumb{background:rgba(26,115,232,.42);border-radius:6px}
+}

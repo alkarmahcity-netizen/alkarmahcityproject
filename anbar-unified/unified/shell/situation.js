@@ -607,10 +607,31 @@ function rosterBook(){const X=XLW.S,R=rosterX(),P=R.P,S=R.S,today=new Date().toL
   sheets.push(list('بلا مشاريع','مهندسون لا توجد لديهم مشاريع',P.filter(e=>e.cat==='none'),false,'FFC00000'));
   sheets.push(list('مقيم ومشرف','مهندسون مقيمون ومشرفون معاً',P.filter(e=>e.cat==='both'),false,'FFC9A227'));
   sheets.push(list('غير مدرجين','مهندسون في الموقف وغير مدرجين في الاستمارة',R.out,false,'FF5B9BD5'));
-  return XLW.book(sheets,{title:'مقاطعة أسماء القسم الهندسي',author:'قسم الشؤون الهندسية — محافظة الأنبار'});}
+  return XLW.book(sheets,wmMeta({title:'مقاطعة أسماء القسم الهندسي',author:'قسم الشؤون الهندسية — محافظة الأنبار'}));}
 function rosterTpl(){const X=XLW.S,C=['ت','الاسم الكامل','العنوان الوظيفي','الدائرة / القسم','رقم الهاتف','ملاحظات'],hd=repHead('استمارة أسماء مهندسي القسم الهندسي والدوائر','املأ اسماً في كل صف؛ الدائرة لكل اسم (أو ورقة لكل دائرة باسمها)',C.length),rows=hd.rows;
   rows.push(C.map(h=>({v:h,s:X.head})));for(let i=1;i<=150;i++)rows.push([{v:i,s:X.int},{s:X.txt},{s:X.txt},{s:X.txt},{s:X.txt},{s:X.txt}]);
-  return XLW.book([{name:'الأسماء',cols:[6,34,24,32,16,26],rows,merges:hd.merges,freeze:4,titles:4,heights:{1:30,2:26,4:28}}],{title:'استمارة أسماء القسم الهندسي',author:'قسم الشؤون الهندسية — محافظة الأنبار'});}
+  return XLW.book([{name:'الأسماء',cols:[6,34,24,32,16,26],rows,merges:hd.merges,freeze:4,titles:4,heights:{1:30,2:26,4:28}}],wmMeta({title:'استمارة أسماء القسم الهندسي',author:'قسم الشؤون الهندسية — محافظة الأنبار'}));}
+/* ---------- العلامة المائية لتقارير الموقف العام (Excel وPDF فقط من هذه الصفحة) ----------
+   «قسم الشؤون الهندسية» مائلة 45° بشفافية 10%، وطول الكتابة 60% من قطر الورقة (تملأ وسط الورقة) */
+const WM_TXT='قسم الشؤون الهندسية',WM_FONT='"Segoe UI",Tahoma,Arial,sans-serif',WM_RGB='31,95,54',WM_A=0.10,WM_K=0.6;
+function wmW100(){try{const c=document.createElement('canvas').getContext('2d');c.font=`bold 100px ${WM_FONT}`;return c.measureText(WM_TXT).width||900;}catch(_){return 900;}}
+/* صورة PNG بحجم مساحة الورقة داخل هوامش Excel (بالبوصة) والكتابة في وسطها */
+function wmPng(pw,ph,iw,ih){const dpi=96,W=Math.round(iw*dpi),H=Math.round(ih*dpi),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  /* تُرسم الكتابة معتمة في لوحة مؤقتة ثم تُنقل بشفافية 10% دفعة واحدة — حتى لا تتضاعف العتمة حيث تتداخل الحروف العربية المتصلة */
+  const t=document.createElement('canvas');t.width=W;t.height=H;const x=t.getContext('2d'),fs=100*WM_K*Math.hypot(pw,ph)*dpi/wmW100();x.translate(W/2,H/2);x.rotate(-Math.PI/4);
+  x.font=`bold ${fs}px ${WM_FONT}`;x.textAlign='center';x.textBaseline='middle';x.direction='rtl';x.fillStyle=`rgb(${WM_RGB})`;x.fillText(WM_TXT,0,0);
+  const c=cv.getContext('2d');c.globalAlpha=WM_A;c.drawImage(t,0,0);
+  const b=atob(cv.toDataURL('image/png').split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  return {png:u,w:Math.round(iw*72*10)/10,h:Math.round(ih*72*10)/10};}
+let WM_XL=null;
+/* A4: 11.69×8.27 بوصة؛ هوامش الورقة في xlwriter: يمين/يسار 0.3، رأس/تذييل 0.25 */
+function wmXl(){if(!WM_XL){try{WM_XL={land:wmPng(11.69,8.27,11.69-0.6,8.27-0.5),port:wmPng(8.27,11.69,8.27-0.6,11.69-0.5)};}catch(_){return null;}}return WM_XL;}
+function wmMeta(m){const w=wmXl();return w?Object.assign({},m||{},{watermark:w}):m;}
+/* للطباعة وPDF: كتابة ثابتة في وسط كل صفحة خلف المحتوى (A4 عمودي) */
+function wmHtml(html){const mm=100*WM_K*Math.hypot(210,297)/wmW100();
+  const el=`<style>.anbar-wm{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);white-space:nowrap;font:bold ${mm.toFixed(2)}mm ${WM_FONT};color:rgb(${WM_RGB});opacity:${WM_A};z-index:-1;pointer-events:none;direction:rtl}</style><div class="anbar-wm">${WM_TXT}</div>`;
+  return String(html).replace('</body>',el+'</body>');}
+window.__sitWm={wmXl,wmHtml,wmMeta};
 async function saveXl(name,buf){if(window.desktop&&window.desktop.saveFile){const r=await window.desktop.saveFile(name,buf);if(r==='ok')flash('تم حفظ الملف');else if(r==='error')flash('تعذّر حفظ الملف',true);}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;a.click();}}
 async function rosterLoad(file){try{const L=rosterParse(await AnbarReg.readSheets(file));
@@ -668,7 +689,7 @@ function comBook(R){const S=AnbarReg.state(),X=XLW.S,lays=AnbarReg.layouts?Anbar
     [{v:'تصنيف حالة المشروع',s:X.head},{v:'العدد',s:X.head}]].concat(Object.entries(byS).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[{v:k,s:X.txt},{v:n,s:X.int}]));
   const dash={name:'لوحة',cols:[36,22],rows:d,merges:['A1:B1','A2:B2','A3:B3'],footer:credit};
   const sheets=[dash,main,staff];if(E.length)sheets.push({name:'قائمة المشرفين',cols:[28,16,26,16,30],rows:rows3,freeze:1,footer:credit});
-  return XLW.book(sheets);}
+  return XLW.book(sheets,wmMeta());}
 window.SitComBook=()=>comBook(rows());
 /* بيانات ملف النموذج لمجموعة مشاريع لجنة: قيمة كل عمود من عناوين النموذج نفسه (الأعمدة المحسوبة تبقى معادلات النموذج) */
 const xlSerial=v=>{const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(v||''));return m?Math.round(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5+25569):null;};
@@ -856,7 +877,7 @@ function buildReport(o){const X=XLW.S,S=AnbarReg.state(),R=o.R,today=new Date().
   sheets.push(tableSheet('جميع المشاريع','جميع المشاريع'+(o.dim==='all'?' حسب القضاء':' حسب '+d0[1]),G,true,'FF2E7D4F'));
   /* 3) ورقة لكل مجموعة */
   if(o.each&&o.dim!=='all')G.forEach(g=>sheets.push(tableSheet(g.name,`${d0[1]}: ${g.name}`,[g],false,'FFC9A227')));
-  return XLW.book(sheets,{title:'تقرير المشاريع',author:'قسم الشؤون الهندسية — محافظة الأنبار'});}
+  return XLW.book(sheets,wmMeta({title:'تقرير المشاريع',author:'قسم الشؤون الهندسية — محافظة الأنبار'}));}
 /* اختيار مشاريع التقرير المخصص: نسبة الإنجاز (من–إلى)، الوضع، الحالة كما في الموقف، التمويل، القضاء، القطاع.
    داخل الفئة الواحدة يكفي أحد الخيارات (أو)، وبين الفئات يجب أن تتحقق كلها (و) */
 const REP_STATE=[['run','المستمرة (غير منجزة وغير متوقفة)'],['lag','المتلكئة (الفعلي أقل من المخطط بأكثر من 10%)'],['stop','المتوقفة'],['done','المنجزة']];
@@ -1005,8 +1026,8 @@ async function pickAct(k,R){if(!R.length){flash('حدّد مشروعاً أو أ
   if(k==='copy'){const ok=await copyText(R.map(projText).join('\n\n— — — — —\n\n'));flash(ok?(R.length===1?'نُسخ موقف المشروع — الصقه في واتساب أو Word (Ctrl+V)':`نُسخ موقف ${R.length} مشاريع — الصقه في واتساب أو Word (Ctrl+V)`):'تعذّر النسخ',!ok);return;}
   if(k==='xl'){reportDlg({only:R.map(r=>String(r.p.fileNo))});return;}
   const name=R.length===1?`موقف-مشروع-${R[0].p.fileNo}_${new Date().toISOString().slice(0,10)}`:`موقف-${R.length}-مشاريع-محددة_${new Date().toISOString().slice(0,10)}`;
-  if(!window.desktop||!window.desktop.printReport){const w=window.open('','_blank');if(!w){flash('تعذّر فتح نافذة الطباعة',true);return;}w.document.write(sheetHTML(R).replace(/__LOGO__/g,'logo.png'));w.document.close();setTimeout(()=>w.print(),400);return;}
-  flash(k==='pdf'?'جارٍ إنشاء ملف PDF…':'جارٍ تجهيز الطباعة…');const r=await window.desktop.printReport(sheetHTML(R),k==='pdf'?'pdf':'print',name);
+  if(!window.desktop||!window.desktop.printReport){const w=window.open('','_blank');if(!w){flash('تعذّر فتح نافذة الطباعة',true);return;}w.document.write(wmHtml(sheetHTML(R)).replace(/__LOGO__/g,'logo.png'));w.document.close();setTimeout(()=>w.print(),400);return;}
+  flash(k==='pdf'?'جارٍ إنشاء ملف PDF…':'جارٍ تجهيز الطباعة…');const r=await window.desktop.printReport(wmHtml(sheetHTML(R)),k==='pdf'?'pdf':'print',name);
   if(r==='error')flash('تعذّرت الطباعة',true);else if(r==='ok'&&k==='pdf')flash('حُفظ ملف PDF وفُتح');}
 /* نص المشروع للنسخ (واتساب / Word) */
 function projText(r){const p=r.p,L=r.L||{},ln=['📌 '+p.name,`الاضبارة: ${p.fileNo}${p.contractor?' — الشركة: '+p.contractor:''}`];

@@ -94,10 +94,12 @@ async function pick(){const inp=document.createElement('input');inp.type='file';
 /* ملف «الموقف الشامل» من برنامج المالية (اسم المشروع + مجموع المصروف الكلي، بلا عمودي السلف المرفوعة والمصروفة): ليس تصحيحاً للسلف،
    بل مصدر بيانات المالية — يُربط بالموقف العام عبر «💰 ربط المالية» (المصروف، الإنجاز المالي، الكلفة المصادقة، مبلغ العقد) */
 const isFullStatus=sheets=>(sheets||[]).some(sh=>(sh.rows||[]).slice(0,20).some(r=>{const t=(r||[]).map(T);return t.some(x=>/^اسم المشروع/.test(x))&&t.some(x=>/^مجموع المصروف الكلي$|^المصروف الكلي$/.test(x));}));
+/* 2.28.1: مسار الملف على الحاسبة — Electron 32 فأحدث ألغى file.path فيُطلب من webUtils عبر جسر الواجهة */
+const filePath=f=>{try{const p=window.desktop&&window.desktop.pathOf&&window.desktop.pathOf(f);if(p)return p;}catch(_){}return (f&&f.path)||'';};
 async function importFile(file){let P,SH;try{SH=await AnbarReg.readSheets(file);P=parse(SH);}catch(e){alert('تعذّرت قراءة الملف: '+(e.message||e));return 0;}
-  if(!P.items.length&&isFullStatus(SH)&&window.desktop&&window.desktop.finx&&window.desktop.finx.use&&file.path){
+  if(!P.items.length&&isFullStatus(SH)&&window.desktop&&window.desktop.finx&&window.desktop.finx.use&&filePath(file)){
     if(!confirm(`الملف «${file.name}» هو «الموقف الشامل» من برنامج الشؤون المالية (المصروف الكلي ونسبة الإنجاز المالي والكلفة المصادقة لكل مشروع)، وليس ملف تصحيح السلف.\n\nربطه بالموقف العام مصدراً لبيانات المالية؟ تظهر بياناته في بطاقة كل مشروع («💰 من برنامج الشؤون المالية») وفي لوحة المشاريع، ويُتابَع تغيّره تلقائياً.`))return 0;
-    const f=await window.desktop.finx.use(file.path);if(!f){alert('تعذّر ربط الملف.');return 0;}
+    const f=await window.desktop.finx.use(filePath(file));if(!f){alert('تعذّر ربط الملف.');return 0;}
     try{if(window.FinLink){await window.FinLink.load(true);window.SitRender&&window.SitRender();window.FinLink.dlg();}}catch(_){}
     return 0;}
   if(!P.items.length){alert('لم يُعثر في الملف على جدول فيه «اسم المشروع» وعمود «السلف المرفوعة» أو «السلف المصروفة».\n\n«مجموع المصروف الكلي» هو كل ما صُرف للمشروع وليس السلف، فلا يُستعمل لتصحيح السلف.');return 0;}

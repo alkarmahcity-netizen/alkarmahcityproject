@@ -1,12 +1,12 @@
 {
   "name": "anbar-unified",
   "productName": "نظام الشؤون الهندسية الموحد",
-  "version": "2.24.1",
+  "version": "2.33.5",
   "description": "نظام الشؤون الهندسية الموحد: أوامر التغيير، المدد والتوقف، لجنة تدقيق السلف، إطلاق التأمينات، شهادات الاستلام، والموقف الشهري - محافظة الأنبار",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",
   "dependencies": {
-    "nodemailer": "^6.9.16"
+    "nodemailer": "10.6.3"
   },
   "scripts": {
     "start": "electron .",
@@ -15,8 +15,8 @@
     "build:viewer": "electron-builder --win portable --x64 -c.extraMetadata.anbarViewer=true -c.extraMetadata.name=anbar-viewer -c.extraMetadata.productName=AnbarViewer -c.appId=iq.anbar.engineering.viewer -c.executableName=AnbarViewer -c.portable.artifactName=AnbarViewer-\\${version}-Windows-x64.exe"
   },
   "devDependencies": {
-    "electron": "22.3.27",
-    "electron-builder": "^24.13.3"
+    "electron": "44.12.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "iq.anbar.engineering.unified",

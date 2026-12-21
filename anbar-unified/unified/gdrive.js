@@ -207,5 +207,5 @@ module.exports = function createDrive(ctx) {
     if (r.status === 404) { const e = new Error('gone'); e.gone = true; throw e; }
     if (r.status !== 200) throw gerr(r, 'تعذّر تنزيل ملف المزامنة الاحتياطية'); return r.raw || Buffer.from(r.text || '', 'utf8'); }
   const rlDel = id => trash(id).catch(() => false);
-  return { status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash, rlFolder, rlList, rlPut, rlGet, rlDel };
+  return { folderId: name => folder(name), status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash, rlFolder, rlList, rlPut, rlGet, rlDel };
 };

@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('desktop', {
   xbPick: () => ipcRenderer.invoke('xb:pick'),
   xbOpen: () => ipcRenderer.invoke('xb:open'),
   onXb: cb => ipcRenderer.on('xb:state', (_e, s) => cb(s)),
+  gdStatus: () => ipcRenderer.invoke('gd:status'), gdSetApp: (id, sec) => ipcRenderer.invoke('gd:setApp', id, sec), gdConnect: hint => ipcRenderer.invoke('gd:connect', hint),
+  gdImport: code => ipcRenderer.invoke('gd:importSetup', code), gdShareState: () => ipcRenderer.invoke('gd:shareState'), gdShare: (on, pw) => ipcRenderer.invoke('gd:share', on, pw),
+  cbGet: () => ipcRenderer.sendSync('cb:get'), cbSet: (o, pw) => ipcRenderer.invoke('cb:set', o, pw), cbRun: () => ipcRenderer.invoke('cb:run'),
+  cbList: () => ipcRenderer.invoke('cb:list'), cbFetch: (id, pass) => ipcRenderer.invoke('cb:fetch', id, pass), onCb: cb => ipcRenderer.on('cb:state', (_e, s) => cb(s)),
   syncPeers: () => ipcRenderer.sendSync('sync:peers'),
   updGet: () => ipcRenderer.sendSync('upd:get'),
   updFetch: () => ipcRenderer.invoke('upd:fetch'),
@@ -74,6 +78,7 @@ contextBridge.exposeInMainWorld('desktop', {
   onJsonFound: cb => ipcRenderer.on('jsonimp:found', (_e, L) => cb(L)),
   finUnlock: (pw, always) => ipcRenderer.invoke('fin:unlock', pw, always),
   plan: { get: () => ipcRenderer.invoke('pl:get'), import: () => ipcRenderer.invoke('pl:import'), export: (u, o) => ipcRenderer.invoke('pl:export', u, o), clean: o => ipcRenderer.invoke('pl:clean', o), cmpOpen: projects => ipcRenderer.invoke('pl:cmpOpen', projects), cmpSave: o => ipcRenderer.invoke('pl:cmpSave', o), apSet: m => ipcRenderer.send('pl:apSet', m), finSet: f => ipcRenderer.invoke('pl:finSet', f) },
+  pathOf: f => { try { const w = require('electron').webUtils; if (w && w.getPathForFile) return w.getPathForFile(f) || ''; } catch (_) {} return (f && f.path) || ''; },   // 2.28.1: بديل file.path الملغى في Electron 32
   finx: { get: () => ipcRenderer.invoke('finx:get'), choose: () => ipcRenderer.invoke('finx:choose'), use: f => ipcRenderer.invoke('finx:use', f), link: (fileNo, fid) => ipcRenderer.invoke('finx:link', fileNo, fid), search: () => ipcRenderer.invoke('finx:search'), onProgress: cb => ipcRenderer.on('finx:progress', (_e, s) => cb(s)) },
   finHide: () => ipcRenderer.invoke('fin:hide'),
   onFin: cb => ipcRenderer.on('fin:state', (_e, s) => cb(s)),

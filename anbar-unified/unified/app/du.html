@@ -3946,7 +3946,7 @@ function migrate2(){
   S.m=Object.assign(defM(),S.m||{});S.L2=Object.assign(defL2(),S.L2||{});if(!Array.isArray(S.L2.cc))S.L2.cc=defL2().cc;
   if(!S.s.hs)S.s.hs=100;
   if(S.s.trioV!==2){S.s.trioH=30;S.s.trioV=2}   // supervising / resident engineer / beneficiary signing space: 3 cm
-  if(S.recV!==3){S.recV=3;S.cases.forEach(d=>{if(d.type==='stop'&&d.recsAuto!==false)d.recs=defRecs(d)})}if(S.s.dordV!==2){S.s.dord='ymd';S.s.dordV=2}   // printed dates: day on the right, year on the left (٢٠٢٦/٦/٤)
+  if(S.recV!==3){S.recV=3;S.cases.forEach(d=>{if(d.type==='stop'&&d.recsAuto!==false)d.recs=defRecs(d)})}if(S.s.dordV!==2){S.s.dord='ymd';S.s.dordV=2}if((S.s.dordV|0)<4){S.s.dord='ymd';S.s.dordV=4}   // 2.26.4: العودة الى السنة يساراً واليوم يميناً (٢٠٢٦/٦/٤) بطلب القسم — يصحح ما ضبطه 2.26.3   // printed dates: day on the right, year on the left (٢٠٢٦/٦/٤)
   (S.exts||[]).forEach(e=>(e.decs||[]).forEach(x=>{if(x.t)x.t=x.t.replace('في 9/9/2025','في 2025/9/9')}));if(S.s.qr===undefined)S.s.qr=true;
   if(!S.s.v4font){if(!S.s.tf||S.s.tf==='Cairo')S.s.tf='inherit';S.s.v4font=1}
   S.exts.forEach(e=>{if(e.fromCase===undefined)e.fromCase=''});
@@ -4108,7 +4108,7 @@ function chain(){
      تُحال الى اللجنة المركزية وتُطبع صفحة قرارها (بلا سقف 30% — السقف للمدد الإضافية) */
   S.exts.forEach((e,i)=>{
     const k=e.kind||'ext',g=reqDays(e),isExt=isExtLike(e),isFine=k==='fine',moves=k==='custom'?e.cEffect!=='none':k!=='fine';
-    const cum=isExt?base+g:isFine?base+fineB+g:base,pct=dur?cum/dur*100:0,need=(isExt||isFine)&&dur>0&&pct>25;
+    const cum=isExt?base+g:isFine?base+fineB+g:base,pct=dur?cum/dur*100:0,need=dur>0&&(isExt?pct>25:isFine?base/dur*100>25:false);   // 2.33.4: الإعفاء يُحال فقط إذا كانت المدد الإضافية التراكمية نفسها تتجاوز 25% (الإعفاء لا يرفع النسبة)
     const zMax=reg==='2025'&&!isFine?Math.max(0,lim30-base):g;
     const zDays=need?zApproved(e,g,zMax,isFine?'2014':reg):g;
     const final=need?zDays:g;
@@ -4125,7 +4125,7 @@ function calc(){
   const {base,shift,g,cum,pct,zMax,zDays}=r,needCentral=r.need,before=base-prior;
   const extLike=isExtLike(cur),moves=kind==='custom'?cur.cEffect!=='none':kind!=='fine';
   let lvl='ok',msg=kind==='custom'?'قرار خاص: '+CEFF[cur.cEffect||'none']+'.':extLike?'ضمن صلاحية لجنة المدد الإضافية (لا تتجاوز 25% من مدة العقد).':kind==='fine'?'إعفاء من الغرامات التأخيرية: لا يغيّر مدة العقد ولا يُحسب ضمن نسبة المدد الإضافية.':'فترة توقف: تُضاف الى تاريخ الإنجاز ولا تُحسب ضمن نسبة المدد الإضافية (25%).',stamp='';
-  if(needCentral&&kind==='fine'){lvl='warn';msg='مدة الإعفاء من الغرامات التأخيرية مع المدد الإضافية والإعفاءات السابقة تتجاوز 25% من مدة العقد: يُرفع الطلب الى اللجنة المركزية للمصادقة.'}
+  if(needCentral&&kind==='fine'){lvl='warn';msg='المدد الإضافية التراكمية للمشروع تتجاوز 25% من مدة العقد: يُرفع طلب الإعفاء من الغرامات التأخيرية الى اللجنة المركزية للمصادقة.'}
   else if(needCentral){
     if(reg==='2025'){
       if(pct<=30){lvl='warn';msg='تتجاوز 25% من مدة العقد: يُرفع الطلب الى اللجنة المركزية للمصادقة (لغاية 30%).'}
@@ -4357,6 +4357,12 @@ function headZ(z){
    <div class="hzn"><span class="l">العدد :</span><b>${no}</b><span class="l">التاريخ :</span><b dir="ltr">${d?bxd(z.date):blankDate()}</b></div><div class="ln"></div></div></div>`;
 }
 const gbar=`<div class="gbar lhb"><img src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq"></div>`;
+/* 2.33.4: فترات الإعفاء من الغرامات المذكورة في نص القرار (سبب الإعفاء): «من 14\1\2025 ولغاية 3\2\2025 والفترة من 7\8\2025 ولغاية …» — أكثر من فترة تُذكر كلها في مربعي «الفترة من» و«ولغاية» */
+function finePers(e){const t=String((e&&e.fineCause)||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const D='(\\d{1,4}\\s*[\\/\\\\\\-.]\\s*\\d{1,2}\\s*[\\/\\\\\\-.]\\s*\\d{1,4})',re=new RegExp('من\\s*\\(?\\s*'+D+'\\s*\\)?\\s*(?:و\\s*)?(?:لغاية|إلى|الى|حتى)\\s*\\(?\\s*'+D,'g');
+  const iso=x=>{const p=x.split(/\s*[\/\\\-.]\s*/).map(Number);let y,m,d;if(p[0]>31){[y,m,d]=p;}else{[d,m,y]=p;}if(!(y>1900&&y<2200&&m>=1&&m<=12&&d>=1&&d<=31))return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');};
+  const out=[];let m;while((m=re.exec(t))){const f=iso(m[1]),g=iso(m[2]);if(f&&g)out.push({from:f,to:g});}return out;}
+const perBox=(L,k)=>`<span style="font-size:.82em;line-height:1.35">${L.map(x=>bxd(x[k])).join('<br>')}</span>`;
 function box(h,v,hb,vb){return `<div class="bx"><div class="h" style="background:${hb}">${h}</div><div class="v" style="background:${vb}">${v||'&nbsp;'}</div></div>`}
 function sigRow(list){
   const ord=[...list.filter(m=>m.role==='عضواً'),...list.filter(m=>m.role==='معاون رئيس اللجنة'),...list.filter(m=>m.role==='رئيس اللجنة')];
@@ -4455,7 +4461,7 @@ function pageCommittee(c){
   let five;
   if(k==='custom')five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('المدة',gr?ar(gr)+' يوم':'—','#d6e6f7','#cfe1f5')}${box('الفترة من',bxd(c.pFrom)||'—','#c9bde6','#ddd5f0')}${box('ولغاية',bxd(c.pTo)||'—','#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز',bxd(c.needCentral?c.finalEnd:c.newEnd)||'—','#d8e8b8','#e6f0d0')}`;
   else if(k==='ext')five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box(c.needCentral?'المدة الموصى بها':'المدة الممنوحة بهذا القرار',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box('المدد الإضافية التراكمية',ar(c.cum)+' يوم','#c9bde6','#ddd5f0')}${box('نسبة المدد من مدة العقد',ar(c.pct.toFixed(2))+'%','#f3dfb8',pctCol)}${box(c.needCentral?'يحال الى':'تاريخ الانتهاء بعد التمديد',c.needCentral?'<span>اللجنة المركزية</span>':bxd(c.newEnd),'#d8e8b8','#e0453a;color:#fff')}`;
-  else if(k==='fine')five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('مدة الإعفاء من الغرامات',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box('الفترة من',bxd(c.pFrom),'#c9bde6','#ddd5f0')}${box('ولغاية',bxd(c.pTo),'#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز','<span>لا يتغير</span> '+bxd(c.curEnd),'#d8e8b8','#e6f0d0')}`;
+  else if(k==='fine'){const FP=finePers(e),mp=FP.length>1;five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box('مدة الإعفاء من الغرامات',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box(mp?'الفترات من':'الفترة من',mp?perBox(FP,'from'):bxd(c.pFrom),'#c9bde6','#ddd5f0')}${box('ولغاية',mp?perBox(FP,'to'):bxd(c.pTo),'#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز','<span>لا يتغير</span> '+bxd(c.curEnd),'#d8e8b8','#e6f0d0')}`;}
   else five=`${box('قرار اللجنة بتاريخ',bxd(e.date),'#e3f2d4','#eef7e6')}${box(k==='partial'?'فترة التوقف الجزئي الممنوحة':'فترة التوقف الممنوحة',ar(gr)+' يوم','#d6e6f7','#cfe1f5')}${box(k==='partial'?'نسبة التوقف الجزئي':'الفترة',k==='partial'?ar(num(e.pct))+'%':per,'#c9bde6','#ddd5f0')}${box(k==='partial'?'الفترة':'فترات التوقف الكلية',k==='partial'?per:ar(c.shift-c.base+gr)+' يوم','#f3dfb8','#fbf0da')}${box('تاريخ الإنجاز بعد التوقف',bxd(c.newEnd),'#d8e8b8','#e0453a;color:#fff')}`;
   return `<div class="page${S.s.boxes===false?' nobox':''}${(S.s.qrPos||'l')==='l'?' qrl':''}" data-p="c">${c.stamp?`<div class="stamp">${c.stamp}</div>`:''}${head()}
   ${(()=>{const t=`<div>لجنة تدقيق المدد الإضافية<br>لمشاريع ديوان محافظة الانبار<br>رقم الاستمارة ( ${ar(esc(e.formNo))||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} )</div>`,q=qrBlock('qrC',e.qr?'رابط القرار':'بيانات القرار'),qp=S.s.qrPos||'l';

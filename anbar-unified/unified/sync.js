@@ -10,6 +10,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const dgram = require('dgram');
+const lan = require('./lanauth');   // 2.27.0: مصادقة وتشفير الشبكة الداخلية دون إرسال رمز القسم
 
 const JSON_KEYS = { at: 'records', fv: 'records', mr: 'records', co: 'records', ad: 'records', du: 'recs', in: 'records', lt: 'records', fu: 'records', dm: 'records', cm: 'records', zc: 'recs', ar: 'records', wf: 'records', pl: 'records', wfa: 'records' };
 const DS_AR = { at: 'الحضور والدوام', co: 'أوامر التغيير', du: 'المدد والتوقف', ad: 'السلف', in: 'إطلاق التأمينات', lt: 'المخاطبات', fu: 'مطالعات أوامر التغيير', dm: 'مطالعات لجنة المدد', cm: 'مطالعات لجنة أوامر التغيير', zc: 'اللجنة المركزية', fv: 'تقرير الزيارة', mr: 'التقارير الشهرية', ar: 'الأرشيف', arf: 'مرفقات الأرشيف', reg: 'الموقف العام', pph: 'صور المشاريع', ac: 'الاستلام', wf: 'سير المعاملات', pl: 'ملف التخطيط', wfa: 'مرفقات سير المعاملات' };
@@ -29,6 +30,7 @@ module.exports = function createSync(ctx) {
   let cfg = { mode: 'off', port: DEFAULT_PORT, key: '', server: '', name: '', secret: '' };
   const lastRev = {}, lastSig = {};
   let server = null, timer = null, busy = false, kick = null, udp = null, found = null;
+  const guard = lan.limiter();
   const cfgFile = () => path.join(ctx.dataDir(), 'sync-config.json');
   const tombFile = () => path.join(ctx.dataDir(), 'sync-tombs.json');
   let tombs = {};
@@ -292,6 +294,7 @@ module.exports = function createSync(ctx) {
       const P = peersLoad(), ip = String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
       let name = ''; try { name = decodeURIComponent(String(req.headers['x-sync-name'] || '')); } catch (_) {}
       const ver = String(req.headers['x-sync-ver'] || ''), k = (name || ip).slice(0, 80), now = Date.now();
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || k in Object.prototype) return;   // 2.33.1: اسم مثل __proto__ يلوّث كائنات البرنامج (CodeQL)
       const p = P[k] || (P[k] = { first: now }); p.name = name; p.ip = ip; p.ver = ver; p.last = now; p.n = (p.n || 0) + 1;
       if (!peersSaveT) peersSaveT = setTimeout(() => { peersSaveT = null; try { fs.writeFileSync(peersFile(), JSON.stringify(PEERS)); } catch (_) {} }, 30000);
     } catch (_) {}
@@ -299,11 +302,21 @@ module.exports = function createSync(ctx) {
   function startServer() {
     stopServer();
     server = http.createServer(async (req, res) => {
-      const send = (code, obj) => { const b = Buffer.from(JSON.stringify(obj)); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length }); res.end(b); };
+      let auth = null;   // طلب بالبروتوكول 2: الرد مشفّر ومربوط برقم الطلب
+      const plain = (code, obj) => { const b = Buffer.from(JSON.stringify(obj)); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': b.length, 'x-sync-v2': '1' }); res.end(b); };
+      const send = (code, obj) => { if (!auth) return plain(code, obj); const b = lan.seal(cfg.key, lan.AADs(auth.nonce), obj); res.writeHead(code, { 'Content-Type': 'application/octet-stream', 'Content-Length': b.length, 'x-sync-v': '2', 'x-sync-v2': '1' }); res.end(b); };
       try {
-        if (!cfg.key || !same(req.headers['x-sync-key'] || '', cfg.key)) return send(403, { error: 'key' });
+        /* 2.27.0: البروتوكول 2 (توقيع بلا إرسال الرمز) — والطريقة القديمة (الرمز في الطلب) مقبولة مؤقتاً لحاسبات لم تُحدَّث بعد، وتُطفأ بـ legacy:false.
+           عنوان يكرر الرمز الخاطئ 10 مرات يُوقف 10 دقائق */
+        const ip = String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+        if (guard.blocked(ip)) return plain(429, { error: 'blocked' });
+        if (req.headers['x-sync-v'] === '2') auth = lan.verify(cfg.key, req.method, String(req.url || ''), req.headers) || null;
+        if (auth && auth.clock) { auth = null; return plain(403, { error: 'clock' }); }   // يعرف الرمز: لا يُحسب محاولة خاطئة
+        const okKey = auth || (cfg.legacy !== false && cfg.key && same(req.headers['x-sync-key'] || '', cfg.key));
+        if (!okKey) { auth = null; guard.fail(ip); return plain(403, { error: 'key' }); }
+        guard.ok(ip);
         { const um = req.method === 'GET' && String(req.url || '').match(/^\/sync\/update\/(info|file)$/);   // التحديث من حاسبة القسم
-          if (um) { if (cfg.mode === 'server' && ctx.updater) return ctx.updater.serve(um[1], res); return send(404, { error: 'none' }); } }
+          if (um) { if (cfg.mode === 'server' && ctx.updater) return ctx.updater.serve(um[1], res, auth ? o => ({ body: lan.seal(cfg.key, lan.AADs(auth.nonce), o), headers: { 'Content-Type': 'application/octet-stream', 'x-sync-v': '2', 'x-sync-v2': '1' } }) : null); return send(404, { error: 'none' }); } }
         notePeer(req);
         const m = req.url.match(/^\/sync\/(ping|gd|mrc|(co|du|ad|in|lt|fu|dm|cm|zc|fv|mr|ar|arf|reg|pph|ac|wf|pl|wfa|at)\/(digest|push))$/);
         if (!m) return send(404, { error: 'nf' });
@@ -314,7 +327,8 @@ module.exports = function createSync(ctx) {
         if (process.env.UNI_TEST_SYNC_FAIL && process.env.UNI_TEST_SYNC_FAIL === ds) return send(500, { error: 'test-fail' });   // للاختبار فقط: محاكاة عطل مجموعة واحدة
         const chunks = []; let size = 0;
         for await (const c of req) { size += c.length; if (size > 80 * 1024 * 1024) return send(413, { error: 'big' }); chunks.push(c); }
-        const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const raw = Buffer.concat(chunks);
+        let body; if (auth) { try { body = raw.length ? lan.open(cfg.key, lan.AADq(auth.nonce, String(req.url || '')), raw) || {} : {}; } catch (_) { return send(400, { error: 'bad' }); } } else body = JSON.parse(raw.toString('utf8') || '{}');
         const sc = (ds === 'ar' || ds === 'arf') ? arScope(body) : null;
         if (sc) { body.tomb = {}; }   // لجنة لا تحذف من الأرشيف
         if (act === 'digest') {
@@ -336,7 +350,9 @@ module.exports = function createSync(ctx) {
     server.on('error', e => { state.ok = false; state.error = 'تعذّر تشغيل الخادم: ' + (e.code === 'EADDRINUSE' ? 'المنفذ مشغول' : e.message); push(); });
     server.listen(cfg.port || DEFAULT_PORT, '0.0.0.0', () => { state.ok = true; state.error = ''; push(); });
   }
-  function stopServer() { if (server) { try { server.close(); } catch (_) {} server = null; } }
+  /* إيقاف الخادم يقطع الاتصالات المفتوحة أيضاً: Node الأحدث (مع Electron 44) يُبقي الاتصال مفتوحاً بين الطلبات (keep-alive)،
+     فكان الخادم «المتوقف» يبقى يجيب على اتصال قائم */
+  function stopServer() { if (server) { try { server.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); } catch (_) {} server = null; } }
 
   /* ---------- العميل ---------- */
   // عنوان الخادم: «192.168.1.10:47900» (شبكة محلية) أو «https://اسم.workers.dev» (سحابة)
@@ -382,12 +398,42 @@ module.exports = function createSync(ctx) {
   };
   /* مهلة السكون: 12 ثانية (30 للسحابة)؛ مرفقات الأرشيف (arf) دقيقتان — حاسبة القسم تقرأ ملفات الأرشيف وتجهّز دفعة حتى 20 م.ب
      قبل أن ترسل أول بايت، فكانت مهلة 12 ثانية تنتهي على أرشيف كبير أو قرص بطيء («arf: انتهت مهلة الاتصال بالخادم») */
-  function call(pathname, bodyObj) {
+  /* 2.27.0: على الشبكة الداخلية يُستعمل البروتوكول 2 (لا يُرسل رمز القسم، والمحتوى مشفّر، والرد يُتحقق منه).
+     حاسبة قسم بإصدار أقدم ترفضه (403 بلا علامة x-sync-v2): يُرجع إلى الطريقة القديمة مؤقتاً — فقط مع العنوان الثابت أو العنوان اليدوي،
+     لا مع عنوان وُجد بالبث أو المسح (فلا تنتحل حاسبة في الشبكة دور حاسبة القسم لتلتقط الرمز). السحابة (https) بلا تغيير */
+  const LEG = new Map();
+  const hp = (h, p) => String(h).toLowerCase() + ':' + (+p || DEFAULT_PORT);
+  function trustedHost(host, port) {
+    const t = [manualServer(), FIXED_SERVER].filter(Boolean).map(x => { const m = /^(?:https?:\/\/)?([^:\/\s]+)(?::(\d+))?/i.exec(x); return m ? hp(m[1], m[2]) : ''; });
+    return t.includes(hp(host, port));
+  }
+  const legacyFor = (host, port) => (LEG.get(hp(host, port)) || 0) > Date.now();
+  async function call(pathname, bodyObj) {
+    const u = parseServer(); if (!u) throw new Error('أدخل عنوان الخادم');
+    if (u.tls || legacyFor(u.hostname, u.port)) return callOnce(u, pathname, bodyObj, true);
+    try { const r = await callOnce(u, pathname, bodyObj, false); if (!cfg.v2ok) { cfg.v2ok = 1; try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch (_) {} } return r; }   // 2.33.0: نجحت الطريقة الموقّعة مرة ← لا رجوع للطريقة القديمة بعدها
+    catch (e) { if (e && e.oldServer && cfg.v2ok) throw new Error('جهاز على عنوان حاسبة القسم يطلب الطريقة القديمة للمزامنة، وحاسبة القسم محدّثة سابقاً — قد يكون جهازاً منتحلاً، فلم يُرسل رمز القسم');
+      if (e && e.oldServer && trustedHost(u.hostname, u.port)) { LEG.set(hp(u.hostname, u.port), Date.now() + 10 * 60 * 1000); try { ctx.log && ctx.log('حاسبة القسم بإصدار أقدم (قبل 2.27.0): المزامنة بالطريقة القديمة حتى تُحدَّث'); } catch (_) {} return callOnce(u, pathname, bodyObj, true); }
+      if (e && e.oldServer) throw new Error('حاسبة القسم تعمل بإصدار أقدم من 2.27.0 — حدّث حاسبة القسم أولاً (أو اكتب عنوانها في «إعدادات متقدمة») وتعود المزامنة تلقائياً');
+      throw e; }
+  }
+  function callOnce(u, pathname, bodyObj, legacy) {
     return new Promise((resolve, reject) => {
-      const u = parseServer(); if (!u) return reject(new Error('أدخل عنوان الخادم'));
-      const b = Buffer.from(JSON.stringify(bodyObj || {}));
-      const req = (u.tls ? https : http).request({ hostname: u.hostname, port: u.port, path: u.base + pathname, method: 'POST', timeout: /^\/sync\/(arf|pph|pl)\//.test(pathname) ? (+process.env.UNI_SYNC_ARF_MS || 120000) : u.tls ? 30000 : 12000, headers: { 'Content-Type': 'application/json', 'Content-Length': b.length, 'x-sync-key': cfg.key, 'x-sync-name': encodeURIComponent(cfg.name || os.hostname()), 'x-sync-ver': String(ctx.version || '') } }, r => {
-        const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => { let j = {}; try { j = JSON.parse(Buffer.concat(ch).toString('utf8')); } catch (_) {} if (r.statusCode === 403) return reject(new Error('مفتاح المزامنة غير صحيح')); if (r.statusCode >= 300) return reject(new Error(j.error || ('خطأ ' + r.statusCode))); resolve(j); });
+      const P = u.base + pathname, sg = legacy ? null : lan.sign(cfg.key, 'POST', P);
+      const b = sg ? lan.seal(cfg.key, lan.AADq(sg.nonce, P), bodyObj || {}) : Buffer.from(JSON.stringify(bodyObj || {}));
+      const H = Object.assign({ 'Content-Type': sg ? 'application/octet-stream' : 'application/json', 'Content-Length': b.length, 'x-sync-name': encodeURIComponent(cfg.name || os.hostname()), 'x-sync-ver': String(ctx.version || '') }, sg ? sg.headers : { 'x-sync-key': cfg.key });
+      const req = (u.tls ? https : http).request({ hostname: u.hostname, port: u.port, path: P, method: 'POST', timeout: /^\/sync\/(arf|pph|pl)\//.test(pathname) ? (+process.env.UNI_SYNC_ARF_MS || 120000) : u.tls ? 30000 : 12000, headers: H }, r => {
+        const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => {
+          const raw = Buffer.concat(ch); let j = {}, sealed = false;
+          if (sg && r.headers['x-sync-v'] === '2') { try { j = lan.open(cfg.key, lan.AADs(sg.nonce), raw) || {}; sealed = true; } catch (_) {} }
+          else { try { j = JSON.parse(raw.toString('utf8')); } catch (_) {} }
+          if (r.statusCode === 429) return reject(new Error('أوقفت حاسبة القسم هذه الحاسبة مؤقتاً بعد محاولات برمز خاطئ — انتظر 10 دقائق وتأكد من رمز القسم'));
+          if (r.statusCode === 403 && j && j.error === 'clock') return reject(new Error('تاريخ هذه الحاسبة أو حاسبة القسم غير مضبوط (الفرق أكثر من شهر) — اضبط التاريخ والوقت في Windows'));
+          if (r.statusCode === 403) { const er = new Error('مفتاح المزامنة غير صحيح'); if (sg && !r.headers['x-sync-v2']) er.oldServer = true; return reject(er); }
+          if (r.statusCode >= 300) return reject(new Error(j.error || ('خطأ ' + r.statusCode)));
+          if (sg && !sealed) return reject(new Error('رد غير موثوق من حاسبة القسم (لم يُتحقق منه) — أُهمل'));
+          resolve(j);
+        });
       });
       req.on('timeout', () => req.destroy(new Error('انتهت مهلة الاتصال بالخادم')));
       /* حد أقصى كلي للطلب (لا مهلة السكون فقط): شبكة ضعيفة متقطعة تُرسل بايتات متفرقة كانت تُبقي المزامنة معلّقة بلا نهاية فتتوقف كل الدورات اللاحقة */
@@ -424,15 +470,17 @@ module.exports = function createSync(ctx) {
     for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) { if (a.family !== 'IPv4' || a.internal) continue; mine.add(a.address); bases.add(a.address.split('.').slice(0, 3).join('.')); }
     const targets = []; for (const b of bases) for (let i = 1; i < 255; i++) { targets.push(b + '.' + i); }
     const hits = []; let k = 0;
-    const one = ip => new Promise(res => { const rq = http.request({ hostname: ip, port, path: '/sync/ping', method: 'GET', headers: { 'x-sync-key': K }, timeout: ms }, r => { let b = ''; r.on('data', c => { b += c; }); r.on('end', () => { try { const j = JSON.parse(b); if (r.statusCode === 200 && j.ok) hits.push({ address: ip, port, name: j.name || '' }); } catch (_) {} res(); }); });
-      rq.on('timeout', () => { rq.destroy(); res(); }); rq.on('error', () => res()); rq.end(); });
+    /* 2.27.0: المسح يرسل طلباً موقّعاً لا الرمز نفسه، ولا يقبل إلا رداً مشفّراً برمز القسم */
+    const one = ip => lan.getJSON(K, ip, port, '/sync/ping', ms).then(x => { const j = x.json; if (x.status === 200 && j && j.ok) hits.push({ address: ip, port, name: j.name || '' }); });
     const worker = async () => { while (k < targets.length) await one(targets[k++]); };
     return Promise.all(Array.from({ length: 64 }, worker)).then(() => hits);
   }
   function probeFixed(key) { const K = key == null ? cfg.key : key, m = /^([\d.]+|[\w.-]+)(?::(\d+))?$/.exec(FIXED_SERVER); if (!K || !m) return Promise.resolve(null);
     const ip = m[1], port = +m[2] || DEFAULT_PORT;
-    return new Promise(res => { const rq = http.request({ hostname: ip, port, path: '/sync/ping', method: 'GET', headers: { 'x-sync-key': K }, timeout: 2500 }, r => { let b = ''; r.on('data', c => { b += c; }); r.on('end', () => { try { const j = JSON.parse(b); res(r.statusCode === 200 && j.ok ? { address: ip, port, name: j.name || '', fixed: true } : null); } catch (_) { res(null); } }); });
-      rq.on('timeout', () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); rq.end(); }); }
+    /* 2.27.0: طلب موقّع أولاً؛ وحاسبة قسم بإصدار أقدم (403 بلا x-sync-v2) على العنوان الثابت تُسأل بالطريقة القديمة */
+    return lan.getJSON(K, ip, port, '/sync/ping', 2500).then(x => x.status === 200 && x.json && x.json.ok ? { address: ip, port, name: x.json.name || '', fixed: true } : x.status === 403 && !x.v2 && !cfg.v2ok ? legacyPing() : null);
+    function legacyPing() { return new Promise(res => { const rq = http.request({ hostname: ip, port, path: '/sync/ping', method: 'GET', headers: { 'x-sync-key': K }, timeout: 2500 }, r => { let b = ''; r.on('data', c => { b += c; }); r.on('end', () => { try { const j = JSON.parse(b); res(r.statusCode === 200 && j.ok ? { address: ip, port, name: j.name || '', fixed: true } : null); } catch (_) { res(null); } }); });
+      rq.on('timeout', () => { rq.destroy(); res(null); }); rq.on('error', () => res(null)); rq.end(); }); } }
   async function discover(ms, key) { const F = await probeFixed(key); if (F) return [F]; const L = await discoverUdp(ms, key); if (L.length) return L; return scanLan(key == null ? cfg.key : key, cfg.port || DEFAULT_PORT); }
   function discoverUdp(ms = 1800, key) {
     return new Promise(resolve => {
@@ -524,7 +572,7 @@ module.exports = function createSync(ctx) {
     init() { loadCfg(); apply(); },
     getConfig: () => ({ ...cfg, addresses: addresses(), defaultPort: DEFAULT_PORT, fixed: FIXED_SERVER }),
     setConfig(c) {
-      cfg = { ...cfg, mode: ['off', 'server', 'client'].includes(c.mode) ? c.mode : 'off', port: +c.port || DEFAULT_PORT, key: String(c.key || ''), server: String(c.server || '').trim(), name: String(c.name || ''), secret: String(c.secret || '') };
+      cfg = { ...cfg, mode: ['off', 'server', 'client'].includes(c.mode) ? c.mode : 'off', port: +c.port || DEFAULT_PORT, key: String(c.key || ''), server: String(c.server || '').trim(), name: String(c.name || ''), secret: String(c.secret || ''), v2ok: String(c.key || '') === cfg.key ? cfg.v2ok : 0 };   // رمز جديد: يُعاد التحقق
       try { fs.writeFileSync(cfgFile(), JSON.stringify(cfg)); } catch (_) {}
       found = null; state.found = ''; apply(); return true;
     },

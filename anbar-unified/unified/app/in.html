@@ -610,8 +610,11 @@ const DESK=window.desktop||null;
 /* أعضاء اللجنة بترتيب الطباعة من اليمين: الأعضاء ثم رئيس اللجنة في أقصى اليسار */
 const DEF_COMMITTEE=[['عضواً'],['عضواً'],['عضواً'],['عضواً'],['رئيس اللجنة']];
 const DEF_APPROVALS=[['المهندس','قاسم محمد رشيد','مدير قسم الشؤون الهندسية'],['السيد','علي حميد رشيد','مدير الشؤون المالية'],['المهندس','خالد ثويني احمد','معاون المحافظ للشؤون الفنية'],['السيد','جاسم محمد عسل','نائب المحافظ للشؤون الفنية']];
-function newRecord(){return {id:uid(),v:1,status:'draft',updated:Date.now(),
-  order:{no:'',date:'',anxNo:'',anxDate:''},
+/* 2.33.5: kind = final (بعد الاستلام النهائي وانتهاء الصيانة — الاستمارة الأصلية) أو work (الأعمال المنجزة: محضر لجنة ذرعة واقع حال عند فسخ العقد أو إنهائه) */
+const WORK_CAUSE='لفسخ العقد رضائياً بين الطرفين';
+const isWork=r=>r&&r.kind==='work';
+function newRecord(kind){return {id:uid(),v:1,kind:kind==='work'?'work':'final',status:'draft',updated:Date.now(),
+  order:{no:'',date:'',anxNo:'',anxDate:'',cause:kind==='work'?WORK_CAUSE:''},
   project:{fileNo:'',name:'',contractor:'',fund:'',planYear:'',contractNo:'',cost:0,costAfter:0,duration:'',extraDays:'',startContract:'',startActual:'',finishContract:'',finishActual:'',delayDays:'',prelimDate:'',maintFrom:'',maintTo:'',maintDays:365},
   dec:{type:'pay',amount:0,penalty:true,reason:'',rec:''},
   committee:DEF_COMMITTEE.map(x=>({hon:'المهندس',name:'',role:x[0],date:''})),
@@ -620,7 +623,7 @@ function newRecord(){return {id:uid(),v:1,status:'draft',updated:Date.now(),
 function migrate(r){const b=newRecord(),m=Object.assign(b,r||{});if(Array.isArray(m.approvals))m.approvals.forEach(a=>{if(a&&typeof a.role==='string')a.role=a.role.replace(/رئيس(\s+(ال)?قسم\s+(ال)?(شؤون|شئون)\s+(ال)?هندسية)/g,'مدير$1');});
   for(const k of ['order','project','dec','links'])m[k]=Object.assign(newRecord()[k],m[k]||{});
   for(const k of ['committee','approvals']){if(!Array.isArray(m[k])||!m[k].length)m[k]=newRecord()[k];m[k]=m[k].map(x=>Object.assign({hon:'',name:'',role:'',date:''},x||{}));}
-  if(!m.id)m.id=uid();return m;}
+  if(m.kind!=='work')m.kind='final';if(!m.id)m.id=uid();return m;}
 /* حفظ نسخة الهاتف/المتصفح: قاعدة المتصفح IndexedDB (سعة كبيرة) + نسخة في localStorage ما دامت صغيرة؛ ويُطلب من المتصفح عدم حذف البيانات تلقائياً */
 function wsIdb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(0);const q=indexedDB.open('anbar-web-store',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 function wsGet(k){return wsIdb().then(db=>new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result==null?null:q.result);q.onerror=()=>res(null);})).catch(()=>null);}
@@ -654,10 +657,11 @@ function auto(r){const P=r.project;
 const eff=r=>{const P=r.project,a=auto(r);return {finishContract:P.finishContract||a.finC,delay:P.delayDays!==''?num(P.delayDays):a.delay,maintFrom:P.maintFrom||a.mFrom,maintTo:P.maintTo||a.mTo};};
 function checks(r){const P=r.project,O=r.order,e=eff(r),out=[];
   if(!P.name)out.push(['bad','اسم المشروع غير مدخل']);if(!P.contractor)out.push(['bad','اسم الشركة غير مدخل']);
-  if(!O.no||!O.date)out.push(['bad','رقم وتاريخ الأمر الإداري للجنة الاستلام النهائي غير مكتملين']);
+  if(isWork(r)){if(!O.no||!O.date)out.push(['bad','رقم وتاريخ الأمر الإداري للجنة ذرعة الأعمال المنجزة غير مكتملين']);if(!String(O.cause||'').trim())out.push(['bad','سبب إنهاء العقد غير مدخل (مثل: لفسخ العقد رضائياً بين الطرفين)']);}
+  else{if(!O.no||!O.date)out.push(['bad','رقم وتاريخ الأمر الإداري للجنة الاستلام النهائي غير مكتملين']);
   if(!e.maintTo)out.push(['bad','فترة الصيانة غير محددة (أدخل تاريخ الاستلام الأولي أو نهاية الصيانة)']);
   else{const ref=O.date||today();const d=diffDays(e.maintTo,ref);if(d!=null&&d<0)out.push(['bad',`لم تنتهِ فترة الصيانة بعد: تنتهي في ${ymd(e.maintTo)} (بعد ${-d} يوماً من تاريخ الأمر الإداري/اليوم). لا تُطلق التأمينات قبل انتهاء الصيانة والاستلام النهائي.`]);}
-  if(e.maintFrom&&P.finishActual&&diffDays(P.finishActual,e.maintFrom)<0)out.push(['bad','تاريخ الاستلام الأولي (بداية الصيانة) أسبق من تاريخ الإنجاز الفعلي']);
+  if(e.maintFrom&&P.finishActual&&diffDays(P.finishActual,e.maintFrom)<0)out.push(['bad','تاريخ الاستلام الأولي (بداية الصيانة) أسبق من تاريخ الإنجاز الفعلي']);}
   if(P.startActual&&P.startContract&&diffDays(P.startContract,P.startActual)<0)out.push(['bad','تاريخ المباشرة الفعلي أسبق من المباشرة التعاقدية']);
   if(e.delay>0)out.push(['bad',`توجد مدة تأخيرية (${e.delay} يوم): تأكد من استيفاء غرامات التأخير قبل إطلاق التأمينات${r.dec.penalty?' — أُضيفت عبارة الغرامات إلى التوصية':''}.`]);
   if(num(P.costAfter)&&num(P.cost)&&num(P.costAfter)<num(P.cost)*0.5)out.push(['bad','كلفة العمل بعد أوامر التغيير أقل من نصف الكلفة الأصلية — راجع الرقم']);
@@ -673,7 +677,7 @@ function recText(r){const D=r.dec,O=r.order,e=eff(r);
   if(D.rec&&D.rec.trim())return esc(D.rec.trim()).replace(/\n/g,'<br>');
   if(D.type==='hold')return `توصي اللجنة بعدم إطلاق التأمينات الخاصة بالمشروع في الوقت الحاضر ${D.reason.trim()?esc(D.reason.trim()):'وذلك لـ ......'} .`;
   const amt=num(D.amount),words=amt&&window.AnbarAnnex?AnbarAnnex.tafqit(amt):'';
-  let t=`توصي اللجنة بصرف مستحقات الشركة من التأمينات${amt?` البالغة ( ${fmt(amt)} ) ${words} دينار`:''} وحسب شهادة الاستلام النهائي المشكّلة بالأمر الإداري المرقم ( ${O.no?esc(O.no):'......'} ) في ( ${O.date?`<span dir="ltr">${esc(ymd(O.date))}</span>`:'......'} )`;
+  let t=(isWork(r)?`توصي اللجنة بإطلاق مستحقات الشركة من التأمينات${amt?` البالغة ( ${fmt(amt)} ) ${words} دينار`:''} وحسب شهادة لجنة ذرعة الأعمال المنجزة (واقع حال) المشكّلة بموجب الأمر الإداري المرقم`:`توصي اللجنة بصرف مستحقات الشركة من التأمينات${amt?` البالغة ( ${fmt(amt)} ) ${words} دينار`:''} وحسب شهادة الاستلام النهائي المشكّلة بالأمر الإداري المرقم`)+` ( ${O.no?esc(O.no):'......'} ) في ( ${O.date?`<span dir="ltr">${esc(ymd(O.date))}</span>`:'......'} )`;
   if(O.anxNo)t+=` وملحقه المرقم ( ${esc(O.anxNo)} )${O.anxDate?` في ( <span dir="ltr">${esc(ymd(O.anxDate))}</span> )`:''}`;
   if(D.penalty&&e.delay>0)t+=` بعد استيفاء غرامات التأخير المترتبة عن المدة التأخيرية البالغة ( ${e.delay} ) يوماً`;
   return t+' .';}
@@ -685,17 +689,21 @@ function pageHtml(r){const P=r.project,O=r.order,e=eff(r),yr=(O.date||today()).s
   return `<div class="pg" style="${poStyle()}">
   <div class="hd"><img class="lh" src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية"></div>
   <div class="ttl">استمارة إطلاق التأمينات الخاصة بالمشاريع</div>
-  <p>بناءً على ما جاء بمحضر لجنة الاستلام النهائي والمشكّلة بموجب الأمر الإداري المرقم ( ${V(O.no,10)} ) في ( ${VD(O.date)} )${anx} ، ونظراً لانتهاء فترة الصيانة لمشروع:-</p>
+  ${isWork(r)?`<p>بناءً على ما جاء بمحضر لجنة ذرعة الأعمال المنجزة (واقع حال) المشكّلة بموجب الأمر الإداري المرقم ( ${V(O.no,10)} ) في ( ${VD(O.date)} )${anx} ، ونظراً ${V(O.cause,30)} لمشروع:-</p>`:`<p>بناءً على ما جاء بمحضر لجنة الاستلام النهائي والمشكّلة بموجب الأمر الإداري المرقم ( ${V(O.no,10)} ) في ( ${VD(O.date)} )${anx} ، ونظراً لانتهاء فترة الصيانة لمشروع:-</p>`}
   <p class="pn">( ${V(P.name,60)} )</p>
   <p>المحال بعهدة شركة ( ${V(P.contractor,30)} ) ضمن خطة ( ${V(P.fund,20)} ) لعام ( ${V(P.planYear,6)} ).</p>
   <h3>معلومات عامة عن المشروع</h3>
-  <table class="inf"><tbody>
+  <table class="inf"><tbody>${isWork(r)?`
+   ${row('1-','كلفة العمل :',V(money(P.cost),12),'5-','كلفة العمل بعد أوامر التغيير :',V(money(P.costAfter),12))}
+   ${row('2-','المدة التعاقدية :',V(days(P.duration),8),'6-','المدة الإضافية الممنوحة :',V(days(P.extraDays),8))}
+   ${row('3-','تاريخ المباشرة التعاقدي :',VD(P.startContract),'7-','تاريخ الإنجاز التعاقدي :',VD(e.finishContract))}
+   ${row('4-','تاريخ المباشرة الفعلي :',VD(P.startActual),'8-','المدة التأخيرية :',V(e.delay==null?'':days(e.delay),8))}`:`
    ${row('1-','كلفة العمل :',V(money(P.cost),12),'7-','كلفة العمل بعد أوامر التغيير :',V(money(P.costAfter),12))}
    ${row('2-','المدة التعاقدية :',V(days(P.duration),8),'8-','المدة الإضافية الممنوحة :',V(days(P.extraDays),8))}
    ${row('3-','تاريخ المباشرة التعاقدي :',VD(P.startContract),'9-','تاريخ الإنجاز التعاقدي :',VD(e.finishContract))}
    ${row('4-','تاريخ المباشرة الفعلي :',VD(P.startActual),'10-','تاريخ الإنجاز الفعلي :',VD(P.finishActual))}
    ${row('5-','المدة التأخيرية :',V(e.delay==null?'':days(e.delay),8),'11-','تاريخ الاستلام الأولي :',VD(P.prelimDate))}
-   <tr><td class="n">6-</td><td colspan="5">فترة الصيانة بدأت من ( ${VD(e.maintFrom)} ) ولغاية ( ${VD(e.maintTo)} )</td></tr>
+   <tr><td class="n">6-</td><td colspan="5">فترة الصيانة بدأت من ( ${VD(e.maintFrom)} ) ولغاية ( ${VD(e.maintTo)} )</td></tr>`}
   </tbody></table>
   <h3>التوصيات :</h3>
   <div class="recb">${recText(r)}</div>
@@ -777,10 +785,10 @@ function renderHome(){view='home';curId=null;const recs=DB.records.slice().sort(
     for(const x of recA){const e=iso(x.mEnd);if(e&&diffDays(e,today())>=0){const p=AnbarReg.find(fn);due.push({fn,name:p?p.name:'اضبارة '+fn,end:e});break;}}}}}catch(_){}
   main.innerHTML=`<div class="home"><div class="intro"><div><h1>استمارات إطلاق التأمينات</h1><p>تُنظَّم بعد انتهاء فترة الصيانة والاستلام النهائي. تُسحب بياناتها من شهادة الاستلام النهائي، ومن لجنة تدقيق السلف، ومن الموقف الشهري، مع احتساب تاريخ الإنجاز التعاقدي والمدة التأخيرية وفترة الصيانة تلقائياً.</p></div>
     <div class="stats"><div><b>${A(recs.length)}</b><span>استمارة</span></div><div><b>${A(done)}</b><span>صادرة</span></div><div><b>${A(recs.length-done)}</b><span>مسودة</span></div></div>
-    <div class="row-actions"><button class="btn primary" data-act="new">+ استمارة جديدة</button><input type="search" id="hq" placeholder="بحث باسم المشروع أو الشركة أو الاضبارة..." value="${esc(q)}"><button class="btn sm" data-act="backup">نسخة احتياطية JSON</button><button class="btn sm" data-act="restore">استيراد JSON</button><input type="file" id="rsF" accept=".json" hidden>${DESK&&DESK.openDataFolder?'<button class="btn sm" data-act="datadir">مجلد البيانات</button>':''}</div></div>
+    <div class="row-actions"><button class="btn primary" data-act="new">+ استمارة جديدة</button><button class="btn primary" data-act="newwork" title="عند فسخ العقد أو إنهائه: تُنظَّم بناءً على محضر لجنة ذرعة الأعمال المنجزة (واقع حال)">+ استمارة الأعمال المنجزة</button><input type="search" id="hq" placeholder="بحث باسم المشروع أو الشركة أو الاضبارة..." value="${esc(q)}"><button class="btn sm" data-act="backup">نسخة احتياطية JSON</button><button class="btn sm" data-act="restore">استيراد JSON</button><input type="file" id="rsF" accept=".json" hidden>${DESK&&DESK.openDataFolder?'<button class="btn sm" data-act="datadir">مجلد البيانات</button>':''}</div></div>
     ${due.length?`<div class="due"><h4>مشاريع انتهت فترة صيانتها ولم تُنظَّم لها استمارة إطلاق تأمينات (${A(due.length)})</h4><ul>${due.slice(0,12).map(d=>`<li>${esc(d.name)} — انتهت الصيانة ${A(ymd(d.end))} <button class="btn sm" data-act="dueopen" data-fn="${esc(d.fn)}">تنظيم الاستمارة</button></li>`).join('')}</ul></div>`:''}
-    <div class="list">${L.length?L.map(r=>{const c=checks(r).length,e=eff(r);return `<div class="rec" data-act="open" data-id="${r.id}"><div><h3>${esc(r.project.name)||'استمارة بلا مشروع'}${r.status==='done'?'<span class="chip done">صادرة</span>':'<span class="chip">مسودة</span>'}${c?`<span class="chip bad">${A(c)} ملاحظة</span>`:''}</h3><div class="meta">${esc(r.project.contractor)}${r.project.fileNo?' — اضبارة '+esc(r.project.fileNo):''}</div></div>
-      <div class="meta">الأمر الإداري ${esc(r.order.no)||'—'}${r.order.date?' في '+A(ymd(r.order.date)):''}<br>الصيانة حتى ${e.maintTo?A(ymd(e.maintTo)):'—'}</div>
+    <div class="list">${L.length?L.map(r=>{const c=checks(r).length,e=eff(r);return `<div class="rec" data-act="open" data-id="${r.id}"><div><h3>${esc(r.project.name)||'استمارة بلا مشروع'}${isWork(r)?'<span class="chip">أعمال منجزة</span>':''}${r.status==='done'?'<span class="chip done">صادرة</span>':'<span class="chip">مسودة</span>'}${c?`<span class="chip bad">${A(c)} ملاحظة</span>`:''}</h3><div class="meta">${esc(r.project.contractor)}${r.project.fileNo?' — اضبارة '+esc(r.project.fileNo):''}</div></div>
+      <div class="meta">الأمر الإداري ${esc(r.order.no)||'—'}${r.order.date?' في '+A(ymd(r.order.date)):''}<br>${isWork(r)?'ذرعة الأعمال المنجزة (واقع حال)':`الصيانة حتى ${e.maintTo?A(ymd(e.maintTo)):'—'}`}</div>
       <div class="acts"><button class="btn sm" data-act="dup" data-id="${r.id}" title="نسخة جديدة بنفس اللجنة">نسخ</button><button class="btn sm danger" data-act="delrec" data-id="${r.id}">حذف</button></div></div>`;}).join(''):'<div class="empty">لا توجد استمارات بعد. اضغط «+ استمارة جديدة».</div>'}</div></div>`;
   const hq=document.getElementById('hq');if(hq)hq.oninput=()=>{homeQ=hq.value.trim();const pos=hq.selectionStart;renderHome();const n=document.getElementById('hq');n.focus();n.setSelectionRange(pos,pos);};
   const rf=document.getElementById('rsF');if(rf)rf.onchange=()=>restore(rf.files[0]);}
@@ -805,24 +813,30 @@ function openRec(id){curId=id;view='edit';const r=R();if(!r)return renderHome();
    <div class="editor"><div class="form-col" id="form"></div><div class="prev-col"><div id="pages"></div></div></div>`;
   renderForm();renderPreview(true);}
 function renderForm(){const r=R();if(!r)return;const a=auto(r),P=r.project;
+  const W=isWork(r);
   document.getElementById('form').innerHTML=`<div id="chk" class="chk"></div>
-  <div class="links"><button class="btn sm primary" data-act="fromac" title="شهادة الاستلام النهائي: الأمر الإداري واللجنة والتواريخ والكلف">⇩ من شهادة الاستلام النهائي</button><button class="btn sm primary" data-act="fromad" title="لجنة تدقيق السلف: الشركة والخطة والكلف والمدد والتواريخ">⇩ من لجنة تدقيق السلف</button><button class="btn sm" data-act="calc" title="يملأ الحقول المحسوبة الفارغة">احتساب التواريخ والمدد</button></div>
-  <details class="sec" open><summary>الأمر الإداري للجنة الاستلام النهائي</summary><div class="sec-body grid2">
-    ${f('رقم الأمر الإداري','order.no')}${f('تاريخه','order.date','date')}
+  <label class="fld full"><span>نوع الاستمارة</span><select data-b="kind"><option value="final" ${W?'':'selected'}>بعد الاستلام النهائي وانتهاء فترة الصيانة</option><option value="work" ${W?'selected':''}>الأعمال المنجزة — محضر لجنة ذرعة واقع حال (فسخ أو إنهاء العقد)</option></select></label>
+  <div class="links">${W?'':`<button class="btn sm primary" data-act="fromac" title="شهادة الاستلام النهائي: الأمر الإداري واللجنة والتواريخ والكلف">⇩ من شهادة الاستلام النهائي</button>`}<button class="btn sm primary" data-act="fromad" title="لجنة تدقيق السلف: الشركة والخطة والكلف والمدد والتواريخ">⇩ من لجنة تدقيق السلف</button><button class="btn sm" data-act="calc" title="يملأ الحقول المحسوبة الفارغة">احتساب التواريخ والمدد</button></div>
+  <details class="sec" open><summary>${W?'الأمر الإداري للجنة ذرعة الأعمال المنجزة (واقع حال)':'الأمر الإداري للجنة الاستلام النهائي'}</summary><div class="sec-body grid2">
+    ${f('رقم الأمر الإداري','order.no')}${f('تاريخه','order.date','date')}${W?f('سبب إنهاء العقد (يُكتب بعد «ونظراً»)','order.cause','text','full'):''}
     ${f('رقم ملحق الأمر الإداري (اختياري)','order.anxNo')}${f('تاريخ الملحق (اختياري)','order.anxDate','date')}</div></details>
   <details class="sec" open><summary>المشروع</summary><div class="sec-body grid2"><div class="full" id="arSlot"></div>
     ${f('اسم المشروع','project.name','area','full')}${f('الشركة المنفذة','project.contractor','text','full')}
     ${f('ضمن خطة','project.fund')}${f('لعام','project.planYear')}${f('رقم الاضبارة','project.fileNo')}${f('رقم العقد','project.contractNo')}</div></details>
   <details class="sec" open><summary>معلومات عامة عن المشروع</summary><div class="sec-body grid2">
-    ${f('1- كلفة العمل (دينار)','project.cost','money')}${f('7- كلفة العمل بعد أوامر التغيير','project.costAfter','money')}
+    ${W?`${f('1- كلفة العمل (دينار)','project.cost','money')}${f('5- كلفة العمل بعد أوامر التغيير','project.costAfter','money')}
+    ${f('2- المدة التعاقدية (يوم)','project.duration')}${f('6- المدة الإضافية الممنوحة (يوم)','project.extraDays')}
+    ${f('3- تاريخ المباشرة التعاقدي','project.startContract','date')}${f('7- تاريخ الإنجاز التعاقدي (فارغ = محسوب)','project.finishContract','date','',a.finC?`<span class="hint">المحسوب: ${ymd(a.finC)}</span>`:'')}
+    ${f('4- تاريخ المباشرة الفعلي','project.startActual','date')}${f('8- المدة التأخيرية (يوم، فارغ = محسوبة)','project.delayDays','text','',a.delay!=null?`<span class="hint">المحسوبة: ${a.delay?a.delay+' يوم':'لا توجد'}</span>`:'')}
+    ${f('تاريخ الإنجاز الفعلي أو التوقف (لاحتساب المدة التأخيرية)','project.finishActual','date')}`:`${f('1- كلفة العمل (دينار)','project.cost','money')}${f('7- كلفة العمل بعد أوامر التغيير','project.costAfter','money')}
     ${f('2- المدة التعاقدية (يوم)','project.duration')}${f('8- المدة الإضافية الممنوحة (يوم)','project.extraDays')}
     ${f('3- تاريخ المباشرة التعاقدي','project.startContract','date')}${f('9- تاريخ الإنجاز التعاقدي (فارغ = محسوب)','project.finishContract','date','',a.finC?`<span class="hint">المحسوب: ${ymd(a.finC)}</span>`:'')}
     ${f('4- تاريخ المباشرة الفعلي','project.startActual','date')}${f('10- تاريخ الإنجاز الفعلي','project.finishActual','date')}
     ${f('5- المدة التأخيرية (يوم، فارغ = محسوبة)','project.delayDays','text','',a.delay!=null?`<span class="hint">المحسوبة: ${a.delay?a.delay+' يوم':'لا توجد'}</span>`:'')}${f('11- تاريخ الاستلام الأولي','project.prelimDate','date')}
     ${f('مدة الصيانة (يوم)','project.maintDays')}<span></span>
-    ${f('6- الصيانة من (فارغ = الاستلام الأولي)','project.maintFrom','date')}${f('ولغاية (فارغ = محسوبة)','project.maintTo','date','',a.mTo?`<span class="hint">المحسوبة: ${ymd(a.mTo)}</span>`:'')}</div></details>
+    ${f('6- الصيانة من (فارغ = الاستلام الأولي)','project.maintFrom','date')}${f('ولغاية (فارغ = محسوبة)','project.maintTo','date','',a.mTo?`<span class="hint">المحسوبة: ${ymd(a.mTo)}</span>`:'')}`}</div></details>
   <details class="sec" open><summary>التوصيات</summary><div class="sec-body grid2">
-    <label class="fld full"><span>قرار اللجنة</span><select data-b="dec.type"><option value="pay" ${r.dec.type!=='hold'?'selected':''}>صرف مستحقات الشركة من التأمينات</option><option value="hold" ${r.dec.type==='hold'?'selected':''}>عدم إطلاق التأمينات (يُذكر السبب)</option></select></label>
+    <label class="fld full"><span>قرار اللجنة</span><select data-b="dec.type"><option value="pay" ${r.dec.type!=='hold'?'selected':''}>${W?'إطلاق':'صرف'} مستحقات الشركة من التأمينات</option><option value="hold" ${r.dec.type==='hold'?'selected':''}>عدم إطلاق التأمينات (يُذكر السبب)</option></select></label>
     ${r.dec.type==='hold'?f('السبب (مثل: وذلك لعدم معالجة الملاحظات ...)','dec.reason','area','full'):`${f('مبلغ التأمينات (اختياري — يُكتب رقماً وكتابةً)','dec.amount','money','full')}
     <label class="fld full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-b="dec.penalty" ${r.dec.penalty?'checked':''} style="width:auto"><span>عند وجود مدة تأخيرية: إضافة «بعد استيفاء غرامات التأخير» إلى التوصية</span></label>`}
     ${f('نص التوصية يدوياً (اختياري — يستبدل النص التلقائي)','dec.rec','area','full')}</div></details>
@@ -838,22 +852,23 @@ function paintChecks(){const b=document.getElementById('chk'),r=R();if(!b||!r)re
 main.addEventListener('input',e=>{const el=e.target,p=el.dataset.b;if(!p||view!=='edit')return;const r=R();let v=el.type==='checkbox'?el.checked:el.value;
   if(el.dataset.m)v=num(v);
   setPath(r,p,v);touch();if(p==='project.name'){const t=document.getElementById('edTitle');if(t)t.textContent=v||'استمارة بلا مشروع';}
-  renderPreview();if(p==='dec.type')renderForm();});
+  if(p==='kind'&&v==='work'&&!String(r.order.cause||'').trim())r.order.cause=WORK_CAUSE;
+  renderPreview();if(p==='dec.type'||p==='kind')renderForm();});
 main.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.m&&view==='edit'){el.value=num(el.value)?fmt(el.value):'';}
   if(el.dataset&&el.dataset.b&&/Date|start|finish|prelim|maint|duration|extraDays|delay/.test(el.dataset.b)&&view==='edit'){const y=document.getElementById('form').scrollTop;renderForm();document.getElementById('form').scrollTop=y;}});
 main.addEventListener('input',e=>{const el=e.target,k=el.dataset&&el.dataset.po;if(!k||view!=='edit')return;
   const v=el.tagName==='SELECT'?el.value:+el.value;DB.settings=DB.settings||{};DB.settings.po=Object.assign({},DB.settings.po||{},{[k]:v});
   const lab=document.getElementById('pov-'+k);if(lab)lab.textContent=v+'%';clearTimeout(saveT);saveT=setTimeout(persist,350);renderPreview();});
-function dlName(r,ext){return `استمارة-إطلاق-التأمينات_${(r.project.name||'مشروع').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,50)}.${ext}`;}
+function dlName(r,ext){return `استمارة-إطلاق-التأمينات${isWork(r)?'-الأعمال-المنجزة':''}_${(r.project.name||'مشروع').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,50)}.${ext}`;}
 async function saveBlob(name,blob){
   if(DESK&&DESK.saveFile){const buf=new Uint8Array(await blob.arrayBuffer());const res=await DESK.saveFile(name,buf);if(res==='ok')flash('تم الحفظ');else if(res==='error')flash('تعذّر الحفظ',true);return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
 function preOut(r){const L=checks(r).filter(x=>x[0]==='bad');return !L.length||confirm(`توجد ${L.length} ملاحظة على الاستمارة، منها:\n- ${L.slice(0,3).map(x=>x[1]).join('\n- ')}\n\nهل تريد المتابعة؟`);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.closest('.modal'))return;const a=b.dataset.act,i=+b.dataset.i,r=R();
   switch(a){
-    case 'new':{const n=newRecord();const last=DB.records.slice().sort((x,y)=>(y.updated||0)-(x.updated||0))[0];if(last)n.approvals=JSON.parse(JSON.stringify(last.approvals));DB.records.push(n);persist();openRec(n.id);break;}
+    case 'new':case 'newwork':{const n=newRecord(a==='newwork'?'work':'final');const last=DB.records.slice().sort((x,y)=>(y.updated||0)-(x.updated||0))[0];if(last)n.approvals=JSON.parse(JSON.stringify(last.approvals));DB.records.push(n);persist();openRec(n.id);break;}
     case 'open':openRec(b.dataset.id);break;
-    case 'dup':{e.stopPropagation();const s=DB.records.find(x=>x.id===b.dataset.id);if(!s)break;const n=newRecord();n.committee=JSON.parse(JSON.stringify(s.committee)).map(m=>Object.assign(m,{date:''}));n.approvals=JSON.parse(JSON.stringify(s.approvals)).map(m=>Object.assign(m,{date:''}));DB.records.push(n);persist();openRec(n.id);break;}
+    case 'dup':{e.stopPropagation();const s=DB.records.find(x=>x.id===b.dataset.id);if(!s)break;const n=newRecord(s.kind);n.committee=JSON.parse(JSON.stringify(s.committee)).map(m=>Object.assign(m,{date:''}));n.approvals=JSON.parse(JSON.stringify(s.approvals)).map(m=>Object.assign(m,{date:''}));DB.records.push(n);persist();openRec(n.id);break;}
     case 'delrec':{e.stopPropagation();const t=DB.records.find(x=>x.id===b.dataset.id);if(t&&confirm(`حذف استمارة «${t.project.name||'بلا مشروع'}»؟`)){DB.records=DB.records.filter(x=>x!==t);try{DESK&&DESK.tomb&&DESK.tomb(t.id);}catch(_){}persist();renderHome();}break;}
     case 'dueopen':window.__openProject(b.dataset.fn);break;
     case 'home':persist();renderHome();break;

@@ -41,7 +41,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   D.s.stop(); await wait(300);
   B1.st.setDay(cid, '2026-12-15', { e1: 'a', e2: 'p' });
   const lv = B1.st.request(cid, { type: 'l', emp: 'e3', from: '2026-12-15', to: '2026-12-16', kind: 'اعتيادية' });
-  await B1.s.syncNow().catch(() => {}); const off = B1.s.state();
+  // تقطّع عابر واحد لا يُظهر «غير متصل» (بالتصميم) — الانقطاع الثابت يظهر من المحاولة الثانية
+  await B1.s.syncNow().catch(() => {}); await B1.s.syncNow().catch(() => {}); const off = B1.s.state();
   ok('while the department PC is unreachable: the committee keeps working and sees «not connected»', off.ok === false && !!B1.st.one(cid).reqs[lv.id], JSON.stringify({ ok: off.ok, error: off.error }));
   D.s.init(); D.s.setConfig({ mode: 'server', port: PORT, key: 'k-at', name: 'القسم' }); await wait(500);
   await B1.s.syncNow(); const on = B1.s.state();

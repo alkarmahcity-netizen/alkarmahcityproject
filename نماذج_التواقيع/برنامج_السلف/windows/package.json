@@ -1,7 +1,7 @@
 {
   "name": "anbar-salaf",
   "productName": "برنامج السلف وأوامر التغيير",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "description": "برنامج السلف المرحلية والنهائية وأوامر التغيير - محافظة الأنبار",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",

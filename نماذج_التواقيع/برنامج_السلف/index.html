@@ -863,7 +863,10 @@ function build(X,d){const R=X.R,T=R.T,NO=itemNos(X.p),hd=(it,n)=>`<tr class="hdr
   ['t',5,'مبلغ الأعمال المنجزة لهذه السلفة','',fa(T.cur),''],['s','','الاستقطاعات:','','',''],
   ['',6,'التأمينات (المحتجزات)',n0(X.rec.ded.ret)?n0(X.rec.ded.ret)+'%':'',fa(T.ret),'حسب شروط العقد'],['',7,'ضريبة الدخل',n0(X.rec.ded.tax)?n0(X.rec.ded.tax)+'%':'',fa(T.tax),'حسب التعليمات النافذة'],
   ['',8,'استرداد السلفة التشغيلية','',fa(T.rec),''],['',9,'الغرامات التأخيرية','',fa(T.pen),''],['',10,'استقطاعات أخرى','',fa(T.oth),''],
-  ['t',11,'مجموع الاستقطاعات','',fa(T.dedSum),''],['t',12,'صافي المبلغ المستحق للصرف','',fa(T.net),'']];
+  ['t',11,'مجموع الاستقطاعات','',fa(T.dedSum),''],['t',12,'صافي المبلغ المستحق للصرف','',fa(T.net),'']]
+   /* الصفوف الاختيارية (منها… والاستقطاعات) تُطبع فقط إن كان فيها مبلغ، ويُعاد الترقيم */
+   .filter(r=>!(r[0]==='s'&&r[1]===''&&r[2]!=='الاستقطاعات:'&&!r[4])&&!(r[1]>=6&&r[1]<=10&&!r[4])&&!(r[2]==='الاستقطاعات:'&&!T.dedSum));
+  {let k=0;L.forEach(r=>{if(r[1]!=='')r[1]=++k})}
   const cls='dt kh',cols=[6,48,10,18,18];const head=`<tr><th>ت</th><th>التفاصيل</th><th>النسبة</th><th>المبلغ (د.ع)</th><th>الملاحظات</th></tr>`;
   const rows=L.map(r=>`<tr class="${r[0]==='t'?'tot':r[0]==='s'?'ln':''}">${td(r[1],'c')}${td(esc(r[2]))}${td(r[3],'num')}${td(r[4],'num')}${td(r[5],'nt')}</tr>`);
   return{cls,cols,head,rows,tail:`<div class="words">المبلغ الصافي كتابةً: فقط ( ${T.net>0?words(T.net):'..........'} ) دينار عراقي لا غير</div>`}}
@@ -1087,6 +1090,9 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
    a.set('D'+row,ls.length?{f:`IF(COUNT(${DF}!H${dr+1}:H${dr+5})=0,"",ROUND(SUM(${DF}!H${dr+1}:H${dr+5}),${dc}))`}:(r.c.m||null))});
   if(warnMore)warn.push('بعض الفقرات لها أكثر من 5 أسطر ذرعة: جُمعت الأسطر الزائدة في سطر واحد بملف Excel، والتفاصيل كاملة في PDF');
   [[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)c.set('F'+r,R.coNo?`بموجب أمر التغيير رقم ( ${R.coNo} )`:'⚠ لا يوجد أمر تغيير');else{c.set('D'+r,null);c.set('E'+r,null);c.set('F'+r,null)}});
+  {const v3=vis('xl/worksheets/sheet3.xml',12,23);[[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)v3.rows.add(r)});[15,16,17].forEach(r=>v3.rows.add(r));
+   const dd=[[19,T.ret],[20,T.tax],[21,T.rec],[22,T.pen],[23,T.oth]].filter(([,v])=>v>0);if(dd.length)v3.rows.add(18);dd.forEach(([r])=>v3.rows.add(r));
+   let k=5;dd.forEach(([r])=>c.set('A'+r,++k));c.set('A24',++k);c.set('A25',++k)}
   c.set('F16',R.prevNo?`لغاية السلفة رقم ( ${R.prevNo} )`:null);
   c.set('E16',T.prev||0);c.set('D19',n0(A.ded.ret)/100);c.set('D20',n0(A.ded.tax)/100);c.set('E21',T.rec||0);c.set('E22',T.pen||0);c.set('E23',T.oth||0);
   c.set('D27',`فقط ( ${T.net>0?words(T.net):'............................'} ) دينار عراقي لا غير`)}

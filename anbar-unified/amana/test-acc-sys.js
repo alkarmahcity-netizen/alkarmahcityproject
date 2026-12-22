@@ -109,6 +109,13 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   ok('raised stays from the shortages form when a summary file with another raised amount is imported later', s3.a.raised === 120000000 && s3.a.paid === 150000000, JSON.stringify(s3.a));
   ok('a summary file imported afterwards does not override the accounts-system documents (others still updated)', s3.a.paid === 150000000 && s3.z.paid === 10000000 && /سبق تحديثه من ملف نظام الحسابات/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
   /* ملف المستندات وحده (Expenses فقط) */
+  /* كشف المطابقة وبدء الحسابات من جديد */
+  await imp('Projects_2026.xlsx', book);
+  const rc2 = await am(`(async()=>{let B;const o=saveFile;saveFile=(n,b)=>{B=b};exportRecon(window.__accLast);saveFile=o;const bk=await readBook(new File([B],'r.xlsx'));const s1=bk[0].rows,H=s1[3],ia=H.indexOf('المصروف حسب ملف الحسابات'),ip=H.indexOf('المصروف في البرنامج'),io=H.indexOf('عدد الأمر الإداري');
+    const ra=s1.find(r=>r&&String(r[io])==='501');return {sheets:bk.map(x=>x.name).join(','),a:ra?[ra[ia],ra[ip]]:null,none:bk[1].rows.length-4,vd:bk[2].rows.length-4}})()`);
+  ok('reconciliation workbook: per project accounts vs program (project a 150M = 150M), unmatched rows, voided cheques', rc2.sheets === 'المطابقة,صرفيات بلا مشروع,صكوك لم تُحسب' && rc2.a && +rc2.a[0] === 150000000 && +rc2.a[1] === 150000000 && rc2.none >= 1 && rc2.vd === 1, JSON.stringify(rc2));
+  const rs = await am(`(()=>{const r=resetAcc();const a=P().find(x=>x.id==='a'),c=calc(a);return [r.n>0,c.paid,c.raised,a.advances.every(x=>x.src==='fill'||x.audit)].join('|')})()`);
+  ok('reset accounts: all accounts spending removed, shortages-form raised kept', rs === 'true|0|120000000|true', rs);
   const t4 = await am(`(async()=>{const bk=${book};const L=await readBook(new File([bk],'x.xlsx'));const e=L.find(s=>s.name==='Expenses');const r=parseAccSys(e),p=parseAccSys(L.find(s=>s.name==='Projects'));
     return {d:r.detail,n:r.rows.length,other:r.other,ops:r.ops,pd:p.detail,pn:p.rows.length,net:r.rows.find(x=>x.cheque==='3002').paid,reg:r.rows.find(x=>x.cheque==='3002').reg}})()`);
   /* سجل البرنامج: المرفوع، السلفة التشغيلية، المسدد منها، المصروف، والمتبقي = الأمر − التشغيلية + المسدد − المصروف */

@@ -36,6 +36,9 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   mk('w', 2025, '660', 'فك اختناق شبكة حي طاء', 162850000, ['م.نزار حامد سعد'], { advances: [
     { id: 'w2', no: '2', date: '2026-05-18', raised: 0, paid: 162850000, cheque: '11/ 0519', note: 'من ملف الحسابات', src: 'acc', sys: 1 },
     { id: 'w3', no: '3', date: '2026-05-18', raised: 0, paid: 162850000, cheque: '4283', note: 'من ملف الحسابات — كامل المبلغ', src: 'acc', sys: 1 }] }),
+  /* أمر أصلي وملحقه بالاسم نفسه، والملحق بلا مبلغ ومكتوب في ملاحظاته «ملحق الامر الإداري 670» (حالة 18331/26425) */
+  mk('k1', 2025, '670', 'انشاء بناية شعبة زراعة ياء', 248940000, ['م.حسام عنيد رشيد'], { orderDate: '2025-08-13', notes: 'ملحق الامر الإداري 680 في 2/11/2025' }),
+  mk('k2', 2025, '680', 'انشاء بناية شعبة زراعة ياء', 0, ['م.حسام عنيد رشيد'], { orderDate: '2025-11-02', notes: 'ملحق الامر الإداري 670 في 13/8/2025' }),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -71,6 +74,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   ok('on opening: raised only from the shortages form (copies of paid in accounts lines cleared), leftovers of earlier imports removed', uu === '246500000|246500000|0|u0,u3,u4,u7', uu);
   const ww = await am(`(()=>{const p=P().find(x=>x.id==='w');return p.advances.map(a=>a.id).join(',')+'|'+calc(p).paid})()`);
   ok('the same payment recorded twice (document number as cheque and the cheque) kept once on opening', ww === 'w3|162850000', ww);
+  const kk = await am(`(()=>{dedupe();const a=P().find(x=>x.id==='k1'),b=P().find(x=>x.id==='k2');return [a.kind,a.dupOf||'',b.kind,b.addOf,b.dupOf||''].join('|')})()`);
+  ok('an addendum named like its order with no amount (noted «ملحق الامر الإداري N») is an addendum of the older order; the order stays a project', kk === 'p||add|670|', kk);
   const qq = await am(`(()=>{const p=P().find(x=>x.id==='q');return p.advances.map(a=>a.id).join(',')})()`);
   ok('leftovers of the 1.13 accounts-system import (document number as cheque, empty lines) removed once on opening; other accounts advances kept', qq === 'q3', qq);
   const mg = await am(`(()=>{const p=P().find(x=>x.id==='f');return {n:p.advances.length,src:p.advances.map(a=>a.src).join(','),r:calc(p).raised}})()`);

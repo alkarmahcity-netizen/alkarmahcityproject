@@ -349,7 +349,19 @@ function simGroups(){const L=P().filter(p=>p.kind!=='add'&&!p.notDup&&simKey(p).
     let n=0;A.forEach(w=>{if(Bt.has(w))n++;});if(n/(A.size+Bt.size-n)>=0.85)u(a.id,b.id);}
   const G=new Map();L.forEach(p=>{const r=f(p.id);(G.get(r)||G.set(r,[]).get(r)).push(p);});
   return [...G.values()].filter(g=>g.length>1);}
-function dedupe(){let moved=0,n=0;P().forEach(p=>{if(p.dupOf&&!P().some(x=>x.id===p.dupOf))delete p.dupOf;});
+/* ملحق مكتوب في الملاحظات («ملحق الامر الإداري 18331») ومبلغه نص أو صفر أو اسمه اسم الأمر الأصلي نفسه: يُعدّ ملحقاً للأمر الأقدم (لا مشروعاً ولا نسخة مكررة).
+   الأمر الأصلي الذي تذكر ملاحظاته ملحقه الأحدث يبقى مشروعاً */
+function markAdds(){let n=0;const L=P().filter(p=>p.kind!=='add'&&p.orderNo);
+  L.forEach(p=>{const t=AN([p.name,p.notes,p.sitNote,p.fillNote].filter(Boolean).join(' '));const m=/ملحق\S*\s*(?:(?:ال|لل|ل|ب|بال)?(?:امر|اوامر)\S*|امرنا)[^\d]{0,30}(\d{3,6})(?![\d\/\-.])/.exec(t);if(!m)return;
+    const o=L.find(x=>x!==p&&String(x.orderNo).replace(/\D/g,'')===m[1]);if(!o)return;
+    const older=(o.orderDate&&p.orderDate)?o.orderDate<p.orderDate:(yearOf(o)<yearOf(p)||(yearOf(o)===yearOf(p)&&+m[1]<+String(p.orderNo).replace(/\D/g,'')));if(!older)return;
+    const A=simToks(p),B=simToks(o);let c=0;A.forEach(w=>{if(B.has(w))c++;});const same=nk(AN(p.name)).replace(/\s+/g,'')===nk(AN(o.name)).replace(/\s+/g,'')||(A.size>=3&&c/Math.max(1,A.size+B.size-c)>=0.6);if(!same&&num(p.amount)>0)return;
+    if(num(p.amount)>0&&Math.abs(num(p.amount)-num(o.amount))<1)return;   /* بالمبلغ نفسه: إعادة إصدار للأمر (نسخة مكررة) لا زيادة */
+    p.kind='add';p.addOf=m[1];if(p.dupOf)delete p.dupOf;p.updated=Date.now();n++;});
+  /* سجلان للأمر نفسه (السنة والرقم) أحدهما ملحق: الآخر ملحق أيضاً */
+  P().filter(p=>p.kind==='add').forEach(a=>{const no=String(a.orderNo||'').replace(/\D/g,'');if(!no)return;P().forEach(p=>{if(p!==a&&p.kind!=='add'&&String(p.orderNo||'').replace(/\D/g,'')===no&&yearOf(p)===yearOf(a)&&nk(AN(p.name)).slice(0,20)===nk(AN(a.name)).slice(0,20)){p.kind='add';if(a.addOf)p.addOf=a.addOf;p.dupOf=a.id;p.updated=Date.now();n++;}});});
+  P().forEach(p=>{if(p.dupOf&&p.kind!=='add'){const m=P().find(x=>x.id===p.dupOf);if(m&&m.kind==='add'){delete p.dupOf;p.updated=Date.now();}}});return n;}
+function dedupe(){let moved=0,n=0;markAdds();P().forEach(p=>{if(p.dupOf&&!P().some(x=>x.id===p.dupOf))delete p.dupOf;});
   simGroups().forEach(g=>{g.sort((a,b)=>(a.status==='cancel')-(b.status==='cancel')||(b.orderDate||'').localeCompare(a.orderDate||'')||num(b.orderNo)-num(a.orderNo));const m=g[0];
     if(m.dupOf){delete m.dupOf;}g.slice(1).forEach(d=>{if(d.dupOf!==m.id){d.dupOf=m.id;d.updated=Date.now();n++;}
       /* ملف التخصيصات يكرر السلفة التشغيلية نفسها على كل أوامر المشروع: السلفة المطابقة (الرقم والمبلغان والتاريخ) لا تُنقل مرة ثانية */
@@ -377,12 +389,13 @@ const isAmtAdd=p=>p.kind==='add'&&num(p.amount)>0&&!REPL.test([...(p.exec||[]),.
 let _adx=null,_adxS='';
 function addIdx(){const L=DB.records,sig=L.length+'|'+L.reduce((a,r)=>Math.max(a,+(r&&r.updated)||0),0);if(_adx&&_adxS===sig)return _adx;_adxS=sig;
   const by=new Map();L.forEach(p=>{if(p&&p.type==='p'&&p.kind!=='add'&&p.orderNo){const n=String(p.orderNo).replace(/\D/g,'');if(n){if(!by.has(n))by.set(n,[]);by.get(n).push(p);}}});
-  const par=new Map(),un=[],ln=new Map(),base=L.filter(p=>p&&p.type==='p'&&p.kind!=='add'&&!p.dupOf&&p.name).map(p=>({p,k:nk(AN(p.name)).replace(/\s+/g,'')}));
+  const par=new Map(),un=[],ln=new Map(),seenA=new Set(),base=L.filter(p=>p&&p.type==='p'&&p.kind!=='add'&&!p.dupOf&&p.name).map(p=>({p,k:nk(AN(p.name)).replace(/\s+/g,'')}));
   /* بلا رقم أمر: «ملحق <اسم المشروع>» يُربط بالمشروع الذي يطابق اسمه (بداية أحد الاسمين الآخر) إن كان واحداً */
   const byName=(a,y)=>{const r=nk(AN(a.name).replace(/^\s*ملحق\S*\s*/,'')).replace(/\s+/g,'');if(r.length<12)return [];const c=base.filter(x=>x.k.length>=12&&(r.startsWith(x.k)||x.k.startsWith(r))&&(!y||yearOf(x.p)<=y)).map(x=>x.p);return c.length===1?c:[];};
-  L.forEach(a=>{if(!a||a.type!=='p'||!isAmtAdd(a))return;const n=addRef(a),y=yearOf(a);let c=(n&&by.get(n))||(n?[]:byName(a,y));
+  L.forEach(a=>{if(!a||a.type!=='p'||!isAmtAdd(a)||(a.dupOf&&L.some(x=>x&&x.id===a.dupOf&&x.kind==='add')))return;const n=addRef(a),y=yearOf(a);let c=(n&&by.get(n))||(n?[]:byName(a,y));
     let q=c.find(x=>yearOf(x)===y)||c.filter(x=>!y||yearOf(x)<=y).sort((u,v)=>yearOf(v)-yearOf(u))[0]||c[0];if(q&&q.dupOf)q=L.find(x=>x.id===q.dupOf)||q;
     const v=num(a.amount),cx=isCancelled(a);if(!q){un.push(a);return;}ln.set(a.id,q.id);
+    /* سجلان للملحق نفسه (من ملفين): يُحسب مرة واحدة */const tk=q.id+'|'+String(a.orderNo).replace(/\D/g,'')+'|'+yearOf(a)+'|'+Math.round(v);if(seenA.has(tk))return;seenA.add(tk);
     const e=par.get(q.id)||{live:0,all:0,cx:0,list:[]};e.all+=v;if(cx)e.cx+=v;else e.live+=v;e.list.push(a);par.set(q.id,e);});
   return _adx={par,un,ln};}
 const ADD0={live:0,all:0,cx:0,list:[]};
@@ -877,7 +890,11 @@ function parseAccSys(sh){const rows=sh.rows||[];let hdr=-1,C=null;
   return {rows:out,other,ops,detail};}
 const accToks=s=>new Set(nk(s).split(' ').filter(w=>w.length>1&&!/^(في|من|الى|على|مع|عدد|لل)$/.test(w)));
 let ACCX=null;
-const accIdx=()=>P().filter(p=>p.kind!=='add').map(p=>({p,m:(p.dupOf&&P().find(x=>x.id===p.dupOf))||p,P:new Set((p.exec||[]).map(accPerson).filter(Boolean)),T:accToks(p.name),k:hk(p.name),a:num(p.amount),a2:calc(p).amt}));
+/* الأمر الذي يُصرف عليه في الحسابات قد يكون ملحقاً أو نسخة مكررة: يُحسب صرفه للمشروع الأصلي */
+function accHome(p){if(!p)return null;if(p.kind==='add'){const n=String(p.addOf||'').replace(/\D/g,'')||addRef(p),pid=addIdx().ln.get(p.id);
+    let q=(pid&&P().find(x=>x.id===pid))||(n&&P().filter(x=>x.kind!=='add'&&String(x.orderNo).replace(/\D/g,'')===n).sort((a,b)=>(yearOf(a)===yearOf(p)?0:1)-(yearOf(b)===yearOf(p)?0:1))[0]);if(!q)return null;p=q;}
+  return (p.dupOf&&P().find(x=>x.id===p.dupOf))||p;}
+const accIdx=()=>P().map(p=>({p,m:accHome(p)})).filter(x=>x.m).map(({p,m})=>({p,m,P:new Set((p.exec||[]).map(accPerson).filter(Boolean)),T:accToks(p.name),k:hk(p.name),a:num(p.amount),a2:calc(p).amt}));
 function accMatchSys(it){const X=ACCX||(ACCX=accIdx()),C=new Set(it.com),T=accToks(it.name),k=hk(it.name),A=it.cost;let best=null,second=-1;
   for(const c of X){let ov=0;C.forEach(n=>{if(c.P.has(n))ov++;});const am=A>0&&(Math.abs(A-c.a)<1||Math.abs(A-c.a2)<1),ex=k===c.k;if(!ov&&!am&&!ex)continue;
     let n=0;T.forEach(w=>{if(c.T.has(w))n++;});const j=n/Math.max(1,T.size+c.T.size-n);
@@ -886,8 +903,8 @@ function accMatchSys(it){const X=ACCX||(ACCX=accIdx()),C=new Set(it.com),T=accTo
     if(!best||s>best.s){if(best&&best.p!==c.m)second=Math.max(second,best.s);best={s,p:c.m};}else if(c.m!==best.p)second=Math.max(second,s);}
   return best&&second<=best.s-0.5?best.p:null;}
 function accMatch(it){if(it.sys)return accMatchSys(it);const L=P().filter(p=>p.kind!=='add');let c=[];
-  if(it.pid){const q=P().find(p=>p.id===it.pid);if(q)return (q.dupOf&&P().find(x=>x.id===q.dupOf))||q;}
-  if(it.no){c=L.filter(p=>String(p.orderNo||'').replace(/\D/g,'')===it.no);if(c.length>1&&it.year)c=c.filter(p=>yearOf(p)===it.year)||c;if(c.length>1&&it.name){const k=nk(it.name);const e=c.filter(p=>nk(p.name)===k);if(e.length)c=e;}}
+  if(it.pid){const q=P().find(p=>p.id===it.pid);if(q)return accHome(q);}
+  if(it.no){c=L.filter(p=>String(p.orderNo||'').replace(/\D/g,'')===it.no);if(!c.length){const ad=P().filter(p=>p.kind==='add'&&String(p.orderNo||'').replace(/\D/g,'')===it.no).map(accHome).filter(Boolean);if(ad.length)return ad[0];}if(c.length>1&&it.year)c=c.filter(p=>yearOf(p)===it.year)||c;if(c.length>1&&it.name){const k=nk(it.name);const e=c.filter(p=>nk(p.name)===k);if(e.length)c=e;}}
   if(!c.length&&it.name){const k=nk(it.name);c=L.filter(p=>nk(p.name)===k&&(!it.year||yearOf(p)===it.year));
     if(!c.length){const A=new Set(k.split(' ').filter(w=>w.length>1));const sc=L.filter(p=>!it.year||yearOf(p)===it.year).map(p=>{const B=new Set(nk(p.name).split(' ').filter(w=>w.length>1));let n=0;A.forEach(w=>{if(B.has(w))n++;});return {p,j:n/Math.max(1,A.size+B.size-n)};}).filter(x=>x.j>=0.8).sort((a,b)=>b.j-a.j);
       if(sc.length&&(sc.length===1||sc[0].j>sc[1].j))c=[sc[0].p];}}
@@ -1648,7 +1665,7 @@ $('#main').addEventListener('change',e=>{const id=e.target.id;if(e.target.datase
 $('#main').addEventListener('keydown',e=>{const t=e.target;if(t.dataset&&t.dataset.ll&&e.key==='Enter'){const ll=parseLL(t.value);if(!ll)return flash('صيغة الإحداثيات غير مفهومة',true);const p=P().find(x=>x.id===t.dataset.ll);if(p){p.lat=ll.lat;p.lng=ll.lng;touch(p);persist();render();flash('حُفظت الإحداثيات');}}});
 /* من نظام آخر: فتح مشروع برقم أمره الإداري */
 window.__openProject=a=>{const p=P().find(x=>String(x.orderNo)===String(a)||x.id===a);if(p){openProj(p.id);return true;}return false;};
-load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)<2){s0.dedupeV=2;s0.updated=Date.now();dedupe();cleanAdvDups();persist(true);}
+load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)<3){s0.dedupeV=3;s0.updated=Date.now();dedupe();cleanAdvDups();persist(true);}
   /* استمارة قرار تدقيق السلف بلا توقيع الرقابة المالية / الرقابة والتدقيق الداخلي (يُرفع من الإعدادات المحفوظة مرة واحدة) */
   if(s0&&!s0.audGov){s0.audGov=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.map(m=>/نائب\s+المحافظ/.test(m.title||'')?Object.assign({},m,{title:'محافظ الأنبار',name:''}):m);s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audDiv){s0.audDiv=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/شعبة تنفيذ/.test(m.title||'')))s0.audApp=[{mark:'',name:s0.divMgr||DEF_SET.divMgr,title:'مدير شعبة تنفيذ العمل أمانة'},...s0.audApp];s0.updated=Date.now();persist(true);}

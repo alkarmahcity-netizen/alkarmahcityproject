@@ -39,6 +39,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* أمر أصلي وملحقه بالاسم نفسه، والملحق بلا مبلغ ومكتوب في ملاحظاته «ملحق الامر الإداري 670» (حالة 18331/26425) */
   mk('k1', 2025, '670', 'انشاء بناية شعبة زراعة ياء', 248940000, ['م.حسام عنيد رشيد'], { orderDate: '2025-08-13', notes: 'ملحق الامر الإداري 680 في 2/11/2025' }),
   mk('k2', 2025, '680', 'انشاء بناية شعبة زراعة ياء', 0, ['م.حسام عنيد رشيد'], { orderDate: '2025-11-02', notes: 'ملحق الامر الإداري 670 في 13/8/2025' }),
+  mk('v', 2026, '690', 'تبليط الطرق الفرعية لمنطقة واو', 181000000, ['م.ثامر حسين علي', 'م.رعد فالح كريم', 'السيد عمار ياسين طه']),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -46,8 +47,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   await sleep(3000);
   const am = c => app.evaluate(async (_, c) => global.__amana.views.am.webContents.executeJavaScript(c), c);
   const book = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>v===''?t(''):({v,s:X.int});
-    const PH=['اسم الخطة','اسم المشروع','اسم الشركة','الكلفة الكلية (مبلغ العقد)','مبلغ العقد بعد التغيير','مجموع المصروف الكلي','المصروف الكلي + الاشراف والمراقبة','مصروف 11319\\n(2026)','مصروف 11514\\n(2026)','امانات 11319\\n(2026)','امانات 11514\\n(2026)','السلف التشغيلية'];
-    const pr=(plan,name,com,cost,prev,tot,c1,c2,op)=>[t(plan),t(name),t(com),n(cost),n(cost),n(prev),n(tot),n(''),n(c1),n(''),n(c2),n(op)];
+    const PH=['اسم الخطة','اسم المشروع','اسم الشركة','الكلفة الكلية (مبلغ العقد)','مبلغ العقد بعد التغيير','مجموع المصروف الكلي','المصروف الكلي + الاشراف والمراقبة','مصروف 11319\\n(2026)','مصروف 11514\\n(2026)','امانات 11319\\n(2026)','امانات 11514\\n(2026)','السلف التشغيلية','حالة المشروع'];
+    const pr=(plan,name,com,cost,prev,tot,c1,c2,op,stt)=>[t(plan),t(name),t(com),n(cost),n(cost),n(prev),n(tot),n(''),n(c1),n(''),n(c2),n(op),t(stt||'')];
     const Prj=[[t('')],PH.map(t),
       pr('إعادة الاستقرار','تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,100000000,150000000,50000000,'',20000000),
       pr('تشغيلية','تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,'','','','',20000000),
@@ -55,6 +56,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
       pr('منافذ حدودية','انشاء جدار ساند في منطقة باء','قاسم نوري جاسم / نادية فارس حميد / زيد طارق سالم',100000000,'',60000000,'',60000000,''),
       pr('إعادة الاستقرار','تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,'',80000000,80000000,'',''),
       pr('إعادة الاستقرار','تجهيز منظومة كاميرات','شركة النور للمقاولات العامة / علي حسن',900000000,'',300000000,300000000,'',''),
+      pr('تشغيلية','تبليط الطرق الفرعية لمنطقة واو','ثامر حسين علي / صباح نوري عدنان / عمار ياسين طه',181000000,'',0,'','','','فسخ عقد'),
+      pr('تشغيلية','تبليط الطرق الفرعية لمنطقة واو','ثامر حسين علي / رعد فالح كريم / عمار ياسين طه',181000000,'',0,'','','',''),
       pr('تشغيلية','أجور تجهيز الوقود للدوائر لشهر اذار','قاسم نوري جاسم / ياسر عبد كريم / عمر داود سلمان',30000000,'',30000000,30000000,'','')];
     const EH=['ت','اسم المشروع','اسم الشركة','التبويب','الكلفة الكلية (مبلغ العقد)','مبلغ العقد بعد التغيير','المصروف التراكمي','مصروف 11319','امانات 11319','مصروف 11514','امانات 11514','سلفة تشغيلية','تفاصيل المستند','رقم المستند','تاريخ المستند','سنة المصروف','مبلغ المستند','رقم الصك','تاريخ الصك','مبلغ الصك','تأمينات نظامية','ضرائب','سلف تشغيلية'];
     const ex=(i,name,com,cost,c1,c2,op,det,no,dt,chq,ded)=>[t(i),t(name),t(com),t('6452'),n(cost),n(cost),n(''),n(''),n(''),n(c1),n(c2),n(op),t(det),t(no),t(dt),t('2026'),n((+c1||0)+(+c2||0)+(+op||0)),t(chq),t(dt),n(''),n(''),n(''),n(ded)];
@@ -66,10 +69,12 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
       ex(4,'تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,80000000,'','','كامل المبلغ','11/ 0600','2026-07-01','3004',''),
       ex(5,'تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,80000000,'','','كامل المبلغ','12/ 0700','2026-08-01','3005',''),
       ex(6,'أجور تجهيز الوقود للدوائر لشهر اذار','قاسم نوري جاسم / ياسر عبد كريم / عمر داود سلمان',30000000,30000000,'','','كامل المبلغ','13/ 0800','2026-03-01','3006',''),
+      ex(8,'تبليط الطرق الفرعية لمنطقة واو','ثامر حسين علي / صباح نوري عدنان / عمار ياسين طه',181000000,'','',36000000,'تشغيلية','14/ 0680','2026-07-19','4449',''),
+      ex(9,'تبليط الطرق الفرعية لمنطقة واو','ثامر حسين علي / رعد فالح كريم / عمار ياسين طه',181000000,'','',36000000,'تشغيلية','15/ 0731','2026-08-09','4502',''),
       ex(7,'تجهيز منظومة كاميرات','شركة النور للمقاولات العامة / علي حسن',900000000,300000000,'','','سلفة اولى','14/ 0900','2026-04-01','3007','')];
     return XLW.book([{name:'Projects',rows:Prj},{name:'Expenses',rows:Exp}]);})()`;
   const imp = (nm, src) => am(`(async()=>{await importFiles([new File([${src}],'${nm}')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
-  const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
+  const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z','v'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
   const uu = await am(`(()=>{const c=calc(P().find(x=>x.id==='u'));return [c.raised,c.paid,c.rem,P().find(x=>x.id==='u').advances.map(a=>a.id).join(',')].join('|')})()`);
   ok('on opening: raised only from the shortages form (copies of paid in accounts lines cleared), leftovers of earlier imports removed', uu === '246500000|246500000|0|u0,u3,u4,u7', uu);
   const ww = await am(`(()=>{const p=P().find(x=>x.id==='w');return p.advances.map(a=>a.id).join(',')+'|'+calc(p).paid})()`);
@@ -91,10 +96,11 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   ok('an old accounts-import copy of the same payment is removed (no double payment); raised only from the shortages form (120M; the 300M in the finance file not added), paid only from the documents; raised is not set equal to paid',
     s1.a.paid === 150000000 && s1.a.raised === 120000000 && s1.a.n === 4 && !s1.a.adv.some(x => /09\/ 0413/.test(x)) && s1.a.adv.includes('fill|0||') && /سلف من استيراد سابق للحسابات حُذفت[^:]*: 1/.test(t1), JSON.stringify(s1.a));
   ok('same name and amount: matched by execution committee (2025 → 100M total, 2026 → 60M document)', s1.b1.paid === 100000000 && s1.b2.paid === 60000000 && s1.b2.adv.length === 1, JSON.stringify([s1.b1, s1.b2]));
+  ok('a cheque of a «فسخ عقد» row with zero total (re-issued after a committee member left) is not counted: the operating advance counted once', s1.v.paid === 36000000 && s1.v.adv.join() === 'acc|36000000|2026-08-09|4502' && /فسخ عقد/.test(t1), JSON.stringify(s1.v));
   ok('duplicate record: the amount goes to the original project; documents above the total (repeated document) → the total is taken', s1.m.paid === 80000000 && s1.d.paid === 0 && /اعتُمد المصروف الكلي: 610/.test(t1), JSON.stringify([s1.m, s1.d]));
   ok('a project sharing one committee member but with another name is not matched; committee expenses that are not projects are reported, not applied',
     s1.z.paid === 0 && /سطر لم يُعثر على مشروعه/.test(t1) && /أجور تجهيز الوقود/.test(t1), JSON.stringify(s1.z));
-  ok('operating advances counted once (deducted part subtracted from the later payment)', /سلف تشغيلية حُسبت مصروفاً[^:]*: 1/.test(t1) && /مصروف السنوات السابقة: 1/.test(t1), '');
+  ok('operating advances counted once (deducted part subtracted from the later payment)', /سلف تشغيلية حُسبت مصروفاً[^:]*: 3/.test(t1) && /مصروف السنوات السابقة: 1/.test(t1), '');
   const t2 = await imp('Projects_2026.xlsx', book); const s2 = await st();
   ok('re-importing the same file changes nothing (documents updated, not added again)', JSON.stringify(s2) === JSON.stringify(s1) && /سلف أُضيفت: 0/.test(t2), t2.slice(0, 300));
   /* ملف مجاميع (استمارة الحسابات) بعده: لا يغيّر ما جاء من المستندات */
@@ -108,7 +114,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* سجل البرنامج: المرفوع، السلفة التشغيلية، المسدد منها، المصروف، والمتبقي = الأمر − التشغيلية + المسدد − المصروف */
   const rc = await am(`(()=>{const p={id:'r1',amount:100000000,advances:[{raised:40000000,op:20000000,ded:15000000,reg:30000000,paid:35000000},{raised:10000000,paid:5000000}]};const c=calc(p);return [c.raised,c.op,c.ded,c.spent,c.rem].join(',')})()`);
   ok('record: raised, operating advance, settled from it, spent; remaining = order − operating + settled − spent', rc === '50000000,20000000,15000000,35000000,60000000', rc);
-  ok('Expenses sheet parsed alone: each document a payment, net of the deducted operating advance', t4.d && t4.n === 6 && t4.other === 1 && t4.ops === 1 && !t4.pd && t4.pn === 6 && t4.net === 30000000 && t4.reg === 50000000, JSON.stringify(t4));
+  ok('Expenses sheet parsed alone: each document a payment, net of the deducted operating advance', t4.d && t4.n === 8 && t4.other === 1 && t4.ops === 3 && !t4.pd && t4.pn === 6 && t4.net === 30000000 && t4.reg === 50000000, JSON.stringify(t4));
   await app.close();
   R.forEach(r => console.log(r[0], '-', r[1], r[0] === 'FAIL' ? '\n   ' + r[2] : ''));
   const f = R.filter(r => r[0] === 'FAIL').length; console.log(f ? f + ' FAILED' : 'ALL PASS (' + R.length + ')'); process.exit(f ? 1 : 0);

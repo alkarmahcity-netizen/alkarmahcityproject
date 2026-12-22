@@ -15,6 +15,9 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   mk('m', 2026, '610', 'تاهيل مدرسة جيم', 80000000, ['م.رافد صباح كريم', 'م.لمى عادل فاضل', 'السيد حمزة سالم عيد']),
   mk('d', 2026, '611', 'تأهيل مدرسة جيم الابتدائية', 80000000, ['م.فراس كامل سعيد', 'م.لمى عادل فاضل', 'السيد حمزة سالم عيد'], { dupOf: 'm' }),
   /* مشروع آخر بلجنة مشتركة في عضو واحد ولا يشبه الاسم: لا يطابق */
+  /* مبالغ استمارة النواقص (تراكمية) مع نسخ منقولة من أوامر مكررة: تبقى مرة واحدة */
+  mk('f', 2025, '630', 'تبليط طريق قرية هاء', 90000000, ['م.ياسين فهد علي'], { advances: [{ id: 'f1', no: '1', date: '', raised: 90000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص' },
+    { id: 'f2', no: '1', date: '', raised: 90000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص — من الأمر 631' }, { id: 'f3', no: '1', date: '', raised: 89000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص — من الأمر 632' }] }),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -46,7 +49,13 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     return XLW.book([{name:'Projects',rows:Prj},{name:'Expenses',rows:Exp}]);})()`;
   const imp = (nm, src) => am(`(async()=>{await importFiles([new File([${src}],'${nm}')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
   const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
-  const t1 = await imp('Projects_2026.xlsx', book); const s1 = await st();
+  const mg = await am(`(()=>{const p=P().find(x=>x.id==='f');return {n:p.advances.length,src:p.advances.map(a=>a.src).join(','),r:calc(p).raised}})()`);
+  ok('shortages-form raised amounts copied from duplicate orders are kept once (raised no longer multiplied)', mg.n === 1 && mg.src === 'fill' && mg.r === 90000000, JSON.stringify(mg));
+  const sum0 = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2025),t('630'),t('تبليط طريق قرية هاء'),n(90000000),n(40000000),t('f')]]}]);})()`;
+  const t1 = await am(`(async()=>{await importFiles([new File([${sum0}],'old.xlsx'),new File([${book}],'Projects_2026.xlsx')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
+  const s1 = await st(); const fz = await am(`(()=>{const p=P().find(x=>x.id==='f'),c=calc(p);return [c.raised,c.paid,p.advances.length]})()`);
+  ok('both files imported together: the accounts-system documents win for the same project (summary row left), other projects take the summary; form amounts replaced',
+    /في الملفين معاً[^:]*: 1/.test(t1) && JSON.stringify(fz) === JSON.stringify([90000000, 40000000, 1]), JSON.stringify(fz));
   ok('accounts-system file recognised (Projects + Expenses), company and ledger rows left out', /ملف نظام الحسابات: المصروف الكلي لكل مشروع/.test(t1) && /ملف نظام الحسابات: مستندات الصرف/.test(t1) && /سطور شركات وقيود \(ليست تنفيذ أمانة\) تُركت: 2/.test(t1), t1.slice(0, 400));
   ok('project with operating advance + later payment + prior-year spending: paid = its total once (150M), no double counting',
     s1.a.paid === 150000000 && s1.a.adv.includes('accprev|100000000||') && s1.a.adv.some(x => /^acc\|20000000\|2026-02-01\|3001$/.test(x)) && s1.a.adv.some(x => /^acc\|30000000\|2026-05-01\|3002$/.test(x)), JSON.stringify(s1.a));

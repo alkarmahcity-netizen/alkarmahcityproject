@@ -63,7 +63,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 </head>
 <body>
-<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 10</small></div></header>
+<header><img alt="" src="data:image/png;base64,__LOGO__"><div><b>التقرير الشهري للمهندس المقيم</b><small>محافظة الأنبار — قسم الشؤون الهندسية · نموذج الإصدار 12</small></div></header>
 <div id="notLink" hidden style="background:#b42318;color:#fff;padding:14px 16px;font-weight:700;line-height:1.8;text-align:center">⚠ هذا ملف النموذج وليس الرابط — لا يُرسل منه التقرير ولا تُقرأ فيه الصور.<br><span style="font-weight:400">افتح <b>الرابط</b> الذي أرسله قسم الشؤون الهندسية (ينتهي بـ /exec) في متصفح Safari أو Chrome.</span></div>
 <main id="app">
 <form id="f" novalidate>
@@ -131,7 +131,7 @@ textarea{min-height:76px;resize:vertical}
 (function(){
 'use strict';
 var LOGO='data:image/png;base64,__LOGO__';
-var FORM_VER='11';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
+var FORM_VER='12';   // يُطبع أسفل كل تقرير: به يُعرف إن كان المقيم يستعمل آخر نسخة
 /* فُتح الملف نفسه (معاينة الملفات / بريد) بدل رابط Apps Script: لا إرسال ولا قراءة صور — تنبيه واضح */
 var LINKED=!!(window.google&&google.script&&google.script.run);
 if(!LINKED&&!/[?&]test=1/.test(location.search)){var nl=document.getElementById('notLink');if(nl)nl.hidden=false;}
@@ -142,7 +142,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function val(n){var e=F.elements[n];if(!e)return '';if(e.length&&e[0]&&e[0].type==='radio'){for(var i=0;i<e.length;i++)if(e[i].checked)return e[i].value;return '';}return String(e.value||'').trim();}
 var MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 function mLabel(m){var x=/^(\d{4})-(\d{2})/.exec(m||'');return x?MONTHS[+x[2]-1]+' '+x[1]:m;}
-function dmy(d){var x=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return x?x[3]+'/'+x[2]+'/'+x[1]:'';}
+function dmy(d){var x=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return x?x[1]+'/'+(+x[2])+'/'+(+x[3]):'';}   // الإصدار 12: التواريخ في التقرير سنة/شهر/يوم (2025/11/3)
 function money(v){var n=parseFloat(lat(v).replace(/[^\d.]/g,''));return isNaN(n)?'':n.toLocaleString('en-US');}
 /* مبالغ أوامر التغيير: قد يكون الصافي سالباً (الحذف أكبر من الإضافة) */
 function snum(v){var t=lat(v).replace(/[,٬\s]/g,''),neg=/^[-−–]/.test(t),n=parseFloat(t.replace(/[^\d.]/g,''));return isNaN(n)?NaN:(neg?-n:n);}

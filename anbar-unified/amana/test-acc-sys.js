@@ -84,7 +84,10 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* ملف المستندات وحده (Expenses فقط) */
   const t4 = await am(`(async()=>{const bk=${book};const L=await readBook(new File([bk],'x.xlsx'));const e=L.find(s=>s.name==='Expenses');const r=parseAccSys(e),p=parseAccSys(L.find(s=>s.name==='Projects'));
     return {d:r.detail,n:r.rows.length,other:r.other,ops:r.ops,pd:p.detail,pn:p.rows.length,net:r.rows.find(x=>x.cheque==='3002').paid,reg:r.rows.find(x=>x.cheque==='3002').reg}})()`);
-  ok('Expenses sheet parsed alone: each document a payment, net of the deducted operating advance', t4.d && t4.n === 6 && t4.other === 1 && t4.ops === 1 && !t4.pd && t4.pn === 5 && t4.net === 30000000 && t4.reg === 50000000, JSON.stringify(t4));
+  /* سجل البرنامج: المرفوع، السلفة التشغيلية، المسدد منها، المصروف، والمتبقي = الأمر − التشغيلية + المسدد − المصروف */
+  const rc = await am(`(()=>{const p={id:'r1',amount:100000000,advances:[{raised:40000000,op:20000000,ded:15000000,reg:30000000,paid:35000000},{raised:10000000,paid:5000000}]};const c=calc(p);return [c.raised,c.op,c.ded,c.spent,c.rem].join(',')})()`);
+  ok('record: raised, operating advance, settled from it, spent; remaining = order − operating + settled − spent', rc === '50000000,20000000,15000000,35000000,60000000', rc);
+  ok('Expenses sheet parsed alone: each document a payment, net of the deducted operating advance', t4.d && t4.n === 6 && t4.other === 1 && t4.ops === 1 && !t4.pd && t4.pn === 6 && t4.net === 30000000 && t4.reg === 50000000, JSON.stringify(t4));
   await app.close();
   R.forEach(r => console.log(r[0], '-', r[1], r[0] === 'FAIL' ? '\n   ' + r[2] : ''));
   const f = R.filter(r => r[0] === 'FAIL').length; console.log(f ? f + ' FAILED' : 'ALL PASS (' + R.length + ')'); process.exit(f ? 1 : 0);

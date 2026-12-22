@@ -2471,11 +2471,13 @@ table.rs td.d{text-align:center;width:28mm}
 .pd .qrd .qr{width:16mm;height:16mm}
 .pd .dsub{margin:calc(4mm*var(--gap,1)) 0 calc(3mm*var(--gap,1));font-weight:700;font-size:calc(14pt*var(--k,1));text-align:center}
 .pd .dsub span{text-decoration:underline;text-underline-offset:4px}
+.pd .dsub.adm{font-weight:700;text-decoration:none;font-size:calc(17pt*var(--k,1))}
 .pd .dsub.fine{font-size:calc(17pt*var(--k,1));margin-bottom:calc(4mm*var(--gap,1))}
 .pd .dp{text-align:justify;margin:0 0 1.2mm;font-size:1em;line-height:calc((1.45 + .4*var(--gap,1))*var(--lh,1))}
 .pd .dproj{text-align:center;font-weight:700;font-size:1em;margin:0 0 2.5mm}
 .pd .dl{margin:1mm 0 2mm;font-size:1em;line-height:calc((1.45 + .45*var(--gap,1))*var(--lh,1));font-weight:700}
 .pd .li{display:flex;gap:2mm;align-items:baseline}
+.pd .dpe:focus{outline:1.5px dashed #1f6b45;outline-offset:2px}@media screen{.pd .dpe.custom{background:rgba(255,236,150,.18)}}@media print{.pd .dpe{outline:none!important;background:none!important}}
 .pd .dl .lt{flex:1;min-width:0}.pd .dl .lt:focus{outline:1.5px dashed #1f6b45;outline-offset:2px}@media screen{.pd .dl.custom .lt{background:rgba(255,236,150,.18)}}@media print{.pd .dl .lt{outline:none!important;background:none!important}}
 .pd .lno{flex:none;min-width:5mm}
 .pd .clause{font-weight:700;margin:0;font-size:1em;line-height:calc((1.4 + .35*var(--gap,1))*var(--lh,1))}
@@ -4628,7 +4630,7 @@ function pageOrder(c){
   if(c.kind==='fine')return pageOrderFine(c,T,no,date,atts,blocked);
   return `<div class="page pd" data-p="o">${blocked?'<div class="stamp">لا يصدر الأمر</div>':''}${head().replace('class="hd lhd"','class="hd lhd hd5"')}
   <div class="dtop"><div class="dmeta">العدد / <b>${no}</b><br>التاريخ / <b>${date}</b></div>${qrBlock('qrO',e.qr?'رابط القرار':'بيانات الأمر')}</div>
-  <div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)&&!String(e.oSubj||'').trim()?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>
+  ${/^(أمر|امر|ٱمر)\s+(إداري|اداري)$/.test(String(e.oSubj||'').trim())?'<div class="dsub adm">(أمر إداري)</div>':`<div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)&&!String(e.oSubj||'').trim()?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>`}<!-- 2.35.3: «أمر إداري» بلا «م /» وبلا خط، عريض بين قوسين -->
   <p class="dp">استناداً الى الصلاحيات المخولة لنا و${T.art}، واشارة الى العقد المبرم مع شركة ( <b>${dots(P.contractor,16)}</b> )${P.cNo?' المرقم ( '+ar(esc(P.cNo))+' ) لسنة ( '+ar(esc(P.cYear))+' )':''} ولضرورة انجاز مشروع :</p>
   <div class="dproj">( ${dots(P.name,40)} )</div>
   <p class="dp">واشارة الى ${T.reLetter} ${T.committee}${T.central}، تقرر ما يلي :</p>
@@ -4644,14 +4646,23 @@ function pageOrder(c){
 function fineItems(c,T){const e=c.cur;
   const why=e.fineCause?ar(esc(e.fineCause))+confText(e):((e.reasons||[]).filter(r=>r.t).map(r=>ar(esc(r.t))).join('، '));
   const d=T.fin,per=finePerPhrase(c)||((c.pFrom||c.pTo)?` للفترة من ${dt(c.pFrom)} ولغاية ${dt(c.pTo)}`:'');
-  return c.needCentral&&d<=0?['عدم إعفاء الشركة من الغرامات التأخيرية لعدم مصادقة لجنة المصادقة.']
-    :[`اعفاء الشركة أعلاه من الغرامات التأخيرية المترتبة على الفترة البالغ مقدارها ( <b>${ar(d)}</b> ) يوم${d?' ( '+daysWords(d)+' )':''}${per}${why?' بسبب '+why:''}، على ان لا تترتب أي التزامات مالية لصالح الشركة.`,
+  if(c.needCentral&&d<=0)return ['عدم إعفاء الشركة من الغرامات التأخيرية لعدم مصادقة لجنة المصادقة.'];
+  if(c.needCentral)return [`إعفاء الشركة أعلاه من الغرامات التأخيرية المترتبة على الفترة البالغ مقدارها ( ${ar(d)} ) يوم${per}${why?' بسبب '+why:''} على ان لا تترتب أي التزامات مالية لصالح الشركة.`,   /* 2.35.4: نموذج (١) — قرار اللجنة المركزية */
+      'تتحمل دائرة المهندس المقيم المسؤولية القانونية عن صحة الأوراق والوثائق لمدة التوقف أعلاه.'];
+  return [`اعفاء الشركة أعلاه من الغرامات التأخيرية المترتبة على الفترة البالغ مقدارها ( <b>${ar(d)}</b> ) يوم${d?' ( '+daysWords(d)+' )':''}${per}${why?' بسبب '+why:''}، على ان لا تترتب أي التزامات مالية لصالح الشركة.`,
       'تتحمل دائرة المهندس المقيم المسؤولية القانونية عن صحة الأوراق والوثائق لمدة الإعفاء أعلاه.'];}
 /* بنود القرار في الأمر الإداري (بعد «تقرر ما يلي»): تلقائية، أو معدّلة يدوياً من اللجنة (e.ordItems) — تُعدّل بالضغط عليها في المعاينة */
 const autoOrdItems=c=>{const T=letterText(c);return c.kind==='fine'?fineItems(c,T):T.items;};
-function ordList(e,auto){const cu=Array.isArray(e.ordItems)&&e.ordItems.length,L=cu?e.ordItems.map(cleanRec):auto;
-  return `<div class="dl${cu?' custom':''}" id="ordBox">${L.map((x,i)=>`<div class="li"><span class="lno">${ar(i+1)} -</span><div class="lt" contenteditable="true" spellcheck="false" title="انقر لتعديل بند القرار">${x}</div></div>`).join('')}</div>`;}
-function bindOrd(){const b=document.getElementById('ordBox');if(!b)return;const e=S.exts[S.cur];if(!e)return;
+function ordList(e,auto,dot){const cu=Array.isArray(e.ordItems)&&e.ordItems.length,L=cu?e.ordItems.map(cleanRec):auto;
+  return `<div class="dl${cu?' custom':''}" id="ordBox">${L.map((x,i)=>`<div class="li"><span class="lno">${ar(i+1)}${dot?'.':' -'}</span><div class="lt" contenteditable="true" spellcheck="false" title="انقر لتعديل بند القرار">${x}</div></div>`).join('')}</div>`;}
+function bindOrd(){const e0=S.exts[S.cur];
+  /* 2.35.4: مقدمة الأمر الإداري (فقرتا «بناءً على…» و«واستناداً…») تُعدّل بالضغط عليها في المعاينة — e.ordParas */
+  const P=[...document.querySelectorAll('#out .dpe')];if(e0&&P.length){const rd=()=>P.map(x=>cleanRec(x.innerHTML).replace(/^(<br>)+|(<br>)+$/g,'').trim());
+    P.forEach(x=>{x.oninput=()=>{e0.ordParas=rd();P.forEach(y=>y.classList.add('custom'));save();syncOrdUI()};
+      x.onblur=()=>{if(e0.ordParas&&!e0.ordParas.some(s=>s.replace(/<br>|&nbsp;/g,'').trim()))delete e0.ordParas;upd();setTimeout(syncOrdUI,200)};
+      x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();document.execCommand('insertLineBreak')}};
+      x.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,(ev.clipboardData||window.clipboardData).getData('text/plain'))};});}
+  const b=document.getElementById('ordBox');if(!b)return;const e=S.exts[S.cur];if(!e)return;
   const read=()=>[...b.querySelectorAll('.lt')].map(x=>cleanRec(x.innerHTML).replace(/^(<br>)+|(<br>)+$/g,'').trim());
   b.querySelectorAll('.lt').forEach(x=>{
     x.oninput=()=>{e.ordItems=read();b.classList.add('custom');save();syncOrdUI()};
@@ -4660,20 +4671,27 @@ function bindOrd(){const b=document.getElementById('ordBox');if(!b)return;const 
     x.onpaste=ev=>{ev.preventDefault();document.execCommand('insertText',false,(ev.clipboardData||window.clipboardData).getData('text/plain'))};});}
 function syncOrdUI(){const e=S.exts[S.cur],h=document.getElementById('ordHint');if(!h||!e)return;
   h.textContent=e.ordItems&&e.ordItems.length?'بنود القرار في الأمر الإداري معدّلة يدوياً. تغيير الحقول لا يغيّرها؛ اضغط «استرجاع البنود التلقائية» لإعادة توليدها.':'بنود القرار بعد «تقرر ما يلي» تُكتب تلقائياً. اضغط على أي بند في معاينة الأمر الإداري وعدّله مباشرة، أو أضف بنداً.';
-  const r=document.getElementById('ordReset');if(r)r.disabled=!(e.ordItems&&e.ordItems.length);}
+  const r=document.getElementById('ordReset');if(r)r.disabled=!(e.ordItems&&e.ordItems.length);
+  const r2=document.getElementById('ordParReset');if(r2)r2.disabled=!(e.ordParas&&e.ordParas.length);}
 function pageOrderFine(c,T,no,date,atts,blocked){
   const e=c.cur,P=S.p,L=S.L,z=S.z||{};
   const zo=(z.orders||[]).filter(o=>o.no||o.date)[0];
   const zRef=c.needCentral?`ما جاء بقرار لجنة المصادقة المشكلة بموجب الامر الاداري المرقم ( ${ar(esc(zo&&zo.no||'......'))} ) في ${dt(zo&&zo.date)}${e.z.formNo?' ذي العدد ( '+ar(esc(e.z.formNo))+' )':''}${e.z.date?' في '+dt(e.z.date):''} و`:'';
   const comm=`مطالعة لجنة المدد الاضافية${e.formNo?' ذات الاستمارة المرقمة ( '+ar(esc(e.formNo))+' )':''}${e.date?' في '+dt(e.date):''} والمشكلة بموجب الأمر الإداري ذي العدد ( ${ar(dots(S.d.orderNo,6))} ) في ${dt(S.d.orderDate)}`;
-  const items=fineItems(c,T);
+  const items=fineItems(c,T),M1=!!c.needCentral;
+  /* 2.35.4: عند قرار اللجنة المركزية يُعتمد الأمر الإداري «نموذج (١)»: قرار لجنة المصادقة ومطالعة لجنة المدد وقراري مجلس الوزراء، و«تقرر ما يلي» في سطر مستقل */
+  const custArt=!!String(L.article||'').trim()||(e.decs||[]).some(d=>String(d.t||'').trim());
+  const p1=`بناءً على ما جاء بكتاب دائرة المهندس المقيم ذي العدد ( ${ar(dots(e.reNo,6))} ) في ${dt(e.reDate)} والمتضمن طلب ${M1?'إعفاء':'اعفاء'} الشركة من الغرامات التأخيرية لمشروع : ( <b>${dots(P.name,40)}</b> ) والمحال بعهدة شركة ( <b>${dots(P.contractor,16)}</b> ).`;
+  const p2=M1?`واستناداً إلى ما جاء بقرار لجنة المصادقة المشكلة بموجب الأمر الإداري المرقم ( ${ar(esc(zo&&zo.no||'......'))} ) في ${dt(zo&&zo.date)} ومطالعة لجنة المدد الإضافية والمشكلة بموجب الأمر الإداري ذي العدد ( ${ar(dots(S.d.orderNo,6))} ) في ${dt(S.d.orderDate)} واستناداً إلى ${custArt?T.art:'قراري مجلس الوزراء المرقم ( ٧ ) لسنة ٢٠١٦ و ( ١٠٩ ) لسنة ٢٠١٧ الخاصة بإعفاء الشركات من الغرامات التأخيرية بسبب تأخر صرف المستحقات المالية'}`
+    :`واستناداً الى ${zRef}${comm} واستناداً الى ${T.art}، تقرر ما يلي : -`;
+  const PA=Array.isArray(e.ordParas)&&e.ordParas.length===2?e.ordParas.map(cleanRec):[p1,p2],pc=Array.isArray(e.ordParas)&&e.ordParas.length===2?' custom':'';
   return `<div class="page pd pdf5" data-p="o">${blocked?'<div class="stamp">لا يصدر الأمر</div>':''}${head().replace('class="hd lhd"','class="hd lhd hd5"')}
   <div class="dtop"><div class="dmeta">العدد / <b>${no}</b><br>التاريخ / <b>${date}</b></div>${qrBlock('qrO',e.qr?'رابط القرار':'بيانات الأمر')}</div>
-  <div class="dsub fine"><span>امر اداري</span></div>
-  <p class="dp">بناءً على ما جاء بكتاب دائرة المهندس المقيم ذي العدد ( ${ar(dots(e.reNo,6))} ) في ${dt(e.reDate)} والمتضمن طلب اعفاء الشركة من الغرامات التأخيرية لمشروع : ( <b>${dots(P.name,40)}</b> ) والمحال بعهدة شركة ( <b>${dots(P.contractor,16)}</b> ).</p>
-  <p class="dp">واستناداً الى ${zRef}${comm} واستناداً الى ${T.art}، تقرر ما يلي : -</p>
-  ${ordList(e,items)}
-  <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
+  <div class="dsub fine adm">(أمر إداري)</div>
+  ${PA.map((x,i)=>`<p class="dp dpe${pc}" data-pi="${i}" contenteditable="true" spellcheck="false" title="انقر لتعديل نص الأمر">${x}</p>`).join('')}
+  ${M1?'<p class="dp dtq"><b>تقرر ما يلي : -</b></p>':''}
+  ${ordList(e,items,M1)}
+  <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map((a,i)=>`<div class="ai"><span>${M1&&atts.length?ar(i+1)+'. ':''}${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
   <div class="bottom"><div class="endrow"><div class="ccb"><b>صورة عنه الى</b><div class="ccw">
    ${L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
 </div></div>
@@ -4700,7 +4718,10 @@ function drawLetter(){
     mk('+ إضافة بند',()=>{e.ordItems=cur().concat(['اكتب البند هنا']);upd();setTimeout(()=>{const L=document.querySelectorAll('#ordBox .lt');const x=L[L.length-1];if(x){x.scrollIntoView({block:'center'});x.focus();document.execCommand('selectAll')}syncOrdUI()},400)});
     mk('حذف آخر بند',()=>{const L=cur();if(L.length<=1)return;L.pop();e.ordItems=L;upd();setTimeout(syncOrdUI,300)});
     mk('غامق',()=>{document.execCommand('bold');const x=document.activeElement;if(x&&x.classList.contains('lt'))x.dispatchEvent(new Event('input'))});
+    mk('+ بند في الأول',()=>{e.ordItems=['اكتب البند هنا'].concat(cur());upd();setTimeout(()=>{const x=document.querySelector('#ordBox .lt');if(x){x.scrollIntoView({block:'center'});x.focus();document.execCommand('selectAll')}syncOrdUI()},400)});
     mk('استرجاع البنود التلقائية',()=>{delete e.ordItems;upd();setTimeout(syncOrdUI,300)},'ordReset','del');
+    if(e.kind==='fine'){mk('تعديل مقدمة الأمر',()=>{const x=document.querySelector('#out .dpe');if(x){x.scrollIntoView({block:'center'});x.focus()}});
+      mk('استرجاع المقدمة التلقائية',()=>{delete e.ordParas;upd();setTimeout(syncOrdUI,300)},'ordParReset','del');}
     box.append(w);setTimeout(syncOrdUI,0); }
   box.append(fld('رقم ملحق العقد',e.axNo,v=>e.axNo=v),fld('تاريخ ملحق العقد',e.axDate,v=>e.axDate=v,'date'));
   box.append(fld('السند (فارغ = حسب نوع القرار والتعليمات)',L.article,v=>L.article=v,'text','full'));

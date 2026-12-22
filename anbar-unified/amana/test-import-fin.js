@@ -55,7 +55,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* 4) جدول HTML محفوظ باسم .xls (تصدير نظام آخر) = ملف حسابات */
   const html = '<html><body><table><tr><td>رقم الامر</td><td>المشروع</td><td>المبلغ المرفوع</td><td>المبلغ المصروف</td></tr><tr><td>203</td><td>ترميم مدرسة جيم</td><td>40,000,000</td><td>25,000,000</td></tr></table></body></html>';
   const h = await am(`(async()=>{await importFiles([new File([new TextEncoder().encode(${JSON.stringify(html)})],'acc.xls')]);await new Promise(r=>setTimeout(r,300));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,300));const c=calc(P().find(x=>x.id==='c'));return {t:/مشاريع طوبقت: 1/.test(t),r:c.raised,p:c.paid}})()`);
-  ok('HTML table saved as .xls (from another system) read as an accounts file', h.t && h.r === 40000000 && h.p === 25000000, JSON.stringify(h));
+  ok('HTML table saved as .xls (from another system) read as an accounts file', h.t && h.r === 0 && h.p === 25000000, JSON.stringify(h));
   await clear();
   /* 5) ملف غير معروف أو تالف: نافذة واضحة لا صمت */
   const u = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt});await importFiles([new File([XLW.book([{name:'ورقة',rows:[[t('الاسم الكامل'),t('العمر'),t('المدينة')],[t('أ'),t('3'),t('ب')]]}])],'x.xlsx'),new File([new Uint8Array([0x50,0x4B,1,2,3,4,5])],'bad.xlsx')]);await new Promise(r=>setTimeout(r,300));
@@ -77,7 +77,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     const m=document.getElementById('accm'),t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));
     const cb=calc(P().find(x=>x.id==='b')),ca=calc(P().find(x=>x.id==='a'));return {hdr:H.join('|'),pid:f&&f.every(x=>x.pid),low:/أقل من مجموع سلفه/.test(t),b:[cb.raised,cb.paid],a:[ca.raised,ca.paid]}})()`);
   ok('accounts form has المرفوع / المصروف / المتبقي columns and the project id', /المتبقي من المرفوع/.test(ex.hdr) && /المتبقي من مبلغ الأمر/.test(ex.hdr) && /المعرّف/.test(ex.hdr) && ex.pid, ex.hdr);
-  ok('the filled accounts form comes back: amounts applied by project id; a lower total is reported, not applied', JSON.stringify(ex.b) === JSON.stringify([60000000, 45000000]) && JSON.stringify(ex.a) === JSON.stringify([50000000, 30000000]) && ex.low, JSON.stringify(ex));
+  ok('the filled accounts form comes back: paid applied by project id; raised stays from the shortages form', JSON.stringify(ex.b) === JSON.stringify([0, 45000000]) && JSON.stringify(ex.a) === JSON.stringify([50000000, 30000000]), JSON.stringify(ex));
   await am(`(()=>{TAB='adv';render();return 1})()`); await sleep(200);
   ok('advances tab: remaining KPIs and the «ربط المالية» button', await am(`/المتبقي من المرفوع/.test(document.getElementById('main').textContent)&&!!document.querySelector('#main [data-a=fin]')`));
   /* 7) لقطة الاستمارة */

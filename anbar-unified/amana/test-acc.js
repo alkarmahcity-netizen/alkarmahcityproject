@@ -38,16 +38,16 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
       [t(3),t('102'),t('اكساء شارع باء'),t(1),t('2025-04-01'),n(30000000),n(30000000),t('5410')],[t(4),t('102'),t('اكساء شارع باء'),t(2),t('2025-07-01'),n(20000000),n(20000000),t('5711')],[t(5),t('103'),t('ترميم مدرسة جيم'),t(1),t('2025-05-05'),n(60000000),n(55000000),t('5505')]];
     await importFiles([new File([XLW.book([{name:'سلف 2025',rows}])],'acc.xlsx')]);await new Promise(r=>setTimeout(r,300));document.querySelector('#accm [data-x=ok]').click();return 1})()`); await sleep(800);
   const v = await am(`(()=>{const c=id=>calc(P().find(x=>x.id===id));const A=P().find(x=>x.id==='a');return {a:[c('a').raised,c('a').paid,c('a').n,A.status,A.advances[1].cheque,A.advances[1].date],b:[c('b').raised,c('b').paid,c('b').n],c:[c('c').raised,c('c').paid,c('c').n,P().find(x=>x.id==='c').advances.some(x=>x.src==='xl')]}})()`);
-  ok('per-advance rows: advances added with date and cheque; status «لم يباشر» → «قيد التنفيذ»', JSON.stringify(v.a) === JSON.stringify([70000000, 65000000, 2, 'run', '5602', '2025-06-10']), JSON.stringify(v.a));
-  ok('an existing advance with the same number is updated, not duplicated', JSON.stringify(v.b) === JSON.stringify([50000000, 50000000, 2]), JSON.stringify(v.b));
-  ok('detailed advances replace the «السلف التشغيلية» total from the allocation file', JSON.stringify(v.c) === JSON.stringify([60000000, 55000000, 1, false]), JSON.stringify(v.c));
+  ok('raised not taken from the accounts file (only the shortages form); per-advance rows: advances added with date and cheque; status «لم يباشر» → «قيد التنفيذ»', JSON.stringify(v.a) === JSON.stringify([0, 65000000, 2, 'run', '5602', '2025-06-10']), JSON.stringify(v.a));
+  ok('an existing advance with the same number is updated, not duplicated', JSON.stringify(v.b) === JSON.stringify([30000000, 50000000, 2]), JSON.stringify(v.b));
+  ok('detailed advances replace the «السلف التشغيلية» total from the allocation file', JSON.stringify(v.c) === JSON.stringify([0, 55000000, 1, false]), JSON.stringify(v.c));
   const saved = JSON.parse(fs.readFileSync(path.join(D, 'AmanaProjects-Data.json'), 'utf8')).records.find(r => r.id === 'a');
   ok('applied amounts are saved to the data file', saved && saved.advances.length === 2);
   /* 3) ملف حسابات بمجموع تراكمي لكل مشروع (بلا رقم سلفة) */
   await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});const rows=[[t('رقم الامر'),t('المشروع'),t('المبلغ المرفوع'),t('المبلغ المسدد')],[t('102'),t('اكساء شارع باء'),n(80000000),n(70000000)],[t('104'),t('انارة حي دال'),n(50000000),n(50000000)]];
     await importFiles([new File([XLW.book([{name:'المصروف 2025',rows}])],'tot.xlsx')]);await new Promise(r=>setTimeout(r,300));window.__accTxt=document.getElementById('accm').textContent;document.querySelector('#accm [data-x=ok]').click();return 1})()`); await sleep(600);
   const w = await am(`(()=>{const c=id=>calc(P().find(x=>x.id===id));return {b:[c('b').raised,c('b').paid,c('b').n],d:[c('d').raised,c('d').paid],txt:window.__accTxt}})()`);
-  ok('cumulative totals: a higher total adds the difference as an advance', JSON.stringify(w.b) === JSON.stringify([80000000, 70000000, 3]), JSON.stringify(w.b));
+  ok('cumulative totals: a higher total adds the difference as an advance', JSON.stringify(w.b) === JSON.stringify([30000000, 70000000, 3]), JSON.stringify(w.b));
   ok('cumulative totals: a lower total is reported, not applied', JSON.stringify(w.d) === JSON.stringify([90000000, 90000000]) && /أقل من مجموع سلفه/.test(w.txt), JSON.stringify(w.d));
   await am(`(()=>{TAB='adv';render();return 1})()`); await sleep(200);
   ok('«💰 استيراد ملف الحسابات» button in the advances tab with the last import', await am(`/استيراد ملف الحسابات/.test(document.body.textContent)&&/آخر استيراد: tot\\.xlsx/.test(document.body.textContent)`));

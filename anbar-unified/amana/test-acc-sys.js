@@ -24,6 +24,14 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* بقايا استيراد الإصدار 1.13 لملف نظام الحسابات (رقم المستند في خانة الصك، وسطر فارغ) على مشروع لا يطابقه الملف: تُحذف عند الفتح */
   mk('q', 2026, '640', 'انشاء مظلة مدرسة كاف', 30000000, ['م.نزار حامد سعد'], { advances: [{ id: 'q1', no: '1', date: '2026-03-24', raised: 20000000, paid: 20000000, cheque: '05/ 0249', note: 'من ملف الحسابات — من الأمر 9', src: 'acc' },
     { id: 'q2', no: '2', date: '', raised: 0, paid: 0, cheque: '', note: 'من ملف الحسابات — منافذ حدودية', src: 'acc' }, { id: 'q3', no: '3', date: '2026-04-01', raised: 5000000, paid: 5000000, cheque: '7788', note: 'من ملف الحسابات', src: 'acc' }] }),
+  /* حالة بطاقة الجزرة الوسطية: مرفوع منسوخ من المصروف في سلف الحسابات، وبقايا استيراد سابق بلا نظام الحسابات، ومرفوع استمارة النواقص */
+  mk('u', 2025, '650', 'رفع ركام ساحة عين', 246500000, ['م.نزار حامد سعد'], { advances: [
+    { id: 'u0', no: '0', date: '', raised: 49000000, paid: 49000000, cheque: '', note: 'مصروف سابق: الفرق', src: 'accprev', sys: 1 },
+    { id: 'u2', no: '2', date: '', raised: 228300000, paid: 228300000, cheque: '', note: 'من ملف الحسابات', src: 'acc' },
+    { id: 'u3', no: '3', date: '2026-12-14', raised: 18200000, paid: 18200000, cheque: '4822', note: 'من ملف الحسابات', src: 'acc', sys: 1 },
+    { id: 'u4', no: '4', date: '2026-03-24', raised: 179300000, paid: 179300000, cheque: '4000', note: 'من ملف الحسابات', src: 'acc', sys: 1 },
+    { id: 'u6', no: '6', date: '', raised: 444000000, paid: 444000000, cheque: '', note: 'مجموع المرفوع والمصروف (ملف الحسابات)', src: 'acct' },
+    { id: 'u7', no: '7', date: '', raised: 246500000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص', src: 'fill' }] }),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -55,6 +63,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     return XLW.book([{name:'Projects',rows:Prj},{name:'Expenses',rows:Exp}]);})()`;
   const imp = (nm, src) => am(`(async()=>{await importFiles([new File([${src}],'${nm}')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
   const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
+  const uu = await am(`(()=>{const c=calc(P().find(x=>x.id==='u'));return [c.raised,c.paid,c.rem,P().find(x=>x.id==='u').advances.map(a=>a.id).join(',')].join('|')})()`);
+  ok('on opening: raised only from the shortages form (copies of paid in accounts lines cleared), leftovers of earlier imports removed', uu === '246500000|246500000|0|u0,u3,u4,u7', uu);
   const qq = await am(`(()=>{const p=P().find(x=>x.id==='q');return p.advances.map(a=>a.id).join(',')})()`);
   ok('leftovers of the 1.13 accounts-system import (document number as cheque, empty lines) removed once on opening; other accounts advances kept', qq === 'q3', qq);
   const mg = await am(`(()=>{const p=P().find(x=>x.id==='f');return {n:p.advances.length,src:p.advances.map(a=>a.src).join(','),r:calc(p).raised}})()`);
@@ -62,13 +72,13 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   const sum0 = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2025),t('630'),t('تبليط طريق قرية هاء'),n(90000000),n(40000000),t('f')]]}]);})()`;
   const t1 = await am(`(async()=>{await importFiles([new File([${sum0}],'old.xlsx'),new File([${book}],'Projects_2026.xlsx')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
   const s1 = await st(); const fz = await am(`(()=>{const p=P().find(x=>x.id==='f'),c=calc(p);return [c.raised,c.paid,p.advances.length]})()`);
-  ok('both files imported together: the accounts-system documents win for the same project (summary row left), other projects take the summary; form amounts replaced',
-    /في الملفين معاً[^:]*: 1/.test(t1) && JSON.stringify(fz) === JSON.stringify([90000000, 40000000, 1]), JSON.stringify(fz));
+  ok('both files imported together: the accounts-system documents win for the same project (summary row left), other projects take the summary; shortages-form raised kept, its paid from the accounts',
+    /في الملفين معاً[^:]*: 1/.test(t1) && JSON.stringify(fz) === JSON.stringify([90000000, 40000000, 2]), JSON.stringify(fz));
   ok('accounts-system file recognised (Projects + Expenses), company and ledger rows left out', /ملف نظام الحسابات: المصروف الكلي لكل مشروع/.test(t1) && /ملف نظام الحسابات: مستندات الصرف/.test(t1) && /سطور شركات وقيود \(ليست تنفيذ أمانة\) تُركت: 2/.test(t1), t1.slice(0, 400));
   ok('project with operating advance + later payment + prior-year spending: paid = its total once (150M), no double counting',
     s1.a.paid === 150000000 && s1.a.adv.includes('accprev|100000000||') && s1.a.adv.some(x => /^acc\|20000000\|2026-02-01\|3001$/.test(x)) && s1.a.adv.some(x => /^acc\|30000000\|2026-05-01\|3002$/.test(x)), JSON.stringify(s1.a));
-  ok('an old accounts-import copy of the same payment is removed (no double payment); raised kept from the committee form (120M) and finance file (300M, imported together), paid only from the documents; raised is not set equal to paid',
-    s1.a.paid === 150000000 && s1.a.raised === 300000000 && s1.a.n === 5 && s1.a.adv.includes('acct|0||') && !s1.a.adv.some(x => /09\/ 0413/.test(x)) && s1.a.adv.includes('fill|0||') && /سلف من استيراد سابق للحسابات حُذفت[^:]*: 1/.test(t1), JSON.stringify(s1.a));
+  ok('an old accounts-import copy of the same payment is removed (no double payment); raised only from the shortages form (120M; the 300M in the finance file not added), paid only from the documents; raised is not set equal to paid',
+    s1.a.paid === 150000000 && s1.a.raised === 120000000 && s1.a.n === 4 && !s1.a.adv.some(x => /09\/ 0413/.test(x)) && s1.a.adv.includes('fill|0||') && /سلف من استيراد سابق للحسابات حُذفت[^:]*: 1/.test(t1), JSON.stringify(s1.a));
   ok('same name and amount: matched by execution committee (2025 → 100M total, 2026 → 60M document)', s1.b1.paid === 100000000 && s1.b2.paid === 60000000 && s1.b2.adv.length === 1, JSON.stringify([s1.b1, s1.b2]));
   ok('duplicate record: the amount goes to the original project; documents above the total (repeated document) → the total is taken', s1.m.paid === 80000000 && s1.d.paid === 0 && /اعتُمد المصروف الكلي: 610/.test(t1), JSON.stringify([s1.m, s1.d]));
   ok('a project sharing one committee member but with another name is not matched; committee expenses that are not projects are reported, not applied',
@@ -79,7 +89,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* ملف مجاميع (استمارة الحسابات) بعده: لا يغيّر ما جاء من المستندات */
   const sum = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2026),t('620'),t('صيانة مولدات دائرة الكهرباء'),n(10000000),n(10000000),t('z')]]}]);})()`;
   const t3 = await imp('fin.xlsx', sum); const s3 = await st();
-  ok('finance raised (summary file) kept as raised only for a project paid from the accounts-system documents', s3.a.raised === 300000000 && s3.a.paid === 150000000, JSON.stringify(s3.a));
+  ok('raised stays from the shortages form when a summary file with another raised amount is imported later', s3.a.raised === 120000000 && s3.a.paid === 150000000, JSON.stringify(s3.a));
   ok('a summary file imported afterwards does not override the accounts-system documents (others still updated)', s3.a.paid === 150000000 && s3.z.paid === 10000000 && /سبق تحديثه من ملف نظام الحسابات/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
   /* ملف المستندات وحده (Expenses فقط) */
   const t4 = await am(`(async()=>{const bk=${book};const L=await readBook(new File([bk],'x.xlsx'));const e=L.find(s=>s.name==='Expenses');const r=parseAccSys(e),p=parseAccSys(L.find(s=>s.name==='Projects'));

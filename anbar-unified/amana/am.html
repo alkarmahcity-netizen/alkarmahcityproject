@@ -892,16 +892,25 @@ function accMatch(it){if(it.sys)return accMatchSys(it);const L=P().filter(p=>p.k
     if(!c.length){const A=new Set(k.split(' ').filter(w=>w.length>1));const sc=L.filter(p=>!it.year||yearOf(p)===it.year).map(p=>{const B=new Set(nk(p.name).split(' ').filter(w=>w.length>1));let n=0;A.forEach(w=>{if(B.has(w))n++;});return {p,j:n/Math.max(1,A.size+B.size-n)};}).filter(x=>x.j>=0.8).sort((a,b)=>b.j-a.j);
       if(sc.length&&(sc.length===1||sc[0].j>sc[1].j))c=[sc[0].p];}}
   let p=c.find(x=>x.status!=='cancel')||c[0];if(p&&p.dupOf){const m=P().find(x=>x.id===p.dupOf);if(m)p=m;}return p||null;}
-/* «المرفوع» من المالية (ملف المجاميع) لمشروع مصروفه من نظام الحسابات: سطر مرفوع فقط (بلا مصروف) */
-function finRaised(p,R){if(R==null)return;let o=p.advances.find(a=>a.src==='acct'&&!a.sys);if(!o){o={id:uid(),no:String(p.advances.length+1),date:'',cheque:'',src:'acct'};p.advances.push(o);}
-  Object.assign(o,{raised:Math.max(0,Math.round(R-p.advances.filter(a=>a!==o).reduce((t,a)=>t+num(a.raised),0))),paid:0,note:'المرفوع حسب ملف الحسابات (المصروف من مستندات نظام الحسابات)'});}
+/* المرفوع من استمارة إكمال النواقص: إن كان للمشروع مرفوع منها فلا يُحسب مرفوع من ملفات الحسابات؛ ومستندات نظام الحسابات للمصروف فقط.
+   مشروع بلا مرفوع من الاستمارة يبقى له مرفوع ملف الحسابات (عمود المرفوع) إن وُجد. مشروع له مستندات نظام الحسابات: بقايا الاستيرادات السابقة تُحذف */
+const ACCN=/^(من ملف الحسابات|مصروف سابق|المصروف الكلي|مجموع المرفوع والمصروف|الفرق عن ملف الحسابات|المرفوع حسب ملف الحسابات)/;
+const accDoc=a=>a.src==='acc'||a.src==='accprev'||(a.src==='acct'&&a.sys)||(!a.src&&ACCN.test(a.note||'')&&!/^(مجموع المرفوع|الفرق عن|المرفوع حسب)/.test(a.note||''));
+const accFin=a=>!a.sys&&(a.src==='acct'||(!a.src&&/^(مجموع المرفوع|الفرق عن|المرفوع حسب)/.test(a.note||'')));
+function normRaised(p){const A=p.advances||[];if(!A.length)return 0;let n=0;const set=(a,k,v)=>{if(num(a[k])!==v){a[k]=v;n++;}};
+  if(A.some(a=>a.sys&&!a.audit)){p.advances=A.filter(a=>a.audit||!((a.src==='acc'||a.src==='accprev'||(!a.src&&ACCN.test(a.note||'')&&!accFin(a)))&&!a.sys));n+=A.length-p.advances.length;
+    p.advances.forEach(a=>{if(!a.audit&&!a.sys&&(a.src==='fill'||a.src==='xl'||accFin(a)))set(a,'paid',0);});}
+  const own=p.advances.filter(a=>a.src==='fill'&&!a.audit).reduce((t,a)=>t+num(a.raised),0);
+  p.advances.forEach(a=>{if(a.audit)return;if(accDoc(a)||(accFin(a)&&(own>0||!a.xlR)))set(a,'raised',0);});
+  const B=p.advances.filter(a=>a.audit||num(a.raised)||num(a.paid)||num(a.op)||a.date||a.cheque||!(accDoc(a)||accFin(a)));n+=p.advances.length-B.length;p.advances=B;
+  if(n)p.updated=Date.now();return n;}
 function applyAcc(list){const st={rows:list.length,proj:0,upd:0,add:0,xl:0,tot:0,low:[],none:[],other:list.other||0,ops:list.ops||0,sys:list.some(x=>x.sys),prev:0,over:[],dd:[],keep:[],mix:0,old:0,zp:0},by=new Map(),now=Date.now();ACCX=null;
   list.forEach(it=>{const p=accMatch(it);if(!p){st.none.push(it);return;}if(!by.has(p.id))by.set(p.id,{p,L:[]});by.get(p.id).L.push(it);});
   for(let {p,L} of by.values()){st.proj++;p.advances=p.advances||[];
     /* نظام الحسابات: المستندات (Expenses) سلفٌ مفصّلة، والمصروف الكلي (Projects) يكمّل ما سبقها من سنوات؛ وإن لم تكن مستندات فالمجموع وحده */
     /* المصروف الكلي يشمل المستندات بمبالغها الكاملة ولا يشمل السلف التشغيلية: فما سبق مستندات هذا الملف = (الكلي − المستندات) + ما استُقطع من سلف تشغيلية أُعطيت قبله.
        وإن زادت المستندات على المصروف الكلي (مستند مكرر أو منقول بين الخطط) يُعتمد المصروف الكلي وحده */
-    let rFin=null;if(L.some(x=>x.sys)&&L.some(x=>!x.sys)){st.mix++;const Rs=L.filter(x=>!x.sys&&x.raised!=null).map(x=>x.raised);if(Rs.length)rFin=Rs.reduce((a,b)=>a+b,0);L=L.filter(x=>x.sys);}
+    if(L.some(x=>x.sys)&&L.some(x=>!x.sys)){st.mix++;L=L.filter(x=>x.sys);}
     const sysT=L.filter(x=>x.sys&&!x.detail);let prevT=null;
     let prevX=null;
     if(sysT.length){const Ds=L.filter(x=>!(x.sys&&!x.detail)),tp=Math.max(...sysT.map(x=>x.paid)),sm=k=>Ds.reduce((a,x)=>a+(x[k]||0),0);
@@ -912,25 +921,27 @@ function applyAcc(list){const st={rows:list.length,proj:0,upd:0,add:0,xl:0,tot:0
       else{L=Ds;const po=Math.max(0,sm('ded')-sm('op'));prevT=tp-sm('reg')+po;prevX={reg:tp-sm('reg'),op:po};}}
     const detail=L.some(x=>x.detail)||L.length>1,sy=L.some(x=>x.sys)?1:0;
     /* ما حُدِّث من ملف نظام الحسابات (بمستنداته) لا يغيّره بعدها ملف مجاميع (كاستمارة الحسابات المملوءة يدوياً) */
-    if(!sy&&p.advances.some(a=>a.sys)){const Rs=L.filter(x=>x.raised!=null);if(Rs.length)finRaised(p,Rs.reduce((t,x)=>t+x.raised,0));st.keep.push({p,it:L.length>1?{paid:L.reduce((t,x)=>t+(x.paid||0),0)}:L[0],c:calc(p)});p.updated=now;continue;}
+    if(!sy&&p.advances.some(a=>a.sys)){normRaised(p);st.keep.push({p,it:L.length>1?{paid:L.reduce((t,x)=>t+(x.paid||0),0)}:L[0],c:calc(p)});p.updated=now;continue;}
     /* نظام الحسابات هو مصدر المصروف: تُحذف سلف استيراد سابق للحسابات (ومنها نسخ الإصدار 1.13 المنقولة من أوامر مكررة) والمجاميع،
        ويبقى «المرفوع» الذي أدخلته اللجنة أو ملف التخصيصات بلا مصروف؛ ولا يُجعل المرفوع مساوياً للمصروف */
     if(sy){const had=p.advances.filter(a=>a.src==='acc'&&!a.sys).length;p.advances=p.advances.filter(a=>!(a.src==='accprev'||(a.src==='acc'&&!a.sys)||(detail&&a.src==='acct'&&a.sys)));st.old+=had;
-      p.advances.forEach(a=>{if((a.src==='fill'||a.src==='xl'||(a.src==='acct'&&!a.sys))&&num(a.paid)){a.paid=0;st.zp++;}});p.advances=p.advances.filter(a=>!(a.src==='acct'&&!a.sys&&!num(a.raised)));if(rFin!=null)finRaised(p,rFin);}
+      p.advances.forEach(a=>{if((a.src==='fill'||a.src==='xl'||(a.src==='acct'&&!a.sys))&&num(a.paid)){a.paid=0;st.zp++;}});p.advances=p.advances.filter(a=>!(a.src==='acct'&&!a.sys&&!num(a.raised)));}
     if(detail){const had=p.advances.length;if(!sy)p.advances=p.advances.filter(a=>a.src!=='xl'&&a.src!=='acct'&&a.src!=='accprev'&&a.src!=='fill');if(p.advances.length<had)st.xl++;const used=new Set();
       L.forEach(it=>{let a=(it.advNo&&p.advances.find(x=>!used.has(x)&&String(x.no||'').trim()===it.advNo))||(it.cheque&&p.advances.find(x=>!used.has(x)&&String(x.cheque||'')===it.cheque&&Math.round(num(x.paid))===Math.round(it.paid)))||p.advances.find(x=>!used.has(x)&&it.paid!=null&&Math.round(num(x.paid))===Math.round(it.paid)&&(!it.date||!x.date||x.date===it.date));
         if(!a){a={id:uid(),no:it.advNo||String(p.advances.length+1),date:'',raised:0,paid:0,cheque:'',note:'من ملف الحسابات',src:'acc'};p.advances.push(a);st.add++;}else st.upd++;used.add(a);if(sy)a.sys=1;
-        if(it.raised!=null)a.raised=it.raised;if(it.paid!=null)a.paid=it.paid;if(it.op!=null||it.ded!=null||it.reg!=null){a.op=it.op||0;a.ded=it.ded||0;a.reg=it.reg!=null?it.reg:it.paid-(it.op||0)+(it.ded||0);}if(it.raised==null&&!num(a.raised)&&!sy)a.raised=a.paid;if(it.date)a.date=it.date;if(it.cheque)a.cheque=it.cheque;if(it.note&&!(a.note||'').includes(it.note))a.note=[a.note,it.note].filter(Boolean).join(' — ');});
+        if(it.paid!=null)a.paid=it.paid;if(it.op!=null||it.ded!=null||it.reg!=null){a.op=it.op||0;a.ded=it.ded||0;a.reg=it.reg!=null?it.reg:it.paid-(it.op||0)+(it.ded||0);}if(it.date)a.date=it.date;if(it.cheque)a.cheque=it.cheque;if(it.note&&!(a.note||'').includes(it.note))a.note=[a.note,it.note].filter(Boolean).join(' — ');});
       if(prevT!=null){const d=prevT;if(d>0.5){p.advances.unshift({id:uid(),no:'0',date:'',raised:0,paid:Math.round(d),reg:Math.round(prevX?prevX.reg:d),op:Math.round(prevX?prevX.op:0),ded:0,cheque:'',note:'مصروف سابق: الفرق بين «المصروف الكلي» في ملف الحسابات ومستندات الصرف فيه',src:'accprev',sys:1});st.prev++;}}}
-    else{const it=L[0],c=calc(p),R=it.raised!=null?it.raised:null,Pd=it.paid!=null?it.paid:null;st.tot++;
+    else{const it=L[0],c=calc(p),R=null,Pd=it.paid!=null?it.paid:null;st.tot++;if(Pd==null&&it.op==null)continue;
       if(sy){let o=p.advances.find(a=>a.src==='acct'&&a.sys);o?st.upd++:st.add++;
         if(!o)p.advances.push(o={id:uid(),no:String(p.advances.length+1),date:'',cheque:'',src:'acct'});Object.assign(o,{raised:0,paid:Pd||0,reg:it.reg!=null?it.reg:(Pd||0),op:it.op||0,ded:it.ded||0,note:'المصروف الكلي (ملف نظام الحسابات)',sys:1});}
       else if(p.advances.every(a=>a.src==='xl'||a.src==='acct'||a.src==='fill')){if(p.advances.some(a=>a.src==='xl'))st.xl++;const o=p.advances.find(a=>a.src==='acct');
-        p.advances=[Object.assign(o||{id:uid(),no:'1',date:'',cheque:'',src:'acct'},{raised:R!=null?R:(Pd||0),paid:Pd!=null?Pd:(o?o.paid:0),note:'مجموع المرفوع والمصروف (ملف الحسابات)'},it.op!=null||it.ded!=null?{op:it.op||0,ded:it.ded||0,reg:it.reg}:{},sy?{sys:1}:{})];o?st.upd++:st.add++;}
-      else{const dr=R!=null?R-c.raised:(Pd!=null?Pd-c.raised:0),dp=Pd!=null?Pd-c.paid:0;
-        if(dr>0.5||dp>0.5){p.advances.push({id:uid(),no:String(p.advances.length+1),date:it.date||'',raised:Math.max(0,Math.round(dr)),paid:Math.max(0,Math.round(dp)),cheque:it.cheque||'',note:'الفرق عن ملف الحسابات',src:'acct',...(sy?{sys:1}:{})});st.add++;}
+        /* سطور استمارة النواقص تبقى لمرفوعها (ومصروفها من الحسابات)، ومرفوع ملف التخصيصات يبقى في سطر المجموع */
+        const F=p.advances.filter(a=>a.src==='fill');F.forEach(a=>{a.paid=0;});const xr=p.advances.filter(a=>a.src==='xl').reduce((t,a)=>t+num(a.raised),0);
+        p.advances=F.concat([Object.assign(o||{id:uid(),no:String(F.length+1),date:'',cheque:'',src:'acct'},{raised:F.length?0:xr,xlR:F.length?0:(xr?1:0),paid:Pd!=null?Pd:(o?o.paid:0),note:'المصروف الكلي (ملف الحسابات)'},it.op!=null||it.ded!=null?{op:it.op||0,ded:it.ded||0,reg:it.reg}:{})]);o?st.upd++:st.add++;}
+      else{const dr=R!=null?R-c.raised:0,dp=Pd!=null?Pd-c.paid:0;
+        if(dr>0.5||dp>0.5){p.advances.push({id:uid(),no:String(p.advances.length+1),date:it.date||'',raised:0,paid:Math.max(0,Math.round(dp)),cheque:it.cheque||'',note:'الفرق عن ملف الحسابات',src:'acct',...(sy?{sys:1}:{})});st.add++;}
         if((R!=null&&dr<-0.5)||dp<-0.5)st.low.push({p,R,Pd,c});}}
-    const c2=calc(p);if((p.status||'new')==='new'&&c2.paid>0)p.status='run';if(c2.amt>0&&c2.paid>c2.amt+0.5)st.over.push({p,c:c2});p.updated=now;}
+    normRaised(p);const c2=calc(p);if((p.status||'new')==='new'&&c2.paid>0)p.status='run';if(c2.amt>0&&c2.paid>c2.amt+0.5)st.over.push({p,c:c2});p.updated=now;}
   return st;}
 function accReport(st,seen,onOk,onNo){const d=document.createElement('div');d.className='modal';d.id='accm';
   d.innerHTML=`<div class="box" style="width:min(820px,100%)"><h3>💰 ملف الحسابات — المرفوع والمصروف</h3>${seen.map(s=>`<div class="sub">• ${esc(s)}</div>`).join('')}
@@ -940,7 +951,7 @@ function accReport(st,seen,onOk,onNo){const d=document.createElement('div');d.cl
    ${st.dd.length?`<p class="sub">ℹ ${st.dd.length} مشروع مستندات صرفه في ملف الحسابات أكثر من «المصروف الكلي» له (مستند مكرر أو منقول بين خطتين) — اعتُمد المصروف الكلي: ${st.dd.slice(0,12).map(x=>esc(x.p.orderNo||x.p.name.slice(0,30))+' ('+fm(x.reg)+' ← '+fm(x.tp)+')').join('، ')}</p>`:''}
    ${st.over.length?`<p class="warn">⚠ ${st.over.length} مشروع مصروفه بعد الاستيراد أكبر من مبلغ أمره (يُدقَّق مع الحسابات):</p><div class="tw" style="max-height:140px"><table><tbody>${st.over.slice(0,60).map(x=>`<tr><td>${esc(x.p.orderNo||'')}</td><td>${esc(x.p.name)}</td><td class="m">الأمر: ${fm(x.c.amt)}</td><td class="m">المصروف: ${fm(x.c.paid)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${st.none.length?`<p class="warn">⚠ ${st.none.length} سطر لم يُعثر على مشروعه (${st.sys?'باسم المشروع وأسماء لجنة التنفيذ — غالباً صرفيات ليست من مشاريع التنفيذ أمانة في البرنامج':'برقم الأمر أو الاسم'}):</p><div class="tw" style="max-height:180px"><table><tbody>${st.none.slice(0,80).map(it=>`<tr><td class="n">${esc(it.sheet)} : ${it.row}</td><td>${esc(it.no||'')}</td><td>${esc(it.name)}${it.comTxt?`<div class="sub">لجنة: ${esc(it.comTxt)}</div>`:''}</td><td class="m">${it.raised!=null?fm(it.raised):'—'} / ${it.paid!=null?fm(it.paid):'—'}</td></tr>`).join('')}</tbody></table></div>`:''}
-   <p class="hint">الأرقام (المرفوع / المصروف). <b>المصروف</b> من ملف الحسابات (المالية)، و<b>المرفوع</b> ما رفعته اللجنة أو المالية ولا يُجعل مساوياً للمصروف. يطابَق المشروع برقم الأمر (والسنة) ثم بالاسم${st.sys?'؛ وفي ملف نظام الحسابات (Projects / Expenses) باسم المشروع مع أسماء لجنة التنفيذ في خانة «اسم الشركة» (والكلفة إن تساوت)، وكل مستند صرف سلفة':''}. لا تُمسح سلفة مدخلة يدوياً؛ وإن كان مجموع الحسابات أكبر يُضاف الفرق سلفةً.</p>
+   <p class="hint"><b>المرفوع يؤخذ من استمارة إكمال النواقص فقط</b>؛ ومن ملف الحسابات: السلف التشغيلية والمسدد منها والمصروف (عمود المرفوع في ملف الحسابات لا يُستورد). الأرقام (المرفوع / المصروف). <b>المصروف</b> من ملف الحسابات (المالية)، و<b>المرفوع</b> ما رفعته اللجنة أو المالية ولا يُجعل مساوياً للمصروف. يطابَق المشروع برقم الأمر (والسنة) ثم بالاسم${st.sys?'؛ وفي ملف نظام الحسابات (Projects / Expenses) باسم المشروع مع أسماء لجنة التنفيذ في خانة «اسم الشركة» (والكلفة إن تساوت)، وكل مستند صرف سلفة':''}. لا تُمسح سلفة مدخلة يدوياً؛ وإن كان مجموع الحسابات أكبر يُضاف الفرق سلفةً.</p>
    <div class="row"><button class="pri" data-x="ok">✔ تطبيق</button><button data-x="no">إلغاء (بلا تغيير)</button></div></div>`;
   document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;d.remove();(b.dataset.x==='ok'?onOk:onNo)();});}
 /* ---------- ربط المالية: المرفوع والمصروف والمتبقي ----------
@@ -966,18 +977,18 @@ function exportFin(){if(!window.XLW)return flash('كاتب Excel غير متاح
   const L=finRows().sort((a,b)=>yearOf(a.p)-yearOf(b.p)||(a.p.orderDate||'').localeCompare(b.p.orderDate||'')||String(a.p.orderNo).localeCompare(String(b.p.orderNo),'en',{numeric:true}));
   if(!L.length)return flash('لا مشاريع في هذه السنة',true);
   const H=['ت','السنة','عدد الأمر الإداري','تاريخه','اسم المشروع','القضاء','مبلغ الأمر الإداري','المبلغ المرفوع','السلف التشغيلية','المسدد من السلف التشغيلية','المبلغ المصروف','المتبقي من المرفوع','المتبقي من مبلغ الأمر','نسبة الصرف %','ملاحظات الحسابات','المعرّف'];
-  const IN=new Set(['المبلغ المرفوع','السلف التشغيلية','المسدد من السلف التشغيلية','المبلغ المصروف','ملاحظات الحسابات']),R0=5,Rn=R0+L.length-1,LC=XLW.colL(H.length-1);
+  const IN=new Set(['السلف التشغيلية','المسدد من السلف التشغيلية','المبلغ المصروف','ملاحظات الحسابات']),R0=5,Rn=R0+L.length-1,LC=XLW.colL(H.length-1);
   const ttl='استمارة الحسابات — المرفوع والمصروف — مشاريع التنفيذ أمانة — '+(YEAR==='all'?'كل السنوات':'سنة '+YEAR);
-  const rows=[[{v:ttl,s:X.title}],[{v:'يملأ قسم الحسابات الخانات الصفراء التراكمية لكل مشروع حتى تاريخه (بالدينار): المبلغ المرفوع، السلف التشغيلية، المسدد منها، المبلغ المصروف؛ والمتبقي = الأمر − التشغيلية + المسدد − المصروف بمعادلة. لا يُغيَّر عمود «المعرّف». يُعاد الملف الى الشعبة فيُستورد بـ«💰 ربط المالية».',s:X.sub}],[],
+  const rows=[[{v:ttl,s:X.title}],[{v:'يملأ قسم الحسابات الخانات الصفراء التراكمية لكل مشروع حتى تاريخه (بالدينار): السلف التشغيلية، المسدد منها، المبلغ المصروف؛ والمبلغ المرفوع من استمارة إكمال النواقص للاطلاع فقط ولا يُستورد؛ والمتبقي = الأمر − التشغيلية + المسدد − المصروف بمعادلة. لا يُغيَّر عمود «المعرّف». يُعاد الملف الى الشعبة فيُستورد بـ«💰 ربط المالية».',s:X.sub}],[],
     H.map(h=>({v:h,s:IN.has(h)?X.inH:X.head}))];
   L.forEach(({p,c},i)=>{const r=R0+i;rows.push([{v:i+1,s:X.int},{v:String(yearOf(p)||''),s:X.txt},{v:String(p.orderNo||''),s:X.txt},{v:dmy(p.orderDate),s:X.txt},{v:p.name||'',s:X.wrap},{v:p.district||'',s:X.txt},
-    {v:Math.round(c.amt),s:X.int},{v:c.raised?Math.round(c.raised):'',s:X.inI},{v:c.op?Math.round(c.op):'',s:X.inI},{v:c.ded?Math.round(c.ded):'',s:X.inI},{v:c.spent?Math.round(c.spent):'',s:X.inI},
+    {v:Math.round(c.amt),s:X.int},{v:c.raised?Math.round(c.raised):'',s:X.int},{v:c.op?Math.round(c.op):'',s:X.inI},{v:c.ded?Math.round(c.ded):'',s:X.inI},{v:c.spent?Math.round(c.spent):'',s:X.inI},
     {v:Math.round(c.raised-c.paid),s:X.int,f:`H${r}-(I${r}-J${r}+K${r})`},{v:Math.round(c.amt-c.paid),s:X.int,f:`G${r}-I${r}+J${r}-K${r}`},{v:c.amt?Math.round(c.paid/c.amt*1000)/10:0,s:X.pct,f:`IF(G${r}>0,ROUND((I${r}-J${r}+K${r})/G${r}*100,1),0)`},
     {v:'',s:X.inT},{v:p.id,s:X.txt}]);});
   const t={a:0,r:0,p:0,o:0,d:0,s:0};L.forEach(({c})=>{t.a+=c.amt;t.r+=c.raised;t.p+=c.paid;t.o+=c.op;t.d+=c.ded;t.s+=c.spent;});const RT=Rn+1,sm=(col,v)=>({v:Math.round(v),s:X.gtI,f:`SUM(${col}${R0}:${col}${Rn})`});
   rows.push([{v:'المجموع',s:X.gtT},null,null,null,null,{v:'',s:X.gtT},sm('G',t.a),sm('H',t.r),sm('I',t.o),sm('J',t.d),sm('K',t.s),sm('L',t.r-t.p),sm('M',t.a-t.p),{v:t.a?Math.round(t.p/t.a*1000)/10:0,s:X.gtP,f:`IF(G${RT}>0,ROUND((I${RT}-J${RT}+K${RT})/G${RT}*100,1),0)`},{v:'',s:X.gtT},{v:'',s:X.gtT}]);
   const buf=XLW.book([{name:'المرفوع والمصروف',cols:[5,7,10,11,46,12,16,16,16,16,16,16,16,10,28,15],rows,merges:[`A1:${LC}1`,`A2:${LC}2`,`A${RT}:E${RT}`],freeze:4,titles:4,filter:`A4:${LC}4`,heights:{1:30,2:34,4:40},zoom:90,first:true,
-      nums:[{ref:`H${R0}:K${Rn}`,min:0,max:1000000000000,title:'المبلغ',prompt:'المبلغ التراكمي بالدينار'}]}],{title:ttl,author:'قسم الشؤون الهندسية — محافظة الأنبار'});
+      nums:[{ref:`I${R0}:K${Rn}`,min:0,max:1000000000000,title:'المبلغ',prompt:'المبلغ التراكمي بالدينار'}]}],{title:ttl,author:'قسم الشؤون الهندسية — محافظة الأنبار'});
   saveFile(`استمارة-الحسابات_المرفوع-والمصروف_${YEAR==='all'?'كل-السنوات':YEAR}_${today()}.xlsx`,buf);}
 /* ---------- أرقام هواتف أعضاء اللجان والتنبيهات ----------
    سجل لكل شخص {type:'c', key (الاسم الموحد), name, phone, spec, title, com, src} — يُستورد من قوائم الموظفين (الاسم، رقم الهاتف…) أو يُكتب يدوياً،
@@ -1647,6 +1658,7 @@ load();{const s0=DB.records.find(r=>r.id==='am-settings');if(s0&&(s0.dedupeV||0)
       /* مبالغ الاستمارة تراكمية للمشروع: نسخها المنقولة من الأوامر المكررة («— من الأمر …») تُحذف إن كان للمشروع مبلغه، وإلا يبقى أكبرها */
       const F=A.filter(a=>a.src==='fill'&&!a.audit);if(F.length<2)return;const own=F.filter(a=>!/من الأمر/.test(a.note||'')),keep=own.length?own:[F.reduce((x,y)=>num(y.raised)>num(x.raised)?y:x)];
       const drop=F.filter(a=>!keep.includes(a));if(drop.length){p.advances=A.filter(a=>!drop.includes(a));p.updated=t;n+=drop.length;}});s0.updated=t;persist(true);if(n)console.log('fillSrcV removed',n);}
+  if(s0&&!s0.raisedV){s0.raisedV=1;let n=0;P().forEach(p=>{n+=normRaised(p);});s0.updated=Date.now();if(n)s0.raisedN=n;persist(true);}
   if(s0&&!s0.addKindV){s0.addKindV=1;const t=Date.now();DB.records.forEach(r=>{if(r&&r.type==='p'&&r.kind!=='add'&&/^\s*ملحق/.test(r.name||'')){r.kind='add';if(r.dupOf)delete r.dupOf;r.updated=t;}});s0.updated=t;persist(true);}
   if(s0&&!s0.audMoa){s0.audMoa=1;if(Array.isArray(s0.audApp)&&!s0.audApp.some(m=>/معاون\s+المحافظ/.test(m.title||''))){const L=s0.audApp.slice(),g=L.findIndex(m=>/^\s*(السيد\s+)?محافظ/.test(m.title||''));L.splice(g<0?L.length:g,0,{mark:'',name:'',title:'معاون المحافظ للشؤون الفنية'});s0.audApp=L;}s0.updated=Date.now();persist(true);}
   if(s0&&!s0.audNoCtl){s0.audNoCtl=1;if(Array.isArray(s0.audApp))s0.audApp=s0.audApp.filter(m=>!/رقابة|الرقابه|الرقابة/.test((m.title||'')+' '+(m.mark||'')));s0.updated=Date.now();persist(true);}}render();

@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   ok('«يصدر الأمر الإداري» يزيل الختم ويبقي نص القرار', !s.stamp && /عدم منح/.test(s.items.join(' ')), JSON.stringify(s));
   ok('الموضوع التلقائي «منح مدة إضافية»', /منح مدة إضافية/.test(s.subj), s.subj);
   await V(`[...document.querySelectorAll('#ordSec button')].find(b=>b.textContent==='أمر إداري').click();1`); await sleep(1200); s = await st();
-  ok('زر «أمر إداري» يستبدل الموضوع: م / ( أمر إداري )', /\(\s*أمر إداري\s*\)/.test(s.subj) && !/منح مدة/.test(s.subj) && await V(`S.exts[0].oSubj`) === 'أمر إداري', s.subj);
+  ok('زر «أمر إداري»: العنوان «(أمر إداري)» عريض بلا «م /» وبلا خط ولا نقاط', s.subj.trim() === '(أمر إداري)' && await V(`(()=>{const d=document.querySelector('#out .pd .dsub');const cs=getComputedStyle(d);return !d.querySelector('span,u')&&cs.textDecorationLine==='none'&&+cs.fontWeight>=700})()`) && !/منح مدة/.test(s.subj) && await V(`S.exts[0].oSubj`) === 'أمر إداري', s.subj);
   await V(`(()=>{const i=document.getElementById('oSubj');i.value='تنظيم المدد';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(1200); s = await st();
   ok('موضوع حر يُكتب يدوياً', /تنظيم المدد/.test(s.subj), s.subj);
   await V(`[...document.querySelectorAll('#ordSec button')].find(b=>b.textContent==='تلقائي').click();1`); await sleep(1200); s = await st();

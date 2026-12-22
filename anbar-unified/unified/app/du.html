@@ -2471,6 +2471,7 @@ table.rs td.d{text-align:center;width:28mm}
 .pd .qrd .qr{width:16mm;height:16mm}
 .pd .dsub{margin:calc(4mm*var(--gap,1)) 0 calc(3mm*var(--gap,1));font-weight:700;font-size:calc(14pt*var(--k,1));text-align:center}
 .pd .dsub span{text-decoration:underline;text-underline-offset:4px}
+.pd .dsub.adm{font-weight:700;text-decoration:none;font-size:calc(17pt*var(--k,1))}
 .pd .dsub.fine{font-size:calc(17pt*var(--k,1));margin-bottom:calc(4mm*var(--gap,1))}
 .pd .dp{text-align:justify;margin:0 0 1.2mm;font-size:1em;line-height:calc((1.45 + .4*var(--gap,1))*var(--lh,1))}
 .pd .dproj{text-align:center;font-weight:700;font-size:1em;margin:0 0 2.5mm}
@@ -4628,7 +4629,7 @@ function pageOrder(c){
   if(c.kind==='fine')return pageOrderFine(c,T,no,date,atts,blocked);
   return `<div class="page pd" data-p="o">${blocked?'<div class="stamp">لا يصدر الأمر</div>':''}${head().replace('class="hd lhd"','class="hd lhd hd5"')}
   <div class="dtop"><div class="dmeta">العدد / <b>${no}</b><br>التاريخ / <b>${date}</b></div>${qrBlock('qrO',e.qr?'رابط القرار':'بيانات الأمر')}</div>
-  <div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)&&!String(e.oSubj||'').trim()?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>
+  ${/^(أمر|امر|ٱمر)\s+(إداري|اداري)$/.test(String(e.oSubj||'').trim())?'<div class="dsub adm">(أمر إداري)</div>':`<div class="dsub">م / <span>( ${T.subj}${c.kind==='partial'&&num(e.pct)&&!String(e.oSubj||'').trim()?' بنسبة '+ar(num(e.pct))+'%':''} )</span></div>`}<!-- 2.35.3: «أمر إداري» بلا «م /» وبلا خط، عريض بين قوسين -->
   <p class="dp">استناداً الى الصلاحيات المخولة لنا و${T.art}، واشارة الى العقد المبرم مع شركة ( <b>${dots(P.contractor,16)}</b> )${P.cNo?' المرقم ( '+ar(esc(P.cNo))+' ) لسنة ( '+ar(esc(P.cYear))+' )':''} ولضرورة انجاز مشروع :</p>
   <div class="dproj">( ${dots(P.name,40)} )</div>
   <p class="dp">واشارة الى ${T.reLetter} ${T.committee}${T.central}، تقرر ما يلي :</p>
@@ -4669,7 +4670,7 @@ function pageOrderFine(c,T,no,date,atts,blocked){
   const items=fineItems(c,T);
   return `<div class="page pd pdf5" data-p="o">${blocked?'<div class="stamp">لا يصدر الأمر</div>':''}${head().replace('class="hd lhd"','class="hd lhd hd5"')}
   <div class="dtop"><div class="dmeta">العدد / <b>${no}</b><br>التاريخ / <b>${date}</b></div>${qrBlock('qrO',e.qr?'رابط القرار':'بيانات الأمر')}</div>
-  <div class="dsub fine"><span>امر اداري</span></div>
+  <div class="dsub fine adm">(أمر إداري)</div>
   <p class="dp">بناءً على ما جاء بكتاب دائرة المهندس المقيم ذي العدد ( ${ar(dots(e.reNo,6))} ) في ${dt(e.reDate)} والمتضمن طلب اعفاء الشركة من الغرامات التأخيرية لمشروع : ( <b>${dots(P.name,40)}</b> ) والمحال بعهدة شركة ( <b>${dots(P.contractor,16)}</b> ).</p>
   <p class="dp">واستناداً الى ${zRef}${comm} واستناداً الى ${T.art}، تقرر ما يلي : -</p>
   ${ordList(e,items)}

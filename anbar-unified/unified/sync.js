@@ -103,6 +103,18 @@ module.exports = function createSync(ctx) {
   }
 
   /* ---------- سجل الموقف المشترك (reg) ---------- */
+  /* الشركات (المدير المفوض والهاتف): تُزامَن لكل شركة (K|المفتاح) ولكل حقل بوقته (mAt/pAt)، فلا يحجب تعديلٌ أحدث لشركة في حاسبة
+     ما حمّلته لجنة لشركات أخرى، ولا يمحو مدخلٌ أحدث بهاتف فارغ هاتفاً موجوداً. الناتج المختلف عن الوارد يأخذ وقتاً جديداً ليعود الى المرسل. */
+  const coFT = (o, f) => !o ? 0 : o[f + 'At'] != null ? +o[f + 'At'] || 0 : +o.at || 0;   // حقل لم يُكتب قط = 0
+  function coMergeOne(cur, inc) {
+    if (!inc || typeof inc !== 'object') return cur; if (!cur || typeof cur !== 'object') return inc;
+    const x = { name: (+inc.at || 0) >= (+cur.at || 0) ? (inc.name || cur.name || '') : (cur.name || inc.name || '') };
+    for (const [f, t] of [['manager', 'm'], ['phone', 'p']]) { const a = coFT(cur, t), b = coFT(inc, t), src = b >= a ? inc : cur; x[f] = String(src[f] || ''); x[t + 'At'] = Math.max(a, b); }
+    const same = x.name === (inc.name || '') && x.manager === String(inc.manager || '') && x.phone === String(inc.phone || '');
+    x.at = same ? Math.max(+cur.at || 0, +inc.at || 0) : Date.now();
+    return x;
+  }
+  const coEq = (a, b) => !!a && !!b && a.name === b.name && String(a.manager || '') === String(b.manager || '') && String(a.phone || '') === String(b.phone || '') && (+a.at || 0) === (+b.at || 0);
   const readReg = () => { const j = readJSON(ctx.regFile()); return j && Array.isArray(j.projects) ? j : { app: 'anbar-projects-shared', version: 1, updated: '', source: '', projects: [], links: {}, meta: {} }; };
   /* موقف متراكم: جزء لكل لجنة (C|اللجنة)، والموقف الكامل يُبنى منها بالخوارزمية نفسها في anbar-registry.js */
   const RNr = x => String(x == null ? '' : x).replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
@@ -123,6 +135,7 @@ module.exports = function createSync(ctx) {
     const s = readReg(), parts = s.parts && Object.keys(s.parts).length ? s.parts : null, ids = parts ? { E: +s.engineersAt || 0 } : { P: +s.projectsAt || 0, E: +s.engineersAt || 0 };
     if (+s.rosterAt) ids.R = +s.rosterAt;
     if (+s.companiesAt) ids.K = +s.companiesAt;
+    for (const [k, c] of Object.entries(s.companies || {})) if (c && typeof c === 'object') ids['K|' + k] = +c.at || 0;
     if (parts) for (const [c, v] of Object.entries(parts)) ids['C|' + c] = +(v && v.at) || 0;
     for (const [fn, L] of Object.entries(s.links || {})) for (const [sys, d] of Object.entries(L || {})) ids[`L|${fn}|${sys}`] = Date.parse(d && d.at) || 0;
     for (const fn of Object.keys(s.meta || {})) ids[`M|${fn}`] = +((s.metaAt || {})[fn]) || 0;
@@ -135,6 +148,7 @@ module.exports = function createSync(ctx) {
       else if (id === 'R') out.push({ id, u: +s.rosterAt || 0, v: { roster: s.roster || [], src: s.rosterSrc || '' } });
       else if (id === 'E') out.push({ id, u: +s.engineersAt || 0, v: { engineers: s.engineers || [] } });
       else if (id === 'K') out.push({ id, u: +s.companiesAt || 0, v: { companies: s.companies || {} } });
+      else if (id.startsWith('K|')) { const c = (s.companies || {})[id.slice(2)]; if (c) out.push({ id, u: +c.at || 0, v: c }); }
       else if (id.startsWith('C|')) { const c = id.slice(2), v = s.parts && s.parts[c]; if (v) out.push({ id, u: +v.at || 0, v }); }
       else if (id.startsWith('L|')) { const [, fn, sys] = id.split('|'); const d = s.links && s.links[fn] && s.links[fn][sys]; if (d) out.push({ id, u: Date.parse(d.at) || 0, v: d }); }
       else if (id.startsWith('M|')) { const fn = id.slice(2); if (s.meta && s.meta[fn]) out.push({ id, u: +((s.metaAt || {})[fn]) || 0, v: s.meta[fn] }); }
@@ -147,7 +161,11 @@ module.exports = function createSync(ctx) {
       if (it.id.startsWith('C|')) { const c = it.id.slice(2); s.parts = s.parts || {}; const cur = s.parts[c]; if (it.v && (!cur || (+cur.at || 0) < (it.u || 0))) { s.parts[c] = it.v; partsChanged = true; changed++; } continue; }
       if (it.id === 'P' && s.parts && Object.keys(s.parts).length) continue;   // جهاز بإصدار قديم: لا يستبدل الموقف المتراكم
       if (it.id === 'P') { if ((it.u || 0) > (+s.projectsAt || 0) && it.v && Array.isArray(it.v.projects)) { s.projects = it.v.projects; s.source = it.v.source || ''; s.projectsAt = it.u; changed++; } }
-      else if (it.id === 'K') { if ((it.u || 0) > (+s.companiesAt || 0) && it.v && it.v.companies && typeof it.v.companies === 'object') { /* الشركات: لكل شركة الأحدث (at) */ const cur = s.companies && typeof s.companies === 'object' ? s.companies : {}, inc = it.v.companies; for (const k of Object.keys(inc)) if (!cur[k] || (+(inc[k] && inc[k].at) || 0) >= (+cur[k].at || 0)) cur[k] = inc[k]; s.companies = cur; s.companiesAt = it.u; changed++; } }
+      else if (it.id === 'K' || it.id.startsWith('K|')) {   /* الشركات: دمج لكل شركة ولكل حقل (K كاملة من إصدار أقدم، أو K|شركة) */
+        const inc = it.id === 'K' ? (it.v && it.v.companies && typeof it.v.companies === 'object' ? it.v.companies : {}) : { [it.id.slice(2)]: it.v };
+        const cur = s.companies && typeof s.companies === 'object' && !Array.isArray(s.companies) ? s.companies : {}; let n = 0;
+        for (const k of Object.keys(inc)) { if (!inc[k] || typeof inc[k] !== 'object') continue; const m = coMergeOne(cur[k], inc[k]); if (!coEq(m, cur[k])) { cur[k] = m; n++; } }
+        if (n) { s.companies = cur; s.companiesAt = Math.max(+s.companiesAt || 0, it.u || 0, ...Object.values(cur).map(c => +(c && c.at) || 0)); changed++; } }
       else if (it.id === 'R') { if ((it.u || 0) > (+s.rosterAt || 0) && it.v && Array.isArray(it.v.roster)) { s.roster = it.v.roster; s.rosterSrc = it.v.src || ''; s.rosterAt = it.u; changed++; } }
       else if (it.id === 'E') { if ((it.u || 0) > (+s.engineersAt || 0) && it.v && Array.isArray(it.v.engineers)) { const seen = new Set(it.v.engineers.map(e => RNr(e.name))); s.engineers = it.v.engineers.concat((s.engineers || []).filter(e => !seen.has(RNr(e.name)))); s.engineersAt = it.u; changed++; } }
       else if (it.id.startsWith('L|')) { const [, fn, sys] = it.id.split('|'); const cur = s.links[fn] && s.links[fn][sys]; if (!cur || (Date.parse(cur.at) || 0) < (it.u || 0)) { (s.links[fn] = s.links[fn] || {})[sys] = it.v; changed++; } }

@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   // أمر الإعفاء أيضاً
   await V(`(()=>{const e=newExt(9);e.kind='fine';e.granted='20';S.exts.push(e);selExt(S.exts.length-1);const ps=document.getElementById('printSel');ps.value='o';upd();return 1})()`); await sleep(1500);
   await V(`(()=>{const x=document.querySelector('#ordBox .lt');x.focus();x.textContent='اعفاء الشركة من الغرامات عن الفترة المعدّلة يدوياً.';x.dispatchEvent(new Event('input'));x.blur();return 1})()`); await sleep(1500); it = await items();
-  ok('exemption order items are editable too', /المعدّلة يدوياً/.test(it[0]) && /امر اداري/.test(await V(`document.querySelector('#out .pd').textContent`)), JSON.stringify(it));
+  ok('exemption order items are editable too', /المعدّلة يدوياً/.test(it[0]) && /\(أمر إداري\)/.test(await V(`document.querySelector('#out .pd').textContent`)), JSON.stringify(it));
   const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));
   await app.close();
   R.forEach(x => console.log(x[0], x[1], x[2] ? '— ' + String(x[2]).slice(0, 300) : '')); console.log(`${R.filter(x => x[0] === 'PASS').length}/${R.length}`); process.exit(R.every(x => x[0] === 'PASS') ? 0 : 1);

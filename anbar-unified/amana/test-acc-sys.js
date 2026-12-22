@@ -32,6 +32,10 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     { id: 'u4', no: '4', date: '2026-03-24', raised: 179300000, paid: 179300000, cheque: '4000', note: 'من ملف الحسابات', src: 'acc', sys: 1 },
     { id: 'u6', no: '6', date: '', raised: 444000000, paid: 444000000, cheque: '', note: 'مجموع المرفوع والمصروف (ملف الحسابات)', src: 'acct' },
     { id: 'u7', no: '7', date: '', raised: 246500000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص', src: 'fill' }] }),
+  /* حالة 29147: الصرف نفسه مرتين (رقم المستند في خانة الصك + الصك) وكلاهما من نظام الحسابات */
+  mk('w', 2025, '660', 'فك اختناق شبكة حي طاء', 162850000, ['م.نزار حامد سعد'], { advances: [
+    { id: 'w2', no: '2', date: '2026-05-18', raised: 0, paid: 162850000, cheque: '11/ 0519', note: 'من ملف الحسابات', src: 'acc', sys: 1 },
+    { id: 'w3', no: '3', date: '2026-05-18', raised: 0, paid: 162850000, cheque: '4283', note: 'من ملف الحسابات — كامل المبلغ', src: 'acc', sys: 1 }] }),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -65,6 +69,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
   const uu = await am(`(()=>{const c=calc(P().find(x=>x.id==='u'));return [c.raised,c.paid,c.rem,P().find(x=>x.id==='u').advances.map(a=>a.id).join(',')].join('|')})()`);
   ok('on opening: raised only from the shortages form (copies of paid in accounts lines cleared), leftovers of earlier imports removed', uu === '246500000|246500000|0|u0,u3,u4,u7', uu);
+  const ww = await am(`(()=>{const p=P().find(x=>x.id==='w');return p.advances.map(a=>a.id).join(',')+'|'+calc(p).paid})()`);
+  ok('the same payment recorded twice (document number as cheque and the cheque) kept once on opening', ww === 'w3|162850000', ww);
   const qq = await am(`(()=>{const p=P().find(x=>x.id==='q');return p.advances.map(a=>a.id).join(',')})()`);
   ok('leftovers of the 1.13 accounts-system import (document number as cheque, empty lines) removed once on opening; other accounts advances kept', qq === 'q3', qq);
   const mg = await am(`(()=>{const p=P().find(x=>x.id==='f');return {n:p.advances.length,src:p.advances.map(a=>a.src).join(','),r:calc(p).raised}})()`);

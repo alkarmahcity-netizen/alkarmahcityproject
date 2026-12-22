@@ -177,10 +177,12 @@ table.dt th{background:#1f4e78;color:#fff;font-weight:700;font-size:calc(9.5pt*v
 table.dt th.n2{background:#2e75b6;font-weight:400;font-size:calc(8.5pt*var(--k))}
 table.dt td{border:1px solid #000;padding:.6mm 1.2mm;vertical-align:middle;font-size:calc(10.5pt*var(--k))}
 table.dt td.c{text-align:center}table.dt td.num{text-align:center;direction:ltr;unicode-bidi:plaintext;white-space:nowrap}
+table.dt.nk td.num{font-size:calc(10.5pt*var(--k)*var(--nk,1))}table.dt.nk tr.tot td.num{font-size:calc(11pt*var(--k)*var(--nk,1))}table.dt.nk tr.sub td.num,table.dt.nk tr.sub2 td.num{font-size:calc(9.5pt*var(--k)*var(--nk,1))}
 table.dt td.it{font-size:var(--itfs);line-height:1.3}
 table.dt tr.sub td{background:#fff2cc;font-size:calc(9.5pt*var(--k))}
 table.dt tr.sub2 td{background:#fbe4d5;font-size:calc(9.5pt*var(--k))}
 table.dt tr.tot td{background:#e2efda;font-weight:700;font-size:calc(11pt*var(--k))}
+table.dt td .wdi{margin-inline-start:4mm;font-weight:700}table.dt tr.wd td{font-weight:700;font-size:calc(10.5pt*var(--k));padding:.6mm 2mm}
 table.dt tr.ln td{font-size:calc(10pt*var(--k));color:#222}
 table.dt tr.pv td{font-size:calc(10pt*var(--k));background:#f7f7f7;font-weight:600}
 table.dt tr.ih td{background:#f2f2f2;font-weight:700}
@@ -869,13 +871,14 @@ function build(X,d){const R=X.R,T=R.T,NO=itemNos(X.p),hd=(it,n)=>`<tr class="hdr
   const rows=withHeads(X.p,T.co4).map(r=>{if(r.head)return hd(r.it,14);const c=r.c;return`<tr>${td(esc(NO[r.it.id]),'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.cq),'num')}${td(fq(c.m),'num')}${td(fq(c.w),'num')}${td(fq(c.o),'num')}${td(fq(c.del),'num')}${td(fa(c.pr),'num')}${td(c.o?fa(c.np):'','num')}${td(fa(c.wAmt),'num')}${td(fa(c.del*c.pr),'num')}${td(fa(c.oAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="14" class="c">لا توجد فقرات تغيّرت كمياتها عن الكشف.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="10">مجموع المبالغ (د.ع)</td>${td(fa(T.k8),'num')}${td(fa(T.k9),'num')}${td(fa(T.k10),'num')}${td('')}</tr>`);
-  rows.push(`<tr class="tot"><td colspan="10">صافي قيمة أمر التغيير (الزيادة / النقصان) = (8) + (10) − (9)</td><td colspan="3" class="num">${T.qNet<0?'−':''}${fa(Math.abs(T.qNet))||'0'}</td>${td('')}</tr>`);
+  rows.push(`<tr class="tot"><td colspan="10">صافي قيمة أمر التغيير ${T.qNet<0?'(نقصان)':'(زيادة)'} = (8) + (10) − (9)<span class="wdi">كتابةً: ${T.qNet?`فقط ( ${words(Math.abs(T.qNet))} ) دينار عراقي لا غير`:'صفر'}</span></td><td colspan="3" class="num">${T.qNet<0?'−':''}${fa(Math.abs(T.qNet))||'0'}</td>${td('')}</tr>`);
   return{cols,head,rows}}
  if(d==='f4a'){const cols=[5,40,7,10,11,12,15];
   const head=`<tr><th>ت</th><th>تفاصيل الفقرة المستحدثة</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة (د.ع)</th><th>المبلغ الإجمالي (د.ع)</th><th>الملاحظات والمسوغات</th></tr>`;
   const rows=withHeads(X.p,T.co4a).map((r,k)=>{if(r.head)return hd(r.it,7);const c=r.c;return`<tr>${td(esc(NO[r.it.id]),'c')}${td(esc(r.it.name),'it')}${td(esc(r.it.unit),'c')}${td(fq(c.m),'num')}${td(fa(c.pr),'num')}${td(fa(c.baseAmt),'num')}${td(esc(r.it.note),'nt')}</tr>`});
   if(!rows.length)rows.push(`<tr><td colspan="7" class="c">لا توجد فقرات مستحدثة.</td></tr>`);
   rows.push(`<tr class="tot"><td colspan="5">الإجمالي الكلي للفقرات المستحدثة</td>${td(fa(T.newSum),'num')}${td('')}</tr>`);
+  if(T.newSum>0)rows.push(`<tr class="wd"><td colspan="7">الإجمالي الكلي للفقرات المستحدثة كتابةً: فقط ( ${words(T.newSum)} ) دينار عراقي لا غير</td></tr>`);
   return{cols,head,rows}}
  if(d==='mulakhas'){const sg=v=>v?(v<0?'−':'')+fa(Math.abs(v)):'0';const e=X.rec.ext;
   return{blocks:[`<div><table class="kv"><tr class="h"><td colspan="2">أولاً: الملخص المالي لأمر التغيير</td></tr>
@@ -885,6 +888,7 @@ function build(X,d){const R=X.R,T=R.T,NO=itemNos(X.p),hd=(it,n)=>`<tr class="hdr
   <tr><td class="k">إجمالي الزيادة فوق نسبة الـ 20% (نموذج 4)</td><td class="num">${sg(T.k10)}</td></tr>
   <tr><td class="k">صافي التغيير بالكميات (زيادة / نقصان)</td><td class="num">${sg(T.qNet)}</td></tr>
   <tr class="tot"><td class="k">الأثر المالي الإجمالي لأمر التغيير (الصافي)</td><td class="num">${sg(T.effect)}</td></tr>
+  <tr><td class="k">الأثر المالي الإجمالي كتابةً</td><td><b>${T.effect?`فقط ( ${words(Math.abs(T.effect))} ) دينار عراقي لا غير${T.effect<0?' (نقصان)':''}`:'صفر'}</b></td></tr>
   <tr><td class="k">نسبة التغيير من مبلغ المقاولة الإجمالي</td><td class="num">${T.coPct!==null?(T.coPct*100).toFixed(2)+'%':'-'}</td></tr>
   <tr><td class="k">مبلغ المقاولة بعد أمر التغيير</td><td class="num">${fa(T.amount+T.effect)}</td></tr></table>
   <p class="note">* القيم الموجبة مبلغ إضافي مستحق للمقاول، والسالبة وفر لصالح الدائرة.</p></div>`,
@@ -904,9 +908,33 @@ function pageShell(X,d){const sg=signers(X),w=(100/sg.length).toFixed(3);const e
  <table class="sig"><colgroup>${sg.map(()=>`<col style="width:${w}%">`).join('')}</colgroup>
  <tr class="r">${sg.map(s=>`<td>${esc(s[0])}</td>`).join('')}</tr><tr class="s">${sg.map(()=>'<td></td>').join('')}</tr><tr class="nm">${sg.map(s=>`<td>${esc(s[1])||'&nbsp;'}</td>`).join('')}</tr></table>
  <div class="pno">&nbsp;</div>`;return el}
-function paginate(X,d,host){const b=build(X,d),pages=[];
+/* عرض الأعمدة حسب المكتوب فيها: كل عمود رقمي يتسع لأطول رقم فيه (لا يخرج رقم عن خليته)، وكل عنوان لأطول كلمة فيه؛
+   الفرق يؤخذ من عمودي التفاصيل والملاحظات (يبقى للتفاصيل 14% على الأقل وتطول الصفوف لتظهر الفقرة كاملة)، وإن لم يكفِ يُصغَّر خط الأرقام قليلاً */
+function fitCols(X,d,host,b){if(b.blocks||!b.cols||!b.rows.length)return;
+ const p=pageShell(X,d);p.style.position='absolute';p.style.visibility='hidden';host.appendChild(p);
+ try{const body=p.querySelector('.body');body.innerHTML=`<table class="${b.cls||'dt'}"><colgroup>${b.cols.map(c=>`<col style="width:${c}%">`).join('')}</colgroup>${b.head?`<thead>${b.head}</thead>`:''}<tbody>${b.rows.flat().join('')}</tbody></table>`;
+  const tb=body.querySelector('table'),W=tb.clientWidth;if(!W)return;const n=b.cols.length,need=new Array(n).fill(0),flex=new Array(n).fill(0);
+  const cv=fitCols.cv||(fitCols.cv=document.createElement('canvas').getContext('2d'));
+  const tw=(el,t)=>{const cs=getComputedStyle(el);cv.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;return cv.measureText(t).width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2};
+  tb.querySelectorAll('tr').forEach(tr=>{let ci=0;[...tr.children].forEach(c=>{const sp=+c.colSpan||1;if(sp===1&&ci<n){const t=c.textContent.trim(),isF=c.classList.contains('it')||c.classList.contains('nt');
+    if(isF)flex[ci]=c.classList.contains('it')?2:Math.max(flex[ci],1);
+    if(t){if(c.tagName==='TD'&&!isF&&(c.classList.contains('num')||c.classList.contains('c')))need[ci]=Math.max(need[ci],tw(c,t));
+     else need[ci]=Math.max(need[ci],t.split(/\s+/).reduce((m,w)=>Math.max(m,w?tw(c,w):0),0))}}
+   ci+=sp})});
+  /* الأعمدة غير النصية: بعرض أطول ما فيها (لا أقل من ثلثي عرضها الأصلي كي لا تطول العناوين)، والباقي للتفاصيل ثم الملاحظات */
+  const np=need.map(v=>v/W*100+0.1),full=d==='f4'||d==='f4a';
+  if(!full&&!np.some((v,i)=>!flex[i]&&v>b.cols[i]))return;   /* بقية الجداول: لا تتغير إلا إن خرج رقم عن خليته */
+  const cols=b.cols.map((c,i)=>flex[i]?0:full?Math.max(np[i],c*0.66):Math.max(np[i],c));
+  const fixed=cols.reduce((a,v)=>a+v,0),iI=flex.indexOf(2),nI=flex.map((f,i)=>f===1?i:-1).filter(i=>i>=0);
+  if(iI<0&&!nI.length)return;
+  const ntW=nI.map(i=>full?np[i]:Math.max(np[i],b.cols[i]));let rest=100-fixed-ntW.reduce((a,v)=>a+v,0);
+  if(iI>=0&&rest<14){const k=(100-ntW.reduce((a,v)=>a+v,0)-14)/fixed;cols.forEach((c,i)=>{if(!flex[i])cols[i]=c*k});b.nk=Math.max(0.72,k);b.cls=(b.cls||'dt')+' nk';rest=14}
+  nI.forEach((i,j)=>cols[i]=ntW[j]);if(iI>=0)cols[iI]=rest;else nI.forEach((i,j)=>cols[i]+=rest/nI.length);
+  b.cols=cols}
+ finally{p.remove()}}
+function paginate(X,d,host){const b=build(X,d),pages=[];fitCols(X,d,host,b);
  const newPage=withTable=>{const p=pageShell(X,d);host.appendChild(p);pages.push(p);const body=p.querySelector('.body');
-  if(withTable)body.innerHTML=`<table class="${b.cls||'dt'}"><colgroup>${b.cols.map(c=>`<col style="width:${c}%">`).join('')}</colgroup>${b.head?`<thead>${b.head}</thead>`:''}<tbody></tbody></table>`;return body};
+  if(withTable)body.innerHTML=`<table class="${b.cls||'dt'}"${b.nk?` style="--nk:${b.nk.toFixed(3)}"`:''}><colgroup>${b.cols.map(c=>`<col style="width:${c}%">`).join('')}</colgroup>${b.head?`<thead>${b.head}</thead>`:''}<tbody></tbody></table>`;return body};
  let body=newPage(!b.blocks);
  const over=()=>{const l=body.lastElementChild;return!!l&&l.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom-3};
  if(b.blocks){let cnt=0;for(const h of b.blocks){body.insertAdjacentHTML('beforeend',h);if(over()&&cnt>0){body.lastElementChild.remove();body=newPage(false);body.insertAdjacentHTML('beforeend',h);cnt=0}cnt++}}

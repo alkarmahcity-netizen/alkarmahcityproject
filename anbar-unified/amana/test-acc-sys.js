@@ -1,0 +1,71 @@
+// ملف نظام الحسابات (ورقتا Projects وExpenses): مطابقة المشروع باسمه وبأسماء لجنة التنفيذ في خانة «اسم الشركة»، والسلف التشغيلية،
+// والمصروف الكلي للسنوات السابقة، والمستندات المكررة، وتقدّم الملف التفصيلي على ملف المجاميع — xvfb-run -a node test-acc-sys.js   (بيانات وهمية)
+const { _electron: electron } = require('playwright');
+const fs = require('fs'), path = require('path'), os = require('os');
+const D = path.join(os.tmpdir(), 'amana-accsys-test'); fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
+const t0 = Date.now() - 1e6, mk = (id, year, no, name, amount, exec, x) => Object.assign({ id, type: 'p', kind: 'p', year, orderNo: no, orderDate: year + '-03-01', name, district: 'الرمادي', amount, exec, recv: ['م.ر ر ر'], advances: [], progress: 0, status: 'run', updated: t0 }, x || {});
+fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ records: [
+  { id: 'am-settings', type: 's', updated: t0, dedupeV: 2 },
+  mk('a', 2025, '501', 'تبليط شارع الربيع في حي الف', 150000000, ['م.سامر خالد ناجي', 'م. وليد حسن عبد الله', 'السيد ماهر علي صالح']),
+  /* مشروعان بالمبلغ نفسه، وملف الحسابات يكتب لكليهما الاسم نفسه: لا يفرّق بينهما إلا لجنة التنفيذ */
+  mk('b1', 2025, '502', 'انشاء جدار ساند بطول 100م في منطقة باء', 100000000, ['م.قاسم نوري جاسم', 'م.هالة سعد محمد', 'السيد بكر عمر داود']),
+  mk('b2', 2026, '602', 'انشاء جدار ساند بطول 250م في منطقة باء', 100000000, ['م.قاسم نوري جاسم', 'م.نادية فارس حميد', 'السيد زيد طارق سالم']),
+  /* سجل مكرر: المبلغ يذهب إلى المشروع الأصلي */
+  mk('m', 2026, '610', 'تاهيل مدرسة جيم', 80000000, ['م.رافد صباح كريم', 'م.لمى عادل فاضل', 'السيد حمزة سالم عيد']),
+  mk('d', 2026, '611', 'تأهيل مدرسة جيم الابتدائية', 80000000, ['م.فراس كامل سعيد', 'م.لمى عادل فاضل', 'السيد حمزة سالم عيد'], { dupOf: 'm' }),
+  /* مشروع آخر بلجنة مشتركة في عضو واحد ولا يشبه الاسم: لا يطابق */
+  mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
+(async () => {
+  const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
+  let pg = null; for (let i = 0; i < 40 && !pg; i++) { pg = app.windows().find(w => /shell\.html/.test(w.url())); if (!pg) await sleep(250); }
+  await sleep(3000);
+  const am = c => app.evaluate(async (_, c) => global.__amana.views.am.webContents.executeJavaScript(c), c);
+  const book = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>v===''?t(''):({v,s:X.int});
+    const PH=['اسم الخطة','اسم المشروع','اسم الشركة','الكلفة الكلية (مبلغ العقد)','مبلغ العقد بعد التغيير','مجموع المصروف الكلي','المصروف الكلي + الاشراف والمراقبة','مصروف 11319\\n(2026)','مصروف 11514\\n(2026)','امانات 11319\\n(2026)','امانات 11514\\n(2026)','السلف التشغيلية'];
+    const pr=(plan,name,com,cost,prev,tot,c1,c2,op)=>[t(plan),t(name),t(com),n(cost),n(cost),n(prev),n(tot),n(''),n(c1),n(''),n(c2),n(op)];
+    const Prj=[[t('')],PH.map(t),
+      pr('إعادة الاستقرار','تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,100000000,150000000,50000000,'',20000000),
+      pr('تشغيلية','تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,'','','','',20000000),
+      pr('منافذ حدودية','انشاء جدار ساند في منطقة باء','قاسم نوري جاسم / هالة سعد محمد / بكر عمر داود',100000000,100000000,100000000,'','',''),
+      pr('منافذ حدودية','انشاء جدار ساند في منطقة باء','قاسم نوري جاسم / نادية فارس حميد / زيد طارق سالم',100000000,'',60000000,'',60000000,''),
+      pr('إعادة الاستقرار','تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,'',80000000,80000000,'',''),
+      pr('إعادة الاستقرار','تجهيز منظومة كاميرات','شركة النور للمقاولات العامة / علي حسن',900000000,'',300000000,300000000,'',''),
+      pr('تشغيلية','أجور تجهيز الوقود للدوائر لشهر اذار','قاسم نوري جاسم / ياسر عبد كريم / عمر داود سلمان',30000000,'',30000000,30000000,'','')];
+    const EH=['ت','اسم المشروع','اسم الشركة','التبويب','الكلفة الكلية (مبلغ العقد)','مبلغ العقد بعد التغيير','المصروف التراكمي','مصروف 11319','امانات 11319','مصروف 11514','امانات 11514','سلفة تشغيلية','تفاصيل المستند','رقم المستند','تاريخ المستند','سنة المصروف','مبلغ المستند','رقم الصك','تاريخ الصك','مبلغ الصك','تأمينات نظامية','ضرائب','سلف تشغيلية'];
+    const ex=(i,name,com,cost,c1,c2,op,det,no,dt,chq,ded)=>[t(i),t(name),t(com),t('6452'),n(cost),n(cost),n(''),n(''),n(''),n(c1),n(c2),n(op),t(det),t(no),t(dt),t('2026'),n((+c1||0)+(+c2||0)+(+op||0)),t(chq),t(dt),n(''),n(''),n(''),n(ded)];
+    const Exp=[[t('|')],[t('|'),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t('معلومات المستند')],EH.map(t),
+      [t(0),t('يجب عدم حذف هذا الصف'),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t(''),t('00/ 0000')],
+      ex(1,'تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,'','',20000000,'تشغيلية','02/ 0091','2026-02-01','3001',''),
+      ex(2,'تبليط شارع الربيع / حي الف','سامر خالد ناجي / وليد حسن عبد الله / ماهر علي صالح',150000000,50000000,'','','السلفة الثانية','09/ 0413','2026-05-01','3002',20000000),
+      ex(3,'انشاء جدار ساند في منطقة باء','قاسم نوري جاسم / نادية فارس حميد / زيد طارق سالم',100000000,'',60000000,'','السلفة الاولى','10/ 0500','2026-06-01','3003',''),
+      ex(4,'تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,80000000,'','','كامل المبلغ','11/ 0600','2026-07-01','3004',''),
+      ex(5,'تأهيل مدرسة جيم الابتدائية','فراس كامل سعيد / لمى عادل فاضل / حمزة سالم عيد',80000000,80000000,'','','كامل المبلغ','12/ 0700','2026-08-01','3005',''),
+      ex(6,'أجور تجهيز الوقود للدوائر لشهر اذار','قاسم نوري جاسم / ياسر عبد كريم / عمر داود سلمان',30000000,30000000,'','','كامل المبلغ','13/ 0800','2026-03-01','3006',''),
+      ex(7,'تجهيز منظومة كاميرات','شركة النور للمقاولات العامة / علي حسن',900000000,300000000,'','','سلفة اولى','14/ 0900','2026-04-01','3007','')];
+    return XLW.book([{name:'Projects',rows:Prj},{name:'Expenses',rows:Exp}]);})()`;
+  const imp = (nm, src) => am(`(async()=>{await importFiles([new File([${src}],'${nm}')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
+  const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
+  const t1 = await imp('Projects_2026.xlsx', book); const s1 = await st();
+  ok('accounts-system file recognised (Projects + Expenses), company and ledger rows left out', /ملف نظام الحسابات: المصروف الكلي لكل مشروع/.test(t1) && /ملف نظام الحسابات: مستندات الصرف/.test(t1) && /سطور شركات وقيود \(ليست تنفيذ أمانة\) تُركت: 2/.test(t1), t1.slice(0, 400));
+  ok('project with operating advance + later payment + prior-year spending: paid = its total once (150M), no double counting',
+    s1.a.paid === 150000000 && s1.a.adv.includes('accprev|100000000||') && s1.a.adv.some(x => /^acc\|20000000\|2026-02-01\|3001$/.test(x)) && s1.a.adv.some(x => /^acc\|30000000\|2026-05-01\|3002$/.test(x)), JSON.stringify(s1.a));
+  ok('same name and amount: matched by execution committee (2025 → 100M total, 2026 → 60M document)', s1.b1.paid === 100000000 && s1.b2.paid === 60000000 && s1.b2.adv.length === 1, JSON.stringify([s1.b1, s1.b2]));
+  ok('duplicate record: the amount goes to the original project; documents above the total (repeated document) → the total is taken', s1.m.paid === 80000000 && s1.d.paid === 0 && /اعتُمد المصروف الكلي: 610/.test(t1), JSON.stringify([s1.m, s1.d]));
+  ok('a project sharing one committee member but with another name is not matched; committee expenses that are not projects are reported, not applied',
+    s1.z.paid === 0 && /سطر لم يُعثر على مشروعه/.test(t1) && /أجور تجهيز الوقود/.test(t1), JSON.stringify(s1.z));
+  ok('operating advances counted once (deducted part subtracted from the later payment)', /سلف تشغيلية حُسبت مصروفاً[^:]*: 1/.test(t1) && /مصروف السنوات السابقة: 1/.test(t1), '');
+  const t2 = await imp('Projects_2026.xlsx', book); const s2 = await st();
+  ok('re-importing the same file changes nothing (documents updated, not added again)', JSON.stringify(s2) === JSON.stringify(s1) && /سلف أُضيفت: 0/.test(t2), t2.slice(0, 300));
+  /* ملف مجاميع (استمارة الحسابات) بعده: لا يغيّر ما جاء من المستندات */
+  const sum = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2026),t('620'),t('صيانة مولدات دائرة الكهرباء'),n(10000000),n(10000000),t('z')]]}]);})()`;
+  const t3 = await imp('fin.xlsx', sum); const s3 = await st();
+  ok('a summary file imported afterwards does not override the accounts-system documents (others still updated)', s3.a.paid === 150000000 && s3.z.paid === 10000000 && /سبق تحديثه من ملف نظام الحسابات/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
+  /* ملف المستندات وحده (Expenses فقط) */
+  const t4 = await am(`(async()=>{const bk=${book};const L=await readBook(new File([bk],'x.xlsx'));const e=L.find(s=>s.name==='Expenses');const r=parseAccSys(e),p=parseAccSys(L.find(s=>s.name==='Projects'));
+    return {d:r.detail,n:r.rows.length,other:r.other,ops:r.ops,pd:p.detail,pn:p.rows.length,net:r.rows.find(x=>x.cheque==='3002').paid,reg:r.rows.find(x=>x.cheque==='3002').reg}})()`);
+  ok('Expenses sheet parsed alone: each document a payment, net of the deducted operating advance', t4.d && t4.n === 6 && t4.other === 1 && t4.ops === 1 && !t4.pd && t4.pn === 5 && t4.net === 30000000 && t4.reg === 50000000, JSON.stringify(t4));
+  await app.close();
+  R.forEach(r => console.log(r[0], '-', r[1], r[0] === 'FAIL' ? '\n   ' + r[2] : ''));
+  const f = R.filter(r => r[0] === 'FAIL').length; console.log(f ? f + ' FAILED' : 'ALL PASS (' + R.length + ')'); process.exit(f ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

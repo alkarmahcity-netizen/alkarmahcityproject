@@ -7,7 +7,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
 const t0 = Date.now() - 1e6, mk = (id, year, no, name, amount, exec, x) => Object.assign({ id, type: 'p', kind: 'p', year, orderNo: no, orderDate: year + '-03-01', name, district: 'الرمادي', amount, exec, recv: ['م.ر ر ر'], advances: [], progress: 0, status: 'run', updated: t0 }, x || {});
 fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ records: [
   { id: 'am-settings', type: 's', updated: t0, dedupeV: 2 },
-  mk('a', 2025, '501', 'تبليط شارع الربيع في حي الف', 150000000, ['م.سامر خالد ناجي', 'م. وليد حسن عبد الله', 'السيد ماهر علي صالح']),
+  /* سلفة من استيراد سابق للحسابات (الإصدار 1.13: رقم المستند في خانة الصك، منقولة من أمر مكرر) + مرفوع اللجنة من استمارة النواقص */
+  mk('a', 2025, '501', 'تبليط شارع الربيع في حي الف', 150000000, ['م.سامر خالد ناجي', 'م. وليد حسن عبد الله', 'السيد ماهر علي صالح'], { advances: [
+    { id: 'o1', no: '2', date: '2026-05-01', raised: 30000000, paid: 30000000, cheque: '', note: 'من ملف الحسابات — من الأمر 777', src: 'acc' },
+    { id: 'o2', no: '1', date: '', raised: 120000000, paid: 70000000, cheque: '', note: 'من استمارة إكمال النواقص', src: 'fill' }] }),
   /* مشروعان بالمبلغ نفسه، وملف الحسابات يكتب لكليهما الاسم نفسه: لا يفرّق بينهما إلا لجنة التنفيذ */
   mk('b1', 2025, '502', 'انشاء جدار ساند بطول 100م في منطقة باء', 100000000, ['م.قاسم نوري جاسم', 'م.هالة سعد محمد', 'السيد بكر عمر داود']),
   mk('b2', 2026, '602', 'انشاء جدار ساند بطول 250م في منطقة باء', 100000000, ['م.قاسم نوري جاسم', 'م.نادية فارس حميد', 'السيد زيد طارق سالم']),
@@ -18,6 +21,9 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* مبالغ استمارة النواقص (تراكمية) مع نسخ منقولة من أوامر مكررة: تبقى مرة واحدة */
   mk('f', 2025, '630', 'تبليط طريق قرية هاء', 90000000, ['م.ياسين فهد علي'], { advances: [{ id: 'f1', no: '1', date: '', raised: 90000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص' },
     { id: 'f2', no: '1', date: '', raised: 90000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص — من الأمر 631' }, { id: 'f3', no: '1', date: '', raised: 89000000, paid: 0, cheque: '', note: 'من استمارة إكمال النواقص — من الأمر 632' }] }),
+  /* بقايا استيراد الإصدار 1.13 لملف نظام الحسابات (رقم المستند في خانة الصك، وسطر فارغ) على مشروع لا يطابقه الملف: تُحذف عند الفتح */
+  mk('q', 2026, '640', 'انشاء مظلة مدرسة كاف', 30000000, ['م.نزار حامد سعد'], { advances: [{ id: 'q1', no: '1', date: '2026-03-24', raised: 20000000, paid: 20000000, cheque: '05/ 0249', note: 'من ملف الحسابات — من الأمر 9', src: 'acc' },
+    { id: 'q2', no: '2', date: '', raised: 0, paid: 0, cheque: '', note: 'من ملف الحسابات — منافذ حدودية', src: 'acc' }, { id: 'q3', no: '3', date: '2026-04-01', raised: 5000000, paid: 5000000, cheque: '7788', note: 'من ملف الحسابات', src: 'acc' }] }),
   mk('z', 2026, '620', 'صيانة مولدات دائرة الكهرباء', 40000000, ['م.قاسم نوري جاسم', 'م.غيث مالك حسن', 'السيد فادي ناصر علي'])] }));
 (async () => {
   const app = await electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', __dirname], env: { ...process.env, AMANA_DATA_DIR: D } });
@@ -49,6 +55,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     return XLW.book([{name:'Projects',rows:Prj},{name:'Expenses',rows:Exp}]);})()`;
   const imp = (nm, src) => am(`(async()=>{await importFiles([new File([${src}],'${nm}')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm');const t=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));return t})()`);
   const st = () => am(`(()=>{const o={};['a','b1','b2','m','d','z'].forEach(id=>{const p=P().find(x=>x.id===id),c=calc(p);o[id]={paid:c.paid,raised:c.raised,n:p.advances.length,adv:p.advances.map(a=>[a.src,a.paid,a.date,a.cheque].join('|'))};});return o})()`);
+  const qq = await am(`(()=>{const p=P().find(x=>x.id==='q');return p.advances.map(a=>a.id).join(',')})()`);
+  ok('leftovers of the 1.13 accounts-system import (document number as cheque, empty lines) removed once on opening; other accounts advances kept', qq === 'q3', qq);
   const mg = await am(`(()=>{const p=P().find(x=>x.id==='f');return {n:p.advances.length,src:p.advances.map(a=>a.src).join(','),r:calc(p).raised}})()`);
   ok('shortages-form raised amounts copied from duplicate orders are kept once (raised no longer multiplied)', mg.n === 1 && mg.src === 'fill' && mg.r === 90000000, JSON.stringify(mg));
   const sum0 = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2025),t('630'),t('تبليط طريق قرية هاء'),n(90000000),n(40000000),t('f')]]}]);})()`;
@@ -59,6 +67,8 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   ok('accounts-system file recognised (Projects + Expenses), company and ledger rows left out', /ملف نظام الحسابات: المصروف الكلي لكل مشروع/.test(t1) && /ملف نظام الحسابات: مستندات الصرف/.test(t1) && /سطور شركات وقيود \(ليست تنفيذ أمانة\) تُركت: 2/.test(t1), t1.slice(0, 400));
   ok('project with operating advance + later payment + prior-year spending: paid = its total once (150M), no double counting',
     s1.a.paid === 150000000 && s1.a.adv.includes('accprev|100000000||') && s1.a.adv.some(x => /^acc\|20000000\|2026-02-01\|3001$/.test(x)) && s1.a.adv.some(x => /^acc\|30000000\|2026-05-01\|3002$/.test(x)), JSON.stringify(s1.a));
+  ok('an old accounts-import copy of the same payment is removed (no double payment); raised kept from the committee form (120M) and finance file (300M, imported together), paid only from the documents; raised is not set equal to paid',
+    s1.a.paid === 150000000 && s1.a.raised === 300000000 && s1.a.n === 5 && s1.a.adv.includes('acct|0||') && !s1.a.adv.some(x => /09\/ 0413/.test(x)) && s1.a.adv.includes('fill|0||') && /سلف من استيراد سابق للحسابات حُذفت[^:]*: 1/.test(t1), JSON.stringify(s1.a));
   ok('same name and amount: matched by execution committee (2025 → 100M total, 2026 → 60M document)', s1.b1.paid === 100000000 && s1.b2.paid === 60000000 && s1.b2.adv.length === 1, JSON.stringify([s1.b1, s1.b2]));
   ok('duplicate record: the amount goes to the original project; documents above the total (repeated document) → the total is taken', s1.m.paid === 80000000 && s1.d.paid === 0 && /اعتُمد المصروف الكلي: 610/.test(t1), JSON.stringify([s1.m, s1.d]));
   ok('a project sharing one committee member but with another name is not matched; committee expenses that are not projects are reported, not applied',
@@ -69,6 +79,7 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* ملف مجاميع (استمارة الحسابات) بعده: لا يغيّر ما جاء من المستندات */
   const sum = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2026),t('620'),t('صيانة مولدات دائرة الكهرباء'),n(10000000),n(10000000),t('z')]]}]);})()`;
   const t3 = await imp('fin.xlsx', sum); const s3 = await st();
+  ok('finance raised (summary file) kept as raised only for a project paid from the accounts-system documents', s3.a.raised === 300000000 && s3.a.paid === 150000000, JSON.stringify(s3.a));
   ok('a summary file imported afterwards does not override the accounts-system documents (others still updated)', s3.a.paid === 150000000 && s3.z.paid === 10000000 && /سبق تحديثه من ملف نظام الحسابات/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
   /* ملف المستندات وحده (Expenses فقط) */
   const t4 = await am(`(async()=>{const bk=${book};const L=await readBook(new File([bk],'x.xlsx'));const e=L.find(s=>s.name==='Expenses');const r=parseAccSys(e),p=parseAccSys(L.find(s=>s.name==='Projects'));

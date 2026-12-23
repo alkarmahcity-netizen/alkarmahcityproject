@@ -106,9 +106,14 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   /* ملف مجاميع (استمارة الحسابات) بعده: لا يغيّر ما جاء من المستندات */
   const sum = `(()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});return XLW.book([{name:'المرفوع والمصروف',rows:[[t('السنة'),t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t(2025),t('501'),t('تبليط شارع الربيع في حي الف'),n(300000000),n(300000000),t('a')],[t(2026),t('620'),t('صيانة مولدات دائرة الكهرباء'),n(10000000),n(10000000),t('z')]]}]);})()`;
   const t3 = await imp('fin.xlsx', sum); const s3 = await st();
-  ok('raised stays from the shortages form when a summary file with another raised amount is imported later', s3.a.raised === 120000000 && s3.a.paid === 150000000, JSON.stringify(s3.a));
-  ok('a summary file imported afterwards does not override the accounts-system documents (others still updated)', s3.a.paid === 150000000 && s3.z.paid === 10000000 && /سبق تحديثه من ملف نظام الحسابات/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
+  ok('raised stays from the shortages form when a summary file with another raised amount is imported later', s3.a.raised === 120000000 && s3.a.paid === 300000000, JSON.stringify(s3.a));
+  ok('the filled accounts form (with the ID) imported afterwards is applied and reported (others still updated)', s3.a.paid === 300000000 && s3.z.paid === 10000000 && /حُدِّث مصروفه من استمارة الحسابات/.test(t3) && /150,000,000 ← 300,000,000/.test(t3), JSON.stringify([s3.a.paid, s3.z.paid]) + t3.slice(0, 300));
   /* ملف المستندات وحده (Expenses فقط) */
+  /* استمارة الحسابات المملوءة (بالمعرّف) تُطبَّق وإن سبق تحديث المشروع من ملف نظام الحسابات */
+  const fm1 = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});const rows=[[t('عدد الأمر الإداري'),t('اسم المشروع'),t('السلف التشغيلية'),t('المسدد من السلف التشغيلية'),t('المبلغ المصروف'),t('المعرّف')],[t('501'),t('x'),t(''),t(''),n(175000000),t('a')]];
+    await importFiles([new File([XLW.book([{name:'المرفوع والمصروف',rows}])],'f.xlsx')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm'),tx=m.textContent;m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));
+    return {tx:tx.slice(0,400),paid:calc(P().find(x=>x.id==='a')).paid}})()`);
+  ok('filled accounts form (with the ID) is applied even to a project updated from the accounts-system file', fm1.paid === 175000000 && /حُدِّث مصروفه من استمارة الحسابات/.test(fm1.tx), JSON.stringify(fm1));
   /* كشف المطابقة وبدء الحسابات من جديد */
   await imp('Projects_2026.xlsx', book);
   const rc2 = await am(`(async()=>{let B;const o=saveFile;saveFile=(n,b)=>{B=b};exportRecon(window.__accLast);saveFile=o;const bk=await readBook(new File([B],'r.xlsx'));const s1=bk[0].rows,H=s1[3],ia=H.indexOf('المصروف حسب ملف الحسابات'),ip=H.indexOf('المصروف في البرنامج'),io=H.indexOf('عدد الأمر الإداري');

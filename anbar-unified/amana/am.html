@@ -929,7 +929,9 @@ function normRaised(p){const A=p.advances||[];if(!A.length)return 0;let n=0;cons
   if(n)p.updated=Date.now();return n;}
 function applyAcc(list0){const V=list0.voids||[],vd=[],list=V.length?list0.filter(it=>{const v=it.sys&&it.detail&&V.find(v=>v.k===hk(it.name)&&v.c===hk(it.comTxt||''));if(v)vd.push(it);return !v;}):list0;
   ['other','ops','voids'].forEach(k=>{list[k]=list0[k];});const st={vd,rows:list.length,proj:0,upd:0,add:0,xl:0,tot:0,low:[],none:[],other:list.other||0,ops:list.ops||0,sys:list.some(x=>x.sys),prev:0,over:[],dd:[],keep:[],mix:0,old:0,zp:0,rec:new Map(),same:[],ronly:[],frm:[]},by=new Map(),now=Date.now();ACCX=null;
-  list.forEach(it=>{const p=accMatch(it);if(!p){st.none.push(it);return;}if(!by.has(p.id))by.set(p.id,{p,L:[]});by.get(p.id).L.push(it);});
+  /* سطر بلا مصروف ولا سلفة تشغيلية (فيه «المرفوع» فقط أو لا مبلغ) لا يُستورد ولا يمسّ سلف المشروع (ومنها مرفوع استمارة النواقص) */
+  const rS=new Set();list.forEach(it=>{if(it.paid==null&&it.op==null&&it.ded==null){const p=accMatch(it);if(p&&it.raised&&!rS.has(p.id)){rS.add(p.id);st.ronly.push({p,R:it.raised,c:calc(p)});}}});
+  list.forEach(it=>{if(it.paid==null&&it.op==null&&it.ded==null)return;const p=accMatch(it);if(!p){st.none.push(it);return;}if(!by.has(p.id))by.set(p.id,{p,L:[]});by.get(p.id).L.push(it);});
   for(let {p,L} of by.values()){st.proj++;p.advances=p.advances||[];
     /* نظام الحسابات: المستندات (Expenses) سلفٌ مفصّلة، والمصروف الكلي (Projects) يكمّل ما سبقها من سنوات؛ وإن لم تكن مستندات فالمجموع وحده */
     /* المصروف الكلي يشمل المستندات بمبالغها الكاملة ولا يشمل السلف التشغيلية: فما سبق مستندات هذا الملف = (الكلي − المستندات) + ما استُقطع من سلف تشغيلية أُعطيت قبله.

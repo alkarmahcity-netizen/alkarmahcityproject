@@ -114,6 +114,11 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
     await importFiles([new File([XLW.book([{name:'المرفوع والمصروف',rows}])],'f.xlsx')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm'),tx=m.textContent;m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));
     return {tx:tx.slice(0,400),paid:calc(P().find(x=>x.id==='a')).paid}})()`);
   ok('filled accounts form (with the ID) is applied even to a project updated from the accounts-system file', fm1.paid === 175000000 && /حُدِّث مصروفه من استمارة الحسابات/.test(fm1.tx), JSON.stringify(fm1));
+  /* ملفان فيهما «المرفوع» فقط للمشروع نفسه: لا يُمسّ مرفوع الاستمارة ولا المصروف */
+  const ro = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});const mk=v=>XLW.book([{name:'المرفوع والمصروف',rows:[[t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف'),t('المعرّف')],[t('501'),t('x'),n(v),t(''),t('a')]]}]);
+    const c0=calc(P().find(x=>x.id==='a'));await importFiles([new File([mk(600000000)],'n1.xlsm'),new File([mk(120000000)],'n2.xlsm')]);await new Promise(r=>setTimeout(r,400));const m=document.getElementById('accm'),tx=m?m.textContent:'';if(m)m.querySelector('[data-x=ok]').click();await new Promise(r=>setTimeout(r,400));
+    const c=calc(P().find(x=>x.id==='a'));return {r0:c0.raised,p0:c0.paid,r:c.raised,p:c.paid,w:/فيه المبلغ المرفوع فقط/.test(tx)}})()`);
+  ok('two files with raised only for the same project: the shortages-form raised and the spending are not touched', ro.r === ro.r0 && ro.p === ro.p0 && ro.r0 > 0 && ro.w, JSON.stringify(ro));
   /* كشف المطابقة وبدء الحسابات من جديد */
   await imp('Projects_2026.xlsx', book);
   const rc2 = await am(`(async()=>{let B;const o=saveFile;saveFile=(n,b)=>{B=b};exportRecon(window.__accLast);saveFile=o;const bk=await readBook(new File([B],'r.xlsx'));const s1=bk[0].rows,H=s1[3],ia=H.indexOf('المصروف حسب ملف الحسابات'),ip=H.indexOf('المصروف في البرنامج'),io=H.indexOf('عدد الأمر الإداري');

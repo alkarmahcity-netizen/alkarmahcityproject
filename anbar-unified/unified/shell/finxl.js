@@ -1,7 +1,8 @@
 /* تصحيح السلف (المرفوعة والمصروفة) من ملف Excel يُصدره برنامج الشؤون المالية:
    - تُعرف الأعمدة بعناوينها: اسم المشروع، الشركة، رقم الاضبارة، رقم العقد، السلف المرفوعة، السلف المصروفة،
      مبلغ السلفة (المبالغ غير المصروفة) / سلف بانتظار الصرف. المرفوعة = عمود «السلف المرفوعة»، وإلا المصروفة + غير المصروفة.
-     «مجموع المصروف الكلي» (كل الصرف) لا يُعدّ سلفاً.
+     2.35.5: «المصروف الكلي» / «مجموع المصروف الكلي» (المجموع التراكمي) في ملف المالية هو نفسه «السلف المصروفة» في البرنامج:
+     يُقرأ سلفاً مصروفة إذا لم يكن في الملف عمود «السلف المصروفة»، والمرفوعة = المصروفة + «المتبقي من مبلغ السلف غير المصروفة».
    - مطابقة مشاريع الموقف: رقم الاضبارة، ثم رقم العقد مع الشركة أو الاسم، ثم الاسم (والشركة).
    - معاينة لكل تغيير قبل الاعتماد؛ والاعتماد يُحفظ مع بيانات المشاريع في السجل المشترك (يُزامَن) فيظهر في الموقف العام
      وتقاريره وتصدير المواقف بنموذج اللجان، ولا يمسّ ملفات اللجان نفسها. «إزالة التصحيح» تعيد قيم المواقف. */
@@ -17,29 +18,35 @@ const jac=(A,B)=>{if(!A.size||!B.size)return 0;let n=0;A.forEach(x=>{if(B.has(x)
 const dig=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'').replace(/^0+/,'');
 const KEYS=['finRaised','finPaid','finSrc','finAt','finV'];
 const HEAD=[['fileNo',/^رقم الاضبار|^الاضبار/],['name',/^اسم المشروع|^المشروع$/],['co',/الشركه|المقاول/],['cno',/^رقم العقد/],
-  ['raised',/^(مجموع )?السلف المرفوعه/],['paidAdv',/^(مجموع )?السلف المصروفه/],['pending',/مبلغ السلفه|بانتظار الصرف|غير المصروفه|الغير مصروفه|غير مصروفه/]];
-/* «مجموع المصروف الكلي» و«المصروف» هما كل ما صُرف للمشروع (دفعات مباشرة وغيرها) وليسا السلف: لا يُقرآن هنا أبداً */
+  ['raised',/^(مجموع )?السلف المرفوعه/],['paidAdv',/^(مجموع )?السلف المصروفه/],['pending',/مبلغ السلفه|بانتظار الصرف|غير المصروفه|الغير مصروفه|غير مصروفه|المتبقي من مبلغ السلف/],
+  ['spent',/^مجموع المصروف الكلي$|^المصروف الكلي$|^المصروف التراكمي$|^المجموع التراكمي$/]];
+/* 2.35.5: «المصروف الكلي» (المجموع التراكمي) = «السلف المصروفة» في البرنامج — يُستعمل حين لا يوجد عمود «السلف المصروفة» */
 const FINV=2;   /* إصدار طريقة القراءة: تصحيحات الإصدار الأول (التي قرأت المصروف الكلي سلفاً) لا تُطبَّق */
 
 /* قراءة الملف: كل ورقة فيها عمود «اسم المشروع» وعمود مبالغ */
 function parse(sheets){const items=[];const used=[];
   (sheets||[]).forEach(sh=>{const R=sh.rows||[];let hi=-1,M=null;
     for(let i=0;i<Math.min(R.length,20);i++){const r=R[i]||[];const m={};for(let j=0;j<r.length;j++){const t=T(r[j]);if(!t)continue;for(const [k,re] of HEAD)if(m[k]==null&&re.test(t)){m[k]=j;break;}}
-      if(m.name!=null&&(m.raised!=null||m.paidAdv!=null)){hi=i;M=m;break;}}
+      if(m.name!=null&&(m.raised!=null||m.paidAdv!=null||m.spent!=null)){hi=i;M=m;break;}}
     if(hi<0)return;used.push(sh.name);
     for(let i=hi+1;i<R.length;i++){const r=R[i]||[];const g=k=>M[k]==null?'':r[M[k]];const nm=String(g('name')==null?'':g('name')).replace(/\s+/g,' ').trim();
       if(!nm||/^(ال)?مجموع|^الاجمالي|^المجموع الكلي/.test(T(nm)))continue;
-      const paid=M.paidAdv!=null?num(g('paidAdv')):null,pend=num(g('pending'));let raised=M.raised!=null?num(g('raised')):null;   /* خلية فارغة = لا قيمة (لا تُكتب فوق قيمة اللجنة) */
+      const paid=M.paidAdv!=null?num(g('paidAdv')):M.spent!=null?num(g('spent')):null,pend=num(g('pending'));let raised=M.raised!=null?num(g('raised')):null;   /* خلية فارغة = لا قيمة (لا تُكتب فوق قيمة اللجنة) */
       if(raised==null&&paid!=null&&pend!=null)raised=paid+pend;
       if(raised==null&&paid==null)continue;
       items.push({sheet:sh.name,row:i+1,name:nm,co:String(g('co')||'').trim(),fileNo:String(g('fileNo')==null?'':g('fileNo')).trim(),cno:String(g('cno')==null?'':g('cno')).trim(),raised,paid});}});
   return {items,sheets:used};}
 
+/* مطابقة نافذة «💰 ربط المالية» للمشروع، إن كان الملف المربوط هناك هو «الموقف الشامل» نفسه (Excel) */
+let flFile='';
+const flOf=fn=>{try{const D=window.FinLink&&window.FinLink.data&&window.FinLink.data();if(!D||!D.ok||!D.xl||!flFile||String(D.file||'')!==flFile)return null;const m=window.FinLink.of(fn);return m&&m.f&&m.f.xl?m.f:null;}catch(_){return null;}};
 /* المطابقة بمشاريع الموقف */
 function match(items){const S=AnbarReg.state();const X=items.map(it=>({it,nt:toks(it.name),ct:toks(it.co),cn:dig(it.cno),k:T(it.name)}));
   const out=new Map(),amb=[];const usedIt=new Set();
   S.projects.forEach(p=>{const fn=String(p.fileNo),nt=toks(p.name),ct=toks(p.contractor),cn=dig(p.contractNo),k=T(p.name);const cand=[];
-    X.forEach(x=>{let s=0,how='';
+    /* 2.35.5: مطابقة «💰 ربط المالية» (الاسم والشركة والمبلغ، والربط اليدوي) لنفس الملف تُعتمد أولاً — كل صفوف ذلك المشروع (سلفة لكل صف) */
+    const fl=flOf(fn);if(fl){const kn=T(fl.nm),kc=T(fl.co);X.forEach(x=>{if(x.k===kn&&(!kc||T(x.it.co)===kc))cand.push({x,s:6,how:'ربط المالية'});});if(cand.length){cand.sort((a,b)=>b.s-a.s);}}
+    if(!cand.length)X.forEach(x=>{let s=0,how='';
       if(x.it.fileNo&&dig(x.it.fileNo)&&dig(x.it.fileNo)===dig(fn)){s=5;how='رقم الاضبارة';}
       else if(cn&&x.cn&&cn===x.cn&&(jac(ct,x.ct)>=0.3||jac(nt,x.nt)>=0.4)){s=4+jac(nt,x.nt);how='رقم العقد';}
       else if(k&&k===x.k&&(!ct.size||!x.ct.size||jac(ct,x.ct)>=0.3)){s=3;how='اسم المشروع';}
@@ -97,13 +104,16 @@ const isFullStatus=sheets=>(sheets||[]).some(sh=>(sh.rows||[]).slice(0,20).some(
 /* 2.28.1: مسار الملف على الحاسبة — Electron 32 فأحدث ألغى file.path فيُطلب من webUtils عبر جسر الواجهة */
 const filePath=f=>{try{const p=window.desktop&&window.desktop.pathOf&&window.desktop.pathOf(f);if(p)return p;}catch(_){}return (f&&f.path)||'';};
 async function importFile(file){let P,SH;try{SH=await AnbarReg.readSheets(file);P=parse(SH);}catch(e){alert('تعذّرت قراءة الملف: '+(e.message||e));return 0;}
-  if(!P.items.length&&isFullStatus(SH)&&window.desktop&&window.desktop.finx&&window.desktop.finx.use&&filePath(file)){
-    if(!confirm(`الملف «${file.name}» هو «الموقف الشامل» من برنامج الشؤون المالية (المصروف الكلي ونسبة الإنجاز المالي والكلفة المصادقة لكل مشروع)، وليس ملف تصحيح السلف.\n\nربطه بالموقف العام مصدراً لبيانات المالية؟ تظهر بياناته في بطاقة كل مشروع («💰 من برنامج الشؤون المالية») وفي لوحة المشاريع، ويُتابَع تغيّره تلقائياً.`))return 0;
-    const f=await window.desktop.finx.use(filePath(file));if(!f){alert('تعذّر ربط الملف.');return 0;}
-    try{if(window.FinLink){await window.FinLink.load(true);window.SitRender&&window.SitRender();window.FinLink.dlg();}}catch(_){}
-    return 0;}
-  if(!P.items.length){alert('لم يُعثر في الملف على جدول فيه «اسم المشروع» وعمود «السلف المرفوعة» أو «السلف المصروفة».\n\n«مجموع المصروف الكلي» هو كل ما صُرف للمشروع وليس السلف، فلا يُستعمل لتصحيح السلف.');return 0;}
-  const n=await preview(file,P);if(n){if(window.flash)window.flash(`حُفظت أرقام المالية لـ ${n} مشروعاً للمقارنة — موقف اللجنة لم يتغير`);try{window.SitRender&&window.SitRender();}catch(_){}}return n;}
+  let linked=false;
+  if(isFullStatus(SH)&&window.desktop&&window.desktop.finx&&window.desktop.finx.use&&filePath(file)){
+    /* 2.35.5: «الموقف الشامل» يُربط مصدراً لبيانات المالية، ثم تُعرض مقارنة السلف المصروفة (= المصروف الكلي) بموقف اللجنة */
+    if(confirm(`الملف «${file.name}» هو «الموقف الشامل» من برنامج الشؤون المالية (المصروف الكلي ونسبة الإنجاز المالي والكلفة المصادقة لكل مشروع).\n\nربطه بالموقف العام مصدراً لبيانات المالية؟ تظهر بياناته في بطاقة كل مشروع («💰 من برنامج الشؤون المالية») وفي لوحة المشاريع، ويُتابَع تغيّره تلقائياً.\n\nبعدها تظهر مقارنة «المصروف الكلي» في المالية بالسلف المصروفة في الموقف.`)){
+      const f=await window.desktop.finx.use(filePath(file));if(!f)alert('تعذّر ربط الملف.');else{linked=true;try{if(window.FinLink){await window.FinLink.load(true);window.SitRender&&window.SitRender();}}catch(_){}}}}
+  const showLink=()=>{if(linked)try{window.FinLink&&window.FinLink.dlg();}catch(_){}};
+  if(!P.items.length&&linked){showLink();return 0;}
+  if(!P.items.length){alert('لم يُعثر في الملف على جدول فيه «اسم المشروع» وعمود «السلف المرفوعة» أو «السلف المصروفة» أو «المصروف الكلي».');return 0;}
+  flFile=filePath(file);   /* يُعتمد ربط المالية إن كان الملف المربوط هو هذا الملف نفسه */
+  const n=await preview(file,P);flFile='';showLink();if(n){if(window.flash)window.flash(`حُفظت أرقام المالية لـ ${n} مشروعاً للمقارنة — موقف اللجنة لم يتغير`);try{window.SitRender&&window.SitRender();}catch(_){}}return n;}
 function clear(){const n=AnbarReg.dropMetaKeys(KEYS);try{window.SitRender&&window.SitRender();}catch(_){}if(window.flash)window.flash(n?`أُزيل تصحيح ملف المالية عن ${n} مشروعاً`:'لا تصحيح لإزالته');return n;}
 window.FinXl={parse,match,apply,pick,importFile,preview,clear,count};
 })();

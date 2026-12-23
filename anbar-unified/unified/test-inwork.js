@@ -27,6 +27,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
     ok('الاستمارة الأصلية لم تتغير: لجنة الاستلام النهائي وانتهاء الصيانة و11 بنداً', /لجنة الاستلام النهائي/.test(t2) && /لانتهاء فترة الصيانة/.test(t2) && /فترة الصيانة بدأت/.test(t2) && !/ذرعة/.test(t2) && (await V(`R().kind`)) === 'final', t2.slice(0, 300));
     await sleep(800); const saved = JSON.parse(fs.readFileSync(path.join(DD, 'Insurance-Data.json'), 'utf8'));
     ok('الحفظ: سجلان بنوعيهما', saved.records.length === 2 && saved.records.some(r => r.kind === 'work' && r.order.cause === 'لسحب العمل من الشركة') && saved.records.some(r => r.kind === 'final'), JSON.stringify(saved.records.map(r => r.kind)));
+    // 2.35.5: سنة التواقيع الفارغة لا ترتبط بتاريخ الأمر الإداري
+    const sg = await V(`(()=>{const r=R();r.order.date='2019-04-01';r.committee.forEach(m=>m.date='');r.approvals.forEach(m=>m.date='');doRender();return [...document.querySelectorAll('#pages .sig .dt')].map(x=>x.textContent.replace(/\\s+/g,'')).join('|')})()`);
+    const Y = String(new Date().getFullYear()), W = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); ok('سنة التواقيع = سنة تنظيم الاستمارة لا سنة تاريخ الأمر الإداري', sg && !/2019/.test(W(sg)) && W(sg).split('|').every(x => x.startsWith(Y)), sg);
     // سجل قديم بلا kind يُقرأ استمارة أصلية
     ok('السجلات القديمة (بلا نوع) تبقى استمارة أصلية', await V(`migrate({project:{name:'x'}}).kind==='final'`));
     const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));

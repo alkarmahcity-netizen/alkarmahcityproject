@@ -52,8 +52,10 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   await am(`(()=>{TAB='adv';render();return 1})()`); await sleep(200);
   /* 3ب) استمارة الحسابات المُصدَّرة: سطر بالمرفوع فقط، وسطر مطابق — يُذكر سبب كل منهما في التقرير */
   const fx = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});const rows=[[t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف')],[t('102'),t('اكساء شارع باء'),n(95000000),n(70000000)],[t('104'),t('انارة حي دال'),n(60000000),t('')]];
-    await importFiles([new File([XLW.book([{name:'المرفوع والمصروف',rows}])],'2026.xlsx')]);await new Promise(r=>setTimeout(r,300));const tx=document.getElementById('accm').textContent;document.querySelector('#accm [data-x=no]').click();return tx})()`); await sleep(400);
+    await importFiles([new File([XLW.book([{name:'المرفوع والمصروف',rows}])],'2026.xlsx')]);await new Promise(r=>setTimeout(r,300));const tx=document.getElementById('accm').textContent;document.querySelector('#accm [data-x=r2p]').click();await new Promise(r=>setTimeout(r,300));const t2=document.getElementById('accm').textContent;document.querySelector('#accm [data-x=no]').click();window.__t2=t2;return tx})()`); await sleep(400);
+  const t2 = await am(`window.__t2`);
   ok('accounts form: rows with raised only and rows equal to the program are explained in the report', /1 مشروع مصروفه في الملف مطابق/.test(fx) && /1 سطر في الملف فيه المبلغ المرفوع فقط/.test(fx) && /انارة حي دال/.test(fx), fx.slice(0, 600));
+  ok('«اعتبر مبالغ عمود المرفوع مصروفاً» re-reads the raised-only rows as spent (preview before applying)', /عُدَّ المبلغ في عمود «المرفوع» مصروفاً في 1 سطر/.test(t2) && !/فيه المبلغ المرفوع فقط/.test(t2) && await am(`calc(P().find(x=>x.id==='d')).paid===90000000`), t2.slice(0, 500));
   ok('«💰 استيراد ملف الحسابات» button in the advances tab with the last import', await am(`/استيراد ملف الحسابات/.test(document.body.textContent)&&/آخر استيراد: tot\\.xlsx/.test(document.body.textContent)`));
   /* 4) قالب أمر الإلغاء في المخاطبات */
   await pg.evaluate(() => document.querySelector('[data-go=aml]').click()); await sleep(3500);

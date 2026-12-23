@@ -50,6 +50,10 @@ fs.writeFileSync(path.join(D, 'AmanaProjects-Data.json'), JSON.stringify({ recor
   ok('cumulative totals: a higher total adds the difference as an advance', JSON.stringify(w.b) === JSON.stringify([30000000, 70000000, 3]), JSON.stringify(w.b));
   ok('cumulative totals: a lower total is reported, not applied', JSON.stringify(w.d) === JSON.stringify([90000000, 90000000]) && /أقل من مجموع سلفه/.test(w.txt), JSON.stringify(w.d));
   await am(`(()=>{TAB='adv';render();return 1})()`); await sleep(200);
+  /* 3ب) استمارة الحسابات المُصدَّرة: سطر بالمرفوع فقط، وسطر مطابق — يُذكر سبب كل منهما في التقرير */
+  const fx = await am(`(async()=>{const X=XLW.S,t=v=>({v:String(v),s:X.txt}),n=v=>({v,s:X.int});const rows=[[t('عدد الأمر الإداري'),t('اسم المشروع'),t('المبلغ المرفوع'),t('المبلغ المصروف')],[t('102'),t('اكساء شارع باء'),n(95000000),n(70000000)],[t('104'),t('انارة حي دال'),n(60000000),t('')]];
+    await importFiles([new File([XLW.book([{name:'المرفوع والمصروف',rows}])],'2026.xlsx')]);await new Promise(r=>setTimeout(r,300));const tx=document.getElementById('accm').textContent;document.querySelector('#accm [data-x=no]').click();return tx})()`); await sleep(400);
+  ok('accounts form: rows with raised only and rows equal to the program are explained in the report', /1 مشروع مصروفه في الملف مطابق/.test(fx) && /1 سطر في الملف فيه المبلغ المرفوع فقط/.test(fx) && /انارة حي دال/.test(fx), fx.slice(0, 600));
   ok('«💰 استيراد ملف الحسابات» button in the advances tab with the last import', await am(`/استيراد ملف الحسابات/.test(document.body.textContent)&&/آخر استيراد: tot\\.xlsx/.test(document.body.textContent)`));
   /* 4) قالب أمر الإلغاء في المخاطبات */
   await pg.evaluate(() => document.querySelector('[data-go=aml]').click()); await sleep(3500);

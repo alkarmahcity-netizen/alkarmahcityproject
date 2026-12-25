@@ -145,6 +145,10 @@ body[data-m=pre] .inp{display:none}body:not([data-m=pre]) .pre{display:none}}
 .qs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:2px 0 4px}
 .qs b{color:var(--text)}
 .iw{color:var(--danger);font-size:13px;font-weight:600;margin-top:4px}
+.iw .btn2{margin:4px 0;font-size:12.5px;padding:4px 10px}
+.qguide{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px;line-height:1.8}
+.qguide ul{margin:4px 0 0;padding-inline-start:18px}
+.qhelp{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;color:var(--ink,#222)}
 .item details.meta>summary{cursor:pointer;font-size:13px;color:var(--navy2);margin:4px 0}
 .item details.prev>summary{cursor:pointer;font-size:13px;color:var(--dim);margin:4px 0}
 table.ln{width:100%;border-collapse:collapse;margin-top:4px;font-size:14px}
@@ -371,6 +375,7 @@ function calcCO(p,C){const prevCOs=p.cos.filter(c=>c.t<C.t);
 /* ---------- checks ---------- */
 function checksAdvance(p,A,R){const W=[];
  const NO=itemNos(p);R.rows.forEach(r=>{const n=NO[r.it.id],it=r.it,c=r.c;if(isHead(p,it))return;
+  if(!(n0(it.cq)>0)&&linesQ(A.lines[it.id])>0){const tw=twin(p,it);if(tw)W.push({id:it.id,tw:tw.id,t:`الفقرة ${n} تشبه الفقرة ${NO[tw.id]} الموجودة في الكشف («${tw.name.slice(0,60)}»). إن كانت كمية زائدة على تلك الفقرة فاذرعها فيها هي، لا كفقرة جديدة: البرنامج يحسب الزيادة ضمن 20% وفوقها تلقائياً.`})}
   if(r.claim!==null&&Math.abs(r.claim-c.m)>0.005)W.push({id:it.id,t:`الفقرة ${n}: الكمية المثبتة في السلفة (${fq(r.claim)||'0'}) لا تطابق دفتر الذرعة (${fq(c.m)||'0'}) — الفرق ${fq(Math.abs(r.claim-c.m))}`});
   if(!A.cum&&r.prevBy.length){const key=l=>[l.n,l.l,l.w,l.h].map(v=>String(v||'').trim()).join('|');const pk=new Set(r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(key)));
    const dup=r.curLines.filter(l=>lineQ(l)!==null&&pk.has(key(l))).length;
@@ -597,6 +602,8 @@ function bind(b,v){const p=P();const [k,a,c,d,e]=b.split(':');const rec=curRec()
  else if(k==='a')rec[a]=v;else if(k==='d')rec.ded[a]=v;else if(k==='cl'){rec.claim=rec.claim||{};rec.claim[a]=v}
  else if(k==='ln'){const ls=rec.lines[a]||(rec.lines[a]=[]);if(!ls[+c])ls[+c]=newLine();ls[+c][d]=v}
  else if(k==='c')rec[a]=v;else if(k==='x')rec.ext[a]=v;else if(k==='cm'){rec.mq=rec.mq||{};rec.mq[a]=v;if(rec.add)delete rec.add[a];if(rec.del)delete rec.del[a]}
+ else if(k==='cx'){const r=calcCO(p,rec).rows.find(x=>x.it.id===a),x=num(v);rec.mq=rec.mq||{};rec.mq[a]=x===null?'':String(r6(r.before+x));if(rec.add)delete rec.add[a];if(rec.del)delete rec.del[a];
+  const f=$(`input[data-b="cm:${a}"]`);if(f)f.value=rec.mq[a]}
  else if(k==='ca'||k==='cd'||k==='cn'){const f={ca:'add',cd:'del',cn:'nq'}[k];rec[f]=rec[f]||{};rec[f][a]=v}
  save()}
 document.addEventListener('input',e=>{const b=e.target.dataset.b;if(!b)return;bind(b,e.target.type==='checkbox'?e.target.checked:e.target.value);
@@ -686,7 +693,8 @@ function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.
  <p class="hint">${A.cum?'تُحسب الكمية التراكمية من ذرعة هذه السلفة وحدها، ولا تُضاف إليها ذرعات السلف السابقة. «هذه السلفة» = التراكمية − السابقة.':'اكتب ذرعة هذه السلفة فقط: الكمية السابقة تُضاف تلقائياً من السلف السابقة. إن كنت تكتب الكمية الكلية من بداية العمل ففعّل خيار «تراكمية» أعلاه حتى لا تُحتسب الكمية مرتين.'} الكمية = العدد × الطول × العرض × الارتفاع للحقول المملوءة.</p>
  <div class="filt"><input type="search" id="fq" placeholder="بحث في الفقرات…" value="${esc(filt.q)}" aria-label="بحث"><label class="ck" style="margin:0"><input type="checkbox" id="fo" ${filt.only?'checked':''}> المنفذة فقط</label></div>
  <div id="items">${R.rows.map(r=>itemCard(p,A,r)).join('')}</div>
- <div class="tools"><button type="button" class="btn2 add" data-e="addI">+ فقرة جديدة (تُضاف لجدول الكميات)</button></div></div></details>
+ <p class="hint qhelp"><b>زادت كمية فقرة عن الكشف؟</b> اذرعها في الفقرة نفسها بأسطر ذرعة إضافية، والبرنامج يقسم الزيادة تلقائياً إلى «ضمن 20%» و«فوق 20%». <b>لا تضف لها فقرة جديدة.</b> الفقرة الجديدة هنا للعمل غير الموجود في العقد أصلاً (مستحدثة بأمر تغيير).</p>
+ <div class="tools"><button type="button" class="btn2 add" data-e="addI">+ فقرة مستحدثة (غير موجودة في العقد)</button></div></div></details>
  <details class="sec"><summary>أسماء التواقيع</summary><div class="in">${namesHTML(p)}</div></details>`;
  applyFilter();refreshAdv()}
 function applyFilter(){const p=P(),A=curRec();const q=filt.q.trim();
@@ -697,7 +705,7 @@ function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(
  R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=$('#k_'+id);if(!ch||!$('#iw_'+id))return;ch.textContent=k[0];ch.className='chip '+k[1];
   $('#qs_'+id).innerHTML=qsHTML(r);const pe=$('#prs_'+id);if(pe)pe.classList.toggle('miss',!n0(r.it.price));$('#nm_'+id).innerHTML=esc(r.it.name)||'<i>فقرة بلا اسم</i>';
   (A.lines[id]||[]).forEach((l,j)=>{const e=$(`#lq_${id}_${j}`);if(e)e.textContent=fq(lineQ(l))});
-  const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
+  const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)+(w.tw?` <button type="button" class="btn2 pri" data-e="mvTw" data-id="${id}" data-to="${w.tw}">نقل ذرعاتها إلى الفقرة ${esc(itemNos(p)[w.tw])}</button>`:'')).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
  $('#warns').innerHTML=W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`;
  const ch=$('#coAmtH');if(ch)ch.innerHTML=coAmtHint(R);
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
@@ -707,23 +715,26 @@ function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.a
  $('#inp').innerHTML=stHTML()+sndHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
  ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}</div><div class="qs" id="coSum"></div></div></details>
  <details class="sec" open><summary>فقرات الزيادة والحذف – النموذج 4 (${old.length})</summary><div class="in">
- <p class="hint">أضف كل فقرة تغيّرت كميتها واكتب: الكمية حسب الكشف (العقد) والكمية حسب الذرعة. البرنامج يحسب الفرق: إن زادت قُسمت الزيادة إلى ضمن 20% وفوق 20% (فوق 20% بالسعر الجديد)، وإن نقصت فهي حذف بسعر الكشف دون نسبة 20%.</p>
+ <div class="qguide"><b>أين أكتب الفقرة؟</b><ul>
+ <li><b>فقرة موجودة في جدول الكميات وزادت كميتها أو نقصت</b>: هنا في النموذج 4. اخترها من «اختر فقرة موجودة» أدناه، ثم اكتب <b>الكمية حسب الذرعة الكلية</b> (الكشف + الزيادة)، أو اكتب <b>الزيادة فقط</b> في حقلها والبرنامج يجمعها على الكشف.</li>
+ <li><b>عمل غير موجود في العقد أصلاً</b>: في «الفقرات المستحدثة» أدناه (النموذج 4-أ). لا تكتب زيادة فقرة موجودة كفقرة مستحدثة.</li></ul></div>
+ <p class="hint">البرنامج يحسب الفرق: إن زادت قُسمت الزيادة إلى ضمن 20% وفوق 20% (فوق 20% بالسعر الجديد)، وإن نقصت فهي حذف بسعر الكشف دون نسبة 20%.</p>
  ${old.length>4?`<div class="filt"><input type="search" id="coq" placeholder="بحث في الفقرات…" aria-label="بحث"></div>`:''}
  <div id="coOld">${(()=>{const NO=itemNos(p);return old.map(r=>{const id=r.it.id,lg=!(C.mq&&id in C.mq),mv=lg?(r.changed?String(r.c.m):''):C.mq[id];return`<div class="item cor" data-id="${id}"><div class="hd"><span class="no">${esc(NO[id])}</span><span class="nm" id="con_${id}">${esc(r.it.name)||'<i>فقرة بلا اسم</i>'}</span><span class="chip c-z" id="ck_${id}"></span><button type="button" class="btn2 del" data-e="rmCI" data-id="${id}">إزالة</button></div>
  <div class="g2">${F('it:'+id+':no','رقم الفقرة في العقد',r.it.no||'',{ph:NO[id]+' (تلقائي)'})}${F('it:'+id+':name','تفاصيل الفقرة بموجب جدول الكميات',r.it.name,{cls:'full',ta:1})}${F('it:'+id+':unit','الوحدة',r.it.unit)}${F('it:'+id+':price','سعر الوحدة حسب الكشف (د.ع)',r.it.price,{num:1})}
- ${F('it:'+id+':cq','الكمية حسب الكشف (العقد)',r.it.cq,{num:1})}${F('cm:'+id,'الكمية حسب الذرعة',mv,{num:1})}
+ ${F('it:'+id+':cq','الكمية حسب الكشف (العقد)',r.it.cq,{num:1})}${F('cm:'+id,'الكمية حسب الذرعة (الكلية)',mv,{num:1})}${F('cx:'+id,'أو الزيادة فقط (+) أو النقص (−)',mv===''?'':String(r6(num(mv)-r.before)),{num:1,ph:'تُجمع على الكمية قبل الأمر'})}
  ${F('it:'+id+':np','السعر الجديد (للزيادة فوق 20% فقط)',r.it.np,{num:1})}${F('it:'+id+':note','الملاحظات',r.it.note)}</div>
  <div class="qs"><span id="cbf_${id}"></span><span>المنفذ في السلف: <b>${fq(done[id])||'0'}</b>${done[id]>0?` <button type="button" class="btn2" data-e="useDone" data-id="${id}" data-q="${done[id]}">اعتمادها كمية الذرعة</button>`:''}</span></div>
- <div class="qs" id="ca_${id}"></div></div>`}).join('')})()}</div>
+ <div class="qs" id="ca_${id}"></div><div class="iw" id="cw_${id}"></div></div>`}).join('')})()}</div>
  <p class="empty" id="coEmpty" ${old.length?'hidden':''}>${old.length?'لا توجد فقرات تطابق البحث.':'لم تُضف فقرات زيادة أو حذف بعد. اضغط «+ فقرة زيادة أو حذف» واكتب الفقرة والكمية حسب الكشف والكمية حسب الذرعة.'}</p>
  <div class="tools"><button type="button" class="btn2 add" data-e="addCI">+ فقرة زيادة أو حذف</button><button type="button" class="btn2" data-e="pasteCI">لصق من Excel</button></div>
  ${pick.length?`<label class="f">أو اختر فقرة موجودة من جدول كميات المشروع<select id="coPick"><option value="">— اختر فقرة —</option>${pick.map(it=>`<option value="${it.id}">${esc(it.name.slice(0,90))}${it.unit?' ('+esc(it.unit)+')':''}</option>`).join('')}</select></label>`:''}
  <div class="paste" id="pasteCI"><p class="hint">انسخ من Excel الأعمدة بالترتيب: تفاصيل الفقرة، الوحدة، الكمية حسب الكشف، الكمية حسب الذرعة، سعر الوحدة، السعر الجديد (اختياري) — والصقها هنا.</p><textarea id="pasteCITa" aria-label="فقرات ملصقة"></textarea><div class="tools"><button type="button" class="btn2 add" data-e="doPasteCI">إضافة الفقرات</button></div></div></div></details>
  <details class="sec" open><summary>الفقرات المستحدثة (${nw.length})</summary><div class="in">
- <p class="hint">الفقرة المستحدثة تُضاف إلى جدول كميات المشروع (بلا كمية عقد)، فتظهر في السلف اللاحقة وتُذرع فيها.</p>
+ <p class="hint">الفقرة المستحدثة عمل <b>غير موجود في العقد أصلاً</b>. تُضاف إلى جدول كميات المشروع (بلا كمية عقد)، فتظهر في السلف اللاحقة وتُذرع فيها. زيادة كمية فقرة موجودة لا تُكتب هنا، بل في النموذج 4 أعلاه.</p>
  ${nw.map(r=>`<div class="item"><div class="hd"><span class="no">${esc(itemNos(p)[r.it.id])}</span><span class="nm">فقرة مستحدثة</span><span class="chip c-n" id="cn_${r.it.id}"></span><button type="button" class="btn2 del" data-e="delNI" data-id="${r.it.id}">حذف</button></div>
  <div class="g2">${F('it:'+r.it.id+':name','تفاصيل الفقرة',r.it.name,{cls:'full',ta:1})}${F('it:'+r.it.id+':unit','الوحدة',r.it.unit)}${F('cn:'+r.it.id,'الكمية',(C.nq||{})[r.it.id]??((C.qty||{})[r.it.id]??''),{num:1})}
- ${F('it:'+r.it.id+':price','سعر الوحدة (د.ع)',r.it.price,{num:1})}${F('it:'+r.it.id+':note','الملاحظات والمسوغات',r.it.note)}</div></div>`).join('')||'<p class="empty">لا توجد فقرات مستحدثة.</p>'}
+ ${F('it:'+r.it.id+':price','سعر الوحدة (د.ع)',r.it.price,{num:1})}${F('it:'+r.it.id+':note','الملاحظات والمسوغات',r.it.note)}</div><div class="iw" id="cw_${r.it.id}"></div></div>`).join('')||'<p class="empty">لا توجد فقرات مستحدثة.</p>'}
  <div class="tools"><button type="button" class="btn2 add" data-e="addNI">+ فقرة مستحدثة</button></div></div></details>
  <details class="sec" id="f10sec"><summary>نموذج 10 – طلب تمديد مدة المقاولة (إدخال يدوي)</summary><div class="in">
  <p class="hint">اكتب كل فقرة بيدك كما تريدها أن تُطبع. الحقل الفارغ يُطبع نقاطاً لتُكتب باليد. التواريخ بصيغة 2026/03/15. الحقول المعلّمة «تلقائي» يحسبها البرنامج إن تركتها فارغة، وما تكتبه أنت يُعتمد بدلها.</p>
@@ -745,7 +756,13 @@ function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);
    else if(c.w+c.o>0){t=`زيادة: <b>${fq(c.w+c.o)}</b> — ضمن 20%: <b>${fq(c.w)||'0'}</b> (${fa(c.wAmt)||0} د.ع) — فوق 20%: <b>${fq(c.o)||'0'}</b> (${fa(c.oAmt)||0} د.ع)`;cl=c.o>0?'c-o':'c-w';lb=c.o>0?'زيادة فوق 20%':'زيادة ضمن 20%'}
    else if(c.del>0){t=`حذف: <b>${fq(c.del)}</b> — مبلغ الوفر: <b>${fa(c.del*c.pr)||0}</b> د.ع`;cl='c-d';lb='حذف'}
    else{t='لا يوجد فرق بين الكمية حسب الكشف والكمية حسب الذرعة.';cl='c-z';lb='بلا تغيير'}
-   a.innerHTML=t;if(ck){ck.className='chip '+cl;ck.textContent=lb}}
+   a.innerHTML=t;if(ck){ck.className='chip '+cl;ck.textContent=lb}
+   const mv=(C.mq||{})[id],fx=$(`input[data-b="cx:${id}"]`);if(fx&&document.activeElement!==fx)fx.value=mv===''||mv==null||num(mv)===null?'':String(r6(num(mv)-r.before));
+   const w=$('#cw_'+id);if(w){const m=num(mv);let h='';
+    if(m!==null&&m>0&&r.before>0&&m<0.5*r.before)h=`⚠ الكمية حسب الذرعة (${fq(m)}) أقل من نصف الكمية قبل الأمر (${fq(r.before)}) فتُحسب <b>حذفاً</b>. إذا كانت ${fq(m)} هي <b>الزيادة فقط</b> فالكمية الكلية ${fq(r6(r.before+m))}. <button type="button" class="btn2 pri" data-e="fixX" data-id="${id}" data-q="${r6(r.before+m)}">نعم، هي زيادة: اجعل الكلية ${fq(r6(r.before+m))}</button>`;
+    if(r.it.boqCo===C.id){const tw=twin(p,r.it);if(tw)h+=(h?'<br>':'')+`⚠ هذه الفقرة تشبه الفقرة ${esc(itemNos(p)[tw.id])} الموجودة في جدول الكميات («${esc(tw.name.slice(0,60))}»). <button type="button" class="btn2 pri" data-e="useTw" data-id="${id}" data-to="${tw.id}">استعمال الفقرة الموجودة بدلها</button>`}
+    w.innerHTML=h;w.closest('.item').classList.toggle('bad',!!h)}}
+  if(r.isNew){const w=$('#cw_'+id);if(w){const tw=twin(p,r.it);w.innerHTML=tw?`⚠ تشبه الفقرة ${esc(itemNos(p)[tw.id])} الموجودة في جدول الكميات («${esc(tw.name.slice(0,60))}»). إذا كانت <b>زيادة في كميتها</b> فهي ليست مستحدثة. <button type="button" class="btn2 pri" data-e="cvTw" data-id="${id}" data-to="${tw.id}">تحويلها إلى زيادة على الفقرة ${esc(itemNos(p)[tw.id])}</button>`:'';w.closest('.item').classList.toggle('bad',!!tw)}}
   const n=$('#cn_'+r.it.id);if(n)n.textContent='المبلغ: '+(fa(r.c.baseAmt)||'0')+' د.ع'});
  const s=$('#coSum');if(s)s.innerHTML=`<span>المستحدثة: <b>${fa(R.T.newSum)||0}</b></span><span>زيادة ضمن 20%: <b>${fa(R.T.k8)||0}</b></span><span>زيادة فوق 20%: <b>${fa(R.T.k10)||0}</b></span><span>الحذف (الوفورات): <b>${fa(R.T.k9)||0}</b></span><span>الأثر المالي: <b>${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0}</b> د.ع (${R.T.coPct!==null?(R.T.coPct*100).toFixed(2)+'%':'-'})</span>`;
  const fa10=$('#f10auto');if(fa10){const v=f10Vals({p,rec:C}),N={end:'٥- الانتهاء التعاقدي',totalEnd:'٩- الانتهاء الكلي',from:'من',to:'لغاية',days:'المدة المطلوبة',p1:'٧ أ- لغاية',p2:'٧ ب- لغاية',a1:'٨ أ- لغاية',a2:'٨ ب- لغاية'};
@@ -754,6 +771,12 @@ function refreshCO(){const p=P(),C=curRec(),R=calcCO(p,C);
  coFilter()}
 const arN=t=>String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 function arMatch(name,q){const n=arN(name);return arN(q).split(/\s+/).filter(Boolean).every(w=>n.includes(w)||n.includes(w.replace(/^(وال|بال|فال|كال|لل|ال)/,'')))}
+/* فقرة تشبه فقرة موجودة في الكشف (خطأ شائع: إدخال زيادة الكمية كفقرة جديدة أو مستحدثة) */
+const twTok=t=>new Set(arN(t).replace(/[^\u0621-\u064Aa-z0-9 ]/gi,' ').split(/\s+/).map(w=>w.replace(/^(وال|بال|فال|كال|لل|ال)/,'')).filter(w=>w.length>2));
+const unN=u=>arN(u).replace(/[\s.]/g,'').replace(/2/g,'٢').replace(/3/g,'٣').replace(/²/g,'٢').replace(/³/g,'٣');
+function twin(p,it){const A=twTok(it.name);if(A.size<2)return null;let best=null,bs=0;
+ p.items.forEach(o=>{if(o===it||!(n0(o.cq)>0)||o.boqCo||isHead(p,o))return;if(it.unit&&o.unit&&unN(it.unit)!==unN(o.unit))return;
+  const B=twTok(o.name);if(B.size<2)return;let k=0;A.forEach(w=>{if(B.has(w))k++});const sc=k/Math.min(A.size,B.size);if(k>=2&&sc>=0.75&&sc>bs){bs=sc;best=o}});return best}
 function incCO(C,id){C.inc=C.inc||[];C.mq=C.mq||{};if(!C.inc.includes(id))C.inc.push(id);if(!(id in C.mq))C.mq[id]=''}
 document.addEventListener('change',e=>{if(e.target.id!=='coPick'||!e.target.value)return;const p=P(),C=curRec(),id=e.target.value;incCO(C,id);save();renderCOInputs();
  const f=$(`input[data-b="cm:${id}"]`);if(f){f.scrollIntoView({block:'center'});f.focus()}later()});
@@ -787,6 +810,16 @@ document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.clos
    const it=itemById(p,id),used=p.advances.some(x=>linesQ(x.lines[id])>0)||p.cos.some(c=>c!==R0&&coInc(c,id));
    if(it&&it.boqCo===R0.id&&!used)p.items=p.items.filter(i=>i.id!==id);save();renderCOInputs();later();return}
  else if(a==='delAll'){incCO(R0,id);R0.mq[id]='0';save();renderCOInputs();later();return}
+ else if(a==='fixX'){incCO(R0,id);R0.mq[id]=t.dataset.q;save();renderCOInputs();later();say('صُحّحت الكمية حسب الذرعة إلى الكمية الكلية.','ok');return}
+ else if(a==='cvTw'||a==='useTw'){const to=t.dataset.to,rows=calcCO(p,R0).rows,rt=rows.find(x=>x.it.id===to),rf=rows.find(x=>x.it.id===id);
+   const q=a==='cvTw'?r6(rt.before+n0((R0.nq||{})[id])):((R0.mq||{})[id]??'');incCO(R0,to);if(q!==''&&!(a==='cvTw'&&!n0((R0.nq||{})[id])))R0.mq[to]=String(q);
+   if(R0.nq)delete R0.nq[id];R0.inc=(R0.inc||[]).filter(x=>x!==id);['mq','add','del'].forEach(f=>{if(R0[f])delete R0[f][id]});
+   const used=p.advances.some(x=>linesQ(x.lines[id])>0)||p.cos.some(c=>c!==R0&&coInc(c,id));if(!used)p.items=p.items.filter(i=>i.id!==id);
+   save();renderCOInputs();later();say(a==='cvTw'?`حُوّلت إلى زيادة على الفقرة ${itemNos(p)[to]}: راجع الكمية حسب الذرعة فيها.`:`استُعملت الفقرة ${itemNos(p)[to]} الموجودة.`,'ok');
+   const f=$(`input[data-b="cm:${to}"]`);if(f){f.scrollIntoView({block:'center'});f.focus()}return}
+ else if(a==='mvTw'){const to=t.dataset.to,ls=(R0.lines[id]||[]).filter(l=>lineQ(l)>0),dst=(R0.lines[to]||[]).filter(l=>lineQ(l)>0||l.d);R0.lines[to]=dst.concat(ls);delete R0.lines[id];if(R0.claim)delete R0.claim[id];
+   const used=p.advances.some(x=>x!==R0&&linesQ(x.lines[id])>0)||p.cos.some(c=>coInc(c,id)||n0((c.nq||{})[id]));if(!used)p.items=p.items.filter(i=>i.id!==id);
+   save();renderAdvInputs();later();say(`نُقلت الذرعات إلى الفقرة ${itemNos(p)[to]}${used?'':' وحُذفت الفقرة المكررة'}.`,'ok');const el=$('#it_'+to);if(el)el.scrollIntoView({block:'center'});return}
  else return;
  save();const sc=$('#inp').scrollTop;const card=$('#it_'+id);const r=calcAdvance(p,R0).rows.find(x=>x.it.id===id);
  const tmp=document.createElement('div');tmp.innerHTML=itemCard(p,R0,r);const nc=tmp.firstElementChild;const wasOpen=card.querySelector('details.meta')?.open;card.replaceWith(nc);if(wasOpen)nc.querySelector('details.meta').open=true;

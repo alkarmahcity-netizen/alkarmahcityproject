@@ -237,7 +237,7 @@ const num=v=>{if(v===null||v===undefined)return null;const s=String(v).replace(/
 const n0=v=>num(v)||0;
 const r6=x=>Math.round(x*1e6)/1e6;
 const fm=(v,d=0)=>(v===null||v===undefined||v==='')?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fq=v=>v?fm(v,2):'';
+const fq=v=>v?fm(v,DEC()):'';
 const fa=v=>v?fm(Math.round(v)):'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`};
@@ -654,7 +654,7 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
  ${rg('k','حجم خط الجداول والنصوص',70,150,5,'%')}${rg('itfs','حجم خط وصف الفقرة',9,20,1,' pt')}
  ${rg('lhH','ارتفاع الترويسة',20,50,2,' mm')}${rg('lhk','حجم خط الترويسة',70,150,5,'%')}
  ${rg('sigH','ارتفاع مكان التوقيع',10,40,2,' mm')}${rg('sigk','حجم خط التواقيع',70,150,5,'%')}
- ${rg('dec','تقريب الكميات (مراتب عشرية)',0,4,1,' مرتبة')}
+ ${rg('dec','مراتب الكميات العشرية (التقريب والعرض وExcel)',0,4,1,' مرتبة')}
  <p class="hint">الإعدادات عامة لكل المشاريع، وتُطبَّق على المعاينة والطباعة وPDF. الخطوط المكتوب بجانبها (ويندوز) موجودة في ويندوز فقط.</p>
  <div class="tools"><button type="button" class="btn2" data-st="reset">إرجاع الإعدادات الافتراضية</button></div></div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const t=ST();
@@ -1135,12 +1135,14 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
  const nmX=Object.assign({},p.names,{S:p.names.S.filter((s,k)=>!(X.isA&&(X.rec.svOff||[]).includes(k)))});let f=footerSections(kind,nmX);if(f.length>255){f=footerSections(kind,{});warn.push('الأسماء أطول مما يقبله تذييل Excel فتُركت فارغة فيه')}
  const rep={'{{R}}':xmlText(f.R),'{{C}}':xmlText(f.C),'{{L}}':xmlText(f.L)};
  const entries=readZip(b64(window.TPL[kind]));
- for(const z of entries){if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;
+ const qf=DEC()?'#,##0.'+'0'.repeat(DEC()):'#,##0';/* تنسيق الكميات في Excel يتبع «مراتب الكميات العشرية» */
+ for(const z of entries){const isSt=z.name==='xl/styles.xml';if(!isSt&&!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;
   const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;let t=new TextDecoder().decode(raw);
+  if(isSt){t=t.split('formatCode="#,##0.00;(#,##0.00);&quot;-&quot;"').join(`formatCode="${qf};(${qf});&quot;-&quot;"`)}else{
   for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);if(maps[z.name])t=fillSheet(t,maps[z.name]);
   if(VIS[z.name]){const V2=VIS[z.name];t=t.replace(/<row r="(\d+)"([^>]*?)(\/?)>/g,(m,r,at,sl)=>{r=+r;if(r<V2.from||r>V2.to)return m;at=at.replace(/ hidden="[^"]*"/,'');return`<row r="${r}"${at}${V2.rows.has(r)?'':' hidden="1"'}${sl}>`})}
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
-  const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
+  }const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
 /* ---------- الإرسال إلى قسم الشؤون الهندسية (تطبيق Apps Script للقسم) ---------- */
 /* رابط ورمز إرسال القسم مثبّتان في البرنامج (يُستعملان إن كان الحقل فارغاً) */

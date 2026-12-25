@@ -237,7 +237,7 @@ const num=v=>{if(v===null||v===undefined)return null;const s=String(v).replace(/
 const n0=v=>num(v)||0;
 const r6=x=>Math.round(x*1e6)/1e6;
 const fm=(v,d=0)=>(v===null||v===undefined||v==='')?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fq=v=>v?fm(v,DEC()):'';
+const fq=v=>{if(!v)return'';const z=typeof DB!=='undefined'&&DB.settings&&(DB.settings.qz??1);return fm(v,z&&Math.abs(v-Math.round(v))<5e-7?0:2)};/* إزالة ‎.00 من الأرقام الصحيحة فقط إن فُعّل الإعداد */
 const fa=v=>v?fm(Math.round(v)):'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`};
@@ -264,7 +264,7 @@ let DB=load();
 function normP(p){if(!p.names)return p;if(!p.svFixed){const f=(p.names.S||[]).filter(x=>(x||'').trim());p.names.S=f.length?f:['',''];p.svFixed=1}return p}
 DB.projects.forEach(normP);
 const FONTS=[['Noto Naskh Arabic','نسخ (Noto Naskh)'],['Amiri','أميري'],['Lateef','لطيف'],['Cairo','القاهرة (Cairo)'],['Tajawal','تجوال'],['Traditional Arabic','Traditional Arabic (ويندوز)'],['Simplified Arabic','Simplified Arabic (ويندوز)'],['Sakkal Majalla','Sakkal Majalla (ويندوز)'],['Arial','Arial'],['Times New Roman','Times New Roman']];
-const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100,dec:2};
+const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100,dec:2,qz:1};
 const ST=()=>DB.settings=Object.assign({},SDEF,DB.settings||{});
 function applyST(){const t=ST(),r=document.documentElement.style;r.setProperty('--doc',`'${t.font}','Noto Naskh Arabic','Traditional Arabic',serif`);r.setProperty('--k',t.k/100);r.setProperty('--itfs',t.itfs+'pt');r.setProperty('--lhH',t.lhH+'mm');r.setProperty('--lhk',t.lhk/100);r.setProperty('--sigH',t.sigH+'mm');r.setProperty('--sigk',t.sigk/100)}
 applyST();
@@ -654,9 +654,11 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
  ${rg('k','حجم خط الجداول والنصوص',70,150,5,'%')}${rg('itfs','حجم خط وصف الفقرة',9,20,1,' pt')}
  ${rg('lhH','ارتفاع الترويسة',20,50,2,' mm')}${rg('lhk','حجم خط الترويسة',70,150,5,'%')}
  ${rg('sigH','ارتفاع مكان التوقيع',10,40,2,' mm')}${rg('sigk','حجم خط التواقيع',70,150,5,'%')}
- ${rg('dec','مراتب الكميات العشرية (التقريب والعرض وExcel)',0,4,1,' مرتبة')}
+ ${rg('dec','تقريب الكميات (مراتب عشرية)',0,4,1,' مرتبة')}
+ <label class="ck"><input type="checkbox" id="stQz" ${t.qz?'checked':''}><span>إزالة المنازل العشرية <bdi dir="ltr">.00</bdi> من الكميات الصحيحة: <bdi dir="ltr">15,120.00</bdi> تظهر <bdi dir="ltr">15,120</bdi>، والكمية ذات الكسر مثل <bdi dir="ltr">306.90</bdi> تبقى كما هي</span></label>
  <p class="hint">الإعدادات عامة لكل المشاريع، وتُطبَّق على المعاينة والطباعة وPDF. الخطوط المكتوب بجانبها (ويندوز) موجودة في ويندوز فقط.</p>
  <div class="tools"><button type="button" class="btn2" data-st="reset">إرجاع الإعدادات الافتراضية</button></div></div></details>`}
+document.addEventListener('change',e=>{if(e.target.id!=='stQz')return;ST().qz=e.target.checked?1:0;save();later()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const t=ST();
  if(b.dataset.st==='reset'){DB.settings=Object.assign({},SDEF);const o=$('#stSec').open;applyST();save();renderEditor();$('#stSec').open=o;return}
  const k=b.dataset.st;t[k]=Math.min(+b.dataset.max,Math.max(+b.dataset.min,t[k]+ +b.dataset.v));$('#st_'+k).textContent=t[k]+({k:'%',lhk:'%',sigk:'%',itfs:' pt',dec:' مرتبة'}[k]||' mm');applyST();save();later()});
@@ -1135,15 +1137,26 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
  const nmX=Object.assign({},p.names,{S:p.names.S.filter((s,k)=>!(X.isA&&(X.rec.svOff||[]).includes(k)))});let f=footerSections(kind,nmX);if(f.length>255){f=footerSections(kind,{});warn.push('الأسماء أطول مما يقبله تذييل Excel فتُركت فارغة فيه')}
  const rep={'{{R}}':xmlText(f.R),'{{C}}':xmlText(f.C),'{{L}}':xmlText(f.L)};
  const entries=readZip(b64(window.TPL[kind]));
- const qf=DEC()?'#,##0.'+'0'.repeat(DEC()):'#,##0';/* تنسيق الكميات في Excel يتبع «مراتب الكميات العشرية» */
+ const QF='#,##0.00;(#,##0.00);&quot;-&quot;',qz=!!ST().qz;let qx=new Set(),dxN=0;
+ /* إزالة ‎.00: تنسيق شرطي يعرض الكمية الصحيحة بلا منازل ويترك ذات الكسر بمرتبتين */
+ if(qz){const sz=entries.find(z=>z.name==='xl/styles.xml');const raw=sz.method===8?await pipe(sz.data,new DecompressionStream('deflate-raw')):sz.data;const st=new TextDecoder().decode(raw);
+  const id=(st.match(new RegExp('<numFmt numFmtId="(\\d+)" formatCode="'+QF.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"'))||[])[1];
+  const xf=(st.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/)||[])[1]||'';if(id)(xf.match(/<xf [^>]*>/g)||[]).forEach((x,i)=>{if((x.match(/numFmtId="(\d+)"/)||[])[1]===id)qx.add(i)});
+  dxN=+((st.match(/<dxfs count="(\d+)"/)||[])[1]||0)}
  for(const z of entries){const isSt=z.name==='xl/styles.xml';if(!isSt&&!/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name))continue;
   const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;let t=new TextDecoder().decode(raw);
-  if(isSt){t=t.split('formatCode="#,##0.00;(#,##0.00);&quot;-&quot;"').join(`formatCode="${qf};(${qf});&quot;-&quot;"`)}else{
+  if(isSt){if(qz){const dx='<dxf><numFmt numFmtId="199" formatCode="#,##0;(#,##0);&quot;-&quot;"/></dxf>';
+    t=/<dxfs count="\d+"\s*\/>/.test(t)?t.replace(/<dxfs count="\d+"\s*\/>/,`<dxfs count="1">${dx}</dxfs>`):/<dxfs/.test(t)?t.replace(/<dxfs count="(\d+)">([\s\S]*?)<\/dxfs>/,(m,n,b)=>`<dxfs count="${+n+1}">${b}${dx}</dxfs>`):t.replace('</cellStyles>','</cellStyles><dxfs count="1">'+dx+'</dxfs>')}}else{
   for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);if(maps[z.name])t=fillSheet(t,maps[z.name]);
   if(VIS[z.name]){const V2=VIS[z.name];t=t.replace(/<row r="(\d+)"([^>]*?)(\/?)>/g,(m,r,at,sl)=>{r=+r;if(r<V2.from||r>V2.to)return m;at=at.replace(/ hidden="[^"]*"/,'');return`<row r="${r}"${at}${V2.rows.has(r)?'':' hidden="1"'}${sl}>`})}
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
-  }const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
+  if(qz){if(qx.size)t=qzCF(t,qx,dxN);t=t.replace(/TEXT\(((?:SUM\()?\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+\))?),"#,##0\.00"\)/g,(m,x)=>`IF(ABS(${x}-ROUND(${x},0))&lt;0.0000005,TEXT(${x},"#,##0"),TEXT(${x},"#,##0.00"))`)}}const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
+/* أعمدة الكميات (بتنسيق ‎#,##0.00) ← قاعدة تنسيق شرطي: الرقم الصحيح بلا منازل عشرية */
+function qzCF(t,qx,dxId){const col={};for(const m of t.matchAll(/<c r="([A-Z]+)(\d+)" s="(\d+)"/g)){if(!qx.has(+m[3]))continue;const c=m[1],r=+m[2];const o=col[c]||(col[c]={a:r,b:r});o.a=Math.min(o.a,r);o.b=Math.max(o.b,r)}
+ const cs=Object.entries(col);if(!cs.length)return t;let pr=900;
+ const cf=cs.map(([c,o])=>`<conditionalFormatting sqref="${c}${o.a}:${c}${o.b}"><cfRule type="expression" dxfId="${dxId}" priority="${pr++}"><formula>AND(ISNUMBER(${c}${o.a}),ABS(${c}${o.a}-ROUND(${c}${o.a},0))&lt;0.0000005)</formula></cfRule></conditionalFormatting>`).join('');
+ const at=['<conditionalFormatting','<dataValidations','<hyperlinks','<printOptions','<pageMargins','<pageSetup','<headerFooter','<rowBreaks','<colBreaks','<drawing','<legacyDrawing','<tableParts','<extLst','</worksheet>'].map(k=>t.indexOf(k)).filter(i=>i>=0);const i=Math.min(...at);return t.slice(0,i)+cf+t.slice(i)}
 /* ---------- الإرسال إلى قسم الشؤون الهندسية (تطبيق Apps Script للقسم) ---------- */
 /* رابط ورمز إرسال القسم مثبّتان في البرنامج (يُستعملان إن كان الحقل فارغاً) */
 const SND_URL='https://script.google.com/macros/s/AKfycbz2YZZIJg_g5WTr_0qlFMfMlUlrQyarQDmaMD0HheuEAElVihDFIqEVpy8UD3Uo8PJ2ug/exec',SND_CODE='2027';

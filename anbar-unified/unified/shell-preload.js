@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('desktop', {
   printReport: (html, mode, name) => ipcRenderer.invoke('report:print', html, mode, name),
   xlMerge: () => ipcRenderer.invoke('xl:merge'),
   uiTheme: () => { try { return ipcRenderer.sendSync('ui:theme'); } catch (_) { return 'soft'; } },
+  polishOff: () => { try { return !!ipcRenderer.sendSync('ui:polishOff'); } catch (_) { return false; } },   // 2.36.0
   ppOpen: projects => ipcRenderer.invoke('pp:open', projects),
   ppSave: (updates, eo) => ipcRenderer.invoke('pp:save', updates, eo),
   reportData: () => ipcRenderer.invoke('report:data'),
@@ -34,6 +35,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openManual: () => ipcRenderer.invoke('manual:open'),
   mrCard: fn => ipcRenderer.invoke('mr:card', fn),
   acRecs: () => ipcRenderer.invoke('ac:recsRead'),
+  tg: { state: () => ipcRenderer.invoke('tg:state'), token: t => ipcRenderer.invoke('tg:token', t), link: r => ipcRenderer.invoke('tg:link', r), unlink: id => ipcRenderer.invoke('tg:unlink', id), hour: h => ipcRenderer.invoke('tg:hour', h), test: () => ipcRenderer.invoke('tg:test'), preview: m => ipcRenderer.invoke('tg:preview', m), on: cb => ipcRenderer.on('tg:state', (_e, s) => cb(s)) },
   pph: { save: (fn, d) => ipcRenderer.invoke('pph:save', fn, d), read: (fn, n) => ipcRenderer.invoke('pph:read', fn, n), del: (fn, n) => ipcRenderer.invoke('pph:del', fn, n) },
   mailGet: () => ipcRenderer.invoke('mail:get'),
   mailSet: c => ipcRenderer.invoke('mail:set', c),

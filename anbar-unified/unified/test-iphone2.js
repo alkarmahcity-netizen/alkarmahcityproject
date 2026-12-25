@@ -55,7 +55,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await pg.click('.it[data-fn="501"]'); await sleep(700);
   const c1 = await pg.evaluate(() => document.getElementById('sh').innerText.replace(/\s+/g, ' '));
   if (process.env.UNI_TEST_SHOT) await pg.screenshot({ path: path.join(process.env.UNI_TEST_SHOT, 'vip-card-stops.png') });
-  ok('card: «⏸ فترات التوقف» with each period, the ongoing box (20 days) and the reason/letter', /فترات التوقف/.test(c1) && /المشروع متوقف حالياً/.test(c1) && /20 يوماً حتى اليوم/.test(c1) && /عدم توفر التخصيص/.test(c1) && /كتاب 12/.test(c1), c1.slice(0, 500));
+  ok('card: «⏸ فترات التوقف» with each period, the ongoing box (20 days) and the reason/letter', /فترات التوقف/.test(c1) && /المشروع متوقف حالياً/.test(c1) && new RegExp(Math.round((new Date(new Date().toDateString()) - new Date(2026, 10, 10)) / 864e5) + ' يوماً حتى اليوم').test(c1) && /عدم توفر التخصيص/.test(c1) && /كتاب 12/.test(c1), c1.slice(0, 500));
   ok('card: a period that began before the commencement date (1/3/2025) counts from commencement — 31 days, as in the program and the Excel', /1\. 1\/1\/2025 ← 1\/4\/2025 31 يوماً/.test(c1), (c1.match(/1\. .{0,60}/) || [''])[0]);
   await pg.evaluate(() => { document.getElementById('sheet').hidden = true; }); await pg.click('.it[data-fn="502"]'); await sleep(700);
   const c2 = await pg.evaluate(() => document.getElementById('sh').innerText.replace(/\s+/g, ' '));

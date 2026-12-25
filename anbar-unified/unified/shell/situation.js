@@ -253,13 +253,32 @@ function kpis(R,S){const P=R.map(r=>r.p),n=P.length,FV=finVis();
     ...(window.desktop&&window.desktop.viewer?[]:[k('سلف لجنة التدقيق',adCnt,adCnt?`التراكمي ${money(adSum)} دينار`:'لم تُدخل سلف بعد'),
     k('أوامر التغيير (بالنظام)',coCnt,coCnt?`صافي المبالغ بالنظام: ${compact(coNet)} د.ع`:''),
     k('محاضر الاستلام',acCnt,acWarn?`${acWarn} تنبيه صيانة`:'', acWarn?'bad':'')])].join('');}   /* نسخة الاطلاع: لا أرقام من الأنظمة نفسها (ليست فيها) */
-function hbars(title,items,colorFn,fmtv){const max=Math.max(1,...items.map(x=>x[1]));
-  return `<div class="card"><h4>${title}</h4>${items.length?items.map(([l,n,c])=>`<div class="hb"><span title="${esc(l)}">${esc(l.length>26?l.slice(0,25)+'…':l)}</span><div class="tr"><i style="width:${Math.max(3,n/max*100)}%;background:${c||colorFn||'var(--green-2)'}"></i></div><span class="n">${fmtv?fmtv(n):n}</span></div>`).join(''):'<div class="hint">لا بيانات</div>'}</div>`;}
+function hbars(title,items,colorFn,fmtv){const max=Math.max(1,...items.map(x=>x[1])),tot=items.reduce((a,x)=>a+x[1],0);   /* 2.36.0: نسبة كل عدد من المجموع، والتلميح بالاسم الكامل والقيمة */
+  return `<div class="card"><h4>${title}</h4>${items.length?items.map(([l,n,c])=>`<div class="hb" title="${esc(l)} — ${fmtv?esc(money(n)):n}${!fmtv&&tot?` (${Math.round(n/tot*100)}%)`:''}"><span>${esc(l.length>26?l.slice(0,25)+'…':l)}</span><div class="tr"><i style="width:${Math.max(3,n/max*100)}%;background:${c||colorFn||'var(--green-2)'}"></i></div><span class="n">${fmtv?fmtv(n):n}${!fmtv&&tot?`<small>(${Math.round(n/tot*100)}%)</small>`:''}</span></div>`).join(''):'<div class="hint">لا بيانات</div>'}</div>`;}
 function group(P,f){const m={};P.forEach(p=>{const k=f(p)||'غير محدد';m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]);}
 function charts(R){const P=R.map(r=>r.p);
   const st=group(P,p=>p.status).map(([l,n])=>[l,n,KCOL[stKind(l)]]);
   const topCo=P.filter(p=>num(p.changeCost)>0).sort((a,b)=>num(b.changeCost)-num(a.changeCost)).slice(0,7).map(p=>[p.name||('اضبارة '+p.fileNo),num(p.changeCost),'#c2570c']);
-  return hbars('حالة المشاريع',st)+hbars('أعلى المشاريع بمبالغ أوامر التغيير (د.ع)',topCo,null,compact)+hbars('حسب القطاع (الجهة المستفيدة)',group(P,p=>sectorOf(p)==='غير محدد'?'':sectorOf(p)).slice(0,7).map(([l,n])=>[l,n,'#b08a2e']));}
+  return pcharts(R)+hbars('حالة المشاريع',st)+hbars('أعلى المشاريع بمبالغ أوامر التغيير (د.ع)',topCo,null,compact)+hbars('حسب القطاع (الجهة المستفيدة)',group(P,p=>sectorOf(p)==='غير محدد'?'':sectorOf(p)).slice(0,7).map(([l,n])=>[l,n,'#b08a2e']));}
+/* 2.36.0 — رسوم إضافية (تظهر مع «تحسين الخطوط والبطاقات والرسوم» وتختفي بإلغائه): حلقة الحالات، الفعلي مقابل المخطط لكل قطاع، وصرف السلف لكل برنامج تمويل.
+   رسم ثابت (SVG) بلا حركة، يُعاد فقط مع إعادة رسم الموقف؛ والضغط على أي جزء يفلتر جدول المشاريع. المبالغ تتبع قفل المبالغ المالية كبقية الموقف. */
+function pcharts(R){const P=R.map(r=>r.p);if(!P.length)return '';
+  /* ١. حلقة الحالات */
+  const st=group(P,p=>p.status),tot=P.length,C=2*Math.PI*42;let off=0;
+  const segs=st.map(([l,n])=>{const len=n/tot*C,s=`<circle class="pcs" data-fs="${esc(l)}" r="42" cx="60" cy="60" fill="none" stroke="${KCOL[stKind(l)]}" stroke-width="16" stroke-dasharray="${Math.max(0,len-1.5).toFixed(2)} ${(C-Math.max(0,len-1.5)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(l)} — ${n} (${Math.round(n/tot*100)}%)</title></circle>`;off+=len;return s;}).join('');
+  const donut=`<div class="card pchart pdonut"><h4>توزيع حالات المشاريع</h4><div class="pdw"><svg viewBox="0 0 120 120" role="img" aria-label="توزيع حالات المشاريع"><g transform="rotate(-90 60 60)"><circle r="42" cx="60" cy="60" fill="none" stroke="var(--field,#eef2f0)" stroke-width="16"/>${segs}</g><text x="60" y="58" text-anchor="middle" class="pdn">${tot}</text><text x="60" y="74" text-anchor="middle" class="pdl">مشروع</text></svg>
+    <div class="pleg">${st.map(([l,n])=>`<button type="button" class="pli" data-fs="${esc(l)}" title="عرض مشاريع «${esc(l)}» في الجدول"><i style="background:${KCOL[stKind(l)]}"></i><span>${esc(l)}</span><b>${n}</b><small>${Math.round(n/tot*100)}%</small></button>`).join('')}</div></div></div>`;
+  /* ٢. الفعلي مقابل المخطط لكل قطاع */
+  const sec={};P.forEach(p=>{const k=sectorOf(p);if(k==='غير محدد'||(!has(p.actualPct)&&!has(p.planPct)))return;const o=sec[k]||(sec[k]={n:0,a:0,na:0,pl:0,np:0});o.n++;if(has(p.actualPct)){o.a+=Math.min(100,num(p.actualPct));o.na++;}if(has(p.planPct)){o.pl+=Math.min(100,num(p.planPct));o.np++;}});
+  const SL=Object.entries(sec).sort((a,b)=>b[1].n-a[1].n).slice(0,7);
+  const ap=SL.length?`<div class="card pchart pap"><h4>الإنجاز الفعلي مقابل المخطط حسب القطاع</h4><div class="papk"><span><i class="a"></i>فعلي</span><span><i class="p"></i>مخطط</span></div>${SL.map(([k,o])=>{const a=o.na?o.a/o.na:0,pl=o.np?o.pl/o.np:null,late=pl!=null&&a<pl-0.5;
+      return `<button type="button" class="pr" data-fz="${esc(k)}" title="${esc(k)} — ${o.n} مشروع — فعلي ${pc(a)}%${pl!=null?' / مخطط '+pc(pl)+'%':''} — اضغط للعرض في الجدول"><span class="prl">${esc(k)}</span><span class="prb"><i class="a${late?' late':''}" style="width:${Math.max(2,a)}%"></i>${pl!=null?`<i class="p" style="width:${Math.max(2,pl)}%"></i>`:''}</span><span class="prv">${pc(a)}%${pl!=null?`<small>/ ${pc(pl)}%</small>`:''}</span></button>`;}).join('')}</div>`:'';
+  /* ٣. صرف السلف لكل برنامج تمويل (المصروف / المتبقي من المرفوع) */
+  const FV=finVis(),fg={};P.forEach(p=>{const r=num(p.advRaised),d=num(p.advPaid);if(r<=0&&d<=0)return;const k=fundGroup(p.fund);const o=fg[k]||(fg[k]={r:0,d:0});o.r+=r;o.d+=d;});
+  const FL=Object.entries(fg).sort((a,b)=>b[1].r-a[1].r).slice(0,6);
+  const adv=FL.length?`<div class="card pchart padv"><h4>صرف السلف حسب برنامج التمويل</h4><div class="papk"><span><i class="d"></i>مصروف</span><span><i class="r"></i>متبقٍ للصرف</span></div>${FL.map(([k,o])=>{const base=Math.max(o.r,o.d)||1,dp=Math.min(100,o.d/base*100);
+      return `<button type="button" class="pr" data-fund="${esc(k)}" title="${esc(k)} — مصروف ${pc(dp)}% من المرفوع${FV?` (${money(o.d)} من ${money(o.r)} دينار)`:''} — اضغط للعرض في الجدول"><span class="prl">${esc(k)}</span><span class="prb stk"><i class="d" style="width:${dp}%"></i><i class="r" style="width:${100-dp}%"></i></span><span class="prv">${pc(dp)}%${FV?`<small>${compact(o.d)} / ${compact(o.r)}</small>`:''}</span></button>`;}).join('')}</div>`:'';
+  return donut+ap+adv;}
 
 /* ---------- الجدول ---------- */
 function filtered(R){const q=($q('q').value||'').trim().toLowerCase(),fs=$q('fs').value,ff=$q('ff').value,fz=$q('fz').value,fx=$q('fx').value,so=$q('so').value;
@@ -794,6 +813,8 @@ function renderTable(){if(state.current!=='sit'||sub!=='proj')return;const S=Anb
 ['q','fs','ff','fz','fx','so'].forEach(id=>$q(id).addEventListener('input',()=>{clearTimeout(tblT);tblT=setTimeout(renderTable,id==='q'?180:0);}));
 let engT=null;['eq','er','edist','edept'].filter(id=>$q(id)).forEach(id=>$q(id).addEventListener('input',()=>{clearTimeout(engT);engT=setTimeout(engView,id==='eq'?180:0);}));
 $q('charts').addEventListener('click',e=>{const b=e.target.closest('[data-fund]');if(!b)return;$q('ff').value=b.dataset.fund;renderTable();$q('tbl').scrollIntoView({behavior:'smooth',block:'start'});});
+/* 2.36.0: الضغط على جزء من حلقة الحالات أو قطاع في رسم الإنجاز يفلتر الجدول (إن وُجد الخيار في القائمة) */
+$q('charts').addEventListener('click',e=>{const b=e.target.closest('[data-fs],[data-fz]');if(!b)return;const [id,v]=b.dataset.fs!=null?['fs',b.dataset.fs]:['fz',b.dataset.fz];const s=$q(id);if(!s||![...s.options].some(o=>o.value===v))return;s.value=v;renderTable();$q('tbl').scrollIntoView({behavior:'smooth',block:'start'});});
 $q('tbl').addEventListener('click',e=>{const ck=e.target.closest('input[data-pk],#pkAll,td.pk,th.pk');if(ck){pickClick(e);return;}const pill=e.target.closest('[data-app]');const tr=e.target.closest('tr[data-fn]');if(!tr)return;if(pill){window.desktop.go(pill.dataset.app,tr.dataset.fn);return;}drawer(tr.dataset.fn);});
 const prevNav=window.onNav,prevData=window.onData;
 window.SitEng=engData;window.SitFund=fundGroup;window.SitTable=()=>renderTable();window.SitRender=()=>{try{render();}catch(_){}};

@@ -102,7 +102,8 @@ function leafletEngine(el,hooks){
     fly(lat,lng,z){m.flyTo([lat,lng],Math.max(m.getZoom(),z||15),{duration:.9});},
     select(fn){if(sel&&markers.get(sel))markers.get(sel).getElement()&&markers.get(sel).getElement().classList.remove('sel');sel=fn;const mk=markers.get(fn);if(mk&&mk.getElement())mk.getElement().classList.add('sel');},
     onMove(f){m.on('mousemove',ev=>f(ev.latlng.lat,ev.latlng.lng));},
-    resize(){m.invalidateSize();},destroy(){m.remove();}};
+    resize(){m.invalidateSize();},destroy(){m.remove();},stop(){try{m.stop();}catch(_){}},
+    zoomTo(lat,lng,z){m.flyTo([lat,lng],z,{duration:1.4});},raw:m,lib:'leaflet'};   /* 2.38.0 لمركز المتابعة: تقريب بدرجة محددة ورسم الحدود */
   return e;}
 
 let gPromise=null;
@@ -121,7 +122,8 @@ function googleEngine(el,hooks){
     fly(lat,lng,z){m.panTo({lat,lng});if(m.getZoom()<(z||15))m.setZoom(z||15);},
     select(fn){if(sel&&markers.get(sel))markers.get(sel).setIcon(icon(markers.get(sel).__c,false));sel=fn;const mk=markers.get(fn);if(mk){mk.setIcon(icon(mk.__c,true));mk.setZIndex(999);}},
     onMove(f){m.addListener('mousemove',ev=>f(ev.latLng.lat(),ev.latLng.lng()));},
-    resize(){google.maps.event.trigger(m,'resize');},destroy(){}};}
+    resize(){google.maps.event.trigger(m,'resize');},destroy(){},
+    zoomTo(lat,lng,z){m.panTo({lat,lng});m.setZoom(z);},raw:m,lib:'google'};}
 
 /* ---------- الواجهة ---------- */
 let eng=null,engKind='',items=[],hooks=null,curFn='',filterKind='',q='',built=false,wasKey='';
@@ -292,5 +294,11 @@ function earthMenu(){const m=$('earthM');if(!m)return;const v=visible();
     if(k==='pro'){earthAfter(await E.pro(earthPayload(items)));return;}
     if(k==='save'){const r=await E.save(earthPayload(v),'مشاريع-الانبار-'+new Date().toISOString().slice(0,10));if(r&&r.ok&&window.flash)window.flash('حُفظ ملف KML: '+v.length+' مشروعاً');return;}
     if(k==='dir')E.dir();};}
-window.AnbarMap={earthSync,earthLive,earthPayload,buildItems,render,coord,items:()=>items,resize:()=>{if(eng)eng.resize();},cfg:()=>cfg,engine:()=>eng};
+/* 2.37.0: نسخة ثانية من خريطة المشاريع نفسها (المحرك والمفتاح والطبقة المختارة في ⚙) لمركز المتابعة — لا تمسّ خريطة الموقف */
+async function mount(el,h,o){await sharedKey();let e=null,kind='leaflet',msg='';
+  if(cfg.engine==='google'&&cfg.key){try{await loadGoogle(cfg.key);e=googleEngine(el,h);kind='google';}catch(err){msg=err.message;}}
+  if(!e){if(typeof L==="undefined")return null;e=leafletEngine(el,h);}
+  const bk=o&&o.base&&cfg.key&&BASES[o.base]?o.base:cfg.base;   /* مركز المتابعة: Google هجين (صور + طرق + أسماء) متى وُجد المفتاح */
+  try{e.setBase(bk);}catch(_){}return {e,kind,msg,base:(BASES[bk]||BASES.dark).t,bk};}
+window.AnbarMap={mount,earthSync,earthLive,earthPayload,buildItems,render,coord,items:()=>items,resize:()=>{if(eng)eng.resize();},cfg:()=>cfg,engine:()=>eng};
 })();

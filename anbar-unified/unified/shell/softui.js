@@ -154,6 +154,8 @@
   @media print{#pg-sit .i3{display:none!important}}`; document.head.appendChild(st3);
   let decoT = 0; const pgSit = document.getElementById('pg-sit');
   if (pgSit) new MutationObserver(() => { if (!on() || decoT) return; decoT = requestAnimationFrame(() => { decoT = 0; try { deco(); } catch (_) {} }); }).observe(pgSit, { childList: true, subtree: true });
+  /* 2.36.0: «تحسين الخطوط والبطاقات والرسوم» (shell/polish.css) مفعّل افتراضياً؛ يُلغى من قائمة «عرض» */
+  try { if (D.polishOff && D.polishOff()) document.documentElement.setAttribute('data-polish', 'off'); } catch (_) {}
   let mode = 'soft'; try { mode = D.uiTheme ? D.uiTheme() : 'soft'; } catch (_) {}
   set(mode);
   const set0 = set;

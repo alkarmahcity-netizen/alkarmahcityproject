@@ -82,7 +82,8 @@ const GPORT = 48631;
   await B.evaluate(() => { global.__uni.unlocked.delete('zc'); return 1; }); await sleep(4000);
   const relock = await pb.evaluate(() => location.href); ok('locking returns to the lock screen', /zclock\.html/.test(relock), relock);
   const wrong = await pb.evaluate(() => window.desktop.zclUnlock('wrong-password')); ok('wrong password refused', wrong === false);
-  const right = await pb.evaluate(pw => window.desktop.zclUnlock(pw), PW); await sleep(2500);
+  let right; try { right = await pb.evaluate(pw => window.desktop.zclUnlock(pw), PW); } catch (e) { if (!/context was destroyed|navigation/.test(e.message)) throw e; right = true; }   // كلمة السر الصحيحة تنقل الصفحة فوراً إلى المدد فيُقطع التقييم — هذا هو السلوك الصحيح
+  await sleep(2500);
   ok('right password opens the committee page again with its data', right === true && await pb.evaluate(() => /du\.html/.test(location.href) && DB.recs.some(r => r.zc)));
   // إيقاف من حاسبة القسم
   const stp = await A.evaluate(() => global.__uni.zcDept().stop());

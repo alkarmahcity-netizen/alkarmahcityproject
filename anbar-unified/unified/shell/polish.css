@@ -1,0 +1,72 @@
+/* 2.36.0 — تحسين العرض: الخطوط والبطاقات والرسوم البيانية (للشاشة فقط؛ لا يمس الطباعة ولا النماذج ولا ملفات الأنظمة).
+   يعمل مع كل المظاهر (مداري، نهاري، ناعم، السابق)، ويُلغى كله من «عرض ← تحسين الخطوط والبطاقات والرسوم» (data-polish="off").
+   بلا حركة مستمرة ولا مؤثرات ثقيلة: ظلال وحواف وانتقالات قصيرة عند المرور فقط. */
+@media screen {
+/* ---------- الخطوط ---------- */
+html:not([data-polish="off"]) body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html:not([data-polish="off"]) :is(.kpi>b,.ft b,.hb .n,td.n,.cck .k b,.mono){font-variant-numeric:tabular-nums lining-nums}
+html:not([data-polish="off"]) .kpi>span:first-of-type{font-weight:600;letter-spacing:.1px}
+html:not([data-polish="off"]) .kpi>b{font-size:22px;font-weight:800;letter-spacing:.2px}
+html:not([data-polish="off"]) .kpi small{line-height:1.55;font-size:11.5px}
+html:not([data-polish="off"]) .card h4{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;color:var(--ink)}
+html:not([data-polish="off"]) .card h4::before{content:'';flex:none;width:4px;height:15px;border-radius:2px;background:var(--kc,var(--green-2,#2f8a45))}
+
+/* ---------- البطاقات ---------- */
+html:not([data-polish="off"]) :is(.kpi,.card,.ft,.tw){border-radius:14px}
+html:not([data-polish="off"]) :is(.kpi,.card){box-shadow:0 1px 2px rgba(16,24,40,.06),0 3px 10px rgba(16,24,40,.07)}
+html[data-ui="orbit"]:not([data-polish="off"]) :is(.kpi,.card){box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 24px rgba(0,0,0,.38)}
+html[data-ui="orbit"]:not([data-polish="off"]) .kpi{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 22px color-mix(in srgb,var(--kc,var(--green-2)) 12%,transparent),0 0 16px color-mix(in srgb,var(--kc,var(--green-2)) 18%,transparent),0 10px 24px rgba(0,0,0,.38)}
+html:not([data-polish="off"]) :is(.kpi[data-kfx],.kpi.ekf,.kpi[data-finshow],.ft){transition:transform .15s ease,box-shadow .15s ease}
+html:not([data-polish="off"]) :is(.kpi[data-kfx],.kpi.ekf,.kpi[data-finshow],.ft):hover{transform:translateY(-2px)}
+html:not([data-polish="off"]) .ft{padding:9px 12px}
+html:not([data-polish="off"]) .ft b{font-size:23px;font-weight:800}
+
+/* ---------- الجداول ---------- */
+html:not([data-polish="off"]) .tw tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--field,#f3f5f4) 45%,transparent)}
+html:not([data-polish="off"]) .tw tbody tr:hover td{background:color-mix(in srgb,var(--field,#f3f5f4) 90%,transparent)}
+html:not([data-polish="off"]) .tw th{font-size:12.5px;letter-spacing:.2px}
+html:not([data-polish="off"]) .chip{padding:2px 11px;letter-spacing:.1px}
+
+/* ---------- الرسوم البيانية (الأشرطة الأفقية) ---------- */
+html:not([data-polish="off"]) .hb{grid-template-columns:minmax(90px,40%) 1fr auto;margin:3px -6px;padding:4px 6px;border-radius:8px}
+html:not([data-polish="off"]) .hb:hover{background:color-mix(in srgb,var(--field,#f3f5f4) 70%,transparent)}
+html:not([data-polish="off"]) .hb>span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
+html:not([data-polish="off"]) .hb .tr{height:14px;border-radius:7px;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+html:not([data-polish="off"]) .hb .tr i{position:relative;border-radius:7px;min-width:6px}
+html:not([data-polish="off"]) .hb .tr i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 60%)}
+html:not([data-polish="off"]) .hb .n{min-width:44px;font-size:13px}
+html:not([data-polish="off"]) .hb .n small{font-weight:500;opacity:.7;font-size:11px;margin-inline-start:3px}
+}
+html[data-polish="off"] .hb .n small{display:none}
+/* 2.36.0 — الرسوم الإضافية في الموقف العام (situation.js: pcharts) — تظهر مع التحسين فقط */
+html[data-polish="off"] .pchart{display:none!important}
+@media print{.pchart{display:none!important}}
+@media screen {
+.pchart .pdw{display:flex;align-items:center;gap:14px}
+.pchart .pdw svg{width:132px;height:132px;flex:none}
+.pchart .pcs{cursor:pointer;transition:stroke-width .15s ease}.pchart .pcs:hover{stroke-width:19}
+.pchart .pdn{font-size:24px;font-weight:800;fill:var(--ink,#14201a);font-variant-numeric:tabular-nums}
+.pchart .pdl{font-size:10.5px;fill:var(--muted,#5b6b63)}
+.pchart .pleg{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pchart button.pli,.pchart button.pr{all:unset;box-sizing:border-box;cursor:pointer;border-radius:8px}
+.pchart button.pli{display:grid;grid-template-columns:10px 1fr auto 38px;align-items:center;gap:7px;padding:3px 6px;font-size:12.5px}
+.pchart .pli:hover,.pchart .pr:hover{background:color-mix(in srgb,var(--field,#f3f5f4) 80%,transparent)}
+.pchart .pli i{width:10px;height:10px;border-radius:3px}
+.pchart .pli span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pchart .pli b,.pchart .prv{font-variant-numeric:tabular-nums}.pchart .pli small{color:var(--muted);text-align:left;direction:ltr}
+.pchart .papk{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin:-2px 0 6px}
+.pchart .papk i{display:inline-block;width:12px;height:8px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}
+.pchart button.pr{display:grid;grid-template-columns:minmax(80px,32%) 1fr 74px;align-items:center;gap:8px;padding:4px 6px;width:100%;font-size:12.5px}
+.pchart .prl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pchart .prb{position:relative;display:flex;flex-direction:column;gap:3px;direction:ltr}
+.pchart .prb i{display:block;height:7px;border-radius:4px;position:relative}
+.pchart .prb i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 65%)}
+.pchart .prb.stk{flex-direction:row;gap:0;height:14px;border-radius:7px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+.pchart .prb.stk i{height:100%;border-radius:0}
+.pchart i.a,.pchart .papk i.a{background:#2563a8}.pchart i.a.late{background:#d19a1a}
+.pchart i.p,.pchart .papk i.p{background:color-mix(in srgb,#8a968f 55%,transparent)}
+.pchart i.d,.pchart .papk i.d{background:#2f8a45}
+.pchart i.r,.pchart .papk i.r{background:color-mix(in srgb,#d19a1a 55%,transparent)}
+.pchart .prv{text-align:left;direction:ltr;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;line-height:1.2}
+.pchart .prv small{font-weight:500;font-size:10.5px;color:var(--muted)}
+}

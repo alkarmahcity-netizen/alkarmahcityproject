@@ -303,6 +303,9 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <link rel="stylesheet" href="orbit.css">
 <link rel="stylesheet" href="day-vars.css">
 <link rel="stylesheet" href="day.css">
+<link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="linkmap.css">
+<script src="emicons.js" defer></script>
 </head>
 <body>
 <div class="bar" id="bar">
@@ -312,6 +315,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
   <button class="tab" data-go="cc">🛰 مركز المتابعة</button>
   <button class="tab" data-go="sit">الموقف العام</button>
   <button class="tab" data-go="pl">📐 مشاريع التخطيط</button>
+  <button class="tab" data-go="lk" hidden title="خريطة ترابط الأنظمة — للمدير فقط">⟐ خريطة الترابط</button>
   <button class="tab" data-go="wf">📋 سير المعاملات</button>
   <button class="tab" data-go="guide" title="اسأل والبرنامج يجيب من التعليمات والضوابط وشروط المقاولة وقانون الانضباط">📘 الدليل الاسترشادي</button>
   <button class="tab" data-go="calc" title="حاسبة المدد لكل اللجان: تاريخ الانتهاء، المدة بين تاريخين، التأخير، نسبة المدد الإضافية">🧮 حاسبة المدد</button>
@@ -381,6 +385,7 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <main class="page" id="pg-guide" hidden></main>
 <main class="page" id="pg-calc" hidden style="padding:0"><iframe id="calcFrame" title="حاسبة المدد" style="border:0;width:100%;height:calc(100vh - 120px);display:block"></iframe></main>
 <script>/* حاسبة المدد: تُحمَّل عند أول فتح للتبويب */(function(){const prev=window.onNav;window.onNav=function(s){try{if(prev)prev.apply(this,arguments);}finally{const pg=document.getElementById('pg-calc');if(pg){pg.hidden=s.current!=='calc';const f=document.getElementById('calcFrame');if(s.current==='calc'&&f&&!f.src)f.src='calc.html';}}};})();</script>
+<main class="page" id="pg-lk" hidden></main>
 <main class="page" id="pg-log" hidden><div class="wrap">
   <h1 class="pt">📝 سجل التعديلات</h1>
   <p class="sub">كل إضافة أو تعديل أو حذف في لجنة تدقيق السلف وأوامر التغيير والمدد والتوقف والاستلام: من عدّل (الاسم المكتوب عند فتح النظام، والحاسبة، ومستخدم ويندوز)، ومتى، وأي مشروع، مع صورة من كاميرا الحاسبة. التعديلات المتتالية على السجل نفسه خلال 10 دقائق تُجمع في قيد واحد. السجل للقراءة فقط.</p>
@@ -481,6 +486,9 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <script src="weekly.js"></script>
 <script src="anbar-geo.js"></script>
 <script src="command.js"></script>
+<script src="ccgmap.js"></script>
+<script src="linkmap.js"></script>
+<script src="tgui.js"></script>
 <script src="log.js"></script>
 <script src="jsonimp.js"></script>
 <script src="flow.js"></script>

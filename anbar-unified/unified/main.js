@@ -30,7 +30,7 @@ if (VIEWER) {
   ipcMain.handle = (ch, fn) => h0(ch, VWB.test(ch) ? () => null : fn);
   ipcMain.on = (ch, fn) => o0(ch, VWB.test(ch) ? (e => { e.returnValue = null; }) : fn);
 }
-const PAGES = new Set(VIEWER ? ['home', 'sit', 'cc', 'pl'] : ['home', 'sit', 'cc', 'log', 'wf', 'pl', 'calc', 'guide']);   // guide: الدليل الاسترشادي (مفتوح)   // calc: حاسبة المدد (مفتوحة بلا كلمة سر)  // صفحات من الواجهة الرئيسية بلا نافذة نظام
+const PAGES = new Set(VIEWER ? ['home', 'sit', 'cc', 'pl'] : ['home', 'sit', 'cc', 'log', 'wf', 'pl', 'calc', 'guide', 'lk']);   // lk (2.37.0): خريطة الترابط — للمدير فقط (كلمة سر المدير)   // guide: الدليل الاسترشادي (مفتوح)   // calc: حاسبة المدد (مفتوحة بلا كلمة سر)  // صفحات من الواجهة الرئيسية بلا نافذة نظام
 const AC_PORT = +process.env.UNI_AC_PORT || 47831;
 const MAX_BACKUPS = 15;
 const APPS = {
@@ -1349,6 +1349,7 @@ function ensureView(id) {
   v.webContents.on('dom-ready', () => { v.webContents.executeJavaScript("if(window.desktop&&window.desktop.print){window.print=function(){return window.desktop.print();};}").catch(() => {}); });
   if (GLASS_IDS.has(id)) v.webContents.on('dom-ready', () => { v.webContents.__glassKey = null; applyGlass(v.webContents); });   // المظهر يُعاد بعد كل تحميل للصفحة
   v.webContents.on('dom-ready', () => { v.webContents.__dayKey = null; applyDaySys(v.webContents, id); });   // «نهاري» داخل الأنظمة (shell/day-sys.css)
+  v.webContents.on('dom-ready', () => { v.webContents.__polKey = null; applyPolishSys(v.webContents); });   // 2.36.0 تحسين الخطوط والأزرار والأيقونات داخل الأنظمة
   if (['ad', 'co', 'du', 'ac'].includes(id)) v.webContents.on('did-finish-load', () => { const js = flowPanelJs(id); if (js) v.webContents.executeJavaScript(js).catch(e => logError('flowpanel-' + id, String(e && e.message || e))); });
   /* «📎 كشف كميات السلفة» و«📊 مقارنة كميات السلف» في تدقيق السلف (adqty.js) */
   if (id === 'ad') v.webContents.on('did-finish-load', () => { try { v.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'adqty.js'), 'utf8') + ';1').catch(e => logError('adqty', String(e && e.message || e))); } catch (_) {} });
@@ -1395,6 +1396,7 @@ function loaded(v) {
 }
 async function go(id, fileNo) {
   if (!PAGES.has(id) && (VIEWER || !APPS[id])) return false;
+  if (id === 'lk' && !finVisible()) { sendState(); return false; }   // خريطة الترابط: لا تُفتح إلا بعد كلمة سر المدير
   touchActivity();
   if (!PAGES.has(id) && !isOpen(id)) { win.webContents.send('auth:ask', { id, title: APPS[id].title, fileNo: fileNo || '' }); sendState(); return false; }
   if (current !== id && views[current]) viewLeft[current] = Date.now();
@@ -1636,6 +1638,20 @@ ipcMain.handle('ac:flowSnap', async (e, snap) => { try {
   atomicWrite(f, t); if (first) { flow.seenAll('ac'); return true; }
   flowSoon('ac'); return true; } catch (err) { logError('ac:flowSnap', String(err && err.message || err)); return false; } });
 /* Google Drive لبريد القسم: إصدار شهادة الاستلام مع رفع PDF تلقائياً، ورمز QR يفتح الملف نفسه عند الجميع (gdrive.js) */
+/* 2.38.0 إشعارات تليغرام (telegram.js): الإعداد للمدير فقط، والرمز مشفّر على هذه الحاسبة، والإرسال من هذه الحاسبة وحدها */
+let tg = null; const tgEnsure = () => (tg = tg || require('./telegram')({ file: () => path.join(dataDir, 'telegram-config.json'), safeStorage, net: process.env.UNI_TG_API ? null : require('electron').net,
+  reg: () => { try { return JSON.parse(fs.readFileSync(regFile(), 'utf8')); } catch (_) { return null; } }, mr: () => { try { return JSON.parse(readData('mr') || '{}').records || []; } catch (_) { return []; } },
+  match: (r, P) => MRK(r, P), log: m => logError('telegram', m), notify: s => { if (win && !win.isDestroyed()) win.webContents.send('tg:state', s); } }));
+const tgOk = e => !VIEWER && win && e.sender === win.webContents && finVisible();
+ipcMain.handle('tg:state', e => (tgOk(e) ? tgEnsure().state() : null));
+ipcMain.handle('tg:token', async (e, t) => (tgOk(e) ? tgEnsure().setToken(t) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:link', (e, role) => (tgOk(e) ? tgEnsure().link(role) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:unlink', (e, id) => (tgOk(e) ? tgEnsure().unlink(id) : null));
+ipcMain.handle('tg:hour', (e, h) => (tgOk(e) ? tgEnsure().setHour(h) : null));
+ipcMain.handle('tg:test', async e => (tgOk(e) ? tgEnsure().test().catch(err => ({ error: err.message })) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:preview', (e, mgr) => (tgOk(e) ? tgEnsure().daily(new Date(), !!mgr) : ''));
+if (!VIEWER) app.whenReady().then(() => { const run = () => { try { if (dataDir && fs.existsSync(path.join(dataDir, 'telegram-config.json'))) tgEnsure().tick().catch(() => {}); } catch (_) {} };
+  setTimeout(run, +(process.env.UNI_TG_FIRST || 60000)); setInterval(run, +(process.env.UNI_TG_MS || 600000)); });
 let gd = null; const gdEnsure = () => (gd = gd || require('./gdrive')({ file: () => path.join(dataDir, 'gdrive-config.json'), safeStorage, net: process.env.UNI_GD_NODE ? null : require('electron').net, openExternal: u => { if (process.env.UNI_GD_AUTH && /^http:\/\/127\.0\.0\.1:/.test(u)) require('http').get(u, r => r.resume()).on('error', () => {}); /* اختبار: خادم Google وهمي محلي */ else shell.openExternal(u); }, log: m => logError('gdrive', m) }));
 /* ---------------- اللجنة المركزية للمصادقة: الإحالات بين الأنظمة ----------------
    تُنفَّذ داخل واجهة النظام الهدف (تُحمَّل في الخلفية إن لم تكن مفتوحة) فيحفظ بطريقته المعتادة ولا يُكتب ملفه من خارجه */
@@ -1936,8 +1952,23 @@ ipcMain.handle('mail:capture', async () => {
 ipcMain.handle('mail:send', async (_e, m) => { if (!mailPdf) return { ok: false, msg: 'لا يوجد مستند مجهّز للإرسال.' }; const r = await mailer.send(mailPdf.buf, m); return r; });
 
 /* «مظهر الواجهة» (عرض ← مظهر الواجهة): «ناعم ثلاثي الأبعاد» (افتراضي) أو «مداري» (shell/orbit.css) أو «نهاري» (shell/day.css) أو «السابق» — للواجهة الموحدة فقط (shell/softui.js) */
-const uiTheme = () => { const t = prefs().uiTheme; return t === 'classic' || t === 'soft' || t === 'day' ? t : 'orbit'; };   // الافتراضي «مداري» (زجاج لامع) — ومن اختار مظهراً من القائمة يبقى على اختياره
+const uiTheme = () => { const t = prefs().uiTheme; return t === 'classic' || t === 'soft' || t === 'orbit' ? t : 'day'; };   // 2.36.0: الافتراضي «نهاري» (كان «مداري») — ومن اختار مظهراً من القائمة يبقى على اختياره على اختياره
 ipcMain.on('ui:theme', e => { e.returnValue = uiTheme(); });
+/* 2.36.0: «تحسين الخطوط والبطاقات والرسوم» في الواجهة (shell/polish.css)، مفعّل افتراضياً ويُلغى من قائمة «عرض» دون إعادة تشغيل */
+ipcMain.on('ui:polishOff', e => { e.returnValue = !!prefs().polishOff; });
+function setPolish(on) { try { const p = prefs(); p.polishOff = !on; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {}
+  try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(on ? "document.documentElement.removeAttribute('data-polish')" : "document.documentElement.setAttribute('data-polish','off')").catch(() => {}); } catch (_) {}
+  for (const id of Object.keys(views)) if (views[id]) applyPolishSys(views[id].webContents, on); }
+/* داخل الأنظمة: shell/polish-sys.css (الأزرار والحقول والأرقام) + shell/emicons.js (أيقونات موحّدة بدل الرموز التعبيرية)، لا يمسّان الورق ولا الطباعة */
+let POLISH_SYS = null, EMICONS_JS = null;
+function applyPolishSys(wc, force) { try { if (!wc || wc.isDestroyed()) return;
+  if (POLISH_SYS == null) { try { POLISH_SYS = fs.readFileSync(path.join(__dirname, 'shell', 'polish-sys.css'), 'utf8'); } catch (_) { POLISH_SYS = ''; } }
+  if (EMICONS_JS == null) { try { EMICONS_JS = fs.readFileSync(path.join(__dirname, 'shell', 'emicons.js'), 'utf8'); } catch (_) { EMICONS_JS = ''; } }
+  const on = force != null ? force : !prefs().polishOff;
+  wc.executeJavaScript(on ? "document.documentElement.removeAttribute('data-polish')" : "document.documentElement.setAttribute('data-polish','off')").catch(() => {});
+  if (on && POLISH_SYS && !wc.__polKey) { wc.__polKey = 'p'; wc.insertCSS(POLISH_SYS).then(k => { wc.__polKey = k; }).catch(() => { wc.__polKey = null; }); }
+  if (on && EMICONS_JS) wc.executeJavaScript(EMICONS_JS).catch(() => {});
+  if (!on && wc.__polKey) { const k = wc.__polKey; wc.__polKey = null; if (k !== 'p') wc.removeInsertedCSS(k).catch(() => {}); } } catch (_) {} }
 function setUiTheme(t) { try { const p = prefs(); p.uiTheme = t; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.SoftUi&&SoftUi.set(${JSON.stringify(t)})`).catch(() => {}); } catch (_) {}
   for (const id of Object.keys(views)) if (views[id]) applyDaySys(views[id].webContents, id, t === 'day'); }
 /* «نهاري» داخل الأنظمة (shell/day-sys.css): يُحقن في كل نظام عند اختياره ويُزال عند تغيير المظهر، دون تغيير ملفات الأنظمة.
@@ -2048,7 +2079,7 @@ else {
         { label: 'فتح مجلد البيانات', click: () => uiCmd('folder') },
         { type: 'separator' },
         { label: 'مركز المتابعة بملء الشاشة', accelerator: 'F11', click: () => uiCmd('ccfull') } ] },
-      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'نهاري — غرفة تحكم، للواجهة والأنظمة (زجاج حي، أثقل على الحاسبات الضعيفة)', type: 'radio', checked: uiTheme() === 'day', click: () => setUiTheme('day') }, { label: 'مداري — الأرض من الفضاء (زجاج لامع)', type: 'radio', checked: uiTheme() === 'orbit', click: () => setUiTheme('orbit') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
+      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'نهاري — غرفة تحكم، للواجهة والأنظمة (زجاج حي، أثقل على الحاسبات الضعيفة)', type: 'radio', checked: uiTheme() === 'day', click: () => setUiTheme('day') }, { label: 'مداري — الأرض من الفضاء (زجاج لامع)', type: 'radio', checked: uiTheme() === 'orbit', click: () => setUiTheme('orbit') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تحسين الخطوط والبطاقات والرسوم', type: 'checkbox', checked: !prefs().polishOff, click: mi => setPolish(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
     ]));
     createWindow();
     win.on('enter-full-screen', () => win.webContents.send('ui:fs', true)); win.on('leave-full-screen', () => win.webContents.send('ui:fs', false));

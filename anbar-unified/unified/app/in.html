@@ -682,7 +682,7 @@ function recText(r){const D=r.dec,O=r.order,e=eff(r);
   if(D.penalty&&e.delay>0)t+=` بعد استيفاء غرامات التأخير المترتبة عن المدة التأخيرية البالغة ( ${e.delay} ) يوماً`;
   return t+' .';}
 function sigBlock(m,yr){return `<div class="sig"><div class="sp"></div>${m.hon?`<div>${esc(m.hon)}</div>`:''}<div>${esc(m.name)||'&nbsp;'}</div><div class="rl">${esc(m.role)}</div><div class="dt">${m.date?esc(ymd(m.date)):`${yr} /&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;`}</div></div>`;}
-function pageHtml(r){const P=r.project,O=r.order,e=eff(r),yr=(O.date||today()).slice(0,4);
+function pageHtml(r){const P=r.project,O=r.order,e=eff(r),yr=today().slice(0,4);   /* 2.35.5: سنة التواقيع الفارغة = سنة تنظيم الاستمارة، لا ترتبط بتاريخ الأمر الإداري */
   const row=(n1,k1,v1,n2,k2,v2)=>`<tr><td class="n">${n1}</td><td class="k">${k1}</td><td class="v">${v1}</td><td class="n">${n2}</td><td class="k">${k2}</td><td class="v">${v2}</td></tr>`;
   const money=v=>num(v)?fmt(v):'';
   const anx=O.anxNo?` والمعدَّلة بملحق الأمر الإداري المرقم ( ${V(O.anxNo,8)} )${O.anxDate?` في ( ${VD(O.anxDate)} )`:''}`:'';

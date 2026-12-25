@@ -147,6 +147,8 @@ body[data-m=pre] .inp{display:none}body:not([data-m=pre]) .pre{display:none}}
 .iw{color:var(--danger);font-size:13px;font-weight:600;margin-top:4px}
 .iw .btn2{margin:4px 0;font-size:12.5px;padding:4px 10px}
 .qguide{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px;line-height:1.8}
+.mkt{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px}.mkt th,.mkt td{border:1px solid #E9C46A;padding:3px 6px;text-align:start}.mkt th{background:#FBEFC8}.mkt input{width:70px;padding:3px 6px}
+.warnl{color:var(--danger);font-weight:600}
 .qguide ul{margin:4px 0 0;padding-inline-start:18px}
 .qhelp{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;color:var(--ink,#222)}
 .item details.meta>summary{cursor:pointer;font-size:13px;color:var(--navy2);margin:4px 0}
@@ -388,7 +390,7 @@ function checksAdvance(p,A,R){const W=[];
   if(c.m>0&&!n0(it.price))W.push({id:it.id,t:`الفقرة ${n}: لها كمية ولا يوجد سعر وحدة`});
   if(c.m>0&&!it.name.trim())W.push({id:it.id,t:`الفقرة ${n}: بلا اسم`});
   if(c.m>0){const ap=approvedQty(p,it,A.t);if(c.m>ap+0.005){if(R.co)W.push({id:it.id,t:`الفقرة ${n}: الكمية التراكمية (${fq(c.m)}) تتجاوز الكمية المعتمدة بالكشف وأوامر التغيير (${fq(ap)||'0'})`});
-   else if(!R.coNo)W.push({id:it.id,t:`الفقرة ${n}: ${c.kind==='new'?'فقرة مستحدثة':'زيادة عن كمية الكشف'} ولا يوجد أمر تغيير مسجّل قبل هذه السلفة`})}}});
+   else if(!R.coNo)W.push({id:it.id,t:`الفقرة ${n}: ${c.kind==='new'?'فقرة مستحدثة':'زيادة عن كمية الكشف'} ولا يوجد أمر تغيير مسجّل قبل هذه السلفة — إن كان مصادقاً خارج البرنامج فأنشئه بزر «إنشاء أوامر التغيير من هذه السلفة» أعلاه`})}}});
  if(R.T.amount&&R.T.done>R.T.amount+1)W.push({t:`مجموع الأعمال المنجزة (${fa(R.T.done)}) يتجاوز مبلغ العقد مع أوامر التغيير (${fa(R.T.amount)})`});
  if(R.T.cur<0)W.push({t:'مبلغ هذه السلفة سالب: المصروف سابقاً أكبر من المنجز التراكمي'});
  return W}
@@ -435,10 +437,47 @@ function renderHome(){const p=P();
   if(fin){const R=calcAdvance(p,fin);h+=`<div class="rec"><span class="t">السلفة النهائية رقم ${esc(fin.no)}</span><span class="d">${esc(fin.date)} — المنجز الكلي ${fa(R.T.done)||0} د.ع — الصافي ${fa(R.T.net)||0} د.ع</span><button type="button" class="btn2 pri" data-open="${fin.id}">فتح</button>${fin===p.advances[p.advances.length-1]?`<button type="button" class="btn2 del" data-dla="${fin.id}">حذف</button>`:''}</div>`}
   else h+=`<p class="empty">السلفة النهائية تبني على كل السلف المرحلية السابقة (${inter.length}) وتُوقَّع من لجنة السلفة النهائية.</p><div class="tools"><button type="button" class="btn2 add" data-h="newF">+ تنظيم السلفة النهائية رقم ( ${p.advances.length+1} )</button></div>`}
  else{h+=`<h3>أوامر التغيير – ${esc(p.name)}</h3>`;
-  h+=p.cos.length?p.cos.map(c=>{const R=calcCO(p,c);return`<div class="rec"><span class="t">أمر تغيير رقم ${esc(c.no)}</span><span class="d">${esc(c.date)} — الأثر المالي ${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0} د.ع — زيادة ${R.T.co4.filter(r=>r.c.w+r.c.o>0).length} · حذف ${R.T.co4.filter(r=>r.c.del>0).length} · مستحدثة ${R.T.co4a.length}</span><button type="button" class="btn2 pri" data-opc="${c.id}">فتح</button>${c===p.cos[p.cos.length-1]?`<button type="button" class="btn2 del" data-dlc="${c.id}">حذف</button>`:''}</div>`}).join(''):'<p class="empty">لا توجد أوامر تغيير.</p>';
+  h+=p.cos.length?p.cos.map(c=>{const R=calcCO(p,c),fa_=c.fromAdv&&p.advances.find(x=>x.id===c.fromAdv);return`<div class="rec"><span class="t">أمر تغيير رقم ${esc(c.no)}${fa_?` <small>(من السلفة رقم ${esc(fa_.no)}${c.verified?' — مدقق ✓':' — ⚠ لم يُدقَّق مع الأمر الورقي'})</small>`:''}</span><span class="d">${esc(c.date)} — الأثر المالي ${R.T.effect<0?'−':''}${fa(Math.abs(R.T.effect))||0} د.ع — زيادة ${R.T.co4.filter(r=>r.c.w+r.c.o>0).length} · حذف ${R.T.co4.filter(r=>r.c.del>0).length} · مستحدثة ${R.T.co4a.length}</span><button type="button" class="btn2 pri" data-opc="${c.id}">فتح</button>${c===p.cos[p.cos.length-1]?`<button type="button" class="btn2 del" data-dlc="${c.id}">حذف</button>`:''}</div>`}).join(''):'<p class="empty">لا توجد أوامر تغيير.</p>';
   h+=`<div class="tools"><button type="button" class="btn2 add" data-h="newC">+ أمر تغيير جديد رقم ( ${p.cos.length+1} )</button></div><p class="hint">أمر التغيير مستقل عن السلف: تكتب فيه كميات الزيادة والحذف لفقرات العقد، والفقرات المستحدثة. السلف اللاحقة تتحقق من كمياتها على الكشف مضافاً إليه أوامر التغيير.</p>`}
  h+=`</div></div>`;$('#view').innerHTML=h}
 let delArm={};const armed=(k,msg)=>{if(delArm[k]&&Date.now()-delArm[k]<4000){delArm={};return true}delArm={[k]:Date.now()};say(msg,'err');return false};
+/* فقرات السلفة التي تتجاوز الكمية المعتمدة (زيادة أو مستحدثة) — لتسجيل أمر تغيير مصادق خارج البرنامج */
+const ownCOs=(p,A)=>p.cos.filter(c=>c.fromAdv===A.id);
+function apprEx(p,it,t,skip){let s=0;cosBy(p).filter(c=>c.t<=t&&!skip.includes(c)).forEach(c=>{s=r6(s+coNet(c,it,s))});return r6(n0(it.cq)+s)}
+const toD=x=>String(x).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+/* رقم أمر التغيير ونوع التغيير من ملاحظات الفقرة: «زيادة بموجب أمر التغيير رقم (2)»، «نقصت بأمر التغيير 3» */
+function noteCO(t){const m=arN(t||'').match(/امر\s*(?:ال)?تغيير\s*(?:المرقم|رقم|ر)?\s*[\(\[\-:]?\s*([0-9٠-٩]+)/);return m?toD(m[1]):''}
+const noteDec=t=>/نقص|نقصان|نقصت|حذف|قلت|انخفض/.test(arN(t||''));
+/* خطة أوامر التغيير من ذرعات السلفة: الزيادة والمستحدثة تلقائياً، والنقص إذا ذُكر في الملاحظات */
+function advCOPlan(p,A,R,def){const own=ownCOs(p,A),rows=[];
+ R.rows.forEach(r=>{const it=r.it;if(isHead(p,it))return;const ap=apprEx(p,it,A.t,own),m=r.c.m;let k='';
+  if(m>0&&m>ap+EPS())k=n0(it.cq)>0?'inc':'new';else if(n0(it.cq)>0&&m<ap-EPS()&&noteDec(it.note))k='dec';
+  if(k)rows.push({r,it,k,ap,m,no:String((A.coOf||{})[it.id]||noteCO(it.note)||def||'').trim()})});
+ const g={};rows.forEach(x=>{(g[x.no]=g[x.no]||[]).push(x)});return{rows,groups:g,own}}
+function mkCOsFromAdv(p,A,def,date){const R=calcAdvance(p,A),P_=advCOPlan(p,A,R,def),own=P_.own;
+ const nos=Object.keys(P_.groups).sort((a,b)=>(+toD(a)||0)-(+toD(b)||0)||a.localeCompare(b));const made=[];
+ nos.forEach((no,k)=>{let C=own.find(c=>c.no===no);
+  if(!C){C={id:uid(),no,date:'',ext:blankExt(),fromAdv:A.id};p.cos.push(C)}
+  Object.assign(C,{t:A.t-1000+k,inc:[],mq:{},add:{},del:{},nq:{},verified:false});if(date&&!C.date)C.date=date;
+  P_.groups[no].forEach(x=>{const id=x.it.id;if(x.k==='new')C.nq[id]=String(r6(x.m-x.ap));else{incCO(C,id);C.mq[id]=String(x.m)}});made.push(C)});
+ own.filter(c=>!made.includes(c)).forEach(c=>{p.cos=p.cos.filter(x=>x!==c)});return{made,plan:P_}}
+function mkcoBox(p,A,R){const mb=$('#mkco');if(!mb)return;const def=(($('#mkcoNo')||{}).value??(A.coNo||'')).trim();
+ const P_=advCOPlan(p,A,R,def),own=P_.own,NO=itemNos(p);if(!P_.rows.length&&!own.length){mb.innerHTML='';return}
+ const key=P_.rows.map(x=>x.it.id+x.k).join()+'|'+own.map(c=>c.id).join();
+ if(!$('#mkcoBox')||mb.dataset.key!==key){mb.dataset.key=key;const K={inc:'زيادة',new:'مستحدثة',dec:'نقص'};
+  mb.innerHTML=`<div class="qguide" id="mkcoBox"><div id="mkcoMsg"></div>
+  ${P_.rows.length?`<table class="mkt"><thead><tr><th>الفقرة</th><th>النوع</th><th>المعتمد قبلها</th><th>التراكمية</th><th>بموجب أمر التغيير رقم</th></tr></thead><tbody>${P_.rows.map(x=>`<tr><td>${esc(NO[x.it.id])} — ${esc(x.it.name.slice(0,40))}</td><td>${K[x.k]}</td><td>${fq(x.ap)||'0'}</td><td>${fq(x.m)}</td><td><input data-cof="${x.it.id}" value="${esc((A.coOf||{})[x.it.id]||noteCO(x.it.note))}" placeholder="${esc(def||'—')}" inputmode="numeric" aria-label="رقم أمر التغيير للفقرة ${esc(NO[x.it.id])}"></td></tr>`).join('')}</tbody></table>`:''}
+  <div class="g2"><label class="f">رقم أمر التغيير للفقرات التي لم يُحدَّد رقمها<input id="mkcoNo" value="${esc(def)}"></label><label class="f">تاريخ أمر التغيير (يُصحَّح لكل أمر من شاشته)<input id="mkcoDate" placeholder="مثلاً 2026/11/20"></label></div>
+  <div id="mkcoPlan" class="hint"></div>
+  <div class="tools"><button type="button" class="btn2 pri" data-e="mkCO" id="mkcoBtn"></button>${own.map(c=>`<button type="button" class="btn2" data-e="opCO" data-id="${c.id}">فتح أمر التغيير رقم (${esc(c.no)})${c.verified?' ✓':''}</button>`).join('')}</div></div>`}
+ const nos=Object.keys(P_.groups);
+ $('#mkcoMsg').innerHTML=own.length?`<b>سُجّلت من ذرعات هذه السلفة أوامر التغيير: ${own.map(c=>'('+esc(c.no)+')').join(' و')}</b><p class="warnl">⚠ دقّق كل أمر منها مع <b>أمر التغيير الورقي المصادق</b>: الفقرات والكميات والأسعار والسعر الجديد لما فوق 20% والتاريخ، وصحّح ما يختلف من شاشة الأمر ثم أشّر «دُقّق مع الأمر الورقي».${own.some(c=>!c.verified)?' غير المدققة: '+own.filter(c=>!c.verified).map(c=>'('+esc(c.no)+')').join(' و')+'.':''}</p>`
+  :`<b>في هذه السلفة ${P_.rows.length} فقرة زيادة أو مستحدثة أو نقص لا يغطيها أمر تغيير في البرنامج</b><p style="margin:4px 0">إذا كانت أوامر التغيير مصادقة خارج البرنامج فسجّلها من ذرعات هذه السلفة، فتصبح مرجعاً للسلف اللاحقة. اكتب لكل فقرة رقم أمر التغيير الذي جاءت بموجبه (يُقرأ تلقائياً من ملاحظات الفقرة إن كُتب فيها «بموجب أمر التغيير رقم (2)»). النقص يُدرج إذا كُتب في الملاحظات «نقصت» أو «حذف».</p>`;
+ const miss=P_.rows.filter(x=>!x.no).length;
+ $('#mkcoPlan').innerHTML=P_.rows.length?(miss?`<span class="warnl">⚠ ${miss} فقرة بلا رقم أمر تغيير: اكتب رقمها في الجدول أو في الحقل أعلاه.</span>`:`سيُنشئ البرنامج <b>${nos.length}</b> ${nos.length>1?'أوامر تغيير':'أمر تغيير'}: ${nos.map(n=>`رقم (${esc(n)}) ب${P_.groups[n].length} فقرة`).join('، ')}. بعد الإنشاء دقّق كل أمر مع الأمر الورقي المصادق.`):'';
+ $('#mkcoBtn').textContent=own.length?'تحديث أوامر التغيير من هذه السلفة':'إنشاء أوامر التغيير من هذه السلفة';$('#mkcoBtn').hidden=!P_.rows.length&&!own.length}
+document.addEventListener('input',e=>{const id=e.target.dataset&&e.target.dataset.cof;if(id===undefined&&e.target.id!=='mkcoNo')return;const p=P(),A=curRec();
+ if(id!==undefined){A.coOf=A.coOf||{};const v=e.target.value.trim();if(v)A.coOf[id]=v;else delete A.coOf[id];save()}mkcoBox(p,A,calcAdvance(p,A))});
 function newAdvance(p,final){const prevA=p.advances[p.advances.length-1];
  const A={id:uid(),t:Date.now(),no:String(p.advances.length+1),date:today(),final:!!final,coNo:'',coAmt:prevA&&prevA.coAmt||'',lines:{},claim:{},ded:{prev:'',ret:'',tax:'',rec:'',pen:'',oth:''},showPrev:!!final};
  p.advances.push(A);save();go({v:'ed',rec:{t:'adv',id:A.id},doc:'salfa'})}
@@ -676,7 +715,7 @@ document.addEventListener('change',e=>{if(e.target.id==='stFont'){ST().font=e.ta
 function renderAdvInputs(){const p=P(),A=curRec(),R=calcAdvance(p,A),last=A===p.advances[p.advances.length-1];
  $('#inp').innerHTML=stHTML()+sndHTML()+`
  ${last?'':`<p class="warns" style="color:var(--warn)">هذه ليست آخر سلفة: تعديل ذرعاتها يغيّر الكميات التراكمية في السلف التي بعدها.</p>`}
- <div id="warns"></div>
+ <div id="mkco"></div><div id="warns"></div>
  <details class="sec" open><summary>بيانات ${A.final?'السلفة النهائية':'السلفة'}</summary><div class="in"><div class="g3">
  ${F('a:no','رقم السلفة',A.no)}${F('a:date','تاريخ السلفة',A.date)}${F('a:coNo','رقم أمر التغيير',A.coNo,{ph:R.co?R.co.no+' (تلقائي)':'لا يوجد'})}${F('a:coAmt','مبلغ أوامر التغيير المصادق عليها (د.ع)',A.coAmt||'',{num:1,ph:R.T.coAuto?fa(R.T.coAuto)+' (محسوب من أوامر التغيير في البرنامج)':'اكتب مبلغ أمر التغيير (زيادة، أو بإشارة − للنقصان)'})}</div>
  <p class="hint" id="coAmtH">${coAmtHint(R)}</p>
@@ -706,13 +745,15 @@ function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(
   $('#qs_'+id).innerHTML=qsHTML(r);const pe=$('#prs_'+id);if(pe)pe.classList.toggle('miss',!n0(r.it.price));$('#nm_'+id).innerHTML=esc(r.it.name)||'<i>فقرة بلا اسم</i>';
   (A.lines[id]||[]).forEach((l,j)=>{const e=$(`#lq_${id}_${j}`);if(e)e.textContent=fq(lineQ(l))});
   const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)+(w.tw?` <button type="button" class="btn2 pri" data-e="mvTw" data-id="${id}" data-to="${w.tw}">نقل ذرعاتها إلى الفقرة ${esc(itemNos(p)[w.tw])}</button>`:'')).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
- $('#warns').innerHTML=W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`;
+ mkcoBox(p,A,R);
+ $('#warns').innerHTML=(W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`);
  const ch=$('#coAmtH');if(ch)ch.innerHTML=coAmtHint(R);
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
 function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
  const e=C.ext,old=R.rows.filter(r=>(!r.isNew||r.it.boq)&&coInc(C,r.it.id)),nw=R.rows.filter(r=>r.isNew&&!r.it.boq&&!isHead(p,r.it));
  const pick=p.items.filter(it=>n0(it.cq)>0&&!coInc(C,it.id));
- $('#inp').innerHTML=stHTML()+sndHTML()+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
+ const fA=C.fromAdv&&p.advances.find(x=>x.id===C.fromAdv);
+ $('#inp').innerHTML=stHTML()+sndHTML()+(fA?`<div class="qguide"><b>سُجّل هذا الأمر من ذرعات السلفة رقم (${esc(fA.no)})</b><p class="warnl" style="margin:4px 0">${C.verified?'✓ دُقّق مع أمر التغيير الورقي المصادق.':'⚠ دقّقه مع <b>أمر التغيير الورقي المصادق</b>: الفقرات والكميات والأسعار والسعر الجديد لما فوق 20% والتاريخ. الكميات هنا مأخوذة من الذرعة التراكمية في السلفة وقد تختلف عن الأمر الورقي.'}</p><label class="ck"><input type="checkbox" id="coVer" ${C.verified?'checked':''}> دُقّق مع الأمر الورقي المصادق</label></div>`:'')+`<details class="sec" open><summary>بيانات أمر التغيير</summary><div class="in"><div class="g2">
  ${F('c:no','رقم أمر التغيير',C.no)}${F('c:date','تاريخ أمر التغيير',C.date)}</div><div class="qs" id="coSum"></div></div></details>
  <details class="sec" open><summary>فقرات الزيادة والحذف – النموذج 4 (${old.length})</summary><div class="in">
  <div class="qguide"><b>أين أكتب الفقرة؟</b><ul>
@@ -778,6 +819,7 @@ function twin(p,it){const A=twTok(it.name);if(A.size<2)return null;let best=null
  p.items.forEach(o=>{if(o===it||!(n0(o.cq)>0)||o.boqCo||isHead(p,o))return;if(it.unit&&o.unit&&unN(it.unit)!==unN(o.unit))return;
   const B=twTok(o.name);if(B.size<2)return;let k=0;A.forEach(w=>{if(B.has(w))k++});const sc=k/Math.min(A.size,B.size);if(k>=2&&sc>=0.75&&sc>bs){bs=sc;best=o}});return best}
 function incCO(C,id){C.inc=C.inc||[];C.mq=C.mq||{};if(!C.inc.includes(id))C.inc.push(id);if(!(id in C.mq))C.mq[id]=''}
+document.addEventListener('change',e=>{if(e.target.id!=='coVer')return;curRec().verified=e.target.checked;save();renderCOInputs()});
 document.addEventListener('change',e=>{if(e.target.id!=='coPick'||!e.target.value)return;const p=P(),C=curRec(),id=e.target.value;incCO(C,id);save();renderCOInputs();
  const f=$(`input[data-b="cm:${id}"]`);if(f){f.scrollIntoView({block:'center'});f.focus()}later()});
 function coFilter(){const q=($('#coq')||{}).value||'',only=($('#coch')||{}).checked;if(!$('#coOld'))return;const p=P(),C=curRec(),R=calcCO(p,C);
@@ -817,6 +859,11 @@ document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.clos
    const used=p.advances.some(x=>linesQ(x.lines[id])>0)||p.cos.some(c=>c!==R0&&coInc(c,id));if(!used)p.items=p.items.filter(i=>i.id!==id);
    save();renderCOInputs();later();say(a==='cvTw'?`حُوّلت إلى زيادة على الفقرة ${itemNos(p)[to]}: راجع الكمية حسب الذرعة فيها.`:`استُعملت الفقرة ${itemNos(p)[to]} الموجودة.`,'ok');
    const f=$(`input[data-b="cm:${to}"]`);if(f){f.scrollIntoView({block:'center'});f.focus()}return}
+ else if(a==='mkCO'){const def=(($('#mkcoNo')||{}).value||'').trim(),dt=(($('#mkcoDate')||{}).value||'').trim();
+   const P0=advCOPlan(p,R0,calcAdvance(p,R0),def);if(P0.rows.some(x=>!x.no)){say('اكتب رقم أمر التغيير لكل فقرة في الجدول (أو رقماً عاماً في الحقل أسفله).','err');return}
+   const {made}=mkCOsFromAdv(p,R0,def,dt);save();renderAdvInputs();later();
+   say(`أُنشئ ${made.length} ${made.length>1?'أوامر تغيير':'أمر تغيير'} من هذه السلفة: ${made.map(c=>'('+c.no+')').join(' و')}. دقّق كل أمر مع الأمر الورقي المصادق.`,'ok');return}
+ else if(a==='opCO'){go({v:'ed',rec:{t:'co',id:id},doc:'mulakhas'});return}
  else if(a==='mvTw'){const to=t.dataset.to,ls=(R0.lines[id]||[]).filter(l=>lineQ(l)>0),dst=(R0.lines[to]||[]).filter(l=>lineQ(l)>0||l.d);R0.lines[to]=dst.concat(ls);delete R0.lines[id];if(R0.claim)delete R0.claim[id];
    const used=p.advances.some(x=>x!==R0&&linesQ(x.lines[id])>0)||p.cos.some(c=>coInc(c,id)||n0((c.nq||{})[id]));if(!used)p.items=p.items.filter(i=>i.id!==id);
    save();renderAdvInputs();later();say(`نُقلت الذرعات إلى الفقرة ${itemNos(p)[to]}${used?'':' وحُذفت الفقرة المكررة'}.`,'ok');const el=$('#it_'+to);if(el)el.scrollIntoView({block:'center'});return}

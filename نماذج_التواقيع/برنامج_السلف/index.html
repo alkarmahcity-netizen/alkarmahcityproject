@@ -1306,7 +1306,7 @@ const XC=(()=>{
    return`<c r="${r}"${at} t="str">${f}<v>${esc(v)}</v></c>`}))}
  return{apply,make,parse}})();
 async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?'final':'salfa'):'change';const warn=[];
- const maps={};const M=k=>maps[k]||(maps[k]=new Map());const rmMerge=[];
+ const maps={},NOTE={};const M=k=>maps[k]||(maps[k]=new Map());const rmMerge=[];
  /* الصفوف الظاهرة فقط: الفقرات المملوءة وسطر المجموع؛ الباقي يُخفى (مرشّح القالب على عمود العلامة يبقى، و«مسح التصفية» يظهرها) */
  const VIS={};const vis=(k,from,to)=>VIS[k]||(VIS[k]={from,to,rows:new Set()});
  if(X.isA){const A=X.rec,a=M('xl/worksheets/sheet1.xml'),b=M('xl/worksheets/sheet2.xml'),c=M('xl/worksheets/sheet3.xml');
@@ -1318,7 +1318,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
    if(r.head){a.set('C'+row,null);return}
    if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('C'+row,it.unit.trim()||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
    const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];
-   const note=it.note.trim();
+   const note=it.note.trim();NOTE[dr]=note;
    if(all.length===1){const l=all[0];rmMerge.push(`D${dr}:F${dr}`);b.set('D'+dr,num(l.l));b.set('E'+dr,num(l.w));b.set('F'+dr,num(l.h));b.set('G'+dr,num(l.n));
     b.set('L'+dr,[note,l.d.trim()].filter(Boolean).join(' – ')||null);
     a.set('D'+row,{f:`IF(COUNT(${DF}!D${dr}:G${dr})=0,"",ROUND(PRODUCT(${DF}!D${dr}:G${dr}),${dc}))`});return}
@@ -1364,8 +1364,8 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   if(isSt){if(qz){const dx='<dxf><numFmt numFmtId="199" formatCode="#,##0;(#,##0);&quot;-&quot;"/></dxf>';
     t=/<dxfs count="\d+"\s*\/>/.test(t)?t.replace(/<dxfs count="\d+"\s*\/>/,`<dxfs count="1">${dx}</dxfs>`):/<dxfs/.test(t)?t.replace(/<dxfs count="(\d+)">([\s\S]*?)<\/dxfs>/,(m,n,b)=>`<dxfs count="${+n+1}">${b}${dx}</dxfs>`):t.replace('</cellStyles>','</cellStyles><dxfs count="1">'+dx+'</dxfs>')}}else{
   for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);
-  /* ملاحظات ورقة السلفة تُقرأ من عمود الملاحظات (L) في دفتر الذرعة، لا من عمود سعر الوحدة (J) */
-  if(kind==='salfa'&&z.name==='xl/worksheets/sheet1.xml')t=t.replace(/!J(\d+)/g,'!L$1');if(maps[z.name])t=fillSheet(t,maps[z.name]);
+  /* ملاحظات ورقة السلفة = ملاحظة الفقرة فقط (كما في PDF)، لا وصف سطر الذرعة ولا عمود آخر من دفتر الذرعة */
+  if(X.isA&&z.name==='xl/worksheets/sheet1.xml')t=t.replace(/IF\('[^']*'!J(\d+)="","",'[^']*'!J\1\)/g,(m,dr)=>{const n=NOTE[dr]||'';return'"'+n.replace(/"/g,'""').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'"'});if(maps[z.name])t=fillSheet(t,maps[z.name]);
   if(VIS[z.name]){const V2=VIS[z.name];t=t.replace(/<row r="(\d+)"([^>]*?)(\/?)>/g,(m,r,at,sl)=>{r=+r;if(r<V2.from||r>V2.to)return m;at=at.replace(/ hidden="[^"]*"/,'');return`<row r="${r}"${at}${V2.rows.has(r)?'':' hidden="1"'}${sl}>`})}
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
   if(qz){if(qx.size)t=qzCF(t,qx,dxN);t=t.replace(/TEXT\(((?:SUM\()?\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+\))?),"#,##0\.00"\)/g,(m,x)=>`IF(ABS(${x}-ROUND(${x},0))&lt;0.0000005,TEXT(${x},"#,##0"),TEXT(${x},"#,##0.00"))`)}}z._t=t}

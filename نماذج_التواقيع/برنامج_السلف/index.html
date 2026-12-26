@@ -136,6 +136,8 @@ body[data-m=pre] .inp{display:none}body:not([data-m=pre]) .pre{display:none}}
 .filt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .filt input[type=search]{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px;background:#fff;font-size:16px;-webkit-appearance:none;appearance:none}
 .item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#fbfcfd}
+/* السلف الكبيرة: المتصفح لا يرسم إلا الفقرات وصفحات المعاينة الظاهرة على الشاشة */
+@media screen{.item{content-visibility:auto;contain-intrinsic-size:auto 230px}#pages .page.cv{content-visibility:auto;contain-intrinsic-size:297mm 210mm}}
 .item.bad{border-color:var(--danger);box-shadow:inset 3px 0 0 var(--danger)}
 .item .hd{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px}
 .item .no{background:var(--navy);color:#fff;border-radius:6px;padding:0 8px;font-weight:700;flex:none}
@@ -242,10 +244,11 @@ table.kv td.num{text-align:center;direction:ltr;unicode-bidi:plaintext}
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{if(v===null||v===undefined)return null;const s=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،\s]/g,'').replace('٫','.');if(s==='')return null;const n=Number(s);return isFinite(n)?n:null};
+const num=v=>{if(v===null||v===undefined)return null;if(typeof v==='number')return isFinite(v)?v:null;if(typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v))return +v;const s=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،\s]/g,'').replace('٫','.');if(s==='')return null;const n=Number(s);return isFinite(n)?n:null};
 const n0=v=>num(v)||0;
 const r6=x=>Math.round(x*1e6)/1e6;
-const fm=(v,d=0)=>(v===null||v===undefined||v==='')?'':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* منسّق أرقام مخزَّن لكل عدد مراتب: toLocaleString ينشئ منسّقاً جديداً في كل استدعاء وكان أبطأ ما في البرنامج */
+const NF={};const fm=(v,d=0)=>(v===null||v===undefined||v==='')?'':(NF[d]||(NF[d]=new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}))).format(Number(v));
 const fq=v=>{if(!v)return'';const z=typeof DB!=='undefined'&&DB.settings&&(DB.settings.qz??1);return fm(v,z&&Math.abs(v-Math.round(v))<5e-7?0:2)};/* إزالة ‎.00 من الأرقام الصحيحة فقط إن فُعّل الإعداد */
 const fa=v=>v?fm(Math.round(v)):'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -303,7 +306,9 @@ function parentOf(p,it){if(!it.sub)return null;const i=p.items.indexOf(it);for(l
 const hasSubs=(p,it)=>{const i=p.items.indexOf(it);return!it.sub&&i>=0&&i+1<p.items.length&&!!p.items[i+1].sub};
 const isHead=(p,it)=>hasSubs(p,it)&&!n0(it.cq)&&!n0(it.price);
 function withHeads(p,rows){const inc=new Set(rows.map(r=>r.it.id)),done=new Set(),out=[];
- rows.forEach(r=>{const par=parentOf(p,r.it);if(par&&!inc.has(par.id)&&!done.has(par.id)){done.add(par.id);out.push({head:true,it:par})}out.push(r)});return out}
+ rows.forEach(r=>{const par=parentOf(p,r.it);if(par&&!inc.has(par.id)&&!done.has(par.id)){done.add(par.id);if(!hdrJunk(par))out.push({head:true,it:par})}out.push(r)});return out}
+/* سطر رأس جدول منسوخ من جدول الكميات (ت | الفقرة | الوحدة) — لا يُطبع عنواناً */
+const hdrJunk=it=>{const t=x=>String(x||'').replace(/\s+/g,' ').trim();return/^(ت|التسلسل|رقم الفقرة)$/.test(t(it.no))||/^(اسم |تفاصيل )?الفقرة$|^البيان$|^الوصف$/.test(t(it.name))&&(/^الوحدة$/.test(t(it.unit))||!t(it.unit))}
 
 function sampleProject(){const p=newProject('تأهيل وإكساء شارع الكرمة الرئيسي (مشروع تجريبي)');
  Object.assign(p,{company:'شركة الرافدين للمقاولات العامة',contract:'12 في 2026/03/01',amount:'850000000'});
@@ -351,11 +356,13 @@ function calcAdvance(p,A){
  const co=latestCO(p,A.t),coAuto=p.cos.filter(c=>c.t<=A.t).reduce((s,c)=>s+calcCO(p,c).T.effect,0),coEff=num(A.coAmt)??coAuto;T.coAuto=coAuto;T.coEff=coEff;T.base=n0(p.amount);
  const coNo=(A.coNo||'').trim()||(co?co.no:'');
  T.amount=n0(p.amount)+coEff;T.pct=T.amount?T.done/T.amount:null;
- const prevAuto=idx>0?calcAdvance(p,p.advances[idx-1]).T.done:0;
+ const prevAuto=idx>0?doneOf(p,idx-1):0;   /* دون حساب السلف السابقة كلها تعاودياً (كان يبطئ السلف الكبيرة) */
  T.prevAuto=prevAuto;T.prev=num(A.ded.prev)??prevAuto;T.cur=T.done-T.prev;
  /* أُلغيت الاستقطاعات من البرنامج: الصافي = مبلغ الأعمال المنجزة لهذه السلفة */
  T.ret=T.tax=T.rec=T.pen=T.oth=0;T.dedSum=0;T.net=T.cur;
  return{rows,done:rows.filter(r=>r.c.m>0),T,co,coNo,idx,prevNo:idx>0?p.advances[idx-1].no:''}}
+function doneOf(p,j){const A=p.advances[j],s0=cumStart(p,j),prevA=p.advances.slice(s0,j);let s=0;
+ p.items.forEach(it=>{const prev=rq(prevA.reduce((t,a)=>t+linesQ(a.lines[it.id]),0)),ent=linesQ(A.lines[it.id]),m=A.cum?ent:rq(prev+ent);if(m>0)s+=split(m,it).total});return s}
 function cumStart(p,idx){for(let j=idx-1;j>=0;j--)if(p.advances[j].cum)return j;return 0}
 function cumQty(p,uptoIdx){const q={},s0=p.advances[uptoIdx]&&p.advances[uptoIdx].cum?uptoIdx:cumStart(p,uptoIdx);p.items.forEach(it=>q[it.id]=rq(p.advances.slice(s0,uptoIdx+1).reduce((s,a)=>s+linesQ(a.lines[it.id]),0)));return q}
 function coNet(C,it,prev=0){const cq=n0(it.cq),id=it.id;
@@ -704,7 +711,7 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
  ${rg('lhH','ارتفاع الترويسة',20,50,2,' mm')}${rg('lhk','حجم خط الترويسة',70,150,5,'%')}
  ${rg('sigH','ارتفاع مكان التوقيع',10,40,2,' mm')}${rg('sigk','حجم خط التواقيع',70,150,5,'%')}
  ${rg('dec','تقريب الكميات (مراتب عشرية)',0,4,1,' مرتبة')}
- <p class="hint" style="margin-top:10px"><b>عرض أعمدة الجداول</b> (يسار المؤشر = تلقائي حسب المكتوب):</p>
+ <p class="hint" style="margin-top:10px"><b>عرض أعمدة الجداول</b> (أول المؤشر = تلقائي حسب المكتوب؛ ويلتف النص الطويل داخل الخلية):</p>
  ${[['wT','عمود التسلسل (ت)',12,1],['wIt','عمود اسم الفقرة',60,1],['wQ','كل عمود كمية',15,0.5]].map(([k,l,mx,st])=>`<label class="rng cw"><span>${l}</span><input type="range" data-cw="${k}" min="0" max="${mx}" step="${st}" value="${t[k]||0}" aria-label="${l}"><output id="cw_${k}">${t[k]?t[k]+'%':'تلقائي'}</output></label>`).join('')}
  <label class="ck"><input type="checkbox" id="stQz" ${t.qz?'checked':''}><span>إزالة المنازل العشرية <bdi dir="ltr">.00</bdi> من الكميات الصحيحة: <bdi dir="ltr">15,120.00</bdi> تظهر <bdi dir="ltr">15,120</bdi>، والكمية ذات الكسر مثل <bdi dir="ltr">306.90</bdi> تبقى كما هي</span></label>
  <p class="hint">الإعدادات عامة لكل المشاريع، وتُطبَّق على المعاينة والطباعة وPDF. الخطوط المكتوب بجانبها (ويندوز) موجودة في ويندوز فقط.</p>
@@ -746,13 +753,15 @@ function applyFilter(){const p=P(),A=curRec();const q=filt.q.trim();
  $$('#items .item').forEach(el=>{const it=itemById(p,el.dataset.id);const m=p.advances.slice(0,p.advances.indexOf(A)+1).some(a=>linesQ(a.lines[it.id])>0);
   el.hidden=(q&&!it.name.includes(q))||(filt.only&&!m)})}
 const coAmtHint=R=>`مبلغ العقد الأصلي ${fa(R.T.base)||0} ${R.T.coEff<0?'−':'+'} أوامر التغيير ${fa(Math.abs(R.T.coEff))||0} = <b>${fa(R.T.amount)||0}</b> د.ع. إذا كان أمر التغيير مصادقاً خارج البرنامج فاكتب مبلغه هنا ليُضاف إلى مبلغ العقد.`;
-function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(p,A,R);
- R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=$('#k_'+id);if(!ch||!$('#iw_'+id))return;ch.textContent=k[0];ch.className='chip '+k[1];
-  $('#qs_'+id).innerHTML=qsHTML(r);const pe=$('#prs_'+id);if(pe)pe.classList.toggle('miss',!n0(r.it.price));$('#nm_'+id).innerHTML=esc(r.it.name)||'<i>فقرة بلا اسم</i>';
-  (A.lines[id]||[]).forEach((l,j)=>{const e=$(`#lq_${id}_${j}`);if(e)e.textContent=fq(lineQ(l))});
-  const mine=W.filter(w=>w.id===id);$('#iw_'+id).innerHTML=mine.map(w=>'⚠ '+esc(w.t)+(w.tw?` <button type="button" class="btn2 pri" data-e="mvTw" data-id="${id}" data-to="${w.tw}">نقل ذرعاتها إلى الفقرة ${esc(itemNos(p)[w.tw])}</button>`:'')).join('<br>');$('#it_'+id).classList.toggle('bad',mine.length>0)});
+/* يكتب في العنصر فقط إن تغيّر محتواه — السلف الكبيرة فيها مئات الفقرات */
+const setH=(el,h)=>{if(el&&el._h!==h){el.innerHTML=h;el._h=h}},setT=(el,t)=>{if(el&&el._t!==t){el.textContent=t;el._t=t}};
+function refreshAdv(){const p=P(),A=curRec(),R=calcAdvance(p,A),W=checksAdvance(p,A,R),NOS=itemNos(p),WB={};W.forEach(w=>{if(w.id)(WB[w.id]||(WB[w.id]=[])).push(w)});
+ R.rows.forEach(r=>{const id=r.it.id,k=KIND[r.c.kind];const ch=document.getElementById('k_'+id),iw=document.getElementById('iw_'+id);if(!ch||!iw)return;setT(ch,k[0]);const cn='chip '+k[1];if(ch.className!==cn)ch.className=cn;
+  setH(document.getElementById('qs_'+id),qsHTML(r));const pe=document.getElementById('prs_'+id);if(pe)pe.classList.toggle('miss',!n0(r.it.price));setH(document.getElementById('nm_'+id),esc(r.it.name)||'<i>فقرة بلا اسم</i>');
+  (A.lines[id]||[]).forEach((l,j)=>setT(document.getElementById(`lq_${id}_${j}`),fq(lineQ(l))));
+  const mine=WB[id]||[];setH(iw,mine.map(w=>'⚠ '+esc(w.t)+(w.tw?` <button type="button" class="btn2 pri" data-e="mvTw" data-id="${id}" data-to="${w.tw}">نقل ذرعاتها إلى الفقرة ${esc(NOS[w.tw])}</button>`:'')).join('<br>'));document.getElementById('it_'+id).classList.toggle('bad',mine.length>0)});
  mkcoBox(p,A,R);
- $('#warns').innerHTML=(W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`);
+ setH($('#warns'),(W.length?`<div class="warns"><b>تنبيهات (${W.length})</b><ul>${W.map(w=>`<li>${w.id?`<a data-go="${w.id}">${esc(w.t)}</a>`:esc(w.t)}</li>`).join('')}</ul></div>`:`<div class="warns okb">✓ لا توجد تنبيهات: السلفة مطابقة لدفتر الذرعة.</div>`));
  const ch=$('#coAmtH');if(ch)ch.innerHTML=coAmtHint(R);
  const s=$('#advSum');if(s)s.innerHTML=`<span>مبلغ العقد مع أوامر التغيير: <b>${fa(R.T.amount)||0}</b></span><span>المنجز التراكمي: <b>${fa(R.T.done)||0}</b></span><span>المصروف سابقاً: <b>${fa(R.T.prev)||0}</b></span><span>صافي هذه السلفة: <b>${fa(R.T.net)||0}</b> د.ع</span>`}
 function renderCOInputs(){const p=P(),C=curRec(),R=calcCO(p,C),done=cumQty(p,p.advances.length-1);
@@ -832,8 +841,11 @@ function coFilter(){const q=($('#coq')||{}).value||'',only=($('#coch')||{}).chec
  let vis=0;$$('#coOld .cor').forEach(tr=>{const r=R.rows.find(x=>x.it.id===tr.dataset.id);tr.hidden=(q&&!arMatch(r.it.name,q))||(only&&!r.changed);if(!tr.hidden)vis++});
  const em=$('#coEmpty'),n=$$('#coOld .cor').length;if(em){em.hidden=vis>0;if(n)em.textContent='لا توجد فقرات تطابق البحث.'}}
 document.addEventListener('input',e=>{if(e.target.id==='coq')coFilter()});document.addEventListener('change',e=>{if(e.target.id==='coch')coFilter()});
-let tmr=0;const later=()=>{clearTimeout(tmr);tmr=setTimeout(renderPreview,300)};
-function afterInput(b){if(V.rec.t==='adv'){refreshAdv()}else refreshCO()
+/* المعاينة تُرسم بعد توقف الكتابة؛ وفي السلف الكبيرة (رسم أبطأ) يطول الانتظار كي لا تتقطع الكتابة */
+let tmr=0,pvMs=0;const later=()=>{clearTimeout(tmr);tmr=setTimeout(renderPreview,Math.min(2500,Math.max(300,pvMs*2.5)))};
+/* تحديث لوحة الإدخال مرة واحدة لكل إطار مهما تتابعت الضغطات */
+let rfQ=0;const rfNow=()=>{rfQ=0;if(V.v!=='ed'||!V.rec)return;if(V.rec.t==='adv')refreshAdv();else refreshCO()};
+function afterInput(b){if(!rfQ)rfQ=requestAnimationFrame(rfNow)
  if(b.startsWith('c:no')||b.startsWith('a:no'))$('#crumb').textContent=`${P().name} — ${V.rec.t==='adv'?'سلفة رقم ':'أمر تغيير رقم '}${curRec().no}`;
  later()}
 document.addEventListener('click',e=>{if(V.v!=='ed')return;const t=e.target.closest('[data-e],[data-d],[data-m],[data-x],[data-go]');if(!t)return;const p=P(),R0=curRec();
@@ -1056,7 +1068,11 @@ function paginate(X,d,host){const b=build(X,d),pages=[];fitCols(X,d,host,b);user
 function renderDocs(host,docs){host.innerHTML='';const X=ctx();let all=[];
  for(const d of docs){const ps=paginate(X,d,host);ps.forEach((p,i)=>p.querySelector('.pno').textContent=`${DOCN[d]} – صفحة ${i+1} من ${ps.length}`);all=all.concat(ps)}return all}
 function fitZoom(){const pg=$('#pages');if(!pg)return;const w=pg.parentElement.clientWidth-32,pw=297*96/25.4;const k=Math.min(1,w/pw);pg.style.transform=`scale(${k})`;pg.style.height=(pg.scrollHeight*k)+'px';pg.style.width=pw+'px'}
-function renderPreview(){const pg=$('#pages');if(!pg||V.v!=='ed')return;pg.style.transform='none';pg.style.height='auto';renderDocs(pg,[V.doc]);fitZoom()}
+function renderPreview(){const pg=$('#pages');if(!pg||V.v!=='ed')return;
+ /* على الهاتف وفي وضع الإدخال المعاينة مخفية: تُرسم عند فتحها */
+ if(document.body.dataset.m&&document.body.dataset.m!=='pre'&&!pg.offsetParent){pvDirty=true;return}
+ const t0=performance.now();pg.style.transform='none';pg.style.height='auto';renderDocs(pg,[V.doc]);pg.querySelectorAll('.page').forEach(x=>x.classList.add('cv'));fitZoom();pvMs=performance.now()-t0;pvDirty=false}
+let pvDirty=false;
 new ResizeObserver(()=>fitZoom()).observe(document.body);
 
 /* ================= files ================= */
@@ -1181,11 +1197,105 @@ async function fillWorkbook(buf, kind, names) {
 
 const cellX=(r,s,v)=>{if(v===null||v===undefined||v==='')return`<c r="${r}"${s}/>`;
  if(typeof v==='object'&&v.f)return`<c r="${r}"${s}><f>${v.f.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</f></c>`;
+ /* الأرقام المحفوظة نصاً (مثل كمية الكشف أو السعر المستوردة) تُكتب أرقاماً، وإلا حسبها Excel صفراً */
+ if(typeof v==='string'&&/^\s*-?\d+(?:\.\d+)?\s*$/.test(v)&&!/^\s*-?0\d/.test(v))v=+v;
  if(typeof v==='number')return`<c r="${r}"${s}><v>${v}</v></c>`;
  return`<c r="${r}"${s} t="inlineStr"><is><t xml:space="preserve">${String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</t></is></c>`};
 const fillSheet=(xml,map)=>xml.replace(/<c r="([A-Z]+\d+)"([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g,(m,r,at)=>map.has(r)?cellX(r,(at.match(/ s="\d+"/)||[''])[0],map.get(r)):m);
 const nv=v=>{const n=num(v);return n===null?(String(v||'').trim()||null):n};
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+/* ---------- حساب صيغ Excel وكتابة قيمها في الملف (تظهر الأرقام والملاحظات في عارضات الهاتف وواتساب التي لا تحسب الصيغ) ---------- */
+const XC=(()=>{
+ const unx=s=>s.replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCharCode(parseInt(n,16))).replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const ci=c=>{let n=0;for(const ch of c)n=n*26+ch.charCodeAt(0)-64;return n},cl=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-m-1)/26}return s};
+ const ERR=e=>({err:e}),isE=v=>v&&typeof v==='object'&&v.err&&!Array.isArray(v);
+ function tok(f){const T=[];let i=0;while(i<f.length){const c=f[i];
+  if(c===' '){i++;continue}
+  if(c==='"'){let j=i+1,s='';for(;;){if(f[j]==='"'){if(f[j+1]==='"'){s+='"';j+=2;continue}break}s+=f[j++]}T.push({t:'str',v:s});i=j+1;continue}
+  let m;const r=f.slice(i);
+  if((m=r.match(/^(?:'((?:[^']|'')+)'|([A-Za-z_][\w.]*))!\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?/))){T.push({t:'ref',sh:(m[1]||m[2]).replace(/''/g,"'"),a:[m[3],+m[4]],b:m[5]?[m[5],+m[6]]:null});i+=m[0].length;continue}
+  if((m=r.match(/^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?![\w(])/))){T.push({t:'ref',sh:null,a:[m[1],+m[2]],b:m[3]?[m[3],+m[4]]:null});i+=m[0].length;continue}
+  if((m=r.match(/^\d+(?:\.\d+)?(?:E[+-]?\d+)?/i))){T.push({t:'num',v:+m[0]});i+=m[0].length;continue}
+  if((m=r.match(/^(TRUE|FALSE)(?![\w(])/))){T.push({t:'bool',v:m[1]==='TRUE'});i+=m[0].length;continue}
+  if((m=r.match(/^(?:_xlfn\.)?([A-Z][A-Z0-9.]*)\(/))){T.push({t:'fn',v:m[1]});i+=m[0].length;continue}
+  if((m=r.match(/^(<>|<=|>=|[-+*\/&=<>(),^%])/))){T.push({t:'op',v:m[1]});i+=m[0].length;continue}
+  throw new Error('tok '+r.slice(0,20))}return T}
+ function parse(f){const T=tok(f);let p=0;const pk=()=>T[p],nx=()=>T[p++];
+  const BP={'=':1,'<>':1,'<':1,'>':1,'<=':1,'>=':1,'&':2,'+':3,'-':3,'*':4,'/':4,'^':5};
+  function prim(){const t=nx();if(!t)throw new Error('eof');
+   if(t.t==='op'&&t.v==='-')return{k:'neg',a:expr(6)};if(t.t==='op'&&t.v==='+')return expr(6);
+   if(t.t==='op'&&t.v==='('){const e=expr(0);nx();return e}
+   if(t.t==='fn'){const args=[];if(pk()&&pk().t==='op'&&pk().v===')'){nx();return{k:'fn',n:t.v,args}}
+    for(;;){if(pk().t==='op'&&(pk().v===','||pk().v===')'))args.push({k:'lit',v:null});else args.push(expr(0));const s=nx();if(s.v===')')break}return{k:'fn',n:t.v,args}}
+   if(t.t==='ref')return{k:'ref',r:t};return{k:'lit',v:t.v}}
+  function expr(mb){let l=prim();for(;;){let t=pk();if(t&&t.t==='op'&&t.v==='%'){nx();l={k:'bin',o:'*',a:l,b:{k:'lit',v:0.01}};continue}
+   if(!t||t.t!=='op'||!(t.v in BP)||BP[t.v]<=mb)break;nx();l={k:'bin',o:t.v,a:l,b:expr(BP[t.v])}}return l}
+  const e=expr(0);return e}
+ function make(sheets){/* sheets: [{name, xml}] */
+  const S={},byName={};
+  sheets.forEach((s,ix)=>{const cells=new Map();S[ix]=cells;byName[s.name]=ix;
+   for(const m of s.xml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const at=m[2],b=m[3]||'',fm=b.match(/<f[^>]*>([\s\S]*?)<\/f>/);
+    if(fm){cells.set(m[1],{f:unx(fm[1])});continue}
+    const t=(at.match(/ t="(\w+)"/)||[])[1];let v=null;
+    if(t==='inlineStr'){v=unx((b.match(/<t[^>]*>([\s\S]*?)<\/t>/)||[,''])[1])}else{const vv=(b.match(/<v>([\s\S]*?)<\/v>/)||[])[1];if(vv!==undefined&&vv!=='')v=t==='str'||t==='s'?unx(vv):t==='b'?vv==='1':+vv}
+    if(v!==null)cells.set(m[1],{v})}});
+  const stack=new Set();
+  function get(ix,ref){const c=S[ix].get(ref);if(!c)return null;if('val' in c)return c.val;if(!('f' in c))return c.v;
+   const k=ix+'!'+ref;if(stack.has(k))return 0;stack.add(k);let v;try{c.ast=c.ast||parse(c.f);v=ev(c.ast,ix)}catch(e){v=ERR('#NAME?')}stack.delete(k);
+   if(Array.isArray(v))v=v[0]&&v[0].v!==undefined?v[0].v:v[0];c.val=v===undefined?null:v;return c.val}
+  function rng(r,ix){const s=r.sh===null?ix:byName[r.sh];if(s===undefined)return ERR('#REF!');const a=r.a,b=r.b||r.a;const out=[];
+   for(let row=a[1];row<=b[1];row++)for(let col=ci(a[0]);col<=ci(b[0]);col++){out.push({v:get(s,cl(col)+row),row})}return out}
+  const sc=v=>Array.isArray(v)?(v.length?v[0].v:null):v;
+  const toN=v=>{v=sc(v);if(isE(v))return v;if(v===null||v==='')return 0;if(typeof v==='boolean')return v?1:0;if(typeof v==='number')return v;const n=+String(v).replace(/,/g,'');return isNaN(n)||String(v).trim()===''?ERR('#VALUE!'):n};
+  const toS=v=>{v=sc(v);if(v===null)return'';if(typeof v==='boolean')return v?'TRUE':'FALSE';if(typeof v==='number')return String(+v.toPrecision(15));return String(v)};
+  const toB=v=>{v=sc(v);if(typeof v==='string')return v.toUpperCase()==='TRUE'?true:v.toUpperCase()==='FALSE'?false:ERR('#VALUE!');if(isE(v))return v;return !!toN(v)};
+  function cmp(a,b){if(a===null&&b===null)return 0;if(a===null)a=typeof b==='string'?'':typeof b==='boolean'?false:0;if(b===null)b=typeof a==='string'?'':typeof a==='boolean'?false:0;
+   const ta=typeof a,tb=typeof b;const rk={number:0,string:1,boolean:2};if(ta!==tb)return rk[ta]-rk[tb];if(ta==='string'){a=a.toLowerCase();b=b.toLowerCase()}return a<b?-1:a>b?1:0}
+  function bin(o,a,b){if(isE(a))return a;if(isE(b))return b;
+   if(['=','<>','<','>','<=','>='].includes(o)){const c=cmp(a,b);return{'=':c===0,'<>':c!==0,'<':c<0,'>':c>0,'<=':c<=0,'>=':c>=0}[o]}
+   if(o==='&')return toS(a)+toS(b);const x=toN(a),y=toN(b);if(isE(x))return x;if(isE(y))return y;
+   if(o==='+')return x+y;if(o==='-')return x-y;if(o==='*')return x*y;if(o==='^')return Math.pow(x,y);if(o==='/')return y===0?ERR('#DIV/0!'):x/y}
+  const flat=vs=>vs.flatMap(v=>Array.isArray(v)?v.map(c=>({v:c.v,r:1})):[{v,r:0}]);
+  function crit(c){if(typeof c==='number')return v=>typeof v==='number'&&v===c;c=String(c??'');let m=c.match(/^(<>|<=|>=|=|<|>)?([\s\S]*)$/),op=m[1]||'=',x=m[2];
+   if(op==='='&&x==='')return v=>v===null||v==='';if(op==='<>'&&x==='')return v=>!(v===null||v==='');
+   const xn=x.trim()!==''&&!isNaN(+x)?+x:null;
+   if(xn!==null)return v=>{if(typeof v!=='number')return op==='<>';return{'=':v===xn,'<>':v!==xn,'<':v<xn,'>':v>xn,'<=':v<=xn,'>=':v>=xn}[op]};
+   if(/[?*]/.test(x)&&(op==='='||op==='<>')){const re=new RegExp('^'+x.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\?/g,'.').replace(/\*/g,'[\\s\\S]*')+'$','i');return v=>{const ok=typeof v==='string'&&re.test(v);return op==='='?ok:!ok}}
+   return v=>{const c2=cmp(typeof v==='string'?v:v===null?'':v,x);if(typeof v!=='string'&&op!=='<>')return false;return{'=':c2===0,'<>':c2!==0,'<':c2<0,'>':c2>0,'<=':c2<=0,'>=':c2>=0}[op]}}
+  const fmtN=(n,d)=>{const s=Math.abs(n).toFixed(d).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');return(n<0?'-':'')+s.join('.')};
+  function ev(e,ix){switch(e.k){
+   case'lit':return e.v;case'ref':return e.r.b?rng(e.r,ix):(()=>{const s=e.r.sh===null?ix:byName[e.r.sh];return s===undefined?ERR('#REF!'):get(s,e.r.a[0]+e.r.a[1])})();
+   case'neg':{const x=toN(ev(e.a,ix));return isE(x)?x:-x}
+   case'bin':{const a=ev(e.a,ix),b=ev(e.b,ix);if(Array.isArray(a)||Array.isArray(b)){const n=Math.max(Array.isArray(a)?a.length:1,Array.isArray(b)?b.length:1);const out=[];for(let i=0;i<n;i++){const x=Array.isArray(a)?a[i].v:a,y=Array.isArray(b)?b[i].v:b;out.push({v:bin(e.o,x,y)})}return out}return bin(e.o,sc(a),sc(b))}
+   case'fn':{const A=e.args,n=e.n,E=i=>ev(A[i],ix);
+    switch(n){
+     case'IF':{const c=toB(E(0));if(isE(c))return c;return c?(A.length>1?E(1):true):(A.length>2?E(2):false)}
+     case'IFERROR':{const v=sc(E(0));return isE(v)?E(1):v}
+     case'AND':case'OR':{let r=n==='AND';for(let i=0;i<A.length;i++){const vs=flat([E(i)]);for(const x of vs){if(x.r&&(typeof x.v!=='boolean'&&typeof x.v!=='number'))continue;const b=toB(x.v);if(isE(b))return b;if(n==='AND'&&!b)r=false;if(n==='OR'&&b)r=true}}return r}
+     case'N':{const v=sc(E(0));return typeof v==='number'?v:typeof v==='boolean'?+v:isE(v)?v:0}
+     case'ISTEXT':return typeof sc(E(0))==='string';case'ISNUMBER':return typeof sc(E(0))==='number';
+     case'ABS':{const x=toN(E(0));return isE(x)?x:Math.abs(x)}
+     case'ROUND':{const x=toN(E(0)),d=toN(E(1));if(isE(x))return x;const f=Math.pow(10,d);return Math.round((x+(x>=0?1e-12:-1e-12))*f)/f}
+     case'TEXT':{const x=toN(E(0)),f=toS(E(1));if(isE(x))return x;const m=f.match(/0\.(0+)/);return/#,##/.test(f)?fmtN(x,m?m[1].length:0):x.toFixed(m?m[1].length:0)}
+     case'ROW':{const r=A[0]&&A[0].k==='ref'?A[0].r:null;if(!r)return 1;if(!r.b)return r.a[1];const out=[];for(let i=r.a[1];i<=r.b[1];i++)out.push({v:i});return out}
+     case'SUM':case'MIN':case'MAX':case'COUNT':case'PRODUCT':case'SUMPRODUCT':{const vs=flat(A.map((a,i)=>E(i)));const ns=[];for(const x of vs){if(isE(x.v))return x.v;if(typeof x.v==='number')ns.push(x.v);else if(!x.r&&n!=='COUNT'){if(typeof x.v==='boolean')ns.push(+x.v);else if(x.v!==null){const y=toN(x.v);if(isE(y))return y;ns.push(y)}}}
+      if(n==='COUNT')return ns.length;if(n==='SUM'||n==='SUMPRODUCT')return ns.reduce((a,b)=>a+b,0);if(n==='PRODUCT')return ns.length?ns.reduce((a,b)=>a*b,1):0;if(!ns.length)return 0;return n==='MIN'?Math.min(...ns):Math.max(...ns)}
+     case'COUNTIF':{const r=E(0),f=crit(sc(E(1)));return(Array.isArray(r)?r:[{v:r}]).filter(x=>f(x.v)).length}
+     case'SUMIF':{const r=E(0),f=crit(sc(E(1))),s=A.length>2?E(2):r;const R=Array.isArray(r)?r:[{v:r}],SS=Array.isArray(s)?s:[{v:s}];let t=0;R.forEach((x,i)=>{if(f(x.v)&&SS[i]&&typeof SS[i].v==='number')t+=SS[i].v});return t}
+     case'SUMIFS':{const s=E(0),SS=Array.isArray(s)?s:[{v:s}];const cs=[];for(let i=1;i+1<A.length;i+=2){const r=E(i);cs.push([Array.isArray(r)?r:[{v:r}],crit(sc(E(i+1)))])}let t=0;SS.forEach((x,i)=>{if(typeof x.v==='number'&&cs.every(([r,f])=>r[i]&&f(r[i].v)))t+=x.v});return t}
+     default:return ERR('#NAME?')}}}}
+  return{byName,value:(ix,ref)=>get(ix,ref),cells:S}}
+ /* يكتب القيمة المحسوبة بعد كل صيغة */
+ function apply(sheets){let ctx;try{ctx=make(sheets)}catch(e){console.warn('xcalc',e);return sheets.map(s=>s.xml)}
+  return sheets.map((s,ix)=>s.xml.replace(/<c r="([A-Z]+\d+)"([^>]*?)>(<f[^>]*>[\s\S]*?<\/f>)(?:<v>[\s\S]*?<\/v>|<v\/>)?<\/c>/g,(m,r,at,f)=>{let v;try{v=ctx.value(ix,r)}catch(e){return m}
+   at=at.replace(/ t="\w+"/,'');
+   if(v===null||v==='')return`<c r="${r}"${at} t="str">${f}<v></v></c>`;
+   if(typeof v==='number')return isFinite(v)?`<c r="${r}"${at}>${f}<v>${+v.toPrecision(15)}</v></c>`:m;
+   if(typeof v==='boolean')return`<c r="${r}"${at} t="b">${f}<v>${v?1:0}</v></c>`;
+   if(isE(v))return`<c r="${r}"${at} t="e">${f}<v>${v.err}</v></c>`;
+   return`<c r="${r}"${at} t="str">${f}<v>${esc(v)}</v></c>`}))}
+ return{apply,make,parse}})();
 async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?'final':'salfa'):'change';const warn=[];
  const maps={};const M=k=>maps[k]||(maps[k]=new Map());const rmMerge=[];
  /* الصفوف الظاهرة فقط: الفقرات المملوءة وسطر المجموع؛ الباقي يُخفى (مرشّح القالب على عمود العلامة يبقى، و«مسح التصفية» يظهرها) */
@@ -1196,7 +1306,7 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   const DF="'دفتر الذرعة'",dc=DEC(),NO=itemNos(p),rows=withHeads(p,R.done);if(rows.length>200)warn.push('القالب يتسع لـ 200 فقرة فقط');
   const v1=vis('xl/worksheets/sheet1.xml',11,611),v2=vis('xl/worksheets/sheet2.xml',12,1211),nR=Math.min(rows.length,200);v1.rows.add(nR?11+3*nR:11);
   rows.slice(0,200).forEach((r,k)=>{const it=r.it,row=11+3*k,dr=12+6*k;v1.rows.add(row);v2.rows.add(dr);{const cq=num(r.c&&r.c.cq)||0,mq=num(r.c&&r.c.m)||0;if(!r.head&&cq>0&&mq>cq+0.01)v1.rows.add(row+1);if(!r.head&&cq>0&&mq>1.2*cq+0.01)v1.rows.add(row+2)}a.set('A'+row,nv(NO[it.id]));b.set('A'+dr,nv(NO[it.id]));a.set('B'+row,it.name.trim());
-   if(r.head){a.set('C'+row,it.unit.trim()||null);return}
+   if(r.head){a.set('C'+row,null);return}
    if(r.c.o&&r.c.np!==r.c.pr)a.set('F'+(row+2),r.c.np);a.set('C'+row,it.unit.trim()||null);a.set('E'+row,r.c.cq||null);a.set('F'+row,r.c.pr||null);
    const all=[...r.prevBy.flatMap(x=>x.lines.filter(l=>lineQ(l)!==null).map(l=>({...l,d:`س${x.no}: ${l.d||''}`.trim()}))),...r.curLines.filter(l=>lineQ(l)!==null)];
    const note=it.note.trim();
@@ -1211,6 +1321,8 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   [[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)c.set('F'+r,R.coNo?`بموجب أمر التغيير رقم ( ${R.coNo} )`:'⚠ لا يوجد أمر تغيير');else{c.set('D'+r,null);c.set('E'+r,null);c.set('F'+r,null)}});
   {const v3=vis('xl/worksheets/sheet3.xml',12,25);[[12,T.w],[13,T.o],[14,T.nw]].forEach(([r,v])=>{if(v>0)v3.rows.add(r)});[15,16,17].forEach(r=>v3.rows.add(r));
    c.set('B17','صافي مبلغ هذه السلفة (المستحق للصرف)')}   /* الاستقطاعات أُلغيت: صفوفها 18–25 مخفية وقيمها صفر */
+  /* الفقرات المستحدثة تُجمع بملاحظتها، لا بشرط أن يكون التسلسل رقماً (التسلسل مثل 1-5 نص) */
+  c.set('E14',{f:`SUMIF('السلفة'!$H$11:$H$611,"كمية مستحدثة*",'السلفة'!$G$11:$G$611)`});
   c.set('F16',R.prevNo?`لغاية السلفة رقم ( ${R.prevNo} )`:null);
   c.set('E16',T.prev||0);c.set('D19',0);c.set('D20',0);c.set('E21',0);c.set('E22',0);c.set('E23',0);
   c.set('D27',`فقط ( ${T.net>0?words(T.net):'............................'} ) دينار عراقي لا غير`)}
@@ -1242,11 +1354,20 @@ async function exportXlsx(){const X=ctx(),p=X.p,R=X.R,T=R.T,kind=X.isA?(X.final?
   const raw=z.method===8?await pipe(z.data,new DecompressionStream('deflate-raw')):z.data;let t=new TextDecoder().decode(raw);
   if(isSt){if(qz){const dx='<dxf><numFmt numFmtId="199" formatCode="#,##0;(#,##0);&quot;-&quot;"/></dxf>';
     t=/<dxfs count="\d+"\s*\/>/.test(t)?t.replace(/<dxfs count="\d+"\s*\/>/,`<dxfs count="1">${dx}</dxfs>`):/<dxfs/.test(t)?t.replace(/<dxfs count="(\d+)">([\s\S]*?)<\/dxfs>/,(m,n,b)=>`<dxfs count="${+n+1}">${b}${dx}</dxfs>`):t.replace('</cellStyles>','</cellStyles><dxfs count="1">'+dx+'</dxfs>')}}else{
-  for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);if(maps[z.name])t=fillSheet(t,maps[z.name]);
+  for(const[k,v]of Object.entries(rep))t=t.split(k).join(v);
+  /* ملاحظات ورقة السلفة تُقرأ من عمود الملاحظات (L) في دفتر الذرعة، لا من عمود سعر الوحدة (J) */
+  if(kind==='salfa'&&z.name==='xl/worksheets/sheet1.xml')t=t.replace(/!J(\d+)/g,'!L$1');if(maps[z.name])t=fillSheet(t,maps[z.name]);
   if(VIS[z.name]){const V2=VIS[z.name];t=t.replace(/<row r="(\d+)"([^>]*?)(\/?)>/g,(m,r,at,sl)=>{r=+r;if(r<V2.from||r>V2.to)return m;at=at.replace(/ hidden="[^"]*"/,'');return`<row r="${r}"${at}${V2.rows.has(r)?'':' hidden="1"'}${sl}>`})}
   if(z.name==='xl/worksheets/sheet2.xml'&&X.isA&&rmMerge.length){rmMerge.forEach(m=>{t=t.split(`<mergeCell ref="${m}"/>`).join('')});t=t.replace(/<mergeCells count="\d+"/,()=>`<mergeCells count="${(t.match(/<mergeCell ref=/g)||[]).length}"`)}
-  if(qz){if(qx.size)t=qzCF(t,qx,dxN);t=t.replace(/TEXT\(((?:SUM\()?\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+\))?),"#,##0\.00"\)/g,(m,x)=>`IF(ABS(${x}-ROUND(${x},0))&lt;0.0000005,TEXT(${x},"#,##0"),TEXT(${x},"#,##0.00"))`)}}const by=new TextEncoder().encode(t);z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
+  if(qz){if(qx.size)t=qzCF(t,qx,dxN);t=t.replace(/TEXT\(((?:SUM\()?\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+\))?),"#,##0\.00"\)/g,(m,x)=>`IF(ABS(${x}-ROUND(${x},0))&lt;0.0000005,TEXT(${x},"#,##0"),TEXT(${x},"#,##0.00"))`)}}z._t=t}
+ /* قيم الصيغ محسوبة مسبقاً: عارض الهاتف وواتساب يعرضان الأرقام والملاحظات، وExcel يعيد الحساب عند الفتح */
+ {const wb=entries.find(z=>z.name==='xl/workbook.xml');const wraw=wb.method===8?await pipe(wb.data,new DecompressionStream('deflate-raw')):wb.data;
+  const names=[...new TextDecoder().decode(wraw).matchAll(/<sheet [^>]*name="([^"]*)"/g)].map(m=>XC_unx(m[1]));
+  const sh=entries.filter(z=>/^xl\/worksheets\/sheet\d+\.xml$/.test(z.name)).sort((a,b)=>+a.name.match(/(\d+)\.xml/)[1]-+b.name.match(/(\d+)\.xml/)[1]);
+  const out=XC.apply(sh.map((z,i)=>({name:names[i]||'',xml:z._t})));sh.forEach((z,i)=>{z._t=out[i]})}
+ for(const z of entries){if(z._t===undefined)continue;const by=new TextEncoder().encode(z._t);delete z._t;z.crc=crc32(by);z.usize=by.length;z.method=8;z.data=await pipe(by,new CompressionStream('deflate-raw'));z.csize=z.data.length}
  return{blob:writeZip(entries),warn}}
+const XC_unx=s=>s.replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 /* أعمدة الكميات (بتنسيق ‎#,##0.00) ← قاعدة تنسيق شرطي: الرقم الصحيح بلا منازل عشرية */
 function qzCF(t,qx,dxId){const col={};for(const m of t.matchAll(/<c r="([A-Z]+)(\d+)" s="(\d+)"/g)){if(!qx.has(+m[3]))continue;const c=m[1],r=+m[2];const o=col[c]||(col[c]={a:r,b:r});o.a=Math.min(o.a,r);o.b=Math.max(o.b,r)}
  const cs=Object.entries(col);if(!cs.length)return t;let pr=900;

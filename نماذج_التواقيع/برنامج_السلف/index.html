@@ -148,6 +148,8 @@ body[data-m=pre] .inp{display:none}body:not([data-m=pre]) .pre{display:none}}
 .iw .btn2{margin:4px 0;font-size:12.5px;padding:4px 10px}
 .qguide{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px;line-height:1.8}
 .mkt{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px}.mkt th,.mkt td{border:1px solid #E9C46A;padding:3px 6px;text-align:start}.mkt th{background:#FBEFC8}.mkt input{width:70px;padding:3px 6px}
+.rng.cw{grid-template-columns:1fr 1.4fr 62px}.rng.cw input{width:100%;min-width:0}
+.rng.cw output{min-width:54px}
 .warnl{color:var(--danger);font-weight:600}
 .qguide ul{margin:4px 0 0;padding-inline-start:18px}
 .qhelp{background:#FFF8E6;border:1px solid #E9C46A;border-radius:8px;padding:8px 12px;color:var(--ink,#222)}
@@ -179,6 +181,7 @@ table.ln.ro td.d{text-align:start}
 .ttl{flex:none;text-align:center;font-weight:700;font-size:calc(15pt*var(--k));border-bottom:2px solid #000;margin:1.5mm 0 2mm;padding-bottom:1mm}
 .body{flex:1;overflow:hidden;min-height:0}
 table.dt{width:100%;border-collapse:collapse;table-layout:fixed}
+table.dt tr>td:first-child{overflow-wrap:anywhere}
 table.dt th{background:#1f4e78;color:#fff;font-weight:700;font-size:calc(9.5pt*var(--k));border:1px solid #000;padding:1mm;line-height:1.2}
 table.dt th.n2{background:#2e75b6;font-weight:400;font-size:calc(8.5pt*var(--k))}
 table.dt td{border:1px solid #000;padding:.6mm 1.2mm;vertical-align:middle;font-size:calc(10.5pt*var(--k))}
@@ -270,7 +273,7 @@ let DB=load();
 function normP(p){if(!p.names)return p;if(!p.svFixed){const f=(p.names.S||[]).filter(x=>(x||'').trim());p.names.S=f.length?f:['',''];p.svFixed=1}return p}
 DB.projects.forEach(normP);
 const FONTS=[['Noto Naskh Arabic','نسخ (Noto Naskh)'],['Amiri','أميري'],['Lateef','لطيف'],['Cairo','القاهرة (Cairo)'],['Tajawal','تجوال'],['Traditional Arabic','Traditional Arabic (ويندوز)'],['Simplified Arabic','Simplified Arabic (ويندوز)'],['Sakkal Majalla','Sakkal Majalla (ويندوز)'],['Arial','Arial'],['Times New Roman','Times New Roman']];
-const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100,dec:2,qz:1};
+const SDEF={font:'Noto Naskh Arabic',k:100,itfs:14,lhH:30,lhk:100,sigH:20,sigk:100,dec:2,qz:1,wT:0,wIt:0,wQ:0};
 const ST=()=>DB.settings=Object.assign({},SDEF,DB.settings||{});
 function applyST(){const t=ST(),r=document.documentElement.style;r.setProperty('--doc',`'${t.font}','Noto Naskh Arabic','Traditional Arabic',serif`);r.setProperty('--k',t.k/100);r.setProperty('--itfs',t.itfs+'pt');r.setProperty('--lhH',t.lhH+'mm');r.setProperty('--lhk',t.lhk/100);r.setProperty('--sigH',t.sigH+'mm');r.setProperty('--sigk',t.sigk/100)}
 applyST();
@@ -701,10 +704,13 @@ function stHTML(){const t=ST();const rg=(k,l,min,max,step,u)=>`<div class="rng">
  ${rg('lhH','ارتفاع الترويسة',20,50,2,' mm')}${rg('lhk','حجم خط الترويسة',70,150,5,'%')}
  ${rg('sigH','ارتفاع مكان التوقيع',10,40,2,' mm')}${rg('sigk','حجم خط التواقيع',70,150,5,'%')}
  ${rg('dec','تقريب الكميات (مراتب عشرية)',0,4,1,' مرتبة')}
+ <p class="hint" style="margin-top:10px"><b>عرض أعمدة الجداول</b> (يسار المؤشر = تلقائي حسب المكتوب):</p>
+ ${[['wT','عمود التسلسل (ت)',12,1],['wIt','عمود اسم الفقرة',60,1],['wQ','كل عمود كمية',15,0.5]].map(([k,l,mx,st])=>`<label class="rng cw"><span>${l}</span><input type="range" data-cw="${k}" min="0" max="${mx}" step="${st}" value="${t[k]||0}" aria-label="${l}"><output id="cw_${k}">${t[k]?t[k]+'%':'تلقائي'}</output></label>`).join('')}
  <label class="ck"><input type="checkbox" id="stQz" ${t.qz?'checked':''}><span>إزالة المنازل العشرية <bdi dir="ltr">.00</bdi> من الكميات الصحيحة: <bdi dir="ltr">15,120.00</bdi> تظهر <bdi dir="ltr">15,120</bdi>، والكمية ذات الكسر مثل <bdi dir="ltr">306.90</bdi> تبقى كما هي</span></label>
  <p class="hint">الإعدادات عامة لكل المشاريع، وتُطبَّق على المعاينة والطباعة وPDF. الخطوط المكتوب بجانبها (ويندوز) موجودة في ويندوز فقط.</p>
  <div class="tools"><button type="button" class="btn2" data-st="reset">إرجاع الإعدادات الافتراضية</button></div></div></details>`}
 document.addEventListener('change',e=>{if(e.target.id!=='stQz')return;ST().qz=e.target.checked?1:0;save();later()});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.cw;if(!k)return;const v=+e.target.value;ST()[k]=v;$('#cw_'+k).textContent=v?v+'%':'تلقائي';save();later()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;const t=ST();
  if(b.dataset.st==='reset'){DB.settings=Object.assign({},SDEF);const o=$('#stSec').open;applyST();save();renderEditor();$('#stSec').open=o;return}
  const k=b.dataset.st;t[k]=Math.min(+b.dataset.max,Math.max(+b.dataset.min,t[k]+ +b.dataset.v));$('#st_'+k).textContent=t[k]+({k:'%',lhk:'%',sigk:'%',itfs:' pt',dec:' مرتبة'}[k]||' mm');applyST();save();later()});
@@ -1000,13 +1006,15 @@ function fitCols(X,d,host,b){if(b.blocks||!b.cols||!b.rows.length)return;
   const tw=(el,t)=>{const cs=getComputedStyle(el);cv.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;return cv.measureText(t).width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2};
   tb.querySelectorAll('tr').forEach(tr=>{let ci=0;[...tr.children].forEach(c=>{const sp=+c.colSpan||1;if(sp===1&&ci<n){const t=c.textContent.trim(),isF=c.classList.contains('it')||c.classList.contains('nt');
     if(isF)flex[ci]=c.classList.contains('it')?2:Math.max(flex[ci],1);
-    if(t){if(c.tagName==='TD'&&!isF&&(c.classList.contains('num')||c.classList.contains('c')))need[ci]=Math.max(need[ci],tw(c,t));
+    if(t){if(c.tagName==='TD'&&!isF&&ci>0&&(c.classList.contains('num')||c.classList.contains('c')))need[ci]=Math.max(need[ci],tw(c,t));
      else need[ci]=Math.max(need[ci],t.split(/\s+/).reduce((m,w)=>Math.max(m,w?tw(c,w):0),0))}}
    ci+=sp})});
   /* الأعمدة غير النصية: بعرض أطول ما فيها (لا أقل من ثلثي عرضها الأصلي كي لا تطول العناوين)، والباقي للتفاصيل ثم الملاحظات */
   const np=need.map(v=>v/W*100+0.1),full=d==='f4'||d==='f4a';
   if(!full&&!np.some((v,i)=>!flex[i]&&v>b.cols[i]))return;   /* بقية الجداول: لا تتغير إلا إن خرج رقم عن خليته */
   const cols=b.cols.map((c,i)=>flex[i]?0:full?Math.max(np[i],c*0.66):Math.max(np[i],c));
+  /* عمود التسلسل (ت): بعرض الرقم المكتوب، ولا يتجاوز 8% — النص الأطول ينكسر داخله ولا يأخذ من عرض الفقرة */
+  if(!flex[0])cols[0]=Math.min(cols[0],Math.max(b.cols[0],8));
   const fixed=cols.reduce((a,v)=>a+v,0),iI=flex.indexOf(2),nI=flex.map((f,i)=>f===1?i:-1).filter(i=>i>=0);
   if(iI<0&&!nI.length)return;
   const ntW=nI.map(i=>full?np[i]:Math.max(np[i],b.cols[i]));let rest=100-fixed-ntW.reduce((a,v)=>a+v,0);
@@ -1014,7 +1022,14 @@ function fitCols(X,d,host,b){if(b.blocks||!b.cols||!b.rows.length)return;
   nI.forEach((i,j)=>cols[i]=ntW[j]);if(iI>=0)cols[iI]=rest;else nI.forEach((i,j)=>cols[i]+=rest/nI.length);
   b.cols=cols}
  finally{p.remove()}}
-function paginate(X,d,host){const b=build(X,d),pages=[];fitCols(X,d,host,b);
+/* عرض الأعمدة اليدوي من الإعدادات: ت، اسم الفقرة، أعمدة الكمية — وتتوزع البقية على الباقي */
+function userCols(b){const t=ST();if(!b.cols||b.blocks||!(t.wT||t.wIt||t.wQ))return;const n=b.cols.length,lab=new Array(n).fill('');
+ const r1=(b.head||'').split('</tr>')[0];let i=0;for(const m of r1.matchAll(/<th([^>]*)>([\s\S]*?)<\/th>/g)){const sp=+((m[1].match(/colspan="(\d+)"/)||[])[1]||1);const tx=m[2].replace(/<[^>]+>/g,'');for(let j=0;j<sp&&i<n;j++,i++)lab[i]=sp>1?'':tx}
+ if(!b.head)return;const fix=new Array(n).fill(null);
+ if(t.wT)fix[0]=t.wT;lab.forEach((l,k)=>{if(k&&t.wIt&&/اسم الفقرة|تفاصيل الفقرة|^التفاصيل/.test(l))fix[k]=t.wIt;if(k&&t.wQ&&/الكمية/.test(l))fix[k]=t.wQ});
+ const fs=fix.reduce((a,v)=>a+(v||0),0),rest=b.cols.reduce((a,c,k)=>a+(fix[k]===null?c:0),0);if(fs>=97||!rest)return;
+ b.cols=b.cols.map((c,k)=>fix[k]!==null?fix[k]:c*(100-fs)/rest)}
+function paginate(X,d,host){const b=build(X,d),pages=[];fitCols(X,d,host,b);userCols(b);
  const newPage=withTable=>{const p=pageShell(X,d);host.appendChild(p);pages.push(p);const body=p.querySelector('.body');
   if(withTable)body.innerHTML=`<table class="${b.cls||'dt'}"${b.nk?` style="--nk:${b.nk.toFixed(3)}"`:''}><colgroup>${b.cols.map(c=>`<col style="width:${c}%">`).join('')}</colgroup>${b.head?`<thead>${b.head}</thead>`:''}<tbody></tbody></table>`;return body};
  let body=newPage(!b.blocks);

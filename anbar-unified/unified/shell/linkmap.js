@@ -58,7 +58,7 @@ function panel(m){const e=m.edges.find(x=>x.id===selE)||m.edges[0];if(!e)return 
 function render(){const pg=$('pg-lk');if(!pg||pg.hidden)return;if(!vis()){pg.innerHTML='<div class="wrap"><p class="lkmu">🔒 خريطة الترابط للمدير فقط.</p></div>';return;}
   const m=measure();m.edges.forEach(e=>{const s=sigOf(e);if(prevSig[e.id]!=null&&prevSig[e.id]!==s)e.pulse=true;prevSig[e.id]=s;});last=m;
   pg.innerHTML=`<div class="lkw"><div class="lkhd"><div><h1>⟐ خريطة ترابط الأنظمة</h1><p>كل خط تغذية بين نظامين: عدد المشاريع وآخر تحديث والاختلافات. الخط ينبض لحظة وصول بيانات جديدة. <b>للمدير فقط</b></p></div>
-   <div class="lkhr">${D.tg?'<button class="btn" data-tgopen title="إشعارات يومية للمدير ومجموعة القسم واللجان عبر بوت تليغرام">✈ إشعارات تليغرام</button>':''}<div class="lklg"><span><i class="ok"></i>محدَّث ومتطابق</span><span><i class="warn"></i>فيه اختلاف</span><span><i class="bad"></i>لم يُحدَّث منذ مدة</span><span><i class="none"></i>لا بيانات</span></div></div></div>
+   <div class="lkhr">${D.tg?'<button class="btn" data-tgopen title="إشعارات يومية للمدير والقسم واللجان في مساحات Google Chat">🔔 الإشعارات (واتساب / Google Chat)</button>':''}<div class="lklg"><span><i class="ok"></i>محدَّث ومتطابق</span><span><i class="warn"></i>فيه اختلاف</span><span><i class="bad"></i>لم يُحدَّث منذ مدة</span><span><i class="none"></i>لا بيانات</span></div></div></div>
    <div class="lkbody"><div class="lkmap">${svg(m)}</div><aside class="lkpan" id="lkPan">${panel(m)}</aside></div></div>`;
   clearTimeout(pulseT);pulseT=setTimeout(()=>document.querySelectorAll('#pg-lk .lke.pulse').forEach(g=>g.classList.remove('pulse')),3200);}
 /* شريط الترابط أعلى الموقف العام ومشاريع التخطيط ومركز المتابعة — للمدير فقط */

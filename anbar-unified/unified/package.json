@@ -1,7 +1,7 @@
 {
   "name": "anbar-unified",
   "productName": "نظام الشؤون الهندسية الموحد",
-  "version": "2.38.0",
+  "version": "2.39.1",
   "description": "نظام الشؤون الهندسية الموحد: أوامر التغيير، المدد والتوقف، لجنة تدقيق السلف، إطلاق التأمينات، شهادات الاستلام، والموقف الشهري - محافظة الأنبار",
   "author": "Engineering Affairs Department - Anbar",
   "main": "main.js",
@@ -53,7 +53,8 @@
       "signAndEditExecutable": false
     },
     "portable": {
-      "artifactName": "AnbarEngineering-${version}-Windows-x64.exe"
+      "artifactName": "AnbarEngineering-${version}-Windows-x64.exe",
+      "unpackDirName": "AnbarEngineering"
     },
     "executableName": "AnbarEngineering",
     "compression": "maximum"

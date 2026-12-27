@@ -1641,11 +1641,29 @@ ipcMain.handle('ac:flowSnap', async (e, snap) => { try {
 /* 2.38.0 إشعارات تليغرام (telegram.js): الإعداد للمدير فقط، والرمز مشفّر على هذه الحاسبة، والإرسال من هذه الحاسبة وحدها */
 let tg = null; const tgEnsure = () => (tg = tg || require('./telegram')({ file: () => path.join(dataDir, 'telegram-config.json'), safeStorage, net: process.env.UNI_TG_API ? null : require('electron').net,
   reg: () => { try { return JSON.parse(fs.readFileSync(regFile(), 'utf8')); } catch (_) { return null; } }, mr: () => { try { return JSON.parse(readData('mr') || '{}').records || []; } catch (_) { return []; } },
-  match: (r, P) => MRK(r, P), log: m => logError('telegram', m), notify: s => { if (win && !win.isDestroyed()) win.webContents.send('tg:state', s); } }));
+  match: (r, P) => MRK(r, P), log: m => logError('telegram', m), notify: s => { if (win && !win.isDestroyed()) win.webContents.send('tg:state', s); },
+  apps: () => ['ad', 'du', 'co', 'in', 'zc', 'lt'].map(id => { const t = readData(id); return t ? { sys: id, title: APPS[id].title, text: t } : null; }).filter(Boolean),
+  remind: (kind, text) => { if (!win || win.isDestroyed()) return; win.webContents.send('tg:remind', { kind, n: kind === 'people' ? text : 0 });
+    if (kind === 'people') { try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: '📲 إشعارات بانتظار الإرسال إلى واتساب', body: text + ' إشعار جديد (أمر إداري / استلام / أمر تغيير / مدة) — افتح البرنامج للإرسال' }); n.on('click', () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); win.webContents.send('tg:remind', { kind: 'open' }); } }); n.show(); } } catch (_) {} return; } /* النص لا يمر بالواجهة: يُجهَّز عند الضغط */
+    try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: kind === 'stop' ? '⛔ توقف مشروع — أرسله إلى واتساب' : '📋 الموقف اليومي جاهز للإرسال إلى واتساب', body: 'اضغط هنا: يُنسخ النص ويُفتح واتساب', silent: false }); n.on('click', () => { waOpen(text); if (kind === 'daily') tgEnsure().waSent(); }); n.show(); } } catch (_) {} } }));
+/* 2.39.0 واتساب: نسخ النص إلى الحافظة ثم فتح تطبيق واتساب (أو واتساب ويب إن لم يكن مثبتاً) — الإرسال يبقى بضغطة من المدير */
+function waOpen(text, phone) { text = String(text || ''); try { require('electron').clipboard.writeText(text); } catch (_) {}
+  const u = encodeURIComponent(text), ph = /^9647\d{9}$/.test(String(phone || '')) ? String(phone) : '', q = (ph ? 'phone=' + ph + '&' : '') + (u.length < 1800 ? 'text=' + u : ''), url = 'whatsapp://send' + (q ? '?' + q.replace(/&$/, '') : '');
+  return shell.openExternal(url).then(() => 'app', () => shell.openExternal(ph ? 'https://wa.me/' + ph : 'https://web.whatsapp.com/').then(() => 'web', () => 'none')); }
 const tgOk = e => !VIEWER && win && e.sender === win.webContents && finVisible();
 ipcMain.handle('tg:state', e => (tgOk(e) ? tgEnsure().state() : null));
 ipcMain.handle('tg:token', async (e, t) => (tgOk(e) ? tgEnsure().setToken(t) : { error: 'للمدير فقط' }));
 ipcMain.handle('tg:link', (e, role) => (tgOk(e) ? tgEnsure().link(role) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:gchat', async (e, title, url, role) => (tgOk(e) ? tgEnsure().addGchat(title, url, role) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:wa', async (e, mgr) => { if (!tgOk(e)) return { error: 'للمدير فقط' }; const t = tgEnsure(), via = await waOpen(t.waText(!!mgr), mgr ? t.mgrPhone() : ''); if (!mgr) t.waSent(); return { ok: true, via, state: t.state() }; });
+ipcMain.handle('tg:mgrph', (e, p) => (tgOk(e) ? tgEnsure().setMgrPhone(p) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:recent', e => (tgOk(e) ? tgEnsure().recent(7) : { error: 'للمدير فقط' }));
+ipcMain.handle('tg:ppl', (e, on) => (tgOk(e) ? tgEnsure().setPpl(on) : null));
+ipcMain.handle('tg:qsend', async (e, id) => { if (!tgOk(e)) return { error: 'للمدير فقط' }; const t = tgEnsure(), q = t.qGet(String(id)); if (!q) return { error: 'غير موجود' };
+  try { require('electron').clipboard.writeText(q.text); } catch (_) {} const u = 'whatsapp://send?phone=' + q.phone + '&text=' + encodeURIComponent(q.text);
+  const via = await shell.openExternal(u).then(() => 'app', () => shell.openExternal('https://wa.me/' + q.phone + '?text=' + encodeURIComponent(q.text)).then(() => 'web', () => 'none')); return { ok: true, via, state: t.qDone(String(id)) }; });
+ipcMain.handle('tg:qdrop', (e, id) => (tgOk(e) ? tgEnsure().qDone(String(id), true) : null));
+ipcMain.handle('tg:waon', (e, on) => (tgOk(e) ? tgEnsure().setWa(on) : null));
 ipcMain.handle('tg:unlink', (e, id) => (tgOk(e) ? tgEnsure().unlink(id) : null));
 ipcMain.handle('tg:hour', (e, h) => (tgOk(e) ? tgEnsure().setHour(h) : null));
 ipcMain.handle('tg:test', async e => (tgOk(e) ? tgEnsure().test().catch(err => ({ error: err.message })) : { error: 'للمدير فقط' }));

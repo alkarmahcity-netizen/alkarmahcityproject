@@ -26,7 +26,8 @@
 #inbList .it.new{border-color:#2e7d4f;background:#f2faf5}#inbList .t{font-weight:700}#inbList .m{color:#555;font-size:.92em;margin:3px 0}
 #inbList .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#inbList .acts button{border:1px solid #b8c2cc;background:#fff;border-radius:7px;padding:4px 10px;font:inherit;cursor:pointer}
 #inbList .acts button.go{background:#1f5e3a;color:#fff;border-color:#1f5e3a}#inbList .acts button.del{color:#b3261e;border-color:#e3b4b0;margin-inline-start:auto}#inbList .tag{display:inline-block;border-radius:9px;padding:0 8px;font-size:.85em;margin-inline-start:6px}
-#inbList .tag.n{background:#d62828;color:#fff}#inbList .tag.d{background:#e6ece8;color:#1f5e3a}#inbList .empty{color:#666;text-align:center;padding:30px}`;
+#inbList .tag.n{background:#d62828;color:#fff}#inbList .tag.d{background:#e6ece8;color:#1f5e3a}#inbList .empty{color:#666;text-align:center;padding:30px}
+@media print{#inbBtn,#inbBox{display:none!important}}`;
   document.head.appendChild(css);
   const btn = document.createElement('button');
   btn.id = 'inbBtn'; btn.type = 'button'; btn.title = WHAT + ' التي أرسلها المهندسون من برنامج السلف وأوامر التغيير';

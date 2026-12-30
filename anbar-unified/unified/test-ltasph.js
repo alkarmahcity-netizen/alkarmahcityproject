@@ -44,6 +44,21 @@ const OUT = process.env.ASPH_OUT || '';
   const xt = (xml.match(/<w:t[^>]*>([^<]*)<\/w:t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join('');
   ok('Word: النص والتوصيات والتواقيع', /تم تدقيق الطلب الخاص بتجهيز مادة الاسفلت/.test(xt) && /التوصيات:/.test(xt) && /قرار لجنة الاسفلت ٤٠-٥٠/.test(xt) && /اصادق/.test(xt) && /رئيس اللجنة/.test(xt) && !/الى \//.test(xt), xt.slice(0, 120));
   if (OUT) fs.writeFileSync(path.join(OUT, 'قرار-لجنة-الاسفلت-نموذج.docx'), buf);
+  // 2.39.3: حجم وخط التواقيع لهذا القرار (لمنع نزول الاسم الطويل لسطر ثانٍ)
+  const ctl = await lt(`!!document.querySelector('[data-b="asph.sgFz"]')&&!!document.querySelector('select[data-b="asph.sgFf"]')`);
+  ok('حقلا «حجم خط التواقيع» و«خط التواقيع» في نموذج القرار', ctl);
+  await T1('asph.members.0.name', 'اسم طويل جداً للاختبار مع لقب العائلة');
+  const fz0 = await lt(`(()=>{forOutput();const c=document.querySelector('#pages .asm .asmc');return parseFloat(getComputedStyle(c).fontSize)})()`); await sleep(600);
+  await T1('asph.sgFz', '10');
+  await lt(`(()=>{const el=document.querySelector('select[data-b="asph.sgFf"]');el.value='Arial';el.dispatchEvent(new Event('change',{bubbles:true}));el.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(900);
+  const sg = await lt(`(()=>{forOutput();const c=document.querySelector('#pages .asm .asmc'),n=c.querySelector('.asn'),cs=getComputedStyle(c);return {fz:parseFloat(cs.fontSize),ff:cs.fontFamily,lines:Math.round(n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)),v:R().asph.sgFz,f:R().asph.sgFf}})()`); await sleep(400);
+  ok('تصغير حجم التواقيع يطبَّق على القرار (المعاينة والطباعة)', sg.fz < fz0 && sg.v == 10, JSON.stringify({ fz0, sg }));
+  ok('تغيير خط التواقيع يطبَّق على القرار', /Arial/.test(sg.ff) && sg.f === 'Arial', sg.ff);
+  const dx2 = await lt(`(async()=>{const z=buildDocx(R());const u=z instanceof Blob?new Uint8Array(await z.arrayBuffer()):z instanceof Uint8Array?z:new Uint8Array(z);let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(b)})()`);
+  fs.writeFileSync(path.join(T, 'b.docx'), Buffer.from(dx2, 'base64')); let x2 = ''; try { x2 = require('child_process').execSync(`unzip -p "${path.join(T, 'b.docx')}" word/document.xml`).toString('utf8'); } catch (e) { }
+  const k = x2.indexOf('اسم طويل جداً'), seg = x2.slice(Math.max(0, x2.lastIndexOf('<w:r>', k)), k);
+  ok('Word: حجم وخط التواقيع نفسه', /w:sz w:val="20"/.test(seg) && /Arial/.test(seg), seg.slice(0, 300));
+  await T1('asph.members.0.name', names[0]);
   if (OUT) { const pdf = await app.evaluate(async () => (await global.__uni.views.lt.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'none' } })).toString('base64')); fs.writeFileSync(path.join(OUT, 'قرار-لجنة-الاسفلت-نموذج.pdf'), Buffer.from(pdf, 'base64')); }
   // القرار التالي يأخذ الأعضاء والأمر الإداري
   await lt(`(()=>{persist();document.querySelector('[data-act=home]')&&document.querySelector('[data-act=home]').click();return 1})()`); await sleep(1000);

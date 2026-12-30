@@ -12725,7 +12725,7 @@ const entryHtml=r=>{const t=entryText(r);return t?`<div class="dent">${esc(t)}</
    بنود المشروع والكتب المرفقة ونسبة الإنجاز وكمية القير، مستطيل «التوصيات»، تواقيع أعضاء اللجنة، ثم مدير القسم و«اصادق» نائب المحافظ.
    القرار الجديد يأخذ الأمر الإداري وأعضاء اللجنة والجهات من آخر قرار، فتُكتب الأسماء مرة واحدة. */
 function asphDef(){return {comName:'لجنة الاسفلت ٤٠-٥٠',title:'قرار لجنة الاسفلت ٤٠-٥٠',orderNo:'',orderDate:'',orderFrom:'مكتب نائب المحافظ للشؤون الفنية',material:'الاسفلت (40-50)',project:'',company:'',
-  letters:[{from:'مديرية طرق وجسور الانبار',no:'',date:''},{from:'(د.م.م)',no:'',date:''}],pct:'',qty:'',unit:'طن',rec:'توصي اللجنة بتجهيز الكمية أعلاه.',perRow:5,
+  letters:[{from:'مديرية طرق وجسور الانبار',no:'',date:''},{from:'(د.م.م)',no:'',date:''}],pct:'',qty:'',unit:'طن',rec:'توصي اللجنة بتجهيز الكمية أعلاه.',perRow:5,sgFz:'',sgFf:'',
   members:[{hon:'الفني',name:'',role:'سكرتير اللجنة'},{hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندس',name:'',role:'عضو'},{hon:'المهندسة',name:'',role:'عضو'},
     {hon:'المهندسة',name:'',role:'عضو'},{hon:'المهندس',name:'',role:'معاون رئيس اللجنة'},{hon:'المهندس',name:'',role:'رئيس اللجنة'}],
   head:{hon:'المهندس',name:'',title:'مدير القسم الهندسي',date:''},appr:{hon:'اصادق',name:'',title:'نائب المحافظ للشؤون الفنية',date:''}};}
@@ -12733,7 +12733,7 @@ function asphMig(x){const d=asphDef(),m=Object.assign(d,x||{});m.letters=(Array.
   m.members=(Array.isArray(m.members)?m.members:[]).map(y=>Object.assign({hon:'',name:'',role:''},y));m.head=Object.assign(asphDef().head,m.head||{});m.appr=Object.assign(asphDef().appr,m.appr||{});return m;}
 /* قرار جديد: الأمر الإداري والأعضاء والجهات والموقِّعان من آخر قرار، والمشروع والكتب والكمية فارغة */
 function asphInit(n){n.type='asph';const last=DB.records.filter(x=>x.type==='asph'&&x.asph).sort((a,b)=>(b.updated||0)-(a.updated||0))[0],d=asphDef();
-  if(last){const L=last.asph;Object.assign(d,{comName:L.comName||d.comName,title:L.title||d.title,orderNo:L.orderNo,orderDate:L.orderDate,orderFrom:L.orderFrom,material:L.material,unit:L.unit,rec:L.rec,perRow:L.perRow,
+  if(last){const L=last.asph;Object.assign(d,{comName:L.comName||d.comName,title:L.title||d.title,orderNo:L.orderNo,orderDate:L.orderDate,orderFrom:L.orderFrom,material:L.material,unit:L.unit,rec:L.rec,perRow:L.perRow,sgFz:L.sgFz||'',sgFf:L.sgFf||'',
     members:JSON.parse(JSON.stringify(L.members||d.members)),head:Object.assign({},L.head,{date:''}),appr:Object.assign({},L.appr,{date:''}),letters:(L.letters||d.letters).map(y=>({from:y.from,no:'',date:''}))});}
   else{try{const h=headSign();d.head.name=h.name||'';const v=settings().signs.find(s=>/نائب المحافظ للشؤون الفنية/.test(s.title));d.appr.name=v?v.name:'';}catch(_){}}
   n.asph=asphMig(d);n.to='';n.closing='custom';n.closingCustom='';n.subject='قرار لجنة الاسفلت';n.cc.forEach(c=>c.on=false);return n;}
@@ -12745,6 +12745,8 @@ function asphItems(a){const L=[[`اسم المشروع: `,asphB(a.project,30)],[
   L.push(['نسبة إنجاز المشروع الفعلية: ',`${asphB(a.pct,6)} %`],['كمية القير الكلية للمشروع: ',`${asphB(a.qty,8)} ${esc(a.unit||'')}`]);return L;}
 const asphSig=(x,date)=>`<div class="ash">${esc(x.hon)}</div><div class="asn">${asphB(x.name,16)}</div><div class="asr">${esc(x.role||x.title||'')}</div>${date?`<div class="asd">${asphDt(x.date)}</div>`:''}`;
 function asphPage(r,screen,st,o){const a=r.asph=asphMig(r.asph);
+  /* حجم وخط التواقيع لهذا القرار فقط (فارغ = إعدادات الصفحة العامة) */
+  {const z=+a.sgFz;if(z>=8&&z<=24)st+=';--sgFz:'+z;if(a.sgFf&&FONTS[a.sgFf])st+=';--sgff:'+FONTS[a.sgFf];}
   const mem=a.members.filter(m=>String(m.name).trim()||String(m.hon).trim()||String(m.role).trim()),per=Math.max(1,Math.min(6,+a.perRow||5));
   const rows=[];for(let i=0;i<mem.length;i+=per)rows.push(mem.slice(i,i+per));
   return `<div class="page asph" style="${st}"><img class="lht" src="${IMG_LHT}" alt="جمهورية العراق - محافظة الأنبار - قسم الشؤون الهندسية"><img class="lhb" src="${IMG_LHB}" alt="website: www.anbar.iq — E-mail: Eng@anbar.iq">${o.wm?`<img class="wm" src="${IMG_LOGO}" alt="" aria-hidden="true">`:''}${entryHtml(r)}
@@ -12769,7 +12771,7 @@ function asphDocx(r,run,para,o,yr){const a=asphMig(r.asph),fz=o.fz,BL='1F3C88',O
   const bd=['top','left','bottom','right'].map(k=>`<w:${k} w:val="single" w:sz="8" w:space="0" w:color="${OR}"/>`).join('');
   const inner=para(run('التوصيات:',{sz:fz+4,b:1,u:1}),{jc:'left',after:40})+String(a.rec||'').split('\n').filter(x=>x.trim()).map(x=>para(run('•\t',{sz:fz,b:1,c:'9C3D3D'})+run(x,{sz:fz+1,b:1,c:BL}),{jc:'left',after:20})).join('');
   out.push(para('',{after:60})+`<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="6400" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="6400"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="6400" w:type="dxa"/></w:tcPr>${inner}</w:tc></w:tr></w:tbl>`);
-  const sz=o.sgFz||fz,cellSig=(x,w,date)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para('',{after:Math.round(Math.max(6,o.sgGap||12)*56.7)})}${para(run(x.hon||'',{sz,b:1}),{jc:'center',after:0})}${para(run(x.name||'',{sz,b:1}),{jc:'center',after:0})}${para(run(x.role||x.title||'',{sz,b:1}),{jc:'center',after:0})}${date?para(run(dt(x.date),{sz,b:1}),{jc:'center',after:0}):''}</w:tc>`;
+  const SZ=+a.sgFz>=8&&+a.sgFz<=24?+a.sgFz:0,sz=SZ||o.sgFz||fz,SF=a.sgFf&&FONTS[a.sgFf]?a.sgFf:'',sr=(t)=>run(t,SF?{sz,b:1,f:SF}:{sz,b:1}),cellSig=(x,w,date)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para('',{after:Math.round(Math.max(6,o.sgGap||12)*56.7)})}${para(sr(x.hon||''),{jc:'center',after:0})}${para(sr(x.name||''),{jc:'center',after:0})}${para(sr(x.role||x.title||''),{jc:'center',after:0})}${date?para(sr(dt(x.date)),{jc:'center',after:0}):''}</w:tc>`;
   const tbl=(cells,n)=>{const w=Math.floor(9638/n);return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${w*n}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${Array.from({length:n},()=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${cells(w)}</w:tr></w:tbl>`;};
   const mem=a.members.filter(m=>String(m.name).trim()||String(m.hon).trim()||String(m.role).trim()),per=Math.max(1,Math.min(6,+a.perRow||5));
   for(let i=0;i<mem.length;i+=per){const rw=mem.slice(i,i+per);out.push(tbl(w=>rw.map(m=>cellSig(m,w,false)).join(''),rw.length));}
@@ -12790,7 +12792,9 @@ function asphRenderForm(r){r.asph=asphMig(r.asph);const a=r.asph,inp=(l,p,t='tex
   <details class="sec" open><summary>أعضاء اللجنة (التواقيع)</summary><div class="sec-body">
     <p class="hint" style="margin:0 0 6px">بالترتيب من اليمين؛ تُكتب مرة واحدة وتنتقل تلقائياً الى كل قرار جديد.</p>
     ${a.members.map((m,i)=>`<div class="grid2" style="grid-template-columns:1fr 2fr 1.4fr auto auto auto;align-items:end;margin-bottom:5px">${inp(i?'':'اللقب','members.'+i+'.hon')}${inp(i?'':'الاسم','members.'+i+'.name')}${inp(i?'':'الصفة','members.'+i+'.role')}<button class="btn sm" data-asa="mup" data-i="${i}" title="تقديم">▲</button><button class="btn sm" data-asa="mdn" data-i="${i}" title="تأخير">▼</button><button class="btn sm danger" data-asa="mdel" data-i="${i}">حذف</button></div>`).join('')}
-    <button class="btn sm" data-asa="madd">+ عضو</button> <label class="fld" style="display:inline-flex;max-width:220px"><span>عدد التواقيع في السطر</span><input type="number" min="1" max="6" data-b="asph.perRow" value="${+a.perRow||5}"></label></div></details>
+    <button class="btn sm" data-asa="madd">+ عضو</button> <label class="fld" style="display:inline-flex;max-width:220px"><span>عدد التواقيع في السطر</span><input type="number" min="1" max="6" data-b="asph.perRow" value="${+a.perRow||5}"></label>
+    <div class="grid2" style="margin-top:8px;align-items:end"><label class="fld"><span>حجم خط التواقيع (فارغ = العام ${esc(String(PO().sgFz))} pt) — صغّره إن نزل الاسم لسطر ثانٍ</span><input type="number" min="8" max="24" step="0.5" data-b="asph.sgFz" value="${esc(String(a.sgFz??''))}" placeholder="${esc(String(PO().sgFz))}"></label>
+    <label class="fld"><span>خط التواقيع</span><select data-b="asph.sgFf"><option value="">الخط العام (${esc(PO().sgFf||'')})</option>${Object.keys(FONTS).map(k=>`<option value="${esc(k)}" ${a.sgFf===k?'selected':''}>${esc(k)}</option>`).join('')}</select></label></div></div></details>
   <details class="sec" open><summary>مدير القسم والمصادقة</summary><div class="sec-body grid2">
     ${inp('اللقب (يمين)','head.hon')}${inp('الاسم','head.name')}${inp('المنصب','head.title')}${inp('التاريخ (فارغ = يُكتب يدوياً)','head.date','date')}
     ${inp('العبارة (يسار)','appr.hon')}${inp('الاسم','appr.name')}${inp('المنصب','appr.title')}${inp('التاريخ (فارغ = يُكتب يدوياً)','appr.date','date')}</div></details>`;

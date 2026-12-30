@@ -11,12 +11,14 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   ok('top systems tab bar: scrollbar is thicker (12px instead of 4px)', sb);
   await pg.evaluate(() => window.desktop.go('lt')); await sleep(2500);
   const lt = c => app.evaluate(async (_, c) => global.__uni.views.lt.webContents.executeJavaScript(c), c);
-  // ثلاثة قوالب: مطالعتان وكتاب
+  // ثلاثة قوالب: مطالعتان وكتاب — 2.39.4: التسمية من نافذة داخل الصفحة (prompt() غير مدعوم في البرنامج الحقيقي)
+  const askFail = [];
   for (const [t, subj, name] of [['memo', 'توقف العمل بسبب الأمطار', 'مطالعة توقف — أمطار'], ['memo', 'استئناف العمل', 'مطالعة استئناف'], ['letter', 'طلب تمديد الضمان', 'كتاب تمديد ضمان']]) {
-    await lt(`(()=>{window.prompt=()=>${JSON.stringify(name)};document.querySelector('[data-act=new][data-t=${t}]').click();const r=R();r.subject=${JSON.stringify(subj)};touch();renderForm();document.querySelector('[data-act=savetpl]').click();renderHome();return 1})()`); await sleep(500);
+    await lt(`(async()=>{document.querySelector('[data-act=new][data-t=${t}]').click();const r=R();r.subject=${JSON.stringify(subj)};touch();renderForm();document.querySelector('[data-act=savetpl]').click();await new Promise(z=>setTimeout(z,80));const m=document.getElementById('ltAsk');if(!m)return 0;m.querySelector('input').value=${JSON.stringify(name)};m.querySelector('[data-k=ok]').click();await new Promise(z=>setTimeout(z,50));renderHome();return 1})()`).then(v => { if (v !== 1) askFail.push(name); }); await sleep(500);
   }
   await lt(`(()=>{window.confirm=()=>true;document.querySelector('[data-act=new][data-t=letter]').click();const r=R();r.subject='كتاب عادي ليس قالباً';touch();renderHome();return 1})()`); await sleep(600);
   const h = JSON.parse(await lt(`JSON.stringify({box:!!document.querySelector('#hTpls .tplbox'),sel:!!document.getElementById('tplSel'),groups:[...document.querySelectorAll('#tplSel optgroup')].map(g=>g.label+':'+g.children.length),opts:[...document.querySelectorAll('#tplSel option')].map(o=>o.textContent),tplRows:document.querySelectorAll('#hTpls .rec').length,firstList:(document.querySelector('#hList .rec h3')||{}).textContent})`));
+  ok('«حفظ كقالب» يفتح نافذة التسمية داخل الصفحة (لا prompt) ويُحفظ القالب', askFail.length === 0, askFail.join(','));
   ok('templates are ONE box with a dropdown (no list of template cards above the letters)', h.box && h.sel && h.tplRows === 0, JSON.stringify(h));
   ok('the dropdown shows each template by its reference name, grouped by type (كتاب رسمي / مطالعة)', h.groups.includes('كتاب رسمي:1') && h.groups.includes('مطالعة:2') && h.opts.some(o => /^مطالعة توقف — أمطار/.test(o)) && h.opts.some(o => /^كتاب تمديد ضمان/.test(o)), JSON.stringify(h.opts));
   ok('the letters list starts right after the box (templates do not push it down)', /كتاب عادي ليس قالباً/.test(h.firstList || ''), h.firstList);
@@ -25,7 +27,7 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   const nr = JSON.parse(await lt(`JSON.stringify({s:R().subject,t:R().tpl,type:R().type})`));
   ok('choosing a template in the dropdown + «إنشاء كتاب منه» creates a new letter from THAT template', nr.s === 'استئناف العمل' && !nr.t && nr.type === 'memo', JSON.stringify(nr));
   await lt(`renderHome()`); await sleep(300);
-  await lt(`(()=>{window.prompt=()=>'مطالعة استئناف — معدّلة';const s=document.getElementById('tplSel');const o=[...s.options].find(o=>/مطالعة استئناف/.test(o.textContent));s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#hTpls [data-act=tplname]').click();return 1})()`); await sleep(300);
+  await lt(`(async()=>{const s=document.getElementById('tplSel');const o=[...s.options].find(o=>/مطالعة استئناف/.test(o.textContent));s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#hTpls [data-act=tplname]').click();await new Promise(z=>setTimeout(z,80));const m=document.getElementById('ltAsk');m.querySelector('input').value='مطالعة استئناف — معدّلة';m.querySelector('[data-k=ok]').click();await new Promise(z=>setTimeout(z,50));return 1})()`); await sleep(300);
   ok('«✏ التسمية» renames a template', /مطالعة استئناف — معدّلة/.test(await lt(`document.getElementById('tplSel').textContent`)));
   // مسافة التوقيع
   await lt(`(()=>{document.querySelector('#hList .rec').click();return 1})()`); await sleep(600);

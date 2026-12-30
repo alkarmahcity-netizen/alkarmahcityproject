@@ -91,8 +91,10 @@ function logError(src, msg) {
 function watch(wc, name) {
   wc.on('console-message', (_e, level, message, line, sourceId) => { if (level >= 3) logError(name, `${message} (${String(sourceId).split('/').pop()}:${line})`); });
   wc.on('preload-error', (_e, p, err) => logError(name, 'preload: ' + (err && err.message || err)));
-  wc.on('render-process-gone', (_e, d) => logError(name, 'render-process-gone: ' + d.reason));
+  wc.on('render-process-gone', (_e, d) => logError(name, 'render-process-gone: ' + d.reason + crashInfo(d)));
 }
+/* 2.39.4: رمز خروج الواجهة والذاكرة الحرة لحظة التوقف — لتشخيص سبب الانهيار من errors.log */
+function crashInfo(d) { let s = ''; try { if (d && d.exitCode != null) s += ' exit=' + d.exitCode; } catch (_) {} try { const m = process.getSystemMemoryInfo(); s += ' ram=' + Math.round(m.free / 1024) + '/' + Math.round(m.total / 1024) + 'MB'; } catch (_) {} return s; }
 
 /* ---------------- المجلدات والملفات ---------------- */
 function writable(dir) {
@@ -1370,7 +1372,7 @@ function ensureView(id) {
       /* حدّ لإعادة التحميل الصامتة: واجهة تتوقف مراراً (مثلاً لنفاد الذاكرة) لا تُعاد بلا نهاية في الخلفية فتُبطئ البرنامج —
          بعد مرتين خلال 10 دقائق تُغلق، وتُفتح من جديد حين يختار المستخدم تبويبها */
       const now = Date.now(); v.__crashes = (v.__crashes || []).filter(t => now - t < 10 * 60 * 1000); v.__crashes.push(now);
-      logError(id, 'background view render-process-gone (' + (d && d.reason || '') + ') #' + v.__crashes.length);
+      logError(id, 'background view render-process-gone (' + (d && d.reason || '') + ') #' + v.__crashes.length + crashInfo(d));
       if (v.__crashes.length > 2) { try { if (views[id] === v) { delete views[id]; delete viewLeft[id]; } if (win && !win.isDestroyed() && win.getBrowserView() === v) setBV(null); if (!v.webContents.isDestroyed()) v.webContents.destroy(); } catch (_) {} logError(id, 'background view closed after repeated crashes (reopens with its tab)'); return; }
       setTimeout(() => { try { if (!v.webContents.isDestroyed()) v.webContents.reload(); } catch (_) {} }, 3000); return; }
     dialog.showMessageBox(win, { type: 'error', title: 'خطأ', message: 'توقفت واجهة «' + a.title + '» بشكل غير متوقع. بياناتك محفوظة في ملف البيانات، وسيُعاد تحميلها الآن.' }).then(() => v.webContents.reload());

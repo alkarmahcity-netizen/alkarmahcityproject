@@ -12670,6 +12670,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};   // تاريخ الحاسبة المحلي (السنة من تقويم الحاسبة)
 const AD='٠١٢٣٤٥٦٧٨٩',A=s=>String(s==null?'':s).replace(/\d/g,d=>AD[+d]);
 const ymd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[1]}/${+m[2]}/${+m[3]}`:String(s||'');};
+/* 2.39.4: prompt() غير مدعوم في البرنامج (Electron يرمي خطأ) فكان «حفظ كقالب» و«تسمية القالب» لا يعملان — نافذة إدخال داخل الصفحة بدلها */
+function ltAsk(msg,def){
+  return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.id='ltAsk';
+    m.innerHTML=`<div class="box" style="width:min(520px,100%)"><h2 style="font-size:16px"></h2><input type="text" style="width:100%;font:inherit;padding:8px 10px;border:1px solid #b8c2cc;border-radius:8px" spellcheck="true" lang="ar"><div style="display:flex;gap:8px;justify-content:flex-start;margin-top:12px"><button class="btn primary" data-k="ok">حفظ</button><button class="btn" data-k="no">إلغاء</button></div></div>`;
+    m.querySelector('h2').textContent=msg;const i=m.querySelector('input');i.value=def==null?'':String(def);
+    const done=v=>{m.remove();res(v);};m.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k==='ok')done(i.value);else if(k==='no'||e.target===m)done(null);});
+    i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();done(i.value);}else if(e.key==='Escape')done(null);});
+    document.body.appendChild(m);setTimeout(()=>{i.focus();i.select();},30);});}
 let toastT;function flash(m,bad){const t=document.getElementById('toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',bad?5200:2800);}
 const getPath=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 function setPath(o,p,v){const ks=p.split('.');let a=o;for(let i=0;i<ks.length-1;i++)a=a[ks[i]];a[ks[ks.length-1]]=v;}
@@ -13805,9 +13813,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
       if(v==='ok'){renderForm();flash('فُتح العدد والتاريخ حتى «قفل الكل»');}else if(er)er.textContent=v==='wait'?'محاولات كثيرة — انتظر دقيقة':'كلمة السر غير صحيحة';break;}
     case 'hfclear':Object.assign(HF,{type:'',status:'',from:'',to:'',sort:'rel'});homeQ='';renderHome();break;
     case 'findnext':findNext();break;
-    case 'savetpl':{if(!r.tpl){const nm=prompt('تسمية مرجعية للقالب (تظهر في قائمة القوالب) — مثال: مطالعة توقف بسبب الأمطار',r.tplName||r.subject||'');if(nm===null)break;r.tplName=String(nm).trim();}
-      r.tpl=!r.tpl;touch();b.textContent=r.tpl?'قالب ✓':'حفظ كقالب';flash(r.tpl?'حُفظ كقالب «'+tplLabel(r)+'»: يظهر في «📁 القوالب» لإنشاء كتب جديدة منه':'أُلغي القالب');break;}
-    case 'tplname':{const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;const nm=prompt('التسمية المرجعية للقالب',t.tplName||t.subject||'');if(nm===null)break;t.tplName=String(nm).trim();t.updated=Date.now();persist();window.__tplSel=t.id;paintTpls();flash('سُمّي القالب «'+tplLabel(t)+'»');break;}
+    case 'savetpl':{const go=()=>{r.tpl=!r.tpl;touch();b.textContent=r.tpl?'قالب ✓':'حفظ كقالب';flash(r.tpl?'حُفظ كقالب «'+tplLabel(r)+'»: يظهر في «📁 القوالب» لإنشاء كتب جديدة منه':'أُلغي القالب');};
+      if(!r.tpl){ltAsk('تسمية مرجعية للقالب (تظهر في قائمة القوالب) — مثال: مطالعة توقف بسبب الأمطار',r.tplName||r.subject||'').then(nm=>{if(nm===null)return;r.tplName=String(nm).trim();go();});}else go();break;}
+    case 'tplname':{const t=DB.records.find(x=>x.id===b.dataset.id);if(!t)break;ltAsk('التسمية المرجعية للقالب',t.tplName||t.subject||'').then(nm=>{if(nm===null)return;t.tplName=String(nm).trim();t.updated=Date.now();persist();window.__tplSel=t.id;paintTpls();flash('سُمّي القالب «'+tplLabel(t)+'»');});break;}
     case 'tbnew':{const nr=Math.max(1,Math.min(60,+document.getElementById('tbR').value||3)),nc=Math.max(1,Math.min(12,+document.getElementById('tbC').value||3));
       const ta=document.querySelector('textarea[data-b=body]'),pos=ta?ta.selectionStart:r.body.length;
       /* الجداول تُرقَّم حسب موضعها في النص: الجديد يأخذ رقمه ويُزاح ما بعده */

@@ -765,7 +765,15 @@ ipcMain.handle('arch:importPicked', (_e, rec, key) => {
   try { const st = fs.statSync(f); if (st.size > 100 * 1024 * 1024) return { name: path.basename(f), error: 'أكبر من 100 ميغابايت' }; return archPut(rec, path.basename(f), fs.readFileSync(f)); } catch (e) { return { name: path.basename(f), error: String(e.message || e) }; }
 });
 ipcMain.handle('arch:put', (_e, rec, name, data) => { if (!okRec(rec)) return null; const b = Buffer.from(data); if (b.length > 100 * 1024 * 1024) return { name, error: 'أكبر من 100 ميغابايت' }; return archPut(rec, name, b); });
-ipcMain.handle('arch:open', async (_e, rec, name) => { if (!okRec(rec)) return 'bad'; const f = path.join(archDir(), rec, cleanName(name)); if (!fs.existsSync(f)) return 'missing'; const err = await safeOpen(f); return err ? err : 'ok'; });
+ipcMain.handle('arch:open', async (_e, rec, name) => { if (!okRec(rec)) return 'bad'; const f = path.join(archDir(), rec, cleanName(name)); if (!fs.existsSync(f)) return 'missing';
+  let sz = -1; try { sz = fs.statSync(f).size; } catch (_) {}
+  if (sz === 0) { try { shell.showItemInFolder(f); } catch (_) {} return 'الملف وصل فارغاً (0 بايت) — أعد إرفاقه من الحاسبة التي أرسلته'; }
+  const err = await safeOpen(f); if (!err) return 'ok';
+  /* 2.40.2: رسالة ويندوز الإنجليزية («No application is associated…») لا يفهمها الموظف — تُشرح بالعربي ويُعرض الملف في مجلده ليفتحه ببرنامج آخر */
+  if (/^نوع الملف/.test(err)) return err;
+  try { shell.showItemInFolder(f); } catch (_) {}
+  const ext = (path.extname(f).slice(1) || '').toLowerCase();
+  return (/associat|no application|0x483|1155/i.test(err) ? 'لا يوجد على هذه الحاسبة برنامج يفتح ملفات ' + (ext ? '«.' + ext + '»' : 'من هذا النوع') + ' — ثبّت البرنامج المناسب (مثل قارئ PDF أو Office أو AutoCAD)' : 'تعذّر فتحه من ويندوز (' + String(err).slice(0, 120) + ')') + '. عُرض الملف في مجلده.'; });
 ipcMain.handle('arch:show', (_e, rec, name) => { if (!okRec(rec)) return false; const f = path.join(archDir(), rec, cleanName(name)); if (fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(archDir()); return true; });
 ipcMain.handle('arch:del', (_e, rec, name) => { if (!okRec(rec)) return false; try { fs.unlinkSync(path.join(archDir(), rec, cleanName(name))); return true; } catch (_) { return false; } });
 /* 2.20.3: «الملف لم يصل»: مزامنة فورية ثم إعادة الفحص، وإن لم يصل يُذكر السبب (المزامنة معطلة، غير متصل، تعذّر نقل المرفقات وسببه، أو جزء منه وصل) */
@@ -1976,11 +1984,13 @@ const uiTheme = () => { const t = prefs().uiTheme; return t === 'classic' || t =
 ipcMain.on('ui:theme', e => { e.returnValue = uiTheme(); });
 /* 2.36.0: «تحسين الخطوط والبطاقات والرسوم» في الواجهة (shell/polish.css)، مفعّل افتراضياً ويُلغى من قائمة «عرض» دون إعادة تشغيل */
 ipcMain.on('ui:polishOff', e => { e.returnValue = !!prefs().polishOff; });
+ipcMain.on('ui:liquidOff', e => { e.returnValue = !!prefs().liquidOff; });   // 2.40.0 الزجاج السائل (shell/liquid.js)
+function setLiquid(on) { try { const p = prefs(); p.liquidOff = !on; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.__anbarLiquidSet&&__anbarLiquidSet(${!on})`).catch(() => {}); } catch (_) {} }
 function setPolish(on) { try { const p = prefs(); p.polishOff = !on; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {}
   try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(on ? "document.documentElement.removeAttribute('data-polish')" : "document.documentElement.setAttribute('data-polish','off')").catch(() => {}); } catch (_) {}
   for (const id of Object.keys(views)) if (views[id]) applyPolishSys(views[id].webContents, on); }
 /* داخل الأنظمة: shell/polish-sys.css (الأزرار والحقول والأرقام) + shell/emicons.js (أيقونات موحّدة بدل الرموز التعبيرية)، لا يمسّان الورق ولا الطباعة */
-let POLISH_SYS = null, EMICONS_JS = null;
+let POLISH_SYS = null, EMICONS_JS = null, MOTION_JS = null;
 function applyPolishSys(wc, force) { try { if (!wc || wc.isDestroyed()) return;
   if (POLISH_SYS == null) { try { POLISH_SYS = fs.readFileSync(path.join(__dirname, 'shell', 'polish-sys.css'), 'utf8'); } catch (_) { POLISH_SYS = ''; } }
   if (EMICONS_JS == null) { try { EMICONS_JS = fs.readFileSync(path.join(__dirname, 'shell', 'emicons.js'), 'utf8'); } catch (_) { EMICONS_JS = ''; } }
@@ -1988,6 +1998,9 @@ function applyPolishSys(wc, force) { try { if (!wc || wc.isDestroyed()) return;
   wc.executeJavaScript(on ? "document.documentElement.removeAttribute('data-polish')" : "document.documentElement.setAttribute('data-polish','off')").catch(() => {});
   if (on && POLISH_SYS && !wc.__polKey) { wc.__polKey = 'p'; wc.insertCSS(POLISH_SYS).then(k => { wc.__polKey = k; }).catch(() => { wc.__polKey = null; }); }
   if (on && EMICONS_JS) wc.executeJavaScript(EMICONS_JS).catch(() => {});
+  /* 2.40.0 الحركة الناعمة (shell/motion.js) — تتبع مفتاح «تحسين الواجهة» نفسه وتتوقف مع «تقليل الحركة» */
+  if (MOTION_JS == null) { try { MOTION_JS = fs.readFileSync(path.join(__dirname, 'shell', 'motion.js'), 'utf8'); } catch (_) { MOTION_JS = ''; } }
+  if (on && MOTION_JS) wc.executeJavaScript(MOTION_JS).catch(() => {});
   if (!on && wc.__polKey) { const k = wc.__polKey; wc.__polKey = null; if (k !== 'p') wc.removeInsertedCSS(k).catch(() => {}); } } catch (_) {} }
 function setUiTheme(t) { try { const p = prefs(); p.uiTheme = t; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.SoftUi&&SoftUi.set(${JSON.stringify(t)})`).catch(() => {}); } catch (_) {}
   for (const id of Object.keys(views)) if (views[id]) applyDaySys(views[id].webContents, id, t === 'day'); }
@@ -2099,7 +2112,7 @@ else {
         { label: 'فتح مجلد البيانات', click: () => uiCmd('folder') },
         { type: 'separator' },
         { label: 'مركز المتابعة بملء الشاشة', accelerator: 'F11', click: () => uiCmd('ccfull') } ] },
-      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'نهاري — غرفة تحكم، للواجهة والأنظمة (زجاج حي، أثقل على الحاسبات الضعيفة)', type: 'radio', checked: uiTheme() === 'day', click: () => setUiTheme('day') }, { label: 'مداري — الأرض من الفضاء (زجاج لامع)', type: 'radio', checked: uiTheme() === 'orbit', click: () => setUiTheme('orbit') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تحسين الخطوط والبطاقات والرسوم', type: 'checkbox', checked: !prefs().polishOff, click: mi => setPolish(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
+      { label: 'عرض', submenu: [ { label: 'فيديو البداية عند التشغيل', type: 'checkbox', checked: !prefs().introOff, click: mi => { try { const p = prefs(); p.introOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { label: 'مظهر الواجهة', submenu: [ { label: 'ناعم ثلاثي الأبعاد (أيقونات موحّدة)', type: 'radio', checked: uiTheme() === 'soft', click: () => setUiTheme('soft') }, { label: 'نهاري — غرفة تحكم، للواجهة والأنظمة (زجاج حي، أثقل على الحاسبات الضعيفة)', type: 'radio', checked: uiTheme() === 'day', click: () => setUiTheme('day') }, { label: 'مداري — الأرض من الفضاء (زجاج لامع)', type: 'radio', checked: uiTheme() === 'orbit', click: () => setUiTheme('orbit') }, { label: 'السابق', type: 'radio', checked: uiTheme() === 'classic', click: () => setUiTheme('classic') } ] }, { label: 'المظهر الزجاجي (بدل الخلفية الصفراء)', type: 'checkbox', checked: glassOn(), click: mi => setGlass(mi.checked) }, { label: 'تحسين الخطوط والبطاقات والرسوم', type: 'checkbox', checked: !prefs().polishOff, click: mi => setPolish(mi.checked) }, { label: 'الزجاج السائل للأزرار والتبويبات (نهاري)', type: 'checkbox', checked: !prefs().liquidOff, click: mi => setLiquid(mi.checked) }, { label: 'تفريغ الأنظمة غير المستعملة من الذاكرة بعد 15 دقيقة (للحاسبات القديمة)', type: 'checkbox', checked: unloadOn(), click: mi => { try { const p = prefs(); p.unloadOff = !mi.checked; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} } }, { type: 'separator' }, { label: 'إعادة تحميل', accelerator: 'CmdOrCtrl+R', click: () => curWC().reload() }, { label: 'تكبير', accelerator: 'CmdOrCtrl+=', click: zoom(0.5) }, { label: 'تصغير', accelerator: 'CmdOrCtrl+-', click: zoom(-0.5) }, { label: 'الحجم الطبيعي', accelerator: 'CmdOrCtrl+0', click: zoom(0) }, { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' } ] }
     ]));
     createWindow();
     win.on('enter-full-screen', () => win.webContents.send('ui:fs', true)); win.on('leave-full-screen', () => win.webContents.send('ui:fs', false));

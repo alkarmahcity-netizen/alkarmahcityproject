@@ -71,7 +71,7 @@ module.exports = function createRelay(o) {
   async function publish(D, parent, force) {
     const t0 = now(), fp = fingerprint(), S0 = st();
     if (!force && S0.fp === fp && t0 - (S0.pubAt || 0) < 6 * 3600e3) { lastPub = t0; return 0; }
-    const from = t0 - WINDOW, T = o.tombs() || {}, common = {}, BX = boxes();
+    const from = t0 - WINDOW, T = o.tombs() || {}, common = {}, BX = boxes(); let upFail = 0;
     /* 1) ملف مشترك واحد لكل الحاسبات: كل الأنظمة عدا كتب الأرشيف */
     for (const ds of DS()) { if (ds === 'ar') continue;
       const items = recs(ds).filter(r => (+r.updated || 0) >= from).map(r => ({ id: r.id, u: +r.updated || 0, v: r }));
@@ -89,7 +89,7 @@ module.exports = function createRelay(o) {
       const mine = recent.filter(vis), ids = new Set(mine.map(r => r.id));
       const ai = base.concat(mine).map(r => ({ id: r.id, u: +r.updated || 0, v: r }));
       let tot = 0; const fl = allF.filter(f => ids.has(f.k.split('/')[0]) && (tot += f.size) <= BOX_FILES_MAX), files = [];
-      for (const f of fl) { try { const bl = await putBlob(D, parent, 'bf-', f); keep.add(bl.name); files.push({ k: f.k, size: f.size, id: bl.id, key: bl.key }); } catch (e) { lg('تعذّر رفع مرفق: ' + (e.message || e)); } }
+      for (const f of fl) { try { const bl = await putBlob(D, parent, 'bf-', f); keep.add(bl.name); files.push({ k: f.k, size: f.size, id: bl.id, key: bl.key }); } catch (e) { upFail++; lg('تعذّر رفع مرفق: ' + (e.message || e)); } }
       n += await putDn(D, parent, tagOf(b, h), keyOf(b, h), { v: 1, sets: { ar: { items: ai, tomb: full ? arTomb : {} } }, files }, t0);
       await yieldNow();
     }
@@ -97,7 +97,8 @@ module.exports = function createRelay(o) {
     const S = st(), tags = new Set(BX.map(x => tagOf(x.b, x.h)).concat([tagOf('common', '')]));
     for (const [name, bl] of Object.entries(S.blobs)) if (name.startsWith('bf-') && !keep.has(name)) { await D.rlDel(bl.id); delete S.blobs[name]; }
     for (const [tag, d] of Object.entries(S.dn)) if (!tags.has(tag)) { await D.rlDel(d.id); delete S.dn[tag]; }
-    S.fp = fp; S.pubAt = t0; save(); lastPub = now(); return n;
+    /* 2.40.2: مرفق تعذّر رفعه لا يُعدّ منشوراً — تبقى البصمة القديمة فيُعاد النشر في الدورة التالية (كان يُفقد حتى يتغيّر شيء آخر) */
+    if (!upFail) S.fp = fp; S.pubAt = t0; save(); lastPub = now(); return n;
   }
   async function intake(D, list) {   // ما رفعته حاسبات اللجان أثناء انقطاعها
     let n = 0;
@@ -149,14 +150,14 @@ module.exports = function createRelay(o) {
         const tomb = {}; for (const [id, at] of Object.entries(T[ds] || {})) if (at >= since) tomb[id] = at;
         if (items.length || Object.keys(tomb).length) sets[ds] = { items, tomb }; sent += items.length; }
       const files = [];
-      const bn = [];
-      for (const f of archFiles(since, () => true, UP_FILES_MAX)) { if (dnSeen.f && dnSeen.f[f.k] === f.size) continue; try { const bl = await putBlob(D, S.folder, 'bu-', f); bn.push(bl.name); files.push({ k: f.k, size: f.size, id: bl.id, key: bl.key }); } catch (e) { lg('تعذّر رفع مرفق: ' + (e.message || e)); } }
+      const bn = []; let upFail = 0;
+      for (const f of archFiles(since, () => true, UP_FILES_MAX)) { if (dnSeen.f && dnSeen.f[f.k] === f.size) continue; try { const bl = await putBlob(D, S.folder, 'bu-', f); bn.push(bl.name); files.push({ k: f.k, size: f.size, id: bl.id, key: bl.key }); } catch (e) { upFail++; lg('تعذّر رفع مرفق: ' + (e.message || e)); } }
       if (Object.keys(sets).length || files.length) {
         const dev = (o.devName && o.devName()) || os.hostname();
         await D.rlPut(`up-${tagOf('dev', dev)}-${t0}.bin`, pack(K(), { v: 1, dev, box: cred.box || '', tok: cred.tok || '', since, sets, files }), null, S.folder);
         for (const n of bn) delete st().blobs[n];   // الخادم يحذفها بعد الاستلام
       }
-      S.sent = t0; save(); sent += files.length;
+      if (!upFail) S.sent = t0; save(); sent += files.length;   // 2.40.2: مرفق تعذّر رفعه يُعاد في الدورة التالية بدل أن يُتجاوز
       /* 2) تنزيل الملف المشترك وملف صندوق الأرشيف (فقط إن تغيّر منذ آخر مرة) */
       const L = await D.rlList(S.folder), want = [['common', '']].concat(cred.box ? [[cred.box, cred.tok], ['all', '']] : [['none', ''], ['all', '']]);
       S.dnMods = S.dnMods || {}; let boxDone = false;
@@ -167,9 +168,13 @@ module.exports = function createRelay(o) {
         for (const [ds, s] of Object.entries(m.sets || {})) { if (!o.JSON_KEYS[ds]) continue;
           const c = await o.apply(ds, s.items || [], s.tomb || {}); (dnSeen[ds] = dnSeen[ds] || {}); for (const it of s.items || []) dnSeen[ds][it.id] = it.u; if (c) { got += c; o.applied(ds); } }
         const fs2 = [];
-        for (const x of m.files || []) { if (!okKey(x.k) || hasFile(x.k, x.size)) continue; try { fs2.push({ id: x.k, v: (await getBlob(D, x)).toString('base64') }); (dnSeen.f = dnSeen.f || {})[x.k] = x.size; } catch (_) {} }
+        let dnFail = 0; S.dnTry = S.dnTry || {};
+        for (const x of m.files || []) { if (!okKey(x.k) || hasFile(x.k, x.size)) continue; const tk = x.k + ':' + x.size;
+          try { fs2.push({ id: x.k, v: (await getBlob(D, x)).toString('base64') }); (dnSeen.f = dnSeen.f || {})[x.k] = x.size; delete S.dnTry[tk]; }
+          catch (e) { S.dnTry[tk] = (S.dnTry[tk] || 0) + 1; if (S.dnTry[tk] < 6) dnFail++; lg('تعذّر تنزيل مرفق «' + x.k.split('/').slice(1).join('/') + '» (محاولة ' + S.dnTry[tk] + '): ' + (e && e.message || e)); } }
         if (fs2.length) { const c = await o.apply('arf', fs2, {}); if (c) { got += c; o.applied('arf'); } }
-        S.dnMods[tag] = f.id + ':' + f.modified; save();
+        /* 2.40.2: كان يُعلَّم «مستلماً» حتى لو فشل تنزيل مرفق — فيصل الكتاب ولا يصل ملفه أبداً عبر القناة (يظهر للجنة ولا يُفتح) */
+        if (!dnFail) S.dnMods[tag] = f.id + ':' + f.modified; save();
       }
       state.ok = true; state.err = ''; state.at = now(); state.got += got; state.sent += sent;
     } catch (e) { state.ok = false; state.err = String(e.message || e); lg('فشل: ' + state.err); }

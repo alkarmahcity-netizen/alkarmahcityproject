@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('desktop', {
   xlMerge: () => ipcRenderer.invoke('xl:merge'),
   uiTheme: () => { try { return ipcRenderer.sendSync('ui:theme'); } catch (_) { return 'soft'; } },
   polishOff: () => { try { return !!ipcRenderer.sendSync('ui:polishOff'); } catch (_) { return false; } },   // 2.36.0
+  liquidOff: () => { try { return !!ipcRenderer.sendSync('ui:liquidOff'); } catch (_) { return false; } },   // 2.40.0
   ppOpen: projects => ipcRenderer.invoke('pp:open', projects),
   ppSave: (updates, eo) => ipcRenderer.invoke('pp:save', updates, eo),
   reportData: () => ipcRenderer.invoke('report:data'),

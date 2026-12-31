@@ -2496,6 +2496,15 @@ table.rs td.d{text-align:center;width:28mm}
 .pd .ccl .t,.pd .ccl .e{white-space:normal}
 .pd .dots{display:inline;flex:none;border:0;transform:none;min-width:0}
 .pd .dots::before{content:' ... '}
+.ccedit{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border:1px solid #dde3ea;border-radius:10px;padding:8px}
+.ccrow{display:grid;grid-template-columns:22px 1fr 28px;gap:8px;align-items:start}
+.ccrow input[type=checkbox]{width:18px;height:18px;margin-top:9px}
+.ccrow textarea{resize:none;overflow:hidden;min-height:34px;line-height:1.5;font:inherit}
+.ccrow.off textarea{opacity:.5;text-decoration:line-through}
+.ccnew{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:4px}
+/* 2.40.5: «صورة عنه الى» في مطالعات وأوامر التوقف والاستئناف بنسق المخاطبات أيضاً */
+.po .ccl{display:block}.po .ccl .t,.po .ccl .e{white-space:normal}
+.po .dots{display:inline;flex:none;border:0;transform:none;min-width:0}.po .dots::before{content:' ... '}
 .pd .sigrow{display:flex;justify-content:space-between;align-items:flex-start;margin-top:calc(2mm*var(--gap,1));position:relative;z-index:2}
 .pd .signer{width:max-content;margin-top:calc(4mm + var(--sy,0mm));margin-left:calc(6mm + var(--sx,0mm));text-align:center;font-weight:700;font-size:calc(15pt*var(--k,1)*var(--sgk,1));line-height:calc(1.55*var(--lh,1))}
 .hd.hd5{--hb:50mm;margin-bottom:1.5mm}
@@ -3863,7 +3872,7 @@ function pageOrder2(d){
   const no=d.ordNo?ar(esc(d.ordNo)):'&nbsp;';
   const date=d.ordDate?dt(d.ordDate):`<span dir="ltr">${blankDate()}</span>`;
   const atts=String(d.atts||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  const cc=L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="bl">•</span><span class="t">${tok(x.to,d)}${x.purpose?' / '+tok(x.purpose,d):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('');
+  const cc=L.cc.filter(x=>x.to&&!x.off).map(x=>`<div class="ccl"><span class="bl">•</span><span class="t">${tok(x.to,d)}${x.purpose?' / '+tok(x.purpose,d):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('');
   return `<div class="page po" data-p="o2">${headV()}
   <div class="otop"><div class="ometa"><span>العدد :</span><b>${no}</b><span>التاريخ :</span><b>${date}</b></div>${S.s.qr?'<div class="qrd"><div class="qr" id="qrO2"></div>بيانات الأمر</div>':''}</div>
   <div class="oto">${esc(L.toPre)} (${dots(S.p.name,30).replace(/\d+/g,(m,o,t)=>/[A-Za-z#]/.test(t[o-1]||'')||/[A-Za-z]/.test(t[o+m.length]||'')?m:ar(m))})</div>
@@ -4643,7 +4652,7 @@ function pageOrder(c){
   ${clauses}
   <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map(a=>`<div class="ai"><span>${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
   <div class="bottom"><div class="endrow"><div class="ccb"><b>صورة عنه الى</b><div class="ccw">
-   ${L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
+   ${L.cc.filter(x=>x.to&&!x.off).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
 </div></div>
   ${gbar}</div>`;
 }
@@ -4698,7 +4707,7 @@ function pageOrderFine(c,T,no,date,atts,blocked){
   ${ordList(e,items,M1)}
   <div class="sigrow"><div class="att">${atts.length?`<b><u>المرفقات</u>:</b>${atts.map((a,i)=>`<div class="ai"><span>${M1&&atts.length?ar(i+1)+'. ':''}${esc(a)}</span></div>`).join('')}`:''}</div><div class="signer">${esc(L.signerName)}<br>${esc(L.signerTitle)}<br><span dir="ltr">${blankDate()}</span></div></div>
   <div class="bottom"><div class="endrow"><div class="ccb"><b>صورة عنه الى</b><div class="ccw">
-   ${L.cc.filter(x=>x.to).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
+   ${L.cc.filter(x=>x.to&&!x.off).map(x=>`<div class="ccl"><span class="t">${ccRep(x.to,c)}${x.purpose?' / '+ccRep(x.purpose,c):''}</span>${x.end?`<span class="dots"></span><span class="e">${esc(x.end)}</span>`:''}</div>`).join('')}</div></div>
 </div></div>
   ${gbar}</div>`;
 }
@@ -4739,15 +4748,9 @@ function drawLetter(){
   const ta=(lbl,key)=>{const l=document.createElement('label');l.className='full';l.textContent=lbl;const t=document.createElement('textarea');t.value=L[key]||'';t.oninput=()=>{L[key]=t.value;upd()};l.append(t);box.append(l)};
   ta('البنود (سطر لكل بند)','clauses');ta('المرفقات (سطر لكل مرفق)','attachments');
   const ch=document.createElement('p');ch.className='hint';ch.textContent='صورة عنه الى — يمكن استخدام: [الشركة] [الجهة المستفيدة] [كتاب م.م] [لجنة المتابعة] [تاريخ المطالعة] [غرض العقود] [غرض المالية]';box.append(ch);
-  L.cc.forEach((x,i)=>{
-    const r=document.createElement('div');r.className='rrow';r.style.gridTemplateColumns='1fr 1fr 70px 28px';
-    const mk=(k,ph)=>{const t=document.createElement('input');t.placeholder=ph;t.value=x[k]||'';t.oninput=()=>{x[k]=t.value;upd()};return t};
-    const del=document.createElement('button');del.type='button';del.className='del';del.textContent='×';del.setAttribute('aria-label','حذف');del.onclick=()=>{L.cc.splice(i,1);drawLetter();upd()};
-    r.append(mk('to','الجهة'),mk('purpose','الغرض'),mk('end','الختام'),del);box.append(r);
-  });
-  const a=document.createElement('button');a.type='button';a.textContent='+ إضافة جهة';a.onclick=()=>{L.cc.splice(Math.max(0,L.cc.length-1),0,{to:'',purpose:'',end:'لطفاً'});drawLetter()};
+  ccEditor(box,L,drawLetter,null);
   const r2=document.createElement('button');r2.type='button';r2.textContent='إعادة نص الأمر الافتراضي';r2.onclick=()=>{const keep={signerName:L.signerName,signerTitle:L.signerTitle,follow:L.follow};S.L=Object.assign(defL(),keep);drawLetter();upd()};
-  box.append(a,r2);
+  box.append(r2);
 }
 function statusHtml(c){
   const t={ok:'ضمن الصلاحية',warn:'تحال الى اللجنة المركزية',bad:'تتجاوز الحد'}[c.lvl];
@@ -5200,6 +5203,21 @@ function sgRg(box,L){const l=document.createElement('label');l.className='sgfz';
   const mk=(t,d)=>{const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=t;b.onclick=()=>{L.sigFz=Math.max(70,Math.min(160,sgPct(L)+d));r.value=sgPct(L);sh();applyType();save()};return b;};
   const r=document.createElement('input');r.type='range';r.min=70;r.max=160;r.step=5;r.value=sgPct(L);r.oninput=()=>{L.sigFz=+r.value;sh();applyType();save()};sh();
   const w=document.createElement('div');w.style.cssText='display:flex;gap:6px;align-items:center';w.append(mk('−',-5),r,mk('+',5));l.append(w);box.append(l);}
+/* 2.40.5: محرر «صورة عنه الى» بنسق المخاطبات — مربع اختيار لكل جهة وسطر واحد «الجهة / الغرض ... الختام» قابل للتعديل،
+   وحقل «جهة جديدة». البيانات القديمة (الجهة/الغرض/الختام) تبقى كما هي حتى يُعدَّل السطر فيُحفظ نصاً واحداً في «الجهة». */
+const ccLine=x=>(x.to||'')+(x.purpose?' / '+x.purpose:'')+(x.end?' ... '+x.end:'');
+function ccEditor(box,L,redraw,reset){
+  const w=mkE('div','ccedit');
+  L.cc.forEach((x,i)=>{const r=mkE('div','ccrow'+(x.off?' off':''));
+    const c=document.createElement('input');c.type='checkbox';c.checked=!x.off;c.setAttribute('aria-label','تضمين الجهة');c.onchange=()=>{if(c.checked)delete x.off;else x.off=1;r.classList.toggle('off',!c.checked);upd()};
+    const t=document.createElement('textarea');t.rows=1;t.value=ccLine(x);t.setAttribute('aria-label','الجهة والغرض والختام');
+    const fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};t.oninput=()=>{x.to=t.value.replace(/\s*\n\s*/g,' ');x.purpose='';x.end='';fit();upd()};setTimeout(fit,0);
+    const d=btn('×',()=>{L.cc.splice(i,1);redraw();upd()},'del');d.setAttribute('aria-label','حذف الجهة');r.append(c,t,d);w.append(r)});
+  const nr=mkE('div','ccnew');const ni=document.createElement('input');ni.placeholder='جهة جديدة (مثال: مديرية مجاري الأنبار / للتفضل بالاطلاع ... مع التقدير)';ni.setAttribute('aria-label','جهة جديدة');
+  const add=()=>{const v=ni.value.trim();if(!v)return;L.cc.splice(Math.max(0,L.cc.length-1),0,{to:v,purpose:'',end:''});redraw();upd()};ni.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  nr.append(ni,btn('إضافة',add,'pri'));w.append(nr);box.append(w);
+  if(reset)box.append(reset);
+}
 function drawLetter2(){
   const box=$('ordSec2');box.innerHTML='';const L=S.L2;
   box.append(fk('اسم الموقّع',L,'signerName'),fk('صفته',L,'signerTitle'),fk('سطر الجهة المرسل اليها',L,'toPre','text','full'));
@@ -5208,10 +5226,7 @@ function drawLetter2(){
   rg('مستوى التوقيع (أعلى ← سالب)','sigY',-30,50);rg('إزاحة التوقيع عن اليسار','sigX',-4,60);sgRg(box,L);
   box.append(fk('لجنة المتابعة ( [لجنة المتابعة] )',L,'follow','text','full'),fk('عنوان قائمة التوزيع',L,'ccHead','text','full'));
   box.append(mkE('p','hint','قائمة التوزيع — يمكن استخدام: [الشركة] [تاريخ المطالعة] [لجنة المتابعة]'));
-  L.cc.forEach((x,i)=>{const r=mkE('div','rrow');r.style.gridTemplateColumns='1fr 1fr 64px 28px';
-    const t=(k,ph)=>{const e=document.createElement('input');e.placeholder=ph;e.setAttribute('aria-label',ph);e.value=x[k]||'';e.oninput=()=>{x[k]=e.value;upd()};return e};
-    const d=btn('×',()=>{L.cc.splice(i,1);drawLetter2();upd()},'del');d.setAttribute('aria-label','حذف الجهة');r.append(t('to','الجهة'),t('purpose','الغرض'),t('end','الختام'),d);box.append(r)});
-  box.append(btn('+ إضافة جهة',()=>{L.cc.splice(Math.max(0,L.cc.length-1),0,{to:'',purpose:'',end:'لطفاً.'});drawLetter2()}),btn('إعادة القائمة الافتراضية',()=>{L.cc=defL2().cc;drawLetter2();upd()}));
+  ccEditor(box,L,drawLetter2,btn('إعادة القائمة الافتراضية',()=>{L.cc=defL2().cc;drawLetter2();upd()}));
 }
 function bindV4(){
   $('m_to').value=S.m.to;$('m_to').oninput=e=>{S.m.to=e.target.value;upd()};

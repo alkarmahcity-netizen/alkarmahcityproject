@@ -2491,6 +2491,11 @@ table.rs td.d{text-align:center;width:28mm}
 .pd .ccb.two{font-size:calc(10pt*var(--cck,1))}
 .pd .ccl .e{white-space:nowrap}
 .pd .dots{flex:1;border-bottom:1.5px dotted #333;transform:translateY(-4px);min-width:8mm}
+/* 2.40.4: «صورة عنه الى» في الأمر الإداري بنسق المخاطبات — نقطة تعداد و«الجهة / الغرض ... الختام» نصاً واحداً بدل خط النقاط الممتد عرض الصفحة */
+.pd .ccl{display:list-item;list-style:disc outside;margin-right:5mm}
+.pd .ccl .t,.pd .ccl .e{white-space:normal}
+.pd .dots{display:inline;flex:none;border:0;transform:none;min-width:0}
+.pd .dots::before{content:' ... '}
 .pd .sigrow{display:flex;justify-content:space-between;align-items:flex-start;margin-top:calc(2mm*var(--gap,1));position:relative;z-index:2}
 .pd .signer{width:max-content;margin-top:calc(4mm + var(--sy,0mm));margin-left:calc(6mm + var(--sx,0mm));text-align:center;font-weight:700;font-size:calc(15pt*var(--k,1)*var(--sgk,1));line-height:calc(1.55*var(--lh,1))}
 .hd.hd5{--hb:50mm;margin-bottom:1.5mm}

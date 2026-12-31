@@ -2496,6 +2496,7 @@ table.rs td.d{text-align:center;width:28mm}
 .pd .ccl .t,.pd .ccl .e{white-space:normal}
 .pd .dots{display:inline;flex:none;border:0;transform:none;min-width:0}
 .pd .dots::before{content:' ... '}
+.cchead{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff8e1;border:1px solid #f0d58a;border-radius:8px;padding:6px 8px;font-size:.92em}.cchead .btn,.cchead button{margin-inline-start:auto}
 .ccedit{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border:1px solid #dde3ea;border-radius:10px;padding:8px}
 .ccrow{display:grid;grid-template-columns:22px 1fr 28px;gap:8px;align-items:start}
 .ccrow input[type=checkbox]{width:18px;height:18px;margin-top:9px}
@@ -4748,7 +4749,7 @@ function drawLetter(){
   const ta=(lbl,key)=>{const l=document.createElement('label');l.className='full';l.textContent=lbl;const t=document.createElement('textarea');t.value=L[key]||'';t.oninput=()=>{L[key]=t.value;upd()};l.append(t);box.append(l)};
   ta('البنود (سطر لكل بند)','clauses');ta('المرفقات (سطر لكل مرفق)','attachments');
   const ch=document.createElement('p');ch.className='hint';ch.textContent='صورة عنه الى — يمكن استخدام: [الشركة] [الجهة المستفيدة] [كتاب م.م] [لجنة المتابعة] [تاريخ المطالعة] [غرض العقود] [غرض المالية]';box.append(ch);
-  ccEditor(box,L,drawLetter,null);
+  ccEditor(box,L,drawLetter,null,'o');
   const r2=document.createElement('button');r2.type='button';r2.textContent='إعادة نص الأمر الافتراضي';r2.onclick=()=>{const keep={signerName:L.signerName,signerTitle:L.signerTitle,follow:L.follow};S.L=Object.assign(defL(),keep);drawLetter();upd()};
   box.append(r2);
 }
@@ -5206,15 +5207,25 @@ function sgRg(box,L){const l=document.createElement('label');l.className='sgfz';
 /* 2.40.5: محرر «صورة عنه الى» بنسق المخاطبات — مربع اختيار لكل جهة وسطر واحد «الجهة / الغرض ... الختام» قابل للتعديل،
    وحقل «جهة جديدة». البيانات القديمة (الجهة/الغرض/الختام) تبقى كما هي حتى يُعدَّل السطر فيُحفظ نصاً واحداً في «الجهة». */
 const ccLine=x=>(x.to||'')+(x.purpose?' / '+x.purpose:'')+(x.end?' ... '+x.end:'');
-function ccEditor(box,L,redraw,reset){
-  const w=mkE('div','ccedit');
+/* 2.40.6: قائمتان منفصلتان — قائمة الأمر الإداري (منح المدة/الإعفاء) في «الإجراء المحدد»، وقائمة أوامر التوقف والاستئناف في «الإعدادات».
+   كان الموظف يعدّل قائمة التوقف والاستئناف والمعروض أمامه الأمر الإداري فلا يرى أثراً: يُكتب لكل قائمة لأي مستند هي، وزر ينقل للقائمة الأخرى،
+   وتنبيه عند التعديل إن لم يكن مستندها معروضاً. */
+const CCK={o:{name:'الأمر الإداري (منح المدة الإضافية / الإعفاء من الغرامات)',other:'o2'},o2:{name:'مطالعات وأوامر التوقف والاستئناف',other:'o'}};
+function ccGo(k){if(k==='o'){if(!S.exts.length){toast('لا يوجد قرار لجنة مدد بعد — أضف قراراً أولاً ليظهر أمره الإداري وقائمته',true);return}
+    selExt(S.sel&&S.sel.t==='ext'&&S.exts[S.cur]?S.cur:S.exts.length-1);setTab('ev',1);const d=$('ordSec').closest('details');if(d)d.open=true;setTimeout(()=>$('ordSec').scrollIntoView({block:'start',behavior:'smooth'}),60)}
+  else{setTab('cm',1);const d=$('ordSec2').closest('details');if(d)d.open=true;setTimeout(()=>$('ordSec2').scrollIntoView({block:'start',behavior:'smooth'}),60)}}
+function ccWarn(k){if(document.querySelector('#out [data-p="'+k+'"]'))return;if(Date.now()-(ccWarn.t||0)<15000)return;ccWarn.t=Date.now();
+  toast('هذه قائمة «'+CCK[k].name+'» — المستند المعروض الآن غير ذلك، فلا يظهر التعديل فيه. قائمة المستند المعروض: زر «'+(k==='o'?'قائمة أوامر التوقف والاستئناف':'قائمة الأمر الإداري')+'» أعلى القائمة.',true)}
+function ccEditor(box,L,redraw,reset,k){
+  if(k){const n=mkE('div','cchead');n.append(mkE('span',null,'هذه القائمة تخص: '),mkE('b',null,CCK[k].name),btn(k==='o'?'قائمة أوامر التوقف والاستئناف ←':'قائمة الأمر الإداري ←',()=>ccGo(CCK[k].other),'sm'));box.append(n)}
+  const w=mkE('div','ccedit');const updK=()=>{upd();if(k)ccWarn(k)};
   L.cc.forEach((x,i)=>{const r=mkE('div','ccrow'+(x.off?' off':''));
-    const c=document.createElement('input');c.type='checkbox';c.checked=!x.off;c.setAttribute('aria-label','تضمين الجهة');c.onchange=()=>{if(c.checked)delete x.off;else x.off=1;r.classList.toggle('off',!c.checked);upd()};
+    const c=document.createElement('input');c.type='checkbox';c.checked=!x.off;c.setAttribute('aria-label','تضمين الجهة');c.onchange=()=>{if(c.checked)delete x.off;else x.off=1;r.classList.toggle('off',!c.checked);updK()};
     const t=document.createElement('textarea');t.rows=1;t.value=ccLine(x);t.setAttribute('aria-label','الجهة والغرض والختام');
-    const fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};t.oninput=()=>{x.to=t.value.replace(/\s*\n\s*/g,' ');x.purpose='';x.end='';fit();upd()};setTimeout(fit,0);
-    const d=btn('×',()=>{L.cc.splice(i,1);redraw();upd()},'del');d.setAttribute('aria-label','حذف الجهة');r.append(c,t,d);w.append(r)});
+    const fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};t.oninput=()=>{x.to=t.value.replace(/\s*\n\s*/g,' ');x.purpose='';x.end='';fit();updK()};setTimeout(fit,0);
+    const d=btn('×',()=>{L.cc.splice(i,1);redraw();updK()},'del');d.setAttribute('aria-label','حذف الجهة');r.append(c,t,d);w.append(r)});
   const nr=mkE('div','ccnew');const ni=document.createElement('input');ni.placeholder='جهة جديدة (مثال: مديرية مجاري الأنبار / للتفضل بالاطلاع ... مع التقدير)';ni.setAttribute('aria-label','جهة جديدة');
-  const add=()=>{const v=ni.value.trim();if(!v)return;L.cc.splice(Math.max(0,L.cc.length-1),0,{to:v,purpose:'',end:''});redraw();upd()};ni.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  const add=()=>{const v=ni.value.trim();if(!v)return;L.cc.splice(Math.max(0,L.cc.length-1),0,{to:v,purpose:'',end:''});redraw();updK()};ni.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
   nr.append(ni,btn('إضافة',add,'pri'));w.append(nr);box.append(w);
   if(reset)box.append(reset);
 }
@@ -5226,7 +5237,7 @@ function drawLetter2(){
   rg('مستوى التوقيع (أعلى ← سالب)','sigY',-30,50);rg('إزاحة التوقيع عن اليسار','sigX',-4,60);sgRg(box,L);
   box.append(fk('لجنة المتابعة ( [لجنة المتابعة] )',L,'follow','text','full'),fk('عنوان قائمة التوزيع',L,'ccHead','text','full'));
   box.append(mkE('p','hint','قائمة التوزيع — يمكن استخدام: [الشركة] [تاريخ المطالعة] [لجنة المتابعة]'));
-  ccEditor(box,L,drawLetter2,btn('إعادة القائمة الافتراضية',()=>{L.cc=defL2().cc;drawLetter2();upd()}));
+  ccEditor(box,L,drawLetter2,btn('إعادة القائمة الافتراضية',()=>{L.cc=defL2().cc;drawLetter2();upd()}),'o2');
 }
 function bindV4(){
   $('m_to').value=S.m.to;$('m_to').oninput=e=>{S.m.to=e.target.value;upd()};

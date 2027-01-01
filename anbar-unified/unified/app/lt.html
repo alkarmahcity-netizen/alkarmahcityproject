@@ -153,7 +153,7 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
 /* شعار المحافظة علامة مائية خفيفة خلف النص: عرضه 60% من عرض الورقة (126 ملم) في وسط كل صفحة */
 .page .dent{position:absolute;left:10mm;bottom:13mm;font-family:Arial,Tahoma,sans-serif;font-size:7pt;line-height:1;color:#000;opacity:.45;white-space:nowrap;direction:rtl;unicode-bidi:isolate;z-index:1;pointer-events:none}
 .page .wm{position:absolute;left:50%;top:var(--wmy,148.5mm);width:126mm;height:auto;aspect-ratio:791/820;transform:translate(-50%,-50%);opacity:var(--wmo,.08);z-index:-1;pointer-events:none;user-select:none}
-.page table.flow{width:100%;border-collapse:collapse}.page table.flow td{padding:0 14mm 0 13mm;vertical-align:top}
+.page table.flow{width:100%;border-collapse:collapse}.page table.flow td{padding:0 var(--mgR,14mm) 0 var(--mgL,13mm);vertical-align:top}
 .page .spT{height:calc(7mm + min(48.39mm*var(--hk,1),48.39mm))}.page .spB{height:17mm}
 .page .mrow{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;margin-top:1mm}
 .page .meta{font-family:var(--mtff,Arial);font-weight:700;font-size:calc(var(--mtFz,11)*1pt);line-height:1.55}   /* العدد والتاريخ: خط وحجم مستقلان (الافتراضي Arial 11) */
@@ -180,7 +180,7 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
 .page .sig .sp{height:calc(12mm*var(--k))}.page .sig .dt{direction:ltr;margin-top:1mm}
 .page .att .cc{margin-top:calc(12mm*var(--k))}
 .page .cc{font-size:calc(var(--ccFz)*1pt*var(--cck,1));line-height:var(--ccLh);break-inside:avoid;font-weight:400}.page .cc li{font-weight:var(--ccw,400)}
-.page .ccb{position:absolute;right:14mm;width:118mm;bottom:calc(12mm + var(--ccGap)*1mm);z-index:2}
+.page .ccb{position:absolute;right:var(--mgR,14mm);width:118mm;bottom:calc(12mm + var(--ccGap)*1mm);z-index:2}
 .page .att ul.al{list-style:none;margin:1mm 0 0;padding:0}
 /* المرفقات: 1 سم أسفل المتن أقصى اليمين، مستقلة عن مسافة توقيع صاحب الكتاب */
 .page .tail .att.hasat{margin-top:calc(10mm - var(--sgg,20)*1mm)}
@@ -197,7 +197,7 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
 .page .cc .h{font-weight:700;text-decoration:underline}.page .cc ul{margin:1mm 0 0;padding-inline-start:6mm}.page .cc li{margin:0}
 .page .sp-err{text-decoration:underline wavy #e00000;text-decoration-thickness:1.5px;text-underline-offset:3px}
 .page .bl{color:#666;font-weight:400;letter-spacing:1px}
-.pbreak{position:absolute;left:0;right:0;border-top:1.5px dashed #c00;pointer-events:none}.pbreak span{position:absolute;left:4px;top:-18px;font:11px Tahoma;color:#c00;background:#fff;padding:0 4px}
+.pbreak{position:absolute;left:0;right:0;border-top:1.5px dashed #c00;pointer-events:none}.page .pgno{position:absolute;left:0;right:0;text-align:center;font-family:Arial,Tahoma,sans-serif;font-size:9pt;line-height:1;color:#000;direction:rtl;unicode-bidi:isolate;z-index:1;pointer-events:none;white-space:nowrap;display:none}.page .pgno.l{left:var(--mgL,13mm);right:auto;text-align:left}.pginfo{font-size:12px;color:#556;white-space:nowrap}.pbreak span{position:absolute;left:4px;top:-18px;font:11px Tahoma;color:#c00;background:#fff;padding:0 4px}
 @media print{
   @page{size:A4;margin:0}
   html,body{height:auto;background:#fff}
@@ -210,6 +210,7 @@ mark{background:#ffe066;color:inherit;border-radius:3px;padding:0 1px}
   .page .sp-err{text-decoration:none}
   .page .qrph{display:none}
   .pbreak{display:none}
+  .page .pgno{display:block}
   #outBan,.outban,#whoModal{display:none!important}   /* شريط «🖨 طُبع بواسطة…» للشاشة فقط: كان يُطبع أعلى الكتاب فيدفعه ويضيف صفحة فارغة */
 }
 .fmtbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 8px;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;background:#fafaf6}
@@ -12703,7 +12704,7 @@ async function loadSavedFonts(collect){if(!DESK||!DESK.fontsList)return 0;
   for(const f of L){try{if(!f||!f.family||!f.data)continue;const ff=new FontFace(f.family,f.data,{weight:String(f.weight||400),style:f.italic?'italic':'normal'});await ff.load();document.fonts.add(ff);SAVED.add(f.family);n++;
     if(!FONTS[f.family])FONTS[f.family]=`'${f.family.replace(/'/g,'')}','AnbarNaskh',serif`;}catch(_){}}
   for(const k in _fi)delete _fi[k];return n;}
-const PO_DEF={ff:'Simplified Arabic',sgFf:'PT Bold Heading',toFf:'',sjFf:'',orFf:'',sgGap:20,mtFf:'Arial',mtFz:11,fz:15,toFz:16,sjFz:16,sgFz:15,ccFz:10,ccLh:150,ccB:0,orSj:1,toHz:1,wm:1,wmO:8,ccBottom:1,ccGap:5,lh:165,bodyBold:1,signBold:1,hk:100,cg:2,kash:1,digits:1,fit:1,qr:1,sjU:1,toU:0,orU:0};
+const PO_DEF={ff:'Simplified Arabic',sgFf:'PT Bold Heading',toFf:'',sjFf:'',orFf:'',sgGap:20,mtFf:'Arial',mtFz:11,fz:15,toFz:16,sjFz:16,sgFz:15,ccFz:10,ccLh:150,ccB:0,orSj:1,toHz:1,wm:1,wmO:8,ccBottom:1,ccGap:5,lh:165,bodyBold:1,signBold:1,hk:100,cg:2,kash:1,digits:1,fit:1,qr:1,sjU:1,toU:0,orU:0,pgNum:1,kwn:1,mg:'n'};
 const PO=()=>{const o=Object.assign({},PO_DEF,DB.settings.po||{});try{if(LTM&&!(DB.settings.po&&DB.settings.po.hk!=null))o.hk=85;}catch(_){}   /* مطالعات اللجان (طويلة): ترويسة أصغر افتراضياً لتتسع الصفحة — تتغير من «حجم الترويسة» */
   o.cgMm=Math.min(10,Math.max(1,+o.cgMm||10));o.kashP=Math.min(100,Math.max(0,o.kashP!=null&&o.kashP!==''?+o.kashP:(o.kash?100:0)));o.kash=o.kashP>0?1:0;
   o.sgMm=Math.min(50,Math.max(3,+(o.sgMm!=null?o.sgMm:o.sgCm!=null?o.sgCm*10:(+o.sgGap||20))||20));o.sgGap=o.sgMm;   /* المتن/الخاتمة ← التوقيع: 3–50 ملم */
@@ -13027,7 +13028,7 @@ const toList=r=>[r.to||''].concat(r.type==='memo'||r.type==='note'?(r.tos||[]).m
 const afterOf=r=>String(r.after||'').split('\n').map(x=>x.trim()).filter(Boolean);
 function pageHtml(r,screen){const o=PO(),yr=(r.date||today()).slice(0,4);
   const bad=screen?new Set(spellIssues(r.body).map(x=>x.from).filter(x=>!/\s/.test(x))):null;
-  const st=`--cgmm:${o.cgMm};--ccw:${+o.ccB?700:400};--wmo:${(o.wmO||8)/100};--ff:${FONTS[o.ff]||FONTS['Simplified Arabic']};--fz:${o.fz};--toFz:${o.toFz};--sjFz:${o.sjFz};--sgFz:${o.sgFz};--ccFz:${o.ccFz};--lh:${o.lh/100};--bw:${o.bodyBold?700:400};--sgw:${o.signBold?700:400};--hk:${o.hk/100};--cg:${o.cg};--sgff:${FONTS[o.sgFf]||FONTS['PT Bold Heading']};--toff:${FONTS[o.toFf]||'var(--ff)'};--sjff:${FONTS[o.sjFf]||'var(--ff)'};--orff:${FONTS[o.orFf]||'var(--ff)'};--ccLh:${o.ccLh/100};--mtff:${FONTS[o.mtFf]||FONTS.Arial};--mtFz:${o.mtFz};--sgg:${o.sgGap};--tomm:${o.toMm};--ccGap:${o.ccGap}`;
+  const st=`--cgmm:${o.cgMm};--ccw:${+o.ccB?700:400};--wmo:${(o.wmO||8)/100};--ff:${FONTS[o.ff]||FONTS['Simplified Arabic']};--fz:${o.fz};--toFz:${o.toFz};--sjFz:${o.sjFz};--sgFz:${o.sgFz};--ccFz:${o.ccFz};--lh:${o.lh/100};--bw:${o.bodyBold?700:400};--sgw:${o.signBold?700:400};--hk:${o.hk/100};--cg:${o.cg};--sgff:${FONTS[o.sgFf]||FONTS['PT Bold Heading']};--toff:${FONTS[o.toFf]||'var(--ff)'};--sjff:${FONTS[o.sjFf]||'var(--ff)'};--orff:${FONTS[o.orFf]||'var(--ff)'};--ccLh:${o.ccLh/100};--mtff:${FONTS[o.mtFf]||FONTS.Arial};--mtFz:${o.mtFz};--sgg:${o.sgGap};--tomm:${o.toMm};--ccGap:${o.ccGap};--mgR:${MG()[0]}mm;--mgL:${MG()[1]}mm`;
   const ccOn=r.cc.filter(x=>x.on&&x.t.trim());
   const att=String(r.attach||'').split('\n').map(x=>x.trim()).filter(Boolean);
   const blankDate=`<span class="dt">${yr} /&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`;   /* فراغ للشهر ولليوم بعد الشرطة الأخيرة (كان اليوم يُكتب ملاصقاً لعبارة «التاريخ :») */
@@ -13087,6 +13088,8 @@ function verifyQR(text,paperTitle){const t=String(text||'').replace(/\r/g,'');co
   return {ok:true,msg:'قسم الشؤون الهندسية — شهادة صحيحة ☑',why:rec?`مسجَّل في سجل الكتب${rec.no?' بالعدد '+rec.no:''}${rec.date?' في '+ymd(rec.date):''}`:'رمز التحقق سليم (الكتاب غير موجود في سجل هذه الحاسبة)',subj,to,rec};}
 /* الأرقام في المطبوع (إعدادات الطباعة ← «الأرقام»): 1 عربية (١٢٣) — وتبقى إنكليزية الأرقامُ الملاصقة لحروف إنكليزية (إحداثيات E43.283021، رموز، Word)؛
    0 كما كُتبت في النص؛ 3 إنكليزية كلها (123) */
+/* هوامش الكتاب (يمين، يسار) بالملم: عادية 14/13 (الافتراضي السابق)، عريضة 20/20، ضيقة 10/10 */
+const MG=()=>({w:[20,20],s:[10,10]})[PO().mg]||[14,13];
 const DIGM=()=>{const d=PO().digits;return d===0||d==='0'?0:d===3||d==='3'?3:1;};
 const LATIN_TOK=/[A-Za-z][A-Za-z0-9.,:\/_+\-]*|[0-9][0-9.,:\/_+\-]*[A-Za-z][A-Za-z0-9.,:\/_+\-]*/g;
 const arSmart=t=>{let out='',last=0;t.replace(LATIN_TOK,(m,off)=>{out+=A(t.slice(last,off))+m;last=off+m.length;return m;});return out+A(t.slice(last));};
@@ -13216,13 +13219,35 @@ function fitPage(p){const T0=performance.now();{const pg=p.closest('#pages');if(
     /* لم يدخل صفحة واحدة حتى بأصغر خط: يُكتب على صفحات بحجمه الطبيعي (لا معنى لتصغيره)، ويُصغَّر قليلاً فقط (حتى 85%) إن بقيت
        التواقيع وحدها في الصفحة الأخيرة — بعدد صفحات الطباعة الفعلي (printPages) فتطابق المعاينةُ المطبوع */
     if(overflows(p)&&!(R()&&R().type==='order')){K(1);G(1);let ok=null;for(let x=1;x>=0.849;x-=0.01){K(x);if(bodyOnLast(p,printPages(p).n)){ok=x;break;}}
-      if(ok==null){K(1);FITMSG='التواقيع وحدها في الصفحة الأخيرة — أضف سطراً إلى المتن أو اختر عدد الصفحات من «ملاءمة»';}else K(ok);}
+      if(ok==null){K(1);if(!kwnFix(p))FITMSG='التواقيع وحدها في الصفحة الأخيرة — أضف سطراً إلى المتن أو اختر عدد الصفحات من «ملاءمة»';}else K(ok);}
     FITK=k;}
   /* إن بقي الكتاب أطول من صفحة: الصفحة بطول عدد صحيح من صفحات A4 لتنزل «صورة عنه إلى» إلى أسفل الصفحة الأخيرة */
   let n=1;if(NT||overflows(p)){n=Math.max(NT?1:2,printPages(p).n);}
   p.style.minHeight=(n*297)+'mm';LASTN=n;window.__fit={k:FITK,l:+FITL.toFixed(2),msg:FITMSG,n,target:NT,tries:NT?window.__fitTries||0:0,last:bodyOnLast(p,n),ms:Math.round(performance.now()-T0)};{const fi=document.getElementById('fitInfo');if(fi){fi.textContent=NT?(FITMSG?'⚠':`${A(Math.round(FITK*100))}%`):'';fi.title=NT?(FITMSG||`${n===1?'صفحة واحدة':n===2?'صفحتان':A(n)+' صفحات'} — الخط ${A(Math.round(FITK*100))}% وتباعد الأسطر ${A(Math.round(FITL*100))}%`):'';if(NT&&FITMSG&&FITMSG!==window.__lastFitMsg)flash(FITMSG,true);window.__lastFitMsg=NT?FITMSG:"";if(fi)fi.classList.toggle('warn',!!FITMSG);}}
   p.querySelectorAll('.wm.c').forEach(x=>x.remove());const wm=p.querySelector('.wm');if(wm)for(let i=1;i<n;i++){const c=wm.cloneNode();c.classList.add('c');c.style.setProperty('--wmy',(i*297+148.5)+'mm');p.appendChild(c);}}
-function markBreaks(p){p.querySelectorAll('.pbreak').forEach(x=>x.remove());const n=Math.round(p.getBoundingClientRect().height/(297*MM));for(let i=1;i<n;i++){const d=document.createElement('div');d.className='pbreak';d.style.top=(i*297)+'mm';d.innerHTML=`<span>نهاية الصفحة ${A(i)} — يكمل في صفحة ثانية بالترويسة نفسها</span>`;p.appendChild(d);}}
+/* «الإبقاء مع التالي»: إن بقيت الخاتمة والتوقيع وحدهما في الصفحة الأخيرة تُنقل آخر فقرة من المتن إلى بدايتها
+   (هامش علوي يتجاوز حدّ الصفحة السابقة بقواعد printPages نفسها؛ وعند الطباعة يُلغى الهامش عند بداية الصفحة الجديدة) */
+function kwnFix(p){if(+PO().kwn===0)return false;const b=p.querySelector('.body');if(!b)return false;
+  const els=[...b.children].filter(e=>!e.classList.contains('gap')&&e.getBoundingClientRect().height>0);if(els.length<2)return false;
+  const L=els[els.length-1],H=297*MM,SAFE=5*MM;if(L.getBoundingClientRect().height>H*.45)return false;
+  let P=printPages(p);if(bodyOnLast(p,P.n))return true;
+  const y=L.getBoundingClientRect().top-P.pt,k=P.segs.findIndex(s=>y>=s[0]-1&&y<s[1]);if(k<0)return false;
+  const spT=p.querySelector('.spT').getBoundingClientRect().height,spB=p.querySelector('.spB').getBoundingClientRect().height;
+  const lim=P.segs[k][0]+(k?H-spT-spB:H-spB)-SAFE,add=lim+SAFE+MM-y;if(add<=0)return false;
+  const m0=parseFloat(getComputedStyle(L).marginTop)||0;L.style.marginTop=(m0+add)+'px';L.classList.add('kwn');
+  P=printPages(p);if(bodyOnLast(p,P.n)){window.__kwn=1;return true;}L.style.marginTop='';L.classList.remove('kwn');return false;}
+/* مواضع بداية كل صفحة مطبوعة (بقواعد printPages نفسها، لا كل 297 ملم) + ترقيم الصفحات للطباعة + عدد الصفحات والكلمات */
+function markBreaks(p){p.querySelectorAll('.pbreak,.pgno').forEach(x=>x.remove());
+  let n=Math.max(1,Math.round(p.getBoundingClientRect().height/(297*MM))),segs=[];if(n>1){try{segs=printPages(p).segs;}catch(_){segs=[];}}
+  const dg=x=>DIGM()===3?String(x):A(x);
+  /* الطابعة لا تترك سطراً واحداً من فقرة أسفل الصفحة ولا أعلاها (سطران على الأقل في كل جانب): موضع العلامة يتبع ذلك */
+  const pt=p.getBoundingClientRect().top,snap=y=>{for(const e of p.querySelectorAll('.body>p,.body>div')){const r=e.getBoundingClientRect(),t=r.top-pt,bt=r.bottom-pt;if(!(t<y-1&&bt>y+1))continue;
+      const rg=document.createRange();rg.selectNodeContents(e);const tops=[...new Set([...rg.getClientRects()].filter(x=>x.height>2).map(x=>Math.round(x.top-pt)))].sort((u,v)=>u-v),L=[];for(const v of tops)if(!L.length||v-L[L.length-1]>3)L.push(v);
+      let k=L.filter(v=>v<y-1).length;if(L.length-k<2)k=L.length-2;return k>=2?L[k]:t;}return y;};
+  for(let k=1;k<n;k++){const d=document.createElement('div');d.className='pbreak';if(segs[k])d.style.top=snap(segs[k][0])+'px';else d.style.top=(k*297)+'mm';d.innerHTML=`<span>بداية الصفحة ${dg(k+1)} من ${dg(n)} — تُطبع بالترويسة نفسها</span>`;p.appendChild(d);}
+  if(n>1&&+PO().pgNum!==0){const cc=!!p.querySelector('.ccb'),de=!!p.querySelector('.dent');
+    for(let i=0;i<n;i++){const d=document.createElement('div'),last=i===n-1;d.className='pgno'+(last&&cc?' l':'');d.style.top=`calc(${(i+1)*297}mm - ${last&&cc&&de?20.5:16.5}mm)`;d.textContent=`صفحة ${dg(i+1)} من ${dg(n)}`;p.appendChild(d);}}
+  const pi=document.getElementById('pgInfo');if(pi){const w=((p.querySelector('.body')||{}).innerText||'').match(/[\u0600-\u06FFA-Za-z0-9]+/g)||[];pi.textContent=`${n===1?'صفحة واحدة':n===2?'صفحتان':dg(n)+' صفحات'} · ${dg(w.length)} كلمة`;}}
 function fitPreview(){const pg=document.getElementById('pages'),col=document.querySelector('.prev-col');if(!pg||!col)return;const k=Math.min(1,(col.clientWidth-24)/(210*MM));pg.style.transform=`scale(${k})`;pg.style.height=(pg.scrollHeight*k)+'px';}
 window.addEventListener('resize',()=>{if(view==='edit')fitPreview();});
 
@@ -13377,7 +13402,7 @@ const asvText=()=>'💾 حفظ تلقائي كل 3 دقائق'+(LASTAUTO?' — �
 function openRec(id){curId=id;view='edit';const r=R();if(!r)return renderHome();SNAP=r.out?JSON.parse(JSON.stringify(r)):null;if(DB.settings.lastOpen!==id){DB.settings.lastOpen=id;clearTimeout(saveT);saveT=setTimeout(persist,400);}
   main.innerHTML=`<div class="ed-bar"><button class="btn sm" data-act="home">→ الكتب</button><span class="ttl" id="edTitle"></span><span class="asv" id="asv" title="كل تعديل يُحفظ فوراً، ويُحفظ الكتاب كاملاً تلقائياً كل 3 دقائق">${asvText()}</span><span class="vtog"><button data-act="vform" class="on">📝 النموذج</button><button data-act="vprev">👁 المعاينة</button></span>
    <select data-b="status"><option value="draft" ${r.status!=='sent'?'selected':''}>مسودة</option><option value="sent" ${r.status==='sent'?'selected':''}>صادر</option></select>
-   <span class="fbar"><input id="fq" type="search" placeholder="🔍 بحث في المتن" autocomplete="off"><small id="fcount"></small><button class="btn sm" data-act="findnext" title="الانتقال إلى الموضع التالي في النص">التالي</button></span><button class="btn sm" data-act="savetpl">${r.tpl?'قالب ✓':'حفظ كقالب'}</button><button class="btn sm" data-act="savejson" title="حفظ هذا الكتاب في ملف JSON (يُفتح لاحقاً على أي حاسبة)">💾 JSON</button><label class="fitsel" title="ملاءمة الكتاب لعدد صفحات: يضبط البرنامج حجم الخطوط وتباعد الأسطر معاً ليملأ الكتاب الصفحات المختارة، وفي الصفحة الأخيرة جزء من المتن مع الخاتمة والتوقيع"><span>📐 ملاءمة</span><select data-fitpages aria-label="ملاءمة الكتاب لعدد صفحات">${[[0,'تلقائي'],[1,'صفحة واحدة'],[2,'صفحتان'],[3,'3 صفحات'],[4,'4 صفحات']].map(([v,t])=>`<option value="${v}" ${(+r.fitPages||0)===v?'selected':''}>${t}</option>`).join('')}</select><small id="fitInfo"></small></label><button class="btn sm" data-act="word">Word</button><button class="btn sm" data-act="pdf">PDF</button><button class="btn sm primary" data-act="print">طباعة</button></div>
+   <span class="fbar"><input id="fq" type="search" placeholder="🔍 بحث في المتن" autocomplete="off"><small id="fcount"></small><button class="btn sm" data-act="findnext" title="الانتقال إلى الموضع التالي في النص">التالي</button></span><button class="btn sm" data-act="savetpl">${r.tpl?'قالب ✓':'حفظ كقالب'}</button><button class="btn sm" data-act="savejson" title="حفظ هذا الكتاب في ملف JSON (يُفتح لاحقاً على أي حاسبة)">💾 JSON</button><label class="fitsel" title="ملاءمة الكتاب لعدد صفحات: يضبط البرنامج حجم الخطوط وتباعد الأسطر معاً ليملأ الكتاب الصفحات المختارة، وفي الصفحة الأخيرة جزء من المتن مع الخاتمة والتوقيع"><span>📐 ملاءمة</span><select data-fitpages aria-label="ملاءمة الكتاب لعدد صفحات">${[[0,'تلقائي'],[1,'صفحة واحدة'],[2,'صفحتان'],[3,'3 صفحات'],[4,'4 صفحات']].map(([v,t])=>`<option value="${v}" ${(+r.fitPages||0)===v?'selected':''}>${t}</option>`).join('')}</select><small id="fitInfo"></small></label><small id="pgInfo" class="pginfo"></small><button class="btn sm" data-act="word">Word</button><button class="btn sm" data-act="pdf">PDF</button><button class="btn sm primary" data-act="print">طباعة</button></div>
    <div class="editor"><div class="form-col" id="form"></div><div class="prev-col"><div id="pages"></div></div></div>`;
   renderForm();renderPreview(true);document.getElementById('fq').oninput=()=>{FINDQ=document.getElementById('fq').value;FINDI=-1;markFind();};}
 function renderForm(){const r=R(),S=settings();if(!r)return;try{paintOutBanner();}catch(_){}
@@ -13450,7 +13475,7 @@ function renderForm(){const r=R(),S=settings();if(!r)return;try{paintOutBanner()
     ${pchk('شعار المحافظة علامة مائية في خلفية الكتاب (60% من الورقة)','wm')}${PO().wm?po('وضوح العلامة المائية','wmO',3,25,1,'%'):''}
     <div class="full" style="border-top:1px solid var(--line);margin-top:4px"></div>
     ${po('التمطيط العربي (الكشيدة) — 0 = بلا تمطيط، 100 = يملأ السطر فلا تظهر فراغات','kashP',0,100,5,'%')}<span></span>
-    ${pchk('خط تحت الموضوع «م /»','sjU')}${pchk('خط تحت «الى /» (الجهة)','toU')}${pchk('خط تحت «(أمر إداري)»','orU')}${pchk('طباعة «م / الموضوع» في الأمر الإداري','orSj')}${pchk('«إلى /» بالهمزة (بدل «الى /»)','toHz')}${pchk('متن غامق','bodyBold')}${pchk('توقيع غامق','signBold')}<label class="fld"><span>الأرقام في الكتاب</span><select data-po="digits">${[['1','عربية (١٢٣) — والملاصقة لحروف إنكليزية تبقى إنكليزية (E43.28)'],['0','كما كُتبت في النص (عربي وإنكليزي معاً)'],['3','إنكليزية كلها (123)']].map(([v,t])=>`<option value="${v}" ${String(DIGM())===v?'selected':''}>${t}</option>`).join('')}</select></label>${pchk('تصغير تلقائي ليبقى الكتاب في صفحة واحدة','fit')}${pchk('رمز QR للتحقق (يظهر عند اعتماد الكتاب «صادراً»)','qr')}
+    ${pchk('خط تحت الموضوع «م /»','sjU')}${pchk('خط تحت «الى /» (الجهة)','toU')}${pchk('خط تحت «(أمر إداري)»','orU')}${pchk('طباعة «م / الموضوع» في الأمر الإداري','orSj')}${pchk('«إلى /» بالهمزة (بدل «الى /»)','toHz')}${pchk('متن غامق','bodyBold')}${pchk('توقيع غامق','signBold')}<label class="fld"><span>الأرقام في الكتاب</span><select data-po="digits">${[['1','عربية (١٢٣) — والملاصقة لحروف إنكليزية تبقى إنكليزية (E43.28)'],['0','كما كُتبت في النص (عربي وإنكليزي معاً)'],['3','إنكليزية كلها (123)']].map(([v,t])=>`<option value="${v}" ${String(DIGM())===v?'selected':''}>${t}</option>`).join('')}</select></label>${pchk('تصغير تلقائي ليبقى الكتاب في صفحة واحدة','fit')}<label class="fld"><span>هوامش الكتاب (يمين / يسار)</span><select data-po="mg">${[['n','عادية — 14 / 13 ملم'],['w','عريضة — 20 / 20 ملم'],['s','ضيقة — 10 / 10 ملم']].map(([v,t])=>`<option value="${v}" ${(PO().mg||'n')===v?'selected':''}>${t}</option>`).join('')}</select></label>${pchk('ترقيم الصفحات «صفحة ١ من ٢» في الطباعة (عند تجاوز الكتاب صفحة واحدة)','pgNum')}${pchk('إذا بقي التوقيع وحده في الصفحة الأخيرة تنتقل معه آخر فقرة من المتن','kwn')}${pchk('رمز QR للتحقق (يظهر عند اعتماد الكتاب «صادراً»)','qr')}
     <div class="full"><button class="btn sm" data-act="poreset">إعادة الافتراضي</button></div></div></details>
   <details class="sec"><summary>القاموس الخاص (تصحيحات تُحفظ في البرنامج)</summary><div class="sec-body">
     <div class="ccl">${S.dict.length?S.dict.map((x,i)=>`<div class="it" style="grid-template-columns:1fr auto 1fr auto"><s style="color:var(--red)">${esc(x.w)}</s><span>←</span><b>${esc(x.r)}</b><button class="btn sm danger" data-act="dictdel" data-i="${i}">×</button></div>`).join(''):'<div class="hint">لا توجد تصحيحات خاصة بعد.</div>'}</div>
@@ -13642,7 +13667,7 @@ function buildDocx(r){const o=Object.assign({},PO()),K=FITK;o.lh=Math.round(o.lh
   if(r.type==='asph'){body.length=0;body.push(asphDocx(r,run,para,o,yr));}
   /* هامش السيد نائب المحافظ يُكتب يدوياً في أي فراغ من المطالعة (لا مستطيل) */
   const hk=o.hk/100,hw=Math.min(204,204*hk),hh=hw*580/2445,topTw=Math.round((5+hh+3)*56.7);
-  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${topTw}" w:right="794" w:bottom="964" w:left="737" w:header="283" w:footer="340" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${topTw}" w:right="${Math.round(MG()[0]*56.7)}" w:bottom="964" w:left="${Math.round(MG()[1]*56.7)}" w:header="283" w:footer="340" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
   const hdr=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:ind w:left="-567" w:right="-624"/><w:jc w:val="center"/></w:pPr>${wpic('rIdI1',1,hw,hh)}${o.wm?wmAnchor('rIdWM',9,(o.wmO||8)/100,!!WMF[(o.wmO||8)/100]):''}</w:p></w:hdr>`;
   const ccFX=ccFoot?para(run('صورة عنه إلى :',{sz:o.ccFz,b:1,u:1}),{after:0})+ccL.map((x,i)=>i===ccL.length-1?para(run('•\t'+x.t,{sz:o.ccFz,b:+o.ccB?1:0}),{after:Math.round(o.ccGap*56.7),line:Math.round(240*o.ccLh/100),ind:'<w:ind w:left="284" w:hanging="284"/>'}):ccPara(x)).join(''):'';
   const entP=entryText(r)?`<w:p><w:pPr><w:jc w:val="left"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:color w:val="8C8C8C"/><w:sz w:val="14"/><w:szCs w:val="14"/><w:rtl/></w:rPr><w:t xml:space="preserve">${X(o.digits?A(entryText(r)):entryText(r))}</w:t></w:r></w:p>`:'';
@@ -13770,7 +13795,12 @@ main.addEventListener('change',e=>{const el=e.target;if(view!=='edit')return;if(
   if(el.dataset.b==='to')rememberTo(R());});
 /* ===== شريط تنسيق المتن ===== */
 function fxTa(){return document.querySelector('textarea[data-b="body"]');}
-function fxCommit(ta,val,s,e){ta.value=val;ta.focus();try{ta.setSelectionRange(s,e);}catch(_){}ta.dispatchEvent(new Event('input',{bubbles:true}));}
+/* يُدخل التغيير بأمر تحرير (insertText) لا بإسناد النص كاملاً، فيبقى سجل التراجع: Ctrl+Z يتراجع عن التنسيق وعمّا قبله */
+function fxCommit(ta,val,s,e){const old=ta.value;ta.focus();let a=0;while(a<old.length&&a<val.length&&old[a]===val[a])a++;let zo=old.length,zn=val.length;while(zo>a&&zn>a&&old[zo-1]===val[zn-1]){zo--;zn--;}
+  let ok=false;try{ta.setSelectionRange(a,zo);ok=document.execCommand('insertText',false,val.slice(a,zn));}catch(_){ok=false;}
+  if(!ok||ta.value!==val)ta.value=val;try{ta.setSelectionRange(s,e);}catch(_){}ta.dispatchEvent(new Event('input',{bubbles:true}));}
+/* Ctrl+B غامق وCtrl+U خط تحت داخل مربع المتن (بأي لغة لوحة مفاتيح) */
+document.addEventListener('keydown',e=>{const ta=e.target;if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||!ta||ta.tagName!=='TEXTAREA'||ta.dataset.b!=='body')return;const k=e.code==='KeyB'?'b':e.code==='KeyU'?'u':'';if(!k)return;e.preventDefault();fxInline(k);});
 function fxFlags(o){return (o.c?'#'+o.c:'')+(o.hl?'^'+o.hl:'')+(o.u?'_':'')+(o.b?'*':'');}
 function fxInline(kind,v){const ta=fxTa();if(!ta)return;const s=ta.selectionStart,e=ta.selectionEnd,t=ta.value;
   if(s===e){flash('حدّد جزءاً من النص أولاً',true);return;}

@@ -25,7 +25,7 @@ html[data-ui="day"] .brand img{background:#fff;box-shadow:0 0 0 1px var(--d-edge
 html[data-ui="day"] .tab{color:var(--d-ink-2);display:inline-flex;align-items:center;gap:6px;border-radius:10px;margin:7px 1px 8px;padding:0 11px;border:1px solid transparent;position:relative}
 html[data-ui="day"] .tab .ui-i{width:16px;height:16px;flex:none}
 html[data-ui="day"] .tab:hover{color:var(--d-ink);background:rgba(255,255,255,.45)}
-html[data-ui="day"] .tab.on{color:var(--d-active);background:var(--d-spec),rgba(255,255,255,.75);border-color:var(--d-edge);box-shadow:0 1px 0 #fff inset,0 4px 12px rgba(26,115,232,.2)}
+html[data-ui="day"] .tab.on{color:#0f4aa8;background:var(--d-spec),rgba(255,255,255,.75);border-color:var(--d-edge);box-shadow:0 1px 0 #fff inset,0 4px 12px rgba(26,115,232,.2)}
 html[data-ui="day"] .tab.on::after{content:"";position:absolute;inset:auto 28% -9px 28%;height:2px;border-radius:2px;background:var(--d-active)}
 html[data-ui="day"] .bar .btn{background:rgba(255,255,255,.55);border:1px solid var(--d-edge);color:var(--d-ink);border-radius:10px;display:inline-flex;align-items:center;gap:4px;box-shadow:0 1px 0 #fff inset}
 html[data-ui="day"] .bar .btn .ui-i{width:17px;height:17px}
@@ -66,7 +66,7 @@ html[data-ui="day"] .tile .lock{color:var(--d-warn)}html[data-ui="day"] .tile .l
 /* عناوين الصفحات */
 html[data-ui="day"] h1.pt,html[data-ui="day"] .fb-h h1{color:var(--d-ink);text-shadow:0 0 14px rgba(255,255,255,.95),0 0 3px #fff}
 html[data-ui="day"] main.page:not(#pg-home):not(#pg-cc) :is(.sub,.hint){color:var(--d-ink-2);text-shadow:0 0 6px rgba(255,255,255,.9)}
-html[data-ui="day"] .subtabs{border-bottom-color:var(--d-edge)}html[data-ui="day"] .st{color:var(--d-ink-2)}html[data-ui="day"] .st.on{color:var(--d-active);border-bottom-color:var(--d-active)}
+html[data-ui="day"] .subtabs{border-bottom-color:var(--d-edge)}html[data-ui="day"] .st{color:var(--d-ink-2)}html[data-ui="day"] .st.on{color:#0f4aa8;border-bottom-color:var(--d-active)}html[data-ui="day"] .chip.blue{color:#1558c0;border-color:#1558c0}html[data-ui="day"] .chip.ok{color:#0b7a44;border-color:#0b7a44}html[data-ui="day"] .chip.warn{color:#8f5600;border-color:#8f5600}html[data-ui="day"] .chip.warn2{color:#a84a05;border-color:#a84a05}html[data-ui="day"] .chip.bad{color:#b3261e;border-color:#b3261e}html[data-ui="day"] .foot b{color:#0f4aa8}   /* 2.42.1: تباين أوضح (فحص Impeccable) */
 
 /* الألواح */
 html[data-ui="day"] :is(.card,.tw,.rbox,.dept,.comsel,.gd-ans,.ft){background:var(--d-spec),var(--d-glass);border:1px solid var(--d-edge);box-shadow:var(--d-shadow)}
@@ -86,7 +86,7 @@ html[data-ui="day"] :is(input:not([type=checkbox]):not([type=radio]):not([type=r
 html[data-ui="day"] :is(input,select,textarea):focus{border-color:var(--d-active);box-shadow:0 0 0 3px rgba(26,115,232,.18);outline:0}
 html[data-ui="day"] :is(.btn,.ar-btn,.dchip){background:var(--d-spec),rgba(255,255,255,.62);border-color:var(--d-edge);color:var(--d-ink);box-shadow:0 1px 0 #fff inset,0 2px 6px rgba(20,60,120,.1)}
 html[data-ui="day"] :is(.btn,.ar-btn,.dchip):hover{border-color:#fff;box-shadow:0 1px 0 #fff inset,0 4px 12px rgba(20,60,120,.18)}
-html[data-ui="day"] :is(.btn.pri,.ar-btn.p,.dchip.on){background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),var(--d-active);border-color:#5b9cf0;color:var(--d-on-accent);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 12px rgba(26,115,232,.35)}
+html[data-ui="day"] :is(.btn.pri,.ar-btn.p,.dchip.on){background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 50%),#1558c0;border-color:#3f7fd6;color:var(--d-on-accent);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 12px rgba(26,115,232,.35)}
 
 /* النوافذ والدرج */
 html[data-ui="day"] .ov{background:rgba(120,160,210,.35)}

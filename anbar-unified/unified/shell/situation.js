@@ -259,7 +259,54 @@ function group(P,f){const m={};P.forEach(p=>{const k=f(p)||'غير محدد';m[k
 function charts(R){const P=R.map(r=>r.p);
   const st=group(P,p=>p.status).map(([l,n])=>[l,n,KCOL[stKind(l)]]);
   const topCo=P.filter(p=>num(p.changeCost)>0).sort((a,b)=>num(b.changeCost)-num(a.changeCost)).slice(0,7).map(p=>[p.name||('اضبارة '+p.fileNo),num(p.changeCost),'#c2570c']);
-  return pcharts(R)+hbars('حالة المشاريع',st)+hbars('أعلى المشاريع بمبالغ أوامر التغيير (د.ع)',topCo,null,compact)+hbars('حسب القطاع (الجهة المستفيدة)',group(P,p=>sectorOf(p)==='غير محدد'?'':sectorOf(p)).slice(0,7).map(([l,n])=>[l,n,'#b08a2e']));}
+  return areaCard()+pcharts(R)+hbars('حالة المشاريع',st)+hbars('أعلى المشاريع بمبالغ أوامر التغيير (د.ع)',topCo,null,compact)+hbars('حسب القطاع (الجهة المستفيدة)',group(P,p=>sectorOf(p)==='غير محدد'?'':sectorOf(p)).slice(0,7).map(([l,n])=>[l,n,'#b08a2e']));}
+/* 2.42.0 — «ما تغيّر منذ آخر دخول» (بأسلوب Change Summary من affectUI): للمدير فقط (كلمة سر المدير أو حاسبته المعتمدة، وليس في نسخة الاطلاع).
+   يقارن الموقف الآن بما كان عند آخر جلسة على هذه الحاسبة: أول فتح للبرنامج يأخذ آخر لقطة محفوظة أساساً للمقارنة، ثم تُحفظ اللقطة الحالية مع كل رسم.
+   محلي على هذه الحاسبة (localStorage) — لا يُزامَن ولا يكتب في الموقف. «✓ اطّلعت» يجعل الحالي أساساً جديداً. */
+const CHG_VIS=()=>{try{const D=window.desktop;return !!D&&!D.viewer&&!!(D.finState&&D.finState().visible);}catch(_){return false;}};
+function chgSnap(R){const P=R.map(r=>r.p),ids=f=>P.filter(f).map(p=>String(p.fileNo)),nm={};P.forEach(p=>{nm[String(p.fileNo)]=p.name||('اضبارة '+p.fileNo);});
+  const act=P.filter(p=>has(p.actualPct));
+  return {t:Date.now(),nm,v:{n:P.length,ok:ids(p=>stKind(p.status)==='ok'),bad:ids(p=>stKind(p.status)==='bad'),late:ids(p=>/^warn/.test(stKind(p.status))),
+    paid:P.reduce((a,p)=>a+num(p.advPaid),0),avg:act.length?Math.round(act.reduce((a,p)=>a+Math.min(100,num(p.actualPct)),0)/act.length*10)/10:0}};}
+function chgSum(R){let host=$q('sitChg');const k='anbar_sitchg_'+(sitCom||'');
+  if(!CHG_VIS()||!R.length){if(host)host.remove();return;}
+  if(!host){host=document.createElement('div');host.id='sitChg';const kp=$q('kpis');kp.parentNode.insertBefore(host,kp);
+    host.addEventListener('click',e=>{if(e.target.closest('[data-chgok]')){try{localStorage.setItem(k+'_base',localStorage.getItem(k+'_last')||'');}catch(_){}delete host.dataset.h;chgSum(rows());}
+      const f=e.target.closest('[data-chgfn]');if(f)try{drawer(f.dataset.chgfn);}catch(_){}});}
+  const cur=chgSnap(R);let base=null;
+  try{if(!sessionStorage.getItem(k+'_sess')){sessionStorage.setItem(k+'_sess','1');const last=localStorage.getItem(k+'_last');if(last)localStorage.setItem(k+'_base',last);}
+    base=JSON.parse(localStorage.getItem(k+'_base')||'null');localStorage.setItem(k+'_last',JSON.stringify(cur));}catch(_){}
+  if(!base||!base.v){host.innerHTML='';host.hidden=true;return;}
+  const ago=t=>{const d=new Date(t),n=new Date(),dd=Math.floor((new Date(n.toDateString())-new Date(d.toDateString()))/864e5),hm=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});return dd<=0?'اليوم '+hm:dd===1?'أمس '+hm:d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate();};
+  const nmOf=f=>(cur.nm[f]||base.nm&&base.nm[f]||('اضبارة '+f));
+  const setRow=(l,key,goodUp)=>{const a=new Set(base.v[key]||[]),b=new Set(cur.v[key]),add=[...b].filter(x=>!a.has(x)),out=[...a].filter(x=>!b.has(x)),d=b.size-a.size;
+    const L=(arr,w)=>arr.length?`${w}: `+arr.slice(0,2).map(f=>`<a data-chgfn="${esc(f)}" title="${esc(nmOf(f))}">${esc(nmOf(f).length>26?nmOf(f).slice(0,25)+'…':nmOf(f))}</a>`).join('، ')+(arr.length>2?` و${arr.length-2} غيرها`:''):'';
+    return {l,v:String(b.size),d,good:d===0?'neu':(d>0)===goodUp?'good':'bad',sub:[L(add,'دخل'),L(out,'خرج')].filter(Boolean).join(' · ')||'بلا تغيير',ch:add.length+out.length};};
+  const numRow=(l,a,b,fmtv,goodUp,sub)=>{const d=Math.round((b-a)*10)/10;return {l,v:fmtv(b),d,dl:d?(d>0?'+':'−')+fmtv(Math.abs(d)):'0',good:!d||goodUp==null?'neu':(d>0)===goodUp?'good':'bad',sub,ch:d?1:0};};
+  const rowsC=[setRow('مشاريع منجزة','ok',true),setRow('مشاريع متوقفة','bad',false),setRow('متأخرة عن الخطة','late',false),
+    numRow('متوسط الإنجاز',base.v.avg,cur.v.avg,v=>pc(v)+'%',true,'الفعلي لكل المشاريع'),
+    numRow('السلف المصروفة',base.v.paid,cur.v.paid,compact,null,'بالدينار — من الموقف'),numRow('عدد المشاريع',base.v.n,cur.v.n,v=>String(Math.round(v)),null,'في الموقف')];
+  const any=rowsC.some(r=>r.ch);
+  const h=`<div class="chgtray"><div class="chgth"><b>منذ آخر دخول</b><small>${esc(ago(base.t))}</small>${any?'':'<small class="chgnone">— لا تغيير</small>'}<button type="button" class="chgok" data-chgok title="اجعل الموقف الحالي أساس المقارنة القادمة">✓ اطّلعت</button></div>
+    <div class="chgcard">${rowsC.map(r=>`<div class="chgr"><div class="chgm">${esc(r.l)}<small>${r.sub}</small></div><span class="chgvv"><span class="chgv">${esc(r.v)}</span><span class="chgd ${r.good}">${(t=>{const m=/^([+−]?[\d.,]+%?)(.*)$/.exec(t);return m?`<span dir="ltr">${esc(m[1])}</span>${esc(m[2])}`:esc(t);})(r.dl!=null?r.dl:(r.d>0?'+':r.d<0?'−':'')+Math.abs(r.d))}</span></span></div>`).join('')}</div></div>`;
+  host.hidden=false;if(host.dataset.h!==h){host.dataset.h=h;host.innerHTML=h;}}
+/* 2.41.0 — منحنى الإنجاز الشهري (رسم مساحي): متوسط الفعلي مقابل المخطط لكل شهر، من تقارير المقيم الشهرية لمشاريع الجدول المعروض (يتبع الفلترة).
+   لا يظهر إن لم تكن هناك تقارير لشهرين على الأقل. */
+const AREA_OK=()=>!!(window.AnbarArea&&window.desktop&&window.desktop.mrHist);
+function areaCard(){return AREA_OK()?`<div class="card pchart parea" id="sitAreaC" hidden style="grid-column:1/-1"><h4>منحنى الإنجاز الشهري — متوسط الفعلي مقابل المخطط <small class="co">(من تقارير المقيم الشهرية)</small></h4><div class="aalg"></div><div class="aarea" id="sitArea"></div><div class="aanote" id="sitAreaN"></div></div>`:'';}
+let MRH=null,MRHt=0;
+async function mrHist(){if(MRH&&Date.now()-MRHt<60000)return MRH;try{MRH=await window.desktop.mrHist()||{};MRHt=Date.now();}catch(_){MRH=MRH||{};}return MRH;}
+async function sitArea(R){const c=$q('sitAreaC');if(!c||!AREA_OK())return;const H=await mrHist();if(!c.isConnected)return;
+  const fns=new Set(R.map(r=>String(r.p.fileNo).trim())),L=Object.keys(H).filter(k=>fns.has(k)).map(k=>H[k]);const M=AnbarArea.monthly(L);
+  if(M.months.length<2){c.hidden=true;return;}c.hidden=false;
+  await AnbarArea.render($q('sitArea'),{key:'sit',labels:M.labels,max:100,fmt:v=>(Math.round(v*10)/10)+'%',brush:true,
+    series:[{name:'المخطط (متوسط)',data:M.p,color:'#1d4e89',dash:1},{name:'الفعلي (متوسط)',data:M.a,color:'#1f8a5b'}]});
+  const n=$q('sitAreaN');if(n){const i=M.months.length-1;n.textContent=`${L.length} مشروع له تقارير — آخر شهر ${M.labels[i]}: فعلي ${M.a[i]??'—'}% / مخطط ${M.p[i]??'—'}% (من ${M.n[i]} تقرير)`;}}
+async function prjArea(fn){const el=$q('prjArea');if(!el||!AREA_OK()||el.dataset.fn!==String(fn))return;let H={};try{H=await window.desktop.mrHist(String(fn))||{};}catch(_){}
+  const L=H[String(fn).trim()]||[];if(!el.isConnected||el.dataset.fn!==String(fn)||L.length<2)return;
+  el.innerHTML='<h5>📈 منحنى الإنجاز من التقارير الشهرية</h5><div class="aalg"></div><div class="aarea" style="height:220px"></div>';
+  await AnbarArea.render(el.querySelector('.aarea'),{key:'prj:'+fn,labels:L.map(x=>AnbarArea.ML(x.m)),max:100,fmt:v=>v+'%',
+    series:[{name:'المخطط',data:L.map(x=>x.p),color:'#1d4e89',dash:1},{name:'الفعلي',data:L.map(x=>x.a),color:'#1f8a5b'}]});}
 /* 2.36.0 — رسوم إضافية (تظهر مع «تحسين الخطوط والبطاقات والرسوم» وتختفي بإلغائه): حلقة الحالات، الفعلي مقابل المخطط لكل قطاع، وصرف السلف لكل برنامج تمويل.
    رسم ثابت (SVG) بلا حركة، يُعاد فقط مع إعادة رسم الموقف؛ والضغط على أي جزء يفلتر جدول المشاريع. المبالغ تتبع قفل المبالغ المالية كبقية الموقف. */
 function pcharts(R){const P=R.map(r=>r.p);if(!P.length)return '';
@@ -382,9 +429,9 @@ async function ctxLoad(fn){const box=$q('ctxSec');if(!box||!window.desktop||!win
   const r=ctxC.v;if(!r||r.error||r.missing||!Array.isArray(r.contracts)||openFn!==fn)return;
   const L=r.contracts.filter(c=>String(c.projectFileNo||c.fileNo||'').trim()===String(fn).trim());if(!L.length)return;
   box.innerHTML=`<h5>📑 العقد في قسم العقود</h5><table><thead><tr><th>رقم العقد</th><th>التوقيع</th><th>المبلغ الحالي</th><th>المدة</th><th>الإنجاز التعاقدي</th><th>الحالة</th><th>حسن التنفيذ حتى</th></tr></thead><tbody>${L.map(c=>`<tr style="cursor:default"><td>${esc(c.contractNo||'')}</td><td>${ctxD(c.signDate)}</td><td>${c.currentAmount?Math.round(c.currentAmount).toLocaleString('en-US'):''}</td><td>${esc(c.currentDuration||c.duration||'')}</td><td>${ctxD(c.completion)}</td><td>${esc(c.statusLabel||'')}</td><td>${ctxD(c.perfExpiry)}</td></tr>`).join('')}</tbody></table><div class="co" style="font-size:12px">من «${esc(r.from||'قسم العقود')}» — للاطلاع فقط، والتعديل في برنامج قسم العقود.</div>`;}
-function drawer(fn){drawer0(fn);try{pphLoad($q('drawer'));}catch(_){}try{mrPhLoad(fn);}catch(_){}try{ctxLoad(fn);}catch(_){}}
+function drawer(fn){drawer0(fn);try{pphLoad($q('drawer'));}catch(_){}try{mrPhLoad(fn);}catch(_){}try{prjArea(fn);}catch(_){}try{ctxLoad(fn);}catch(_){}}
 /* صور الموقع من آخر تقرير شهري للمقيم (تبويب التقارير الشهرية) — قسم مستقل لا يمس صور المشروع الثلاث */
-function mrPhSec(p){return window.desktop&&window.desktop.mrCard?`<div id="mrPh" data-fn="${esc(String(p.fileNo))}"></div>`:'';}
+function mrPhSec(p){return window.desktop&&window.desktop.mrCard?`<div id="mrPh" data-fn="${esc(String(p.fileNo))}"></div>`+(AREA_OK()?`<div id="prjArea" data-fn="${esc(String(p.fileNo))}"></div>`:''):'';}
 async function mrPhLoad(fn){const el=$q('mrPh');if(!el||el.dataset.fn!==String(fn))return;let c=null;try{c=await window.desktop.mrCard(String(fn));}catch(_){}
   if(!el.isConnected||el.dataset.fn!==String(fn)||!c||!c.rep)return;const r=c.rep,ph=c.ph,ML=v=>{const m=/^(\d{4})-(\d{2})/.exec(v||'');return m?m[2]+'/'+m[1]:esc(v||'');};
   const p=(()=>{try{return ov((AnbarReg.state().projects||[]).find(x=>String(x.fileNo)===String(fn)))||{};}catch(_){return {};}})(),meta=(()=>{try{return AnbarReg.getMeta(fn)||{};}catch(_){return {};}})();
@@ -797,7 +844,7 @@ function render(){if(state.current!=='sit')return;try{adStale();}catch(_){}
   try{window.AnbarMap&&AnbarMap.earthSync&&AnbarMap.earthSync(R,{stKind,KCOL,compact,num});}catch(_){}   /* ملف Google Earth Pro الحي */
   if(sub==='proj'){
     opts($q('fs'),uniq(S.projects,'status'),'كل الحالات');opts($q('ff'),[...new Set(S.projects.map(p=>fundGroup(ov(p).fund)))].sort((a,b)=>(a==='غير محدد')-(b==='غير محدد')||a.localeCompare(b,'ar')),'كل برامج التمويل');opts($q('fz'),[...new Set(S.projects.map(p=>sectorOf(ov(p))))].filter(x=>x!=='غير محدد').sort((a,b)=>a.localeCompare(b,'ar')),'كل القطاعات');
-    $q('kpis').innerHTML=S.projects.length?kpis(R,S):'';$q('charts').innerHTML=S.projects.length?fundTiles(R)+charts(R):'';
+    try{chgSum(R);}catch(_){}$q('kpis').innerHTML=S.projects.length?kpis(R,S):'';$q('charts').innerHTML=S.projects.length?fundTiles(R)+charts(R):'';try{sitArea(R);}catch(_){}
     if(!S.projects.length){$q('tbl').innerHTML='<div class="empty"><p>لم يُستورد الموقف بعد. استورده من الأعلى (xlsx أو xlsm)؛ وكل ملف جديد يُضاف فوق المشاريع الموجودة، والمكرر يُستبدل بالجديد.</p></div>';$q('info').textContent='';return;}
     const f=filtered(R);$q('tbl').innerHTML=table(f);pickBar();
     $q('info').textContent=`${f.length} من ${sitCom?rows().length+' مشروع في موقف «'+sitCom+'» (من '+S.projects.length+')':S.projects.length+' مشروع'} — الموقف: «${S.source}» (${DMY(String(S.updated).slice(0,10))}). انقر أي مشروع لعرض بياناته كاملة. يتحدّث الجدول تلقائياً عند الحفظ في أي نظام.`;

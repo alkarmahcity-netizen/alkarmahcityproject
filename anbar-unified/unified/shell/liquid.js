@@ -33,7 +33,7 @@
 ${S} ${T}{backdrop-filter:url(#anbarLq) saturate(130%) blur(.1px);border-radius:100px;
   box-shadow:inset 0 1px 1px rgba(255,255,255,.85),inset 0 -1px 1px rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.3),0 6px 18px rgba(11,36,71,.14)}
 ${S} .bar .btn{background:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.12) 55%,rgba(255,255,255,.22))}
-${S} .btn.pri{background:linear-gradient(160deg,rgba(40,130,240,.78),rgba(26,115,232,.62) 55%,rgba(60,145,245,.72))}
+${S} .btn.pri{background:linear-gradient(160deg,rgba(24,96,200,.94),rgba(15,74,168,.9) 55%,rgba(30,104,206,.92))}   /* 2.42.1: أغمق قليلاً ليُقرأ النص الأبيض (فحص Impeccable) */
 ${S} ${T}{transition:translate .5s cubic-bezier(.34,1.56,.64,1),scale .15s,box-shadow .2s}
 }
 @media print{${T}{backdrop-filter:none!important}}`;

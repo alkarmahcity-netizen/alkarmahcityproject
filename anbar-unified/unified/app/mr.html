@@ -83,6 +83,7 @@ details summary{cursor:pointer;font-weight:700;color:#0e5a70}
       <span class="vsw" role="tablist" aria-label="طريقة العرض"><button type="button" id="vP" class="on" title="صف لكل مشروع، وتقرير كل شهر بجانب تقرير الشهر الذي قبله">حسب المشروع (الأشهر جنباً الى جنب)</button><button type="button" id="vL" title="قائمة التقارير شهراً شهراً">قائمة التقارير</button></span>
       <select id="fl" aria-label="الربط"><option value="">كل المشاريع</option><option value="u">غير المربوطة بالاضبارة</option><option value="l">المربوطة</option></select>
     </div>
+    <div id="mrAreaC" hidden style="margin:0 0 10px;padding:10px 12px;border:1px solid #dbe3ea;border-radius:14px;background:linear-gradient(#fff,#f7fafc)"><b style="font-size:14px">منحنى الإنجاز الشهري — متوسط الفعلي مقابل المخطط</b> <small id="mrAreaN" style="color:#5b6b82"></small><div class="aalg"></div><div class="aarea" id="mrArea"></div></div>
     <div class="tw mg" id="grid"></div>
     <div class="tw" id="list" hidden><table>
       <thead><tr><th>ت</th><th>اسم المشروع</th><th>الشركة المنفذة</th><th>القضاء</th><th>المقيم</th><th>الشهر</th><th>الإنجاز</th><th>السلامة المهنية</th><th>الاضبارة</th><th>الملف</th></tr></thead>
@@ -92,6 +93,7 @@ details summary{cursor:pointer;font-weight:700;color:#0e5a70}
   <datalist id="dlReg"></datalist>
 </main>
 
+<script src="../shell/areachart.js"></script>
 <script>
 (function(){
 'use strict';
@@ -232,9 +234,17 @@ function grid(){
       '<div class="sub">' + (g.fn ? '<span class="ok">اضبارة ' + esc(ar(g.fn)) + '</span>' + (g.regName && normName(g.regName) !== normName(g.name) ? ' <span title="اسم المشروع في الموقف العام">(في الموقف: ' + esc(g.regName) + ')</span>' : '') + (g.how === 'name' ? ' <span class="bad">— رُبط بالاسم، تحقّق</span>' : '') : '<span class="bad">غير مربوط (اربطه من «قائمة التقارير»)</span>') + '</div></td>' +
       months.map((m, i) => cell(g, m, i)).join('') + '</tr>').join('') + '</tbody></table>';
   setTimeout(() => { const t = $('grid'); t.scrollLeft = -t.scrollWidth; }, 0);   // يظهر أحدث شهر أولاً
+  mrArea(G);
 }
+/* 2.41.0: منحنى الإنجاز الشهري (رسم مساحي) للمشاريع المعروضة — يتبع البحث والقضاء والربط؛ وببحث عن مشروع واحد يصير منحناه هو */
+function mrArea(G){ const c = $('mrAreaC'); if (!c || !window.AnbarArea) return;
+  const L = G.map(g => Object.entries(g.by).map(([m, r]) => ({ m: String(m).slice(0, 7), a: num(r.actualPct), p: num(r.plannedPct) }))), M = AnbarArea.monthly(L);
+  if (MODE !== 'p' || M.months.length < 2) { c.hidden = true; return; } c.hidden = false;
+  const one = G.length === 1; $('mrAreaN').textContent = one ? '— ' + (G[0].name || '') : '(' + G.length + ' مشروع)';
+  AnbarArea.render($('mrArea'), { key: 'mr', labels: M.labels, max: 100, fmt: v => (Math.round(v * 10) / 10) + '%', brush: true,
+    series: [{ name: one ? 'المخطط' : 'المخطط (متوسط)', data: M.p, color: '#1d4e89', dash: 1 }, { name: one ? 'الفعلي' : 'الفعلي (متوسط)', data: M.a, color: '#1f8a5b' }] }); }
 function setMode(m){ MODE = m; try { localStorage.setItem('mr_mode', m); } catch (_) {} $('vP').classList.toggle('on', m === 'p'); $('vL').classList.toggle('on', m === 'l');
-  $('grid').hidden = m !== 'p'; $('list').hidden = m === 'p'; $('fm').hidden = m === 'p'; draw(); }
+  $('grid').hidden = m !== 'p'; $('list').hidden = m === 'p'; if (m !== 'p' && $('mrAreaC')) $('mrAreaC').hidden = true; $('fm').hidden = m === 'p'; draw(); }
 const draw0 = draw; draw = function(){ draw0(); if (MODE === 'p') grid(); };
 function redraw(){ fillFilters(); draw(); }
 

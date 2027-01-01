@@ -984,6 +984,23 @@ async function mrToCards(records, fetch) {
   if (n) { atomicWrite(regFile(), JSON.stringify(reg)); regVer++; if (sync) sync.changed(); }
   return n;
 }
+/* 2.41.0: سلسلة الإنجاز الشهرية من تقارير المقيم (للرسم المساحي في الموقف العام): {رقم الاضبارة: [{m:'2026-03', a:فعلي, p:مخطط}]}.
+   تقرير واحد لكل شهر (الأحدث تعديلاً). للقراءة فقط: لا يكتب شيئاً. */
+ipcMain.handle('mr:hist', async (e, fn) => {
+  if (!win || e.sender !== win.webContents) return {};
+  try {
+    const d = JSON.parse(readData('mr') || '{}'), recs = (d.records || []).filter(r => r && !r.deleted && r.month); if (!recs.length) return {};
+    let P = []; try { P = (JSON.parse(fs.readFileSync(regFile(), 'utf8')).projects) || []; } catch (_) {}
+    const rn = v => { const t = String(v == null ? '' : v).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[%\s]/g, ''); return t !== '' && isFinite(+t) ? +t : null; };
+    const out = {}, pick = {};
+    for (const r of recs) { const p = MRK(r, P); if (!p) continue; const k = String(p.fileNo).trim(); if (fn != null && k !== String(fn).trim()) continue;
+      const m = String(r.month).slice(0, 7), id = k + '|' + m, u = +(r.srcUpdated || r.updated || 0);
+      if (pick[id] && pick[id].u >= u) continue; pick[id] = { u, k, m, a: rn(r.actualPct), p: rn(r.plannedPct) }; }
+    for (const x of Object.values(pick)) { if (x.a == null && x.p == null) continue; (out[x.k] = out[x.k] || []).push({ m: x.m, a: x.a, p: x.p }); }
+    for (const k in out) out[k].sort((x, y) => x.m.localeCompare(y.m));
+    return out;
+  } catch (_) { return {}; }
+});
 ipcMain.handle('mr:card', async (e, fn) => {
   if (!win || e.sender !== win.webContents || fn == null) return null;
   try {
@@ -1990,7 +2007,7 @@ function setPolish(on) { try { const p = prefs(); p.polishOff = !on; atomicWrite
   try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(on ? "document.documentElement.removeAttribute('data-polish')" : "document.documentElement.setAttribute('data-polish','off')").catch(() => {}); } catch (_) {}
   for (const id of Object.keys(views)) if (views[id]) applyPolishSys(views[id].webContents, on); }
 /* داخل الأنظمة: shell/polish-sys.css (الأزرار والحقول والأرقام) + shell/emicons.js (أيقونات موحّدة بدل الرموز التعبيرية)، لا يمسّان الورق ولا الطباعة */
-let POLISH_SYS = null, EMICONS_JS = null, MOTION_JS = null;
+let POLISH_SYS = null, EMICONS_JS = null, MOTION_JS = null, BITS_JS = null;
 function applyPolishSys(wc, force) { try { if (!wc || wc.isDestroyed()) return;
   if (POLISH_SYS == null) { try { POLISH_SYS = fs.readFileSync(path.join(__dirname, 'shell', 'polish-sys.css'), 'utf8'); } catch (_) { POLISH_SYS = ''; } }
   if (EMICONS_JS == null) { try { EMICONS_JS = fs.readFileSync(path.join(__dirname, 'shell', 'emicons.js'), 'utf8'); } catch (_) { EMICONS_JS = ''; } }
@@ -2001,6 +2018,9 @@ function applyPolishSys(wc, force) { try { if (!wc || wc.isDestroyed()) return;
   /* 2.40.0 الحركة الناعمة (shell/motion.js) — تتبع مفتاح «تحسين الواجهة» نفسه وتتوقف مع «تقليل الحركة» */
   if (MOTION_JS == null) { try { MOTION_JS = fs.readFileSync(path.join(__dirname, 'shell', 'motion.js'), 'utf8'); } catch (_) { MOTION_JS = ''; } }
   if (on && MOTION_JS) wc.executeJavaScript(MOTION_JS).catch(() => {});
+  /* 2.42.0 حركات React Bits (shell/bits.js) — المفتاح نفسه */
+  if (BITS_JS == null) { try { BITS_JS = fs.readFileSync(path.join(__dirname, 'shell', 'bits.js'), 'utf8'); } catch (_) { BITS_JS = ''; } }
+  if (on && BITS_JS) wc.executeJavaScript(BITS_JS).catch(() => {});
   if (!on && wc.__polKey) { const k = wc.__polKey; wc.__polKey = null; if (k !== 'p') wc.removeInsertedCSS(k).catch(() => {}); } } catch (_) {} }
 function setUiTheme(t) { try { const p = prefs(); p.uiTheme = t; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {} try { if (win && !win.isDestroyed()) win.webContents.executeJavaScript(`window.SoftUi&&SoftUi.set(${JSON.stringify(t)})`).catch(() => {}); } catch (_) {}
   for (const id of Object.keys(views)) if (views[id]) applyDaySys(views[id].webContents, id, t === 'day'); }

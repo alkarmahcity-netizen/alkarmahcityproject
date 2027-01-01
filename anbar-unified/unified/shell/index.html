@@ -50,6 +50,19 @@ h1.pt{margin:0 0 2px;font-size:25px}.sub{color:var(--muted);margin:0 0 12px}
 .subtabs{display:flex;gap:6px;margin:6px 0 14px;border-bottom:1px solid var(--line)}
 .st{border:0;background:none;padding:8px 18px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}.st.on{color:var(--green);border-bottom-color:var(--green-2)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px;margin:10px 0}
+/* 2.42.0 «ما تغيّر منذ آخر دخول» — صينية وبطاقة (أسلوب affectUI) */
+#sitChg{margin:10px 0 0}
+.chgtray{background:var(--field,#f0f1f3);border-radius:20px;padding:6px;border:1px solid var(--line)}
+.chgth{display:flex;align-items:center;gap:8px;padding:4px 10px 7px;font-size:13.5px}.chgth small{color:var(--muted)}
+.chgok{margin-inline-start:auto;font:inherit;font-size:12px;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:9px;padding:2px 10px;cursor:pointer}
+.chgcard{background:var(--surface);border-radius:15px;box-shadow:0 1px 2px rgba(0,0,0,.06);display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.chgr{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);margin-top:-1px;border-inline-start:1px solid var(--line);margin-inline-start:-1px}
+.chgm{flex:1;min-width:0;font-size:13px;overflow:hidden}.chgm small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chgm small a{color:inherit;text-decoration:underline dotted;cursor:pointer}
+.chgv{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}.chgd{flex:none}.chgvv{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}
+.chgd{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;direction:rtl;unicode-bidi:isolate;white-space:nowrap}.chgd>span{unicode-bidi:isolate}
+.chgd.good{color:#1f8a5b;background:rgba(31,138,91,.13)}.chgd.bad{color:#c2413a;background:rgba(194,65,58,.13)}.chgd.neu{color:var(--muted);background:rgba(127,127,127,.12)}
+@media print{#sitChg{display:none!important}}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;border-inline-start:4px solid var(--kc,var(--green-2))}
 .kpi.ekf{cursor:pointer;transition:box-shadow .15s}.kpi.ekf:hover{box-shadow:0 2px 10px rgba(31,95,54,.25)}.kpi.ekf.on{outline:2px solid #1f5f36;background:#eef7f0}.kpi .ekh{color:#1f6b3a!important}.kpi.ekbar{border-inline-start-color:#c9a227;background:#fffaf0}
 .kpi .stb{display:flex;flex-wrap:wrap;gap:2px 9px;margin-top:3px}.kpi .stbi{white-space:normal}.kpi .stbi i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px}.kpi .stbi b{display:inline;font-size:12px;color:var(--ink,#14201a)}.kpi .stcur{display:block;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line,#d5ddd8);color:#1f4f8a;font-weight:600}.kpi .stcur b{display:inline;font-size:15px;color:#1f4f8a}
@@ -483,7 +496,9 @@ body.ccfs .bar,body.ccfs .foot{display:none!important}body.mapfs .bar,body.mapfs
 <script src="softui.js"></script>
 <script src="vendor/number-flow.min.js"></script>
 <script src="motion.js"></script>
+<script src="bits.js"></script>
 <script src="liquid.js"></script>
+<script src="areachart.js"></script>
 <script src="situation.js"></script>
 <script src="companies.js"></script>
 <script src="weekly.js"></script>

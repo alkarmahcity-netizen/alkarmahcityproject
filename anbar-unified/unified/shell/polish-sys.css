@@ -13,7 +13,7 @@ html:not([data-polish="off"]) :is(button,.btn):not(:disabled):active{transform:n
 html:not([data-polish="off"]) :is(input,select,textarea):not(:is(.page,.pg,.doc,.sheet,.prev-col,.pd) *){border-radius:8px}
 html:not([data-polish="off"]) :is(input,select,textarea):not(:is(.page,.pg,.doc,.sheet,.prev-col,.pd) *):focus-visible{outline:2px solid #1a73e8;outline-offset:1px;box-shadow:0 0 0 4px rgba(26,115,232,.14)}
 /* أقسام المحرر القابلة للطي: عنوان أوضح */
-html:not([data-polish="off"]) details.sec>summary:not(:is(.page,.pg,.doc,.sheet,.prev-col,.pd) *){font-weight:700;letter-spacing:.1px}
+html:not([data-polish="off"]) details.sec>summary:not(:is(.page,.pg,.doc,.sheet,.prev-col,.pd) *){font-weight:700;letter-spacing:0}
 /* أشرطة التمرير: أنحف وأنعم */
 html:not([data-polish="off"]) ::-webkit-scrollbar{width:11px;height:11px}
 html:not([data-polish="off"]) ::-webkit-scrollbar-thumb{background:rgba(60,90,130,.32);border-radius:8px;border:3px solid transparent;background-clip:padding-box}

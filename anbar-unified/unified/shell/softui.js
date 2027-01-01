@@ -138,7 +138,7 @@
   };
   const i3 = (k, cls) => `<svg class="i3${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${I3[k] || ''}</svg>`;
   const KPI3 = [[/مشروع في الموقف/, 'building'], [/أوامر التغيير \(بالنظام\)/, 'docEdit'], [/أوامر التغيير/, 'docEdit'], [/كلفة العقود/, 'money'], [/الانجاز|الإنجاز/, 'chart'], [/السلف المرفوعة/, 'coins'], [/السلف المصروفة/, 'wallet'], [/المتبقي/, 'clock'], [/سلف لجنة/, 'clipboard'], [/محاضر الاستلام/, 'shield']];
-  const BTN3 = [[/تصدير بنموذج/, 'download'], [/^النموذج/, 'file'], [/ربط المالية/, 'money'], [/تقرير العمل الأسبوعي/, 'calendar'], [/تقارير Excel/, 'sheet'], [/تصدير CSV/, 'file'], [/دمج مواقف/, 'puzzle'], [/نسب الإنجاز في ملف التخطيط/, 'chart'], [/^استيراد/, 'upload'], [/لوحة المشاريع/, 'chart'], [/الخريطة/, 'pin'], [/المهندسون/, 'user']];
+  const BTN3 = [[/تصدير بنموذج/, 'download'], [/^النموذج/, 'file'], [/ربط المالية/, 'money'], [/تقرير العمل الأسبوعي/, 'calendar'], [/تقارير Excel/, 'sheet'], [/تصدير CSV/, 'file'], [/دمج مواقف/, 'puzzle'], [/نسب الإنجاز في ملف IDMS/, 'chart'], [/^استيراد/, 'upload'], [/لوحة المشاريع/, 'chart'], [/الخريطة/, 'pin'], [/المهندسون/, 'user']];
   const pick = (L, t) => { for (const [re, k] of L) if (re.test(t)) return k; return ''; };
   function deco() {
     if (!on()) return; const pgS = document.getElementById('pg-sit'); if (!pgS) return;

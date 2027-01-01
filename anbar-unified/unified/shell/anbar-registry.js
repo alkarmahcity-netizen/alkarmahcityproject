@@ -344,12 +344,25 @@ function importFile(file,opts){opts=opts||{};return readFile(file).then(function
   var keptBy={};pr.forEach(function(p){var q=null;for(var i=0;i<s.projects.length;i++){var x=s.projects[i];if(String(x.fileNoDup||x.fileNo)===String(p.fileNoDup||p.fileNo)&&RN(x.name)===RN(p.name)){q=x;break;}}
     if(q&&q.committee&&q.committee!==p.committee)keptBy[q.committee]=(keptBy[q.committee]||0)+1;});
   var inE=buildEngineers(res.engineers,pr),eOld=opts.replaceAll?[]:s.engineers,eMap={},eAdd=0,eRep=0,eOldIdx={};
-  eOld.forEach(function(e){eOldIdx[RN(e.name)]=e;});inE.forEach(function(e){eMap[RN(e.name)]=1;if(eOldIdx[RN(e.name)]){eRep++;var o=eOldIdx[RN(e.name)];e.phone=e.phone||o.phone;e.dept=e.dept||o.dept;e.role=e.role||o.role;}else eAdd++;});
+  eOld.forEach(function(e){eOldIdx[RN(e.name)]=e;});
+  /* 2.43.4: الهاتف المُدخل يدوياً في البرنامج يغلب هاتف الملف المستورد، ويبقى حتى مع «مسح الموقف القديم» */
+  var eMan={};(s.engineers||[]).forEach(function(e){if(e&&e.phoneManual)eMan[RN(e.name)]=e;});
+  inE.forEach(function(e){var mo=eMan[RN(e.name)];if(mo){e.phone=mo.phone;e.phoneManual=1;e.phoneAt=mo.phoneAt;}});
+  if(opts.replaceAll)Object.keys(eMan).forEach(function(k){if(!inE.some(function(e){return RN(e.name)===k;}))inE.push(eMan[k]);});
+  inE.forEach(function(e){eMap[RN(e.name)]=1;if(eOldIdx[RN(e.name)]){eRep++;var o=eOldIdx[RN(e.name)];e.phone=e.phoneManual?e.phone:(e.phone||o.phone);e.dept=e.dept||o.dept;e.role=e.role||o.role;}else eAdd++;});
   s.engineers=inE.concat(eOld.filter(function(e){return !eMap[RN(e.name)];}));
   s.source=file.name;s.projectsAt=now;s.engineersAt=now;
   if(!put(s))throw new Error('تعذّر حفظ الموقف');
   return {total:s.projects.length,imported:pr.length,added:added,replaced:replaced,dups:dups,noFile:noFile,committees:Object.keys(grp),keptNewer:keptBy,engineers:{total:s.engineers.length,added:eAdd,replaced:eRep}};});}
 function engineers(){return state().engineers||[];}
+/* 2.43.4: إضافة أو تعديل رقم هاتف مهندس مقيم أو مشرف من البرنامج (يُزامَن مع الحاسبات الأخرى مع قائمة المهندسين).
+   الرقم فارغ = حذف الرقم. يُقبل رقم الموبايل العراقي 07XXXXXXXXX (أو 7XXXXXXXXX / +9647…) */
+function setEngPhone(name,phone,info){var k=RN(name);if(!k)return {error:'اسم غير صحيح'};var raw=toEn(String(phone==null?'':phone)).replace(/[^\d]/g,'');
+  if(/^9647\d{9}$/.test(raw))raw='0'+raw.slice(3);if(/^009647\d{9}$/.test(raw))raw='0'+raw.slice(5);var ph=phoneFix(raw);
+  if(ph&&!/^07\d{9}$/.test(ph))return {error:'رقم غير صحيح — اكتبه بالصيغة 07XXXXXXXXX (11 رقماً)'};
+  var s=state(),L=s.engineers=s.engineers||[],e=null;for(var i=0;i<L.length;i++)if(RN(L[i].name)===k){e=L[i];break;}
+  if(!e){e={name:String(name).trim(),role:(info&&info.role)||'',dept:(info&&info.dept)||'',phone:'',notes:''};L.push(e);}
+  e.phone=ph;e.phoneManual=1;e.phoneAt=Date.now();s.engineersAt=Date.now();if(!put(s))return {error:'تعذّر الحفظ'};return {ok:true,phone:ph};}
 /* المهندسون المشرفون ودوائرهم: من ورقة «قائمة المشرفين»/«الكادر» (مشرف 1..n) وإلا من عمودي المشرف ودائرته في جدول المشاريع */
 function supervisors(fileNo){var p=find(fileNo);if(!p)return [];var out=[],seen={};
   (p.staff||[]).forEach(function(x){if(/مشرف/.test(x.role||'')&&x.name&&!seen[RN(x.name)]){seen[RN(x.name)]=1;out.push({name:x.name,dept:cleanDept(x.dept)});}});
@@ -438,6 +451,6 @@ function mount(el,opts){if(!el)return;css();opts=opts||{};var sys=opts.system;
   draw();}
 
 function fieldOf(h){var t=RN(h);if(!t)return '';for(var k=0;k<COLS.length;k++)if(COLS[k][1].test(t))return COLS[k][0];return '';}
-window.AnbarReg={srcId:function(){return SRC;},dropMetaKeys:dropMetaKeys,fundCanon:fundCanon,fieldOf:fieldOf,layouts:function(){var P=state().parts||{};var o={};Object.keys(P).forEach(function(k){if(P[k]&&!P[k].removed&&P[k].layout)o[k]=P[k].layout;});return o;},readSheets:readSheets,setRoster:setRoster,coKey:coKey,coOf:coOf,coMerge:coMerge,coCanon:coCanon,coBase:coBase,companies:companies,setCompanies:setCompanies,invalidate:invalidate,districtOf:districtOf,parts:partsList,removePart:removePart,combineParts:combineParts,committeeKey:committeeKey,setLinks:setLinks,setMetas:setMetas,matchProject:matchProject,_t:{sheetRows:sheetRows,rowsToStaff:rowsToStaff,attachStaff:attachStaff,rowsToProjects:rowsToProjects},state:state,find:find,label:label,findByLabel:findByLabel,importFile:importFile,engineers:engineers,staffOf:staffOf,supervisors:supervisors,supText:supText,residentText:residentText,setLink:setLink,dropLink:dropLink,nameSim:nameSim,links:links,getMeta:getMeta,setMeta:setMeta,mount:mount,fmt:fmt,num:num,
+window.AnbarReg={srcId:function(){return SRC;},dropMetaKeys:dropMetaKeys,fundCanon:fundCanon,fieldOf:fieldOf,layouts:function(){var P=state().parts||{};var o={};Object.keys(P).forEach(function(k){if(P[k]&&!P[k].removed&&P[k].layout)o[k]=P[k].layout;});return o;},readSheets:readSheets,setEngPhone:setEngPhone,setRoster:setRoster,coKey:coKey,coOf:coOf,coMerge:coMerge,coCanon:coCanon,coBase:coBase,companies:companies,setCompanies:setCompanies,invalidate:invalidate,districtOf:districtOf,parts:partsList,removePart:removePart,combineParts:combineParts,committeeKey:committeeKey,setLinks:setLinks,setMetas:setMetas,matchProject:matchProject,_t:{sheetRows:sheetRows,rowsToStaff:rowsToStaff,attachStaff:attachStaff,rowsToProjects:rowsToProjects},state:state,find:find,label:label,findByLabel:findByLabel,importFile:importFile,engineers:engineers,staffOf:staffOf,supervisors:supervisors,supText:supText,residentText:residentText,setLink:setLink,dropLink:dropLink,nameSim:nameSim,links:links,getMeta:getMeta,setMeta:setMeta,mount:mount,fmt:fmt,num:num,
   RN:RN,cleanDept:cleanDept,_rowsToProjects:rowsToProjects,_parseDelim:parseDelim};
 })();

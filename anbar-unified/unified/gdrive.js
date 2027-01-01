@@ -183,6 +183,14 @@ module.exports = function createDrive(ctx) {
   /* القناة الاحتياطية للمزامنة (relay.js): ملفات مشفّرة خاصة ببريد القسم في مجلد واحد — بلا مشاركة لأحد */
   const RL = 'مزامنة-احتياطية-الشؤون-الهندسية';
   const rlFolder = () => folder(RL);
+  /* 2.43.3: كل المجلدات بهذا الاسم التي أنشأها البرنامج (من أي حاسبة مربوطة ببريد القسم) — معرّف المجلد محفوظ في كل حاسبة على حدة،
+     فالحاسبة التي لم ترفع (أو بعد إعادة الربط) كانت تنشئ مجلداً فارغاً جديداً فلا ترى النسخ الموجودة */
+  async function foldersNamed(name) {
+    const q = encodeURIComponent(`name='${String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const r = await req('GET', API + `/drive/v3/files?q=${q}&pageSize=100&fields=files(id)`, { headers: await auth() });
+    if (r.status !== 200 || !r.json) return [];
+    return (r.json.files || []).map(f => f.id).filter(id => /^[A-Za-z0-9_-]{10,}$/.test(String(id)));
+  }
   async function rlList(parent) {
     parent = parent || await folder(RL); if (!/^[A-Za-z0-9_-]{10,}$/.test(String(parent))) throw new Error('معرّف مجلد غير صحيح'); const out = []; let pt = '';
     do { const q = encodeURIComponent(`'${parent}' in parents and trashed=false`);
@@ -207,5 +215,5 @@ module.exports = function createDrive(ctx) {
     if (r.status === 404) { const e = new Error('gone'); e.gone = true; throw e; }
     if (r.status !== 200) throw gerr(r, 'تعذّر تنزيل ملف المزامنة الاحتياطية'); return r.raw || Buffer.from(r.text || '', 'utf8'); }
   const rlDel = id => trash(id).catch(() => false);
-  return { folderId: name => folder(name), status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash, rlFolder, rlList, rlPut, rlGet, rlDel };
+  return { foldersNamed, folderId: name => folder(name), status, setApp, appCreds, exportSetup, importSetup, shareOut, shareIn, connect, disconnect, reserve, upload, owns, reserveBin, uploadBin, getBin, trash, rlFolder, rlList, rlPut, rlGet, rlDel };
 };

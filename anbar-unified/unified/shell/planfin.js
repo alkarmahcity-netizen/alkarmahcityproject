@@ -1,9 +1,9 @@
-/* 2.20.11: «💰 تغذية مالية (Excel)» في مشاريع التخطيط.
+/* 2.20.11: «💰 تغذية مالية (Excel)» في مشاريع IDMS.
    - يُقرأ ملف الموقف المالي (أي ورقة فيها «اسم المشروع» وعمود مبالغ): مبلغ العقد / الكلفة الكلية، مبلغ العقد بعد التغيير (أوامر الغيار)،
      الكلفة المصادقة، المصروف (الكلي / التراكمي)، السلف المرفوعة والمصروفة. خلايا #REF! والنصوص والأصفار تُهمَل.
-   - يُطابَق كل صف مع مكوّنات ملف التخطيط مباشرة (الخطة والمنافذ وإعادة الاستقرار) — لا عبر الموقف العام — فتصل الأرقام إلى المشاريع
+   - يُطابَق كل صف مع مكوّنات ملف IDMS مباشرة (الخطة والمنافذ وإعادة الاستقرار) — لا عبر الموقف العام — فتصل الأرقام إلى المشاريع
      غير الموجودة في الموقف: رقم العقد، ثم تشابه اسم المشروع والشركة، ومطابقة المبلغ تقوّي الربط. كل صف لمكوّن واحد فقط.
-   - معاينة قبل الحفظ؛ يُعتمد الرقم الأكبر عند العرض والتصدير (planlink: finMerge). لا يمس الموقف العام ولا ملف التخطيط المحفوظ ولا السلف وعدّادها. */
+   - معاينة قبل الحفظ؛ يُعتمد الرقم الأكبر عند العرض والتصدير (planlink: finMerge). لا يمس الموقف العام ولا ملف IDMS المحفوظ ولا السلف وعدّادها. */
 (function(){
 'use strict';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +42,7 @@ function parse(sheets){const items=[],used=[];
   const by=new Map(),out=[];items.forEach(it=>{const k=flat(it.name)+'|'+coKey(it.co);const o=by.get(k);if(!o){by.set(k,it);out.push(it);return;}VK.forEach(f=>{if(it.v[f]!=null&&!(o.v[f]>=it.v[f]))o.v[f]=it.v[f];});});
   return {items:out,sheets:used,dup:items.length-out.length};}
 
-/* المطابقة مع مكوّنات ملف التخطيط (كل صف لمكوّن واحد وكل مكوّن لصف واحد):
+/* المطابقة مع مكوّنات ملف IDMS (كل صف لمكوّن واحد وكل مكوّن لصف واحد):
    1) الاسم نفسه حرفياً (بعد توحيد الهمزات والمسافات) — سريع؛ إن تكرر الاسم يُفضَّل المطابق بالشركة أو المبلغ.
    2) الباقي بالتشابه: رقم العقد، أو الاسم والشركة، أو الاسم والمبلغ (الأقوى أولاً). */
 const big=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const t=s.substr(i,2);m.set(t,(m.get(t)||0)+1);}return m;};
@@ -75,13 +75,13 @@ function dlg(file,P,R){const PL=window.PlanLink,mm=PL.matchAll()||{byComp:{}},vi
     return {x,ch,up:ch.some(c=>c.up),sit:!!mm.byComp[x.c.key]};});
   const up=rows.filter(r=>r.up),out=rows.filter(r=>!r.sit),outUp=up.filter(r=>!r.sit);
   const ov=document.createElement('div');ov.className='ov';ov.id='plFinOv';
-  ov.innerHTML=`<div class="dlg" style="max-width:1040px;width:96vw;max-height:90vh;overflow:auto"><h3>💰 تغذية مالية لملف التخطيط</h3>
+  ov.innerHTML=`<div class="dlg" style="max-width:1040px;width:96vw;max-height:90vh;overflow:auto"><h3>💰 تغذية مالية لملف IDMS</h3>
    <p>الملف: <b>${esc(file.name)}</b> — الأوراق: ${esc(P.sheets.join('، '))} — ${P.items.length} صفاً بمبالغ.</p>
-   <p>طابق <b>${rows.length}</b> مكوّناً في ملف التخطيط، منها <b>${out.length}</b> خارج الموقف العام. تتحدّث أرقام <b>${up.length}</b> مكوّناً (${outUp.length} منها خارج الموقف) لأن رقم الموقف المالي أكبر${R.unmatched.length?`، و${R.unmatched.length} صفاً في ملف المالية بلا مكوّن مقابل`:''}.</p>
-   <div style="max-height:50vh;overflow:auto"><table class="tbl"><thead><tr><th>المكوّن (ملف التخطيط)</th><th>صف المالية</th><th>المطابقة</th><th>في الموقف العام</th><th>التحديث (الحالي ← المالية)</th></tr></thead><tbody>
-   ${up.slice(0,400).map(r=>`<tr><td>${esc(r.x.c.name)}<div class="co">${esc(r.x.c.company||'')}</div></td><td>${esc(r.x.it.name)}<div class="co">${esc(r.x.it.sheet)} صف ${r.x.it.row}</div></td><td>${esc(r.x.how)}</td><td>${r.sit?'نعم':'<b>لا</b>'}</td><td style="font-size:12.5px">${r.ch.filter(c=>c.up).map(c=>`${LAB[c.k]}: ${money(c.cv||null)} ← <b>${money(c.fv)}</b>`).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="5">لا تحديث: أرقام ملف التخطيط مساوية أو أكبر.</td></tr>'}</tbody></table></div>
+   <p>طابق <b>${rows.length}</b> مكوّناً في ملف IDMS، منها <b>${out.length}</b> خارج الموقف العام. تتحدّث أرقام <b>${up.length}</b> مكوّناً (${outUp.length} منها خارج الموقف) لأن رقم الموقف المالي أكبر${R.unmatched.length?`، و${R.unmatched.length} صفاً في ملف المالية بلا مكوّن مقابل`:''}.</p>
+   <div style="max-height:50vh;overflow:auto"><table class="tbl"><thead><tr><th>المكوّن (ملف IDMS)</th><th>صف المالية</th><th>المطابقة</th><th>في الموقف العام</th><th>التحديث (الحالي ← المالية)</th></tr></thead><tbody>
+   ${up.slice(0,400).map(r=>`<tr><td>${esc(r.x.c.name)}<div class="co">${esc(r.x.c.company||'')}</div></td><td>${esc(r.x.it.name)}<div class="co">${esc(r.x.it.sheet)} صف ${r.x.it.row}</div></td><td>${esc(r.x.how)}</td><td>${r.sit?'نعم':'<b>لا</b>'}</td><td style="font-size:12.5px">${r.ch.filter(c=>c.up).map(c=>`${LAB[c.k]}: ${money(c.cv||null)} ← <b>${money(c.fv)}</b>`).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="5">لا تحديث: أرقام ملف IDMS مساوية أو أكبر.</td></tr>'}</tbody></table></div>
    ${R.unmatched.length?`<details><summary>صفوف ملف المالية بلا مكوّن مقابل (${R.unmatched.length})</summary><p class="co">${R.unmatched.slice(0,300).map(it=>esc(it.name)).join(' · ')}</p></details>`:''}
-   <p class="co">يُعتمد الرقم الأكبر دائماً: لا يُنزَل رقم موجود في ملف التخطيط أو الموقف العام. تظهر الأرقام في الشجرة واللوحة وتصدير Excel، وتُكتب في «⬇ تصدير ملف التخطيط المحدَّث» و«📋 موقف الخطة التشغيلية» (بالأصفر مع مصدرها). الموقف العام وملف التخطيط المحفوظ لا يتغيران. الحفظ يحل محل تغذية مالية سابقة.</p>
+   <p class="co">يُعتمد الرقم الأكبر دائماً: لا يُنزَل رقم موجود في ملف IDMS أو الموقف العام. تظهر الأرقام في الشجرة واللوحة وتصدير Excel، وتُكتب في «⬇ تصدير ملف IDMS المحدَّث» و«📋 موقف الخطة التشغيلية» (بالأصفر مع مصدرها). الموقف العام وملف IDMS المحفوظ لا يتغيران. الحفظ يحل محل تغذية مالية سابقة.</p>
    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-pf="no">إلغاء</button>${R0()?'<button class="btn" data-pf="clr">إزالة التغذية المالية السابقة</button>':''}<button class="btn pri" data-pf="ok"${rows.length?'':' disabled'}>حفظ التغذية المالية (${rows.length} مكوّناً)</button></div></div>`;
   document.body.appendChild(ov);
   return new Promise(res=>ov.addEventListener('click',async e=>{const b=e.target.closest('[data-pf]');if(!b)return;ov.remove();
@@ -92,7 +92,7 @@ const R0=()=>{try{const d=window.PlanLink.data();return !!(d&&d.fin);}catch(_){r
 async function save(fin,st){const r=await window.desktop.plan.finSet(fin);if(!r||r.error){alert((r&&r.error)||'تعذّر الحفظ');return null;}
   await window.PlanLink.load();window.PlanLink.render();try{window.SitRender&&window.SitRender();}catch(_){}
   if(window.flash)window.flash(fin?`حُفظت التغذية المالية: ${st.n} مكوّناً، تحدّثت أرقام ${st.up} (منها ${st.out} خارج الموقف العام)`:'أُزيلت التغذية المالية');return r;}
-async function run(){const PL=window.PlanLink;if(!PL||!PL.model()){alert('استورد ملف التخطيط أولاً');return;}
+async function run(){const PL=window.PlanLink;if(!PL||!PL.model()){alert('استورد ملف IDMS أولاً');return;}
   const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xlsm,.csv';const file=await new Promise(r=>{inp.onchange=()=>r(inp.files&&inp.files[0]);inp.click();});if(!file)return;
   return importFile(file);}
 async function importFile(file){const PL=window.PlanLink;let P;try{P=parse(await AnbarReg.readSheets(file));}catch(e){alert('تعذّرت قراءة الملف: '+(e.message||e));return null;}

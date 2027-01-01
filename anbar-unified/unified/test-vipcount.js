@@ -1,4 +1,4 @@
-// أعداد المشاريع في صفحة كبار الشخصيات: الموقف + ملف التخطيط + المنافذ وإعادة الاستقرار (غير المرتبطة بالموقف)، بلا تكرار.
+// أعداد المشاريع في صفحة كبار الشخصيات: الموقف + ملف IDMS + المنافذ وإعادة الاستقرار (غير المرتبطة بالموقف)، بلا تكرار.
 // (مأخوذ من test-vipco.js) (1) صفحة كبار الشخصيات — تبويب «🏢 الشركات»: البحث عن الشركة يُظهر مشاريعها، والمدير المفوض ورقم الهاتف إن حُمّلا، وإلا «لم يُحمَّل بعد».
 // (2) البرنامج — الموقف العام ← «🏢 الشركات»: تجميع الأسماء، كتابة المدير والهاتف، الاستيراد من Excel، الحفظ في ملف الموقف (companies) مع بقاء المشاريع كما هي.
 const { chromium, devices } = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), crypto = require('crypto');
@@ -36,7 +36,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto('http://127.0.0.1:48674/#' + code); await sleep(1500);
   const kp = await pg.evaluate(() => document.querySelector('.kp .k.wide').innerText.replace(/\s+/g, ' '));
-  ok('العدد الكلي = الموقف 4 + التخطيط خارج الموقف 2 + المنافذ 2 = 8 (المرتبط بالموقف لا يُكرر — وقاعة 1000 المكررة باسم مختلف قليلاً وشركة أخرى لا تُكرر — وقاعة 2000 تبقى، والمدمج لا يُعد)', /إجمالي المشاريع 8/.test(kp) && /الموقف 4 · ملف التخطيط \(خارج الموقف\) 2 · المنافذ وإعادة الاستقرار \(خارج الموقف\) 2/.test(kp), kp);
+  ok('العدد الكلي = الموقف 4 + التخطيط خارج الموقف 2 + المنافذ 2 = 8 (المرتبط بالموقف لا يُكرر — وقاعة 1000 المكررة باسم مختلف قليلاً وشركة أخرى لا تُكرر — وقاعة 2000 تبقى، والمدمج لا يُعد)', /إجمالي المشاريع 8/.test(kp) && /الموقف 4 · ملف IDMS \(خارج الموقف\) 2 · المنافذ وإعادة الاستقرار \(خارج الموقف\) 2/.test(kp), kp);
   ok('الحالات تشمل مشاريع الملف (منجز 3، مستمر 4، متوقف 1) و«الخطة الحالية = 8 − 3 = 5»', /منجز 3/.test(kp) && /مستمر 4/.test(kp) && /متوقف 1/.test(kp) && /الكلي 8 − المنجز 3 = 5/.test(kp), kp);
   if (process.env.UNI_TEST_SHOT) await (await pg.$('.kp .k.wide')).screenshot({ path: require('path').join(process.env.UNI_TEST_SHOT, 'vip-count.png') });
   ok('قائمة الموقف كما هي (4 مشاريع في الموقف)', await pg.evaluate(() => document.querySelectorAll('.it[data-fn]').length === 4 && /4 مشروع في الموقف/.test(document.querySelector('.cnt').textContent)));
@@ -49,16 +49,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await pg.click('nav button[data-v="cmp"]'); await sleep(600);
   const co = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('details.co')].map(d => [d.querySelector('.t span').textContent.replace('🏢 ', ''), { n: d.querySelector('.t em').textContent, s: d.querySelector('summary').innerText.replace(/\s+/g, ' '), px: [...d.querySelectorAll('.ep')].map(e => e.textContent.replace(/\s+/g, ' ')) }])));
   const fr = co['شركة الفرات للمقاولات العامة'], ss = co['شركة س'], sp = co['شركة ص'];
-  ok('الشركات: «الفرات» مشروعان من الموقف فقط (المكوّن M1 المرتبط بالاضبارة 601 لا يُكرر)', fr && fr.n === '2 مشروع' && !/ملف التخطيط/.test(fr.s), JSON.stringify(fr));
-  ok('الشركات: «شركة س» من ملف التخطيط مشروع واحد (المدمج لا يُعد)', ss && ss.n === '1 مشروع' && /الموقف 0 · ملف التخطيط 1/.test(ss.s) && /مستشفى خارج الموقف/.test(ss.px.join()) && /📐 ملف التخطيط/.test(ss.px.join()), JSON.stringify(ss));
+  ok('الشركات: «الفرات» مشروعان من الموقف فقط (المكوّن M1 المرتبط بالاضبارة 601 لا يُكرر)', fr && fr.n === '2 مشروع' && !/ملف IDMS/.test(fr.s), JSON.stringify(fr));
+  ok('الشركات: «شركة س» من ملف IDMS مشروع واحد (المدمج لا يُعد)', ss && ss.n === '1 مشروع' && /الموقف 0 · ملف IDMS 1/.test(ss.s) && /مستشفى خارج الموقف/.test(ss.px.join()) && /📐 ملف IDMS/.test(ss.px.join()), JSON.stringify(ss));
   ok('الشركات: «شركة ص» مشروعان من المنافذ وإعادة الاستقرار', sp && sp.n === '2 مشروع' && /المنافذ وإعادة الاستقرار 2/.test(sp.s) && /منفذ القائم/.test(sp.px.join()) && /مجمع سكني/.test(sp.px.join()), JSON.stringify(sp));
   const src = await pg.evaluate(() => document.querySelector('.cosrc').innerText.replace(/\s+/g, ' '));
-  ok('سطر المصادر: 7 مكوّنات، 2 مرتبط (منها قاعة 1000 بالاسم)، 4 أُضيفت، 1 مدمج، وإصدار الصفحة', /ملف التخطيط 7 مكوّن/.test(src) && /2 مرتبط بالموقف/.test(src) && /4 خارج الموقف أُضيف لشركاته/.test(src) && /1 مقسّم\/مدمج/.test(src) && /إصدار الصفحة 2\.19\.52/.test(src), src);
+  ok('سطر المصادر: 7 مكوّنات، 2 مرتبط (منها قاعة 1000 بالاسم)، 4 أُضيفت، 1 مدمج، وإصدار الصفحة', /ملف IDMS 7 مكوّن/.test(src) && /2 مرتبط بالموقف/.test(src) && /4 خارج الموقف أُضيف لشركاته/.test(src) && /1 مقسّم\/مدمج/.test(src) && /إصدار الصفحة 2\.19\.52/.test(src), src);
   const ab = co2 => co2;
   const bh = await pg.evaluate(() => { const d = [...document.querySelectorAll('details.co')].find(x => /ارض البهار/.test(x.querySelector('.t span').textContent)); return d ? [...d.querySelectorAll('.ep')].map(e => e.textContent.replace(/\s+/g, ' ')) : null; });
   ok('شركة «ارض البهار»: قاعة 2000 فقط من الملف — قاعة 1000 (84%) لا تظهر مكررة لأنها مشروع الموقف 604 (100%)', bh && bh.length === 1 && /2000/.test(bh[0]) && !bh.some(x => /84%/.test(x)), JSON.stringify(bh));
   await pg.fill('#coq', 'مستشفى خارج'); await sleep(700);
-  ok('البحث باسم المشروع يُظهر شركته (من ملف التخطيط)', await pg.evaluate(() => { const d = [...document.querySelectorAll('details.co')]; return d.length === 1 && /شركة س/.test(d[0].querySelector('.t span').textContent); }));
+  ok('البحث باسم المشروع يُظهر شركته (من ملف IDMS)', await pg.evaluate(() => { const d = [...document.querySelectorAll('details.co')]; return d.length === 1 && /شركة س/.test(d[0].querySelector('.t span').textContent); }));
   await pg.fill('#coq', 'شركة ص'); await sleep(700);
   ok('البحث عن شركة لها مشاريع في الملف فقط', await pg.evaluate(() => document.querySelectorAll('details.co').length === 1 && document.querySelectorAll('details.co[open] .ep').length === 2));
   if (process.env.UNI_TEST_SHOT) await pg.screenshot({ path: require('path').join(process.env.UNI_TEST_SHOT, 'vip-co-plan.png') });

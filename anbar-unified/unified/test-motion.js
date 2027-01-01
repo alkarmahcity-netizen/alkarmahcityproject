@@ -66,6 +66,12 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   ok('داخل الأنظمة (المخاطبات): motion.js محقون مرة واحدة', await lt(`window.__anbarMotion===1&&document.querySelectorAll('#anbarMotionCss').length===1`));
   const ltRun = JSON.parse(await lt(`(async()=>{const b=document.querySelector('[data-act=new][data-t=letter]');b.click();await new Promise(r=>setTimeout(r,500));return JSON.stringify({form:!!document.querySelector('[data-b]')})})()`));
   ok('المخاطبات تعمل كالمعتاد مع الحركة (إنشاء كتاب يفتح النموذج)', ltRun.form, JSON.stringify(ltRun));
+  // 2.43.3 الحلقة الدوّارة حول شعار الرئيسية باسم القسم
+  { await pg.evaluate(() => window.desktop.go('home')); await new Promise(r => setTimeout(r, 900));
+    const rg = await pg.evaluate(() => { const g = document.querySelector('.hero .lgring'); if (!g) return null; const t = g.querySelector('text'), b = t.getBBox();
+      document.documentElement.setAttribute('data-polish', 'off'); const off = getComputedStyle(g).animationName; document.documentElement.removeAttribute('data-polish');
+      return { anim: getComputedStyle(g).animationName, txt: t.textContent, w: Math.round(b.width), off }; });
+    ok('الرئيسية: حلقة دوّارة حول الشعار تحمل «قسم الشؤون الهندسية» مرسومة على الدائرة، وتتوقف بإطفاء التحسين', rg && rg.anim === 'lgSpin' && /قسم الشؤون الهندسية/.test(rg.txt) && rg.w > 200 && rg.off === 'none', JSON.stringify(rg)); }
   // «تقليل الحركة»: لا موجة
   const rm = await pg.evaluate(async () => { document.documentElement.setAttribute('data-polish', 'off'); const b = [...document.querySelectorAll('button')].find(x => x.offsetWidth > 30);
     const r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: r.left + 5, clientY: r.top + 5 }));
@@ -75,6 +81,7 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   const rm2 = await pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.offsetWidth > 30); const r = b.getBoundingClientRect();
     b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: r.left + 5, clientY: r.top + 5 })); return document.querySelectorAll('.anbar-rip-host').length; });
   ok('«تقليل الحركة» في ويندوز يوقف الحركة', rm2 === 0, String(rm2));
+  ok('«تقليل الحركة» يوقف دوران حلقة الشعار', (await pg.evaluate(() => { const g = document.querySelector('.hero .lgring'); return g ? getComputedStyle(g).animationName : 'none'; })) === 'none');
   ok('لا أخطاء JavaScript', errs.length === 0, errs.join(' | '));
   await app.close();
   for (const [s, n, d] of R) console.log(s, n, d ? '— ' + d : '');

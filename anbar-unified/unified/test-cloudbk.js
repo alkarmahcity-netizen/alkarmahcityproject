@@ -17,6 +17,8 @@ const srv = http.createServer((q, s) => { const ch = []; q.on('data', c => ch.pu
   if (q.headers.authorization !== 'Bearer AT') return J(401, { error: 'auth' });
   if (q.method === 'POST' && u.pathname === '/drive/v3/files') { const m = JSON.parse(body.toString()); const id = 'F' + String(++n).padStart(12, '0'); FILES.set(id, { ...m, b: Buffer.alloc(0), t: new Date().toISOString() }); return J(200, { id }); }
   if (q.method === 'POST' && /\/permissions$/.test(u.pathname)) return J(500, { error: 'no sharing expected' });
+  if (q.method === 'GET' && u.pathname === '/drive/v3/files' && /^name='/.test(u.searchParams.get('q') || '')) { const nm = /^name='((?:[^'\\]|\\.)*)'/.exec(u.searchParams.get('q'))[1].replace(/\\(.)/g, '$1');
+    return J(200, { files: [...FILES.entries()].filter(([, f]) => f.name === nm && f.mimeType === 'application/vnd.google-apps.folder').map(([id]) => ({ id })) }); }
   if (q.method === 'GET' && u.pathname === '/drive/v3/files') { const par = /'([^']+)' in parents/.exec(u.searchParams.get('q'))[1];
     return J(200, { files: [...FILES.entries()].filter(([, f]) => (f.parents || []).includes(par)).map(([id, f]) => ({ id, name: f.name, modifiedTime: f.t, size: String(f.b.length) })) }); }
   let m = /^\/upload\/drive\/v3\/files\/(\w+)$/.exec(u.pathname); if (m && q.method === 'PATCH') { const f = FILES.get(m[1]); if (!f) return J(404, {}); f.b = body; return J(200, { id: m[1] }); }
@@ -79,6 +81,10 @@ srv.listen(0, '127.0.0.1', async () => { const B = 'http://127.0.0.1:' + srv.add
   await pg.evaluate(pw => { window.confirm = () => true; document.getElementById('cbM').value = pw; document.getElementById('cbAccept').click(); }, PW); await sleep(800);
   const r4 = await pg.evaluate(() => window.desktop.cbRun()); ok('«✔ النقص مقصود» (manager password) accepts current data: next copy is normal', r4.ok && !r4.suspect && !/مشبوهة/.test(r4.name), JSON.stringify(r4));
   await pg.evaluate(() => document.getElementById('cbOv') && (document.getElementById('cbOv').hidden = true));
+  // 2.43.3: حاسبة أخرى (أو بعد إعادة الربط) لا تعرف معرّف مجلد النسخ ← كانت تنشئ مجلداً فارغاً وتقول «لا توجد نسخ مشفّرة»
+  { const gf = path.join(DD, 'gdrive-config.json'), gc = JSON.parse(fs.readFileSync(gf, 'utf8')), had = gc.folders && Object.keys(gc.folders).length; if (gc.folders) gc.folders = {}; fs.writeFileSync(gf, JSON.stringify(gc));
+    const L2 = await pg.evaluate(() => window.desktop.cbList());
+    ok('another computer (folder id not cached here) still sees the encrypted copies already in Drive', had && Array.isArray(L2) && L2.length === 2, JSON.stringify(L2 && (L2.error || L2.map(f => f.name))).slice(0, 200)); }
   // الاسترجاع من Drive
   await pg.evaluate(() => window.AnbarAdmin.rbShow()); await sleep(800);
   await pg.evaluate(() => document.getElementById('rbCloud').click()); await sleep(1200);

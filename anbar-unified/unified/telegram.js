@@ -31,7 +31,7 @@ module.exports = function (ctx) {
     if (!r.json || !r.json.ok) { const d = String(r.json && r.json.description || r.status); throw new Error(r.status === 401 || /Unauthorized/i.test(d) ? 'رمز البوت غير صحيح' : r.status === 403 ? 'البوت محظور أو أُخرج من المحادثة' : r.status === 409 ? 'البوت مستخدم في برنامج أو خدمة أخرى (Webhook أو برنامج آخر يقرأ رسائله) — الإرسال يعمل، لكن الربط يحتاج إيقاف ذلك مؤقتاً' : 'ردّ تليغرام: ' + d.slice(0, 120)); }
     return r.json.result;
   }
-  function state() { const c = load(); return { has: !!c.tok, bot: c.bot || '', hour: c.hour == null ? 8 : c.hour, last: c.lastDaily || '', recips: (c.recips || []).map(x => ({ id: String(x.id), title: x.title || '', role: x.role, kind: x.kind || 'tg' })), wa: !!c.wa, lastWa: c.lastWa || '', mgrPhone: c.mgrPh ? dec(c.mgrPh).replace(/^964/, '0') : '', ppl: !!c.ppl, queue: (c.waQ || []).filter(q => !q.sent).map(q => ({ id: q.id, name: q.name, phone: q.phone.replace(/^964/, '0'), kind: q.kind, text: q.text, at: q.at })), linking: !!linking, err: c.err || '' }; }
+  function state() { const c = load(); return { has: !!c.tok, bot: c.bot || '', hour: c.hour == null ? 8 : c.hour, last: c.lastDaily || '', recips: (c.recips || []).map(x => ({ id: String(x.id), title: x.title || '', role: x.role, kind: x.kind || 'tg' })), wa: !!c.wa, waIn: !!c.waIn, lastWa: c.lastWa || '', mgrPhone: c.mgrPh ? dec(c.mgrPh).replace(/^964/, '0') : '', ppl: !!c.ppl, queue: (c.waQ || []).filter(q => !q.sent).map(q => ({ id: q.id, name: q.name, phone: q.phone.replace(/^964/, '0'), kind: q.kind, text: q.text, at: q.at })), linking: !!linking, err: c.err || '' }; }
   async function setToken(t) {
     t = String(t || '').trim(); if (!t) { const c = load(); delete c.tok; delete c.bot; save(c); return { ok: true }; }
     if (!/^\d{5,12}:[A-Za-z0-9_-]{30,60}$/.test(t)) return { error: 'شكل الرمز غير صحيح — انسخه كاملاً من BotFather' };
@@ -65,6 +65,8 @@ module.exports = function (ctx) {
      ويذكّر المدير على هذه الحاسبة في وقت الموقف اليومي وعند توقف مشروع؛ الإرسال بضغطة منه. */
   function waText(mgr, now) { return gcText(daily(now || new Date(), !!mgr)); }
   function setWa(on) { const c = load(); c.wa = !!on; save(c); return state(); }
+  function setWaIn(on) { const c = load(); c.waIn = !!on; save(c); return state(); }  /* 2.43.1: واتساب داخل البرنامج (واتساب ويب بربط QR) */
+  const waIn = () => !!load().waIn;
   function waSent(now) { const c = load(); c.lastWa = day(now || new Date()); save(c); return state(); }
   /* 2.39.0 إشعار الأشخاص على أرقامهم (واتساب): من قائمة المهندسين وهواتفهم في السجل المشترك.
      - أمر إداري فيه اسم مهندس له هاتف ← إشعار له.  - صدور استلام / أمر تغيير / مدة / إطلاق تأمينات لمشروع ← إشعار مقيمه.
@@ -82,20 +84,25 @@ module.exports = function (ctx) {
     o[fn] = s; }); return o; }
   function orderHits(P, apps) { /* كل كائن فيه عدد أمر إداري (orderNo) والأسماء المذكورة داخله */
     const out = []; (apps || []).forEach(a => { let d; try { d = JSON.parse(a.text); } catch (_) { return; } let n = 0;
-      const walk = (o, dep) => { if (!o || typeof o !== 'object' || dep > 7 || n > 20000) return; n++;
-        const ltOrd = a.sys === 'lt' && !Array.isArray(o) && o.type === 'order' && o.id && (String(o.no || '').trim() || o.status === 'sent');  /* المخاطبات: أمر إداري بعدده أو «صادر» */
-        if (!Array.isArray(o) && (ltOrd || (o.orderNo != null && String(o.orderNo).trim()))) { const strs = []; const col = (x, k) => { if (k > 6 || strs.length > 600) return; if (typeof x === 'string') { if (x.length < 80) strs.push(RN(x)); } else if (x && typeof x === 'object') for (const v of Object.values(x)) col(v, k + 1); }; col(o, 0);
+      const walk = (o, dep, pid) => { if (!o || typeof o !== 'object' || dep > 7 || n > 20000) return; n++;
+        const ltOrd = a.sys === 'lt' && !Array.isArray(o) && o.type === 'order' && o.id;  /* المخاطبات: كل أمر إداري، صادراً أو مسودة (2.43.1 بطلب المدير: يُشعَر بمجرد وجود الأمر؛ مرة واحدة لكل شخص في كل أمر) */
+        /* 2.43.1 لجنة تدقيق السلف: الأمر في order{no,date} والأسماء في committee[] (لا orderNo) — تُقرأ أسماء اللجنة وحدها لا المقيم والمشرف */
+        const adOrd = a.sys === 'ad' && !Array.isArray(o) && o.order && typeof o.order === 'object' && !Array.isArray(o.order) && Array.isArray(o.committee) && o.committee.length > 0;
+        if (adOrd) { const strs = []; const col = (x, k) => { if (k > 4 || strs.length > 400) return; if (typeof x === 'string') { if (x.length < 120) strs.push(RN(x)); } else if (x && typeof x === 'object') for (const v of Object.values(x)) col(v, k + 1); }; col(o.committee, 0);
+          const names = []; P.forEach((v, k) => { if (strs.some(s => s === k || (s.length > k.length && (' ' + s + ' ').includes(' ' + k + ' ')))) names.push(k); }); const no = String(o.order.no == null ? '' : o.order.no).trim(), pj = o.project || {};
+          if (names.length) out.push({ sys: a.sys, title: a.title, key: no || 'p:' + (o.id || '?'), alt: o.id ? 'p:' + o.id : '', draft: !no, no, date: String(o.order.date || '').trim(), proj: String(pj.name || '').replace(/\s+/g, ' ').slice(0, 140), ts: +o.updated || 0, names }); }
+        else if (!Array.isArray(o) && (ltOrd || Object.prototype.hasOwnProperty.call(o, 'orderNo'))) {  /* 2.43.1: لجنة بأمر إداري حتى إن لم يُكتب عدده بعد */ const strs = []; const col = (x, k) => { if (k > 6 || strs.length > 3000) return; if (typeof x === 'string') { if (x.length < 80) strs.push(RN(x)); else if (x.length < 60000) x.split(/\n|\|/).forEach(t => { if (t.length < 400 && t.trim()) strs.push(RN(t)); }); }  /* 2.43.1: الأسماء المكتوبة داخل متن الأمر (أسطر مرقمة أو صفوف | ) */ else if (x && typeof x === 'object') for (const v of Object.values(x)) col(v, k + 1); }; col(o, 0);
           const names = []; P.forEach((v, k) => { if (strs.some(s => s === k || (s.length > k.length && (' ' + s + ' ').includes(' ' + k + ' ')))) names.push(k); });
-          if (names.length) out.push({ sys: a.sys, title: a.title, key: ltOrd ? 'id:' + o.id : String(o.orderNo).trim(), no: String(ltOrd ? o.no : o.orderNo).trim(), date: String((ltOrd ? o.date : o.orderDate) || '').trim(), proj: String(o.subject || o.projectName || o.project || o.name || '').replace(/\s+/g, ' ').slice(0, 140), ts: +o.updated || 0, names }); }
-        for (const v of Array.isArray(o) ? o : Object.values(o)) if (v && typeof v === 'object') walk(v, dep + 1); };
-      walk(d, 0); }); return out; }
+          if (names.length) out.push({ sys: a.sys, title: a.title, key: ltOrd ? 'id:' + o.id : String(o.orderNo == null ? '' : o.orderNo).trim() || 'p:' + (o.id || pid || '?'), alt: ltOrd || !pid ? '' : 'p:' + pid, draft: ltOrd ? !String(o.no || '').trim() && o.status !== 'sent' : !String(o.orderNo == null ? '' : o.orderNo).trim(), no: String((ltOrd ? o.no : o.orderNo) == null ? '' : (ltOrd ? o.no : o.orderNo)).trim(), date: String((ltOrd ? o.date : o.orderDate) || '').trim(), proj: String(o.subject || o.projectName || o.project || o.name || '').replace(/\s+/g, ' ').slice(0, 140), ts: +o.updated || 0, names }); }
+        const id2 = !Array.isArray(o) && o.id != null && typeof o.id !== 'object' ? String(o.id) : pid; for (const v of Array.isArray(o) ? o : Object.values(o)) if (v && typeof v === 'object') walk(v, dep + 1, id2); };
+      walk(d, 0, ''); }); return out; }
   function scanPeople(now, recentDays) {
     const c = load(); if (!c.ppl && !recentDays) return 0; const G = ctx.reg(); if (!G) return 0; const P = people(G), Pj = {}; (G.projects || []).forEach(p => { if (p && p.fileNo != null) Pj[String(p.fileNo)] = p; });
     const snap = lkSnap(G), apps = ctx.apps ? ctx.apps() : [], hits = orderHits(P, apps), first = !c.pplInit, Q = c.waQ || [], seen = new Set(c.ordSeen || []), add = [];
     const since = recentDays ? Date.now() - recentDays * 864e5 : 0;
     const push = (k, who, kind, text, force) => { if ((first && !force) || !who) return; add.push({ id: crypto.randomBytes(5).toString('hex'), key: k, name: who.name, phone: who.phone, kind, text: hi(who.name) + text + SIGN, at: Date.now() }); };
-    hits.forEach(h => h.names.forEach(k => { const key = h.sys + '|' + h.key + '|' + k, force = !!(since && h.ts >= since); if (seen.has(key) && !force) return; seen.add(key);
-      push(key, P.get(k), 'order', `📌 ورد اسمكم في الأمر الإداري${h.no ? ' ذي العدد ' + h.no : ''}${h.date ? ' في ' + h.date : ''}${h.proj ? '\nالموضوع: ' + h.proj : ''}`, force); }));
+    hits.forEach(h => h.names.forEach(k => { const key = h.sys + '|' + h.key + '|' + k, ak = h.alt ? h.sys + '|' + h.alt + '|' + k : '', force = !!(since && h.ts >= since); const was = seen.has(key) || (ak && seen.has(ak)); seen.add(key); if (ak) seen.add(ak); if (was && !force) return;  /* أمر مسودة أُشعر به ثم كُتب عدده: لا يتكرر */
+      push(key, P.get(k), 'order', `📌 ورد اسمكم في ${h.no ? 'الأمر الإداري ذي العدد ' + h.no : h.draft ? 'أمر إداري قيد الإصدار' : 'الأمر الإداري'}${h.date ? ' في ' + h.date : ''}${h.proj ? '\nالموضوع: ' + h.proj : ''}`, force); }));
     const old = recentDays ? (c.lkSnap || snap) : (c.lkSnap || {});
     Object.keys(snap).forEach(fn => { const a = snap[fn], b = old[fn] || {}, p = Pj[fn]; if (!p) return; const known = Object.prototype.hasOwnProperty.call(old, fn), who = P.get(RN(p.resident)), pn = `${fn} · ${p.name || ''}`.trim();
       if (a.co > (b.co || 0) && known) push('co|' + fn + '|' + a.co, who, 'co', `📄 صدر أمر تغيير جديد للمشروع ${pn}\n(عدد أوامر التغيير الآن ${a.co})`);
@@ -138,7 +145,8 @@ module.exports = function (ctx) {
     const M = model(now), L = [];
     L.push(`📋 <b>الموقف اليومي للمشاريع</b> — ${ymd(now)}`, 'قسم الشؤون الهندسية / محافظة الأنبار', '');
     L.push(`إجمالي المشاريع: <b>${M.P.length}</b>`, `🟢 مستمر: ${M.K.run.length}   ✅ منجز: ${M.K.done.length}`, `⛔ متوقف: <b>${M.K.stop.length}</b>   🟠 متلكئ: ${M.K.lag.length}   🟡 متأخر: ${M.K.late.length}`);
-    if (M.avgA != null) L.push(`متوسط الإنجاز (غير المنجزة): الفعلي ${M.avgA.toFixed(1)}% / المخطط ${M.avgP.toFixed(1)}%`);
+    /* 2.43.2: لا «متوسط إنجاز» عام (مضلل) — عدد المشاريع التي فعليّها أقل من مخططها */
+    { const lg = M.P.filter(p => { const a = pct(p.actualPct), q = pct(p.planPct); return a != null && q != null && q - a >= 0.5; }).length; if (lg) L.push(`📉 الفعلي أقل من المخطط: ${lg} مشروعاً`); }
     if (mgr && M.cost) L.push(`الكلفة الكلية: ${(M.cost / 1e9).toFixed(1)} مليار د.ع`);
     if (M.K.stop.length) { L.push('', `⛔ <b>المشاريع المتوقفة (${M.K.stop.length})</b>`); M.K.stop.slice(0, 30).forEach(p => L.push('• ' + pl(p))); if (M.K.stop.length > 30) L.push(`… و${M.K.stop.length - 30} غيرها`); }
     L.push('', `📄 <b>تقارير المقيمين لشهر ${mLabel(M.pm)}</b>: وصل ${M.got} من ${M.want}`);
@@ -188,5 +196,5 @@ module.exports = function (ctx) {
     } catch (e) { ctx.log && ctx.log(String(e.message || e).replace(/bot\d+:[\w-]+/g, 'bot…')); return { error: e.message }; } finally { busy = false; }
   }
   async function test() { return sendDaily(new Date()); }
-  return { state, setToken, link, unlink, setHour, tick, test, daily, model, addGchat, recent: d => { const n = scanPeople(new Date(), d || 7); return { ok: true, n, state: state() }; }, waText, setWa, waSent, setMgrPhone, mgrPhone, setPpl, scanPeople, qGet, qDone };
+  return { state, setToken, link, unlink, setHour, tick, test, daily, model, setWaIn, waIn, addGchat, recent: d => { const n = scanPeople(new Date(), d || 7); return { ok: true, n, state: state() }; }, waText, setWa, waSent, setMgrPhone, mgrPhone, setPpl, scanPeople, qGet, qDone };
 };

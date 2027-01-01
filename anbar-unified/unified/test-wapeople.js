@@ -46,7 +46,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
     const n0 = (await pg.evaluate(() => window.desktop.tg.state())).queue.length;
     fs.writeFileSync(LT, JSON.stringify({ records: [ltRec('L0', '55', 'كريم تجريبي حسن', 'sent'), ltRec('L1', '', 'سالم تجريبي احمد', 'draft'), ltRec('L2', '61', 'سالم تجريبي احمد', 'draft')], settings: {} })); await sleep(4500);
     s = await pg.evaluate(() => window.desktop.tg.state()); const lq = s.queue.filter(q => /تشكيل لجنة الاستلام النهائي/.test(q.text));
-    ok('أمر إداري من «المخاطبات» (جدول الأسماء) بعدد ← إشعار للمذكور، والمسودة بلا عدد لا تُرسل، والأمر القديم لا يتكرر', lq.length === 1 && lq[0].name === 'سالم تجريبي احمد' && /ذي العدد 61/.test(lq[0].text) && s.queue.length === n0 + 1, JSON.stringify(lq.map(q => q.text.split('\n')[1])));
+    /* 2.43.1 بطلب المدير: الأمر الإداري يُشعَر به بمجرد وجوده، حتى المسودة بلا عدد («قيد الإصدار») */
+    ok('أمر إداري من «المخاطبات» (جدول الأسماء) ← إشعار للمذكور، بعدده أو «قيد الإصدار» للمسودة، والأمر القديم لا يتكرر', lq.length === 2 && lq.every(q => q.name === 'سالم تجريبي احمد') && lq.some(q => /ذي العدد 61/.test(q.text)) && lq.some(q => /أمر إداري قيد الإصدار/.test(q.text)) && s.queue.length === n0 + 2, JSON.stringify(lq.map(q => q.text.split('\n')[1])));
     await pg.evaluate(() => window.TgUI.open()); await sleep(400); await pg.evaluate(() => document.querySelector('#tgDlg [data-t="rc"]').click()); await sleep(800);
     s = await pg.evaluate(() => window.desktop.tg.state()); const old55 = s.queue.filter(q => /ذي العدد 55/.test(q.text));
     ok('زر «أوامر آخر 7 أيام» يُشعر بأمر سبق التفعيل، دون تكرار ما في القائمة', old55.length === 1 && old55[0].name === 'كريم تجريبي حسن' && s.queue.filter(q => /ذي العدد 61/.test(q.text)).length === 1, JSON.stringify(s.queue.map(q => q.name)));

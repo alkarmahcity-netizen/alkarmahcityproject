@@ -26,13 +26,13 @@ const run = async (prefs) => { const T = fs.mkdtempSync(path.join(os.tmpdir(), '
   try {
     await pg.evaluate(() => window.desktop.go('sit')); await sleep(1800);
     const b = await pg.evaluate(() => { const x = document.querySelector('#pg-sit .lkbar'); return x ? x.innerText.replace(/\s+/g, ' ') : ''; });
-    ok('حاسبة المدير: شريط الترابط أعلى الموقف العام بمصادره ووجهاته', /يتغذى من/.test(b) && /أوامر التغيير/.test(b) && /اختلاف/.test(b) && /يغذي: مشاريع التخطيط · مركز المتابعة/.test(b), b);
+    ok('حاسبة المدير: شريط الترابط أعلى الموقف العام بمصادره ووجهاته', /يتغذى من/.test(b) && /أوامر التغيير/.test(b) && /اختلاف/.test(b) && /يغذي: مشاريع IDMS · مركز المتابعة/.test(b), b);
     const t = await pg.evaluate(() => { const t = document.querySelector('.tab[data-go="lk"]'); return t && !t.hidden; }); ok('وتبويب «⟐ خريطة الترابط» ظاهر للمدير', t);
     await pg.evaluate(() => window.desktop.go('lk')); await sleep(1200);
     const m = await pg.evaluate(() => ({ shown: !document.getElementById('pg-lk').hidden, nodes: document.querySelectorAll('#pg-lk .lkn').length, edges: document.querySelectorAll('#pg-lk .lke').length,
       co: (document.querySelector('#pg-lk .lke[data-e="co"]') || {}).getAttribute && document.querySelector('#pg-lk .lke[data-e="co"]').getAttribute('style'),
       pan: document.getElementById('lkPan').innerText.replace(/\s+/g, ' ') }));
-    ok('الصفحة تُفتح: 10 أنظمة وخطوط الترابط بينها', m.shown && m.nodes === 10 && m.edges >= 10, JSON.stringify({ n: m.nodes, e: m.edges }));
+    ok('الصفحة تُفتح: 11 نظاماً (مع تقارير المقيم الشهرية) وخطوط الترابط بينها', m.shown && m.nodes === 11 && m.edges >= 10, JSON.stringify({ n: m.nodes, e: m.edges }));
     ok('خط أوامر التغيير ⇄ الموقف العام برتقالي (فيه اختلاف) ويعرض المشروع المختلف وسببه', /lk-warn/.test(m.co || '') && /أوامر التغيير ⇄ الموقف العام/.test(m.pan) && /800/.test(m.pan) && /كلفة أوامر التغيير/.test(m.pan), m.pan.slice(0, 300));
     ok('«آخر الحركات» من أوقات ملخصات الأنظمة الحقيقية', /آخر الحركات/.test(m.pan) && /المدد ← الموقف العام|أوامر التغيير ← الموقف العام/.test(m.pan), m.pan.slice(-300));
     await pg.evaluate(() => document.querySelector('#pg-lk .lke[data-e="cc"] .hit').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await sleep(300);

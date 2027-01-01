@@ -106,7 +106,9 @@ module.exports = function createCloudBackup(ctx) {
   }
   async function list() {
     const gd = ctx.gd(); if (!gdOk()) throw new Error('البرنامج غير مربوط ببريد القسم في Google Drive');
-    const L = await gd.rlList(await gd.folderId(FOLDER));
+    const ids = [await gd.folderId(FOLDER)]; try { if (gd.foldersNamed) for (const x of await gd.foldersNamed(FOLDER)) if (!ids.includes(x)) ids.push(x); } catch (_) {}
+    const L = [], seen = new Set(); for (const fid of ids) { let part = []; try { part = await gd.rlList(fid); } catch (e) { if (fid === ids[0] && ids.length === 1) throw e; }
+      for (const f of part) if (!seen.has(f.id)) { seen.add(f.id); L.push(f); } }
     return L.map(f => Object.assign({ id: f.id, name: f.name, size: f.size, modified: f.modified }, parse(f.name) || {})).filter(f => f.day).sort((a, b) => (b.day + b.time + b.name).localeCompare(a.day + a.time + a.name));
   }
   /* تنزيل نسخة وفكّها: كلمة السر المكتوبة، وإلا المحفوظة في هذه الحاسبة */

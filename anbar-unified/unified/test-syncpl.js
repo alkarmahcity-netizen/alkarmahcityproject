@@ -1,4 +1,4 @@
-// مزامنة ملف التخطيط (pl) بين حاسبة القسم وحاسبة لجنة بملف تخطيط حقيقي كبير: لا يظهر «غير متصل: pl: …»
+// مزامنة ملف IDMS (pl) بين حاسبة القسم وحاسبة لجنة بملف تخطيط حقيقي كبير: لا يظهر «غير متصل: pl: …»
 // الاستعمال: UNI_TEST_PLAN_FILE=<ملف الخطة> xvfb-run -a node test-syncpl.js
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
@@ -19,12 +19,12 @@ const PORT = 48791;
   const errs = states.map(s => JSON.parse(s)).filter(s => s.ok === false).map(s => s.error);
   ok('no «غير متصل» during or after the planning sync', errs.length === 0, [...new Set(errs)].join(' | ').slice(0, 400));
   const last = states.length ? JSON.parse(states[states.length - 1]) : null; ok('last state: connected', last && last.ok !== false && !!last.last, last && JSON.stringify({ ok: last.ok, err: last.error }));
-  /* عطل في مجموعة واحدة (ملف التخطيط تالف على حاسبة القسم): يبقى «متصل» مع تنبيه «تعذّرت مزامنة ملف التخطيط» لا «غير متصل» */
+  /* عطل في مجموعة واحدة (ملف IDMS تالف على حاسبة القسم): يبقى «متصل» مع تنبيه «تعذّرت مزامنة ملف IDMS» لا «غير متصل» */
   await S.close(); const S2 = await launch(mk('us2'), DS, { UNI_SYNC_PORT: String(PORT), UNI_TEST_SYNC_FAIL: 'pl' }); await S2.firstWindow(); await sleep(2500); states.length = 0;
   for (let i = 0; i < 3; i++) { try { await cpg.evaluate(() => window.desktop.syncNow()); } catch (_) {} await sleep(2500); }
   const st2 = states.map(s => JSON.parse(s)), l2 = st2[st2.length - 1];
-  ok('one dataset failing (planning): status stays «متصل» with a warning naming «ملف التخطيط»', st2.length && st2.every(s => s.ok !== false) && l2 && /ملف التخطيط/.test(l2.warn || ''), JSON.stringify(l2 && { ok: l2.ok, warn: l2.warn, err: l2.error }).slice(0, 300));
-  const lbl = await cpg.evaluate(() => document.getElementById('bSync') && document.getElementById('bSync').title); ok('the sync button shows «متصل — تعذّرت مزامنة ملف التخطيط…»', /^متصل.*تعذّرت مزامنة ملف التخطيط/.test(lbl || ''), lbl);
+  ok('one dataset failing (planning): status stays «متصل» with a warning naming «ملف IDMS»', st2.length && st2.every(s => s.ok !== false) && l2 && /ملف IDMS/.test(l2.warn || ''), JSON.stringify(l2 && { ok: l2.ok, warn: l2.warn, err: l2.error }).slice(0, 300));
+  const lbl = await cpg.evaluate(() => document.getElementById('bSync') && document.getElementById('bSync').title); ok('the sync button shows «متصل — تعذّرت مزامنة ملف IDMS…»', /^متصل.*تعذّرت مزامنة ملف IDMS/.test(lbl || ''), lbl);
   await S2.close(); const S3 = await launch(mk('us3'), DS, { UNI_SYNC_PORT: String(PORT) }); await S3.firstWindow(); await sleep(2500); states.length = 0;
   for (let i = 0; i < 2; i++) { try { await cpg.evaluate(() => window.desktop.syncNow()); } catch (_) {} await sleep(2500); }
   const l3 = states.length ? JSON.parse(states[states.length - 1]) : null; ok('after the fault is fixed the warning clears', l3 && l3.ok !== false && !l3.warn, JSON.stringify(l3 && { ok: l3.ok, warn: l3.warn }));

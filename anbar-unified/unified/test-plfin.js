@@ -1,4 +1,4 @@
-// 2.20.11: «💰 تغذية مالية (Excel)» في مشاريع التخطيط: ملف الموقف المالي يُطابَق مع مكوّنات ملف التخطيط مباشرة (بما فيها المشاريع خارج الموقف العام)
+// 2.20.11: «💰 تغذية مالية (Excel)» في مشاريع IDMS: ملف الموقف المالي يُطابَق مع مكوّنات ملف IDMS مباشرة (بما فيها المشاريع خارج الموقف العام)
 // ويُعتمد الرقم الأكبر في العرض والتصدير. الاستعمال (ملفات حقيقية — لا تُرفع للمستودع):
 // UNI_TEST_OPPLAN_FILE=<ملف خطة المحافظة> UNI_TEST_FIN_FILE=<ملف الموقف المالي xlsm/xlsx> xvfb-run -a node test-plfin.js
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os'); const { execFileSync } = require('child_process');
@@ -19,7 +19,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await pg.evaluate(b => { const f = new File([new Uint8Array(b)], 'الموقف المالي.xlsm'); window.__pf = window.PlanFin.importFile(f); }, bytes);
   await pg.waitForSelector('#plFinOv', { timeout: 60000 }); const ms = Date.now() - t0;
   const txt = await pg.evaluate(() => document.getElementById('plFinOv').innerText);
-  const nums = (txt.match(/طابق (\d+) مكوّناً في ملف التخطيط، منها (\d+) خارج الموقف العام\. تتحدّث أرقام (\d+) مكوّناً \((\d+)/) || []).slice(1).map(Number);
+  const nums = (txt.match(/طابق (\d+) مكوّناً في ملف IDMS، منها (\d+) خارج الموقف العام\. تتحدّث أرقام (\d+) مكوّناً \((\d+)/) || []).slice(1).map(Number);
   ok('preview: matched components, how many are outside the situation, how many get larger amounts', nums.length === 4 && nums[0] > 100 && nums[1] > 100 && nums[2] > 0 && nums[3] > 0, JSON.stringify(nums));
   ok('reading and matching took under 15 seconds (no slowdown)', ms < 15000, ms + ' ms');
   await pg.click('[data-pf="ok"]'); await pg.evaluate(() => window.__pf); await sleep(600);

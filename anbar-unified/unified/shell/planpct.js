@@ -1,5 +1,5 @@
 /* global openOv, closeOv, AnbarReg */
-/* «📊 نسب الإنجاز في ملف التخطيط» (الموقف العام): ملف تخصيصات المحافظة / مشاريع التخطيط.
+/* «📊 نسب الإنجاز في ملف IDMS» (الموقف العام): ملف تخصيصات المحافظة / مشاريع IDMS.
    «نسبة الإنجاز الفني» في الملف = الفعلي عندنا، و«نسبة الإنجاز المخطط» = المخطط في الموقف.
    مراجعة قبل الحفظ: المطابق بالاسم والشركة محدَّد للتحديث، والمشكوك فيه غير محدَّد حتى يؤكَّد؛ ويُحفظ نسخة جديدة (الأصل لا يُمس). */
 (function () {
@@ -24,7 +24,7 @@
 
   async function open() {
     const P = projects(); if (!P.length) { fl('لا توجد مشاريع في الموقف العام — استورد الموقف أولاً', true); return; }
-    fl('اختر ملف التخطيط… (القراءة تستغرق ثوانيَ للملف الكبير)');
+    fl('اختر ملف IDMS… (القراءة تستغرق ثوانيَ للملف الكبير)');
     const r = await D.ppOpen(P); if (!r) return; if (r.error) { fl(r.error, true); return; }
     st = r; st.on = {}; st.sheetOn = {}; r.sheets.forEach(s => { st.sheetOn[s.name] = !s.old; });
     r.items.forEach((x, i) => { x.i = i; st.on[i] = x.sure && !!x.ch; });
@@ -43,15 +43,15 @@
       <td>${esc(x.rname)}<div class="sm">${esc(x.rco || '—')}</div></td><td>${esc(x.pname)}<div class="sm">${esc(x.pco || '—')}</div></td>
       <td>${cell(x.oldAct, x.newAct, x.chAct, x.fAct, x.z0Act)}</td><td>${cell(x.oldPlan, x.newPlan, x.chPlan, x.fPlan, x.z0Plan)}</td><td>${amt(x)}</td>
       <td>${x.sure ? (x.link ? '<span class="sm">ربط محفوظ</span>' : x.via ? '✔ ' + esc(x.via) : '✔ الاسم' + (x.coOk ? ' والشركة' : '')) : `<span class="why">⚠ ${esc(x.why)} (${x.score}%) — حدّده إن كان المشروع نفسه</span>`}</td></tr>`;
-    ov().innerHTML = `<div class="dlg"><h3>📊 نسب الإنجاز والمبالغ في ملف التخطيط — ${esc(r.file)}</h3>
+    ov().innerHTML = `<div class="dlg"><h3>📊 نسب الإنجاز والمبالغ في ملف IDMS — ${esc(r.file)}</h3>
       <p class="sm" style="margin:0">مطابقة <b>المكوّن</b> مع الموقف العام: مبلغ العقد، مبلغ أوامر التغيير، الكلفة الكلية بعد الأوامر، تاريخ المباشرة، نسبة الإنجاز المخطط، الفعلي («الفني»)، الإحداثيات، مدة العقد، المدد الإضافية، المدة الكلية — والحقل الذي لا عمود له يُضاف <b>عموداً جديداً</b> في آخر الورقة. صفوف المشاريع التخطيطية (بلا شركة ولا رقم عقد) لا تُمس. اختلاف مبلغ العقد أو رقمه بالأحمر، والمشروع للتأكيد. يُحفظ <b>نسخة جديدة</b> (الأصل والأوراق الأخرى والمعادلات كما هي)، مع ورقة «التغييرات».</p>
       <div class="ppbar"><b>الأوراق:</b>${r.sheets.map(s => `<label title="العمودان ${s.letters.act} (الفني) و${s.letters.plan} (المخطط)"><input type="checkbox" data-pps="${esc(s.name)}" ${st.sheetOn[s.name] ? 'checked' : ''}> ${esc(s.name)} <span class="sm">(${s.rows} صفاً — ${s.letters.act}/${s.letters.plan}${s.letters.tot ? '، ' + s.letters.tot : ''}${s.letters.coSum ? '، ' + s.letters.coSum : ''}${s.old ? ' — سنة سابقة' : ''})</span></label>`).join('')}</div>
       <div class="ppbar"><b>التحديث:</b><label><input type="checkbox" id="ppDoPct" ${st.doPct === false ? '' : 'checked'}> نسب الإنجاز (الفعلي والمخطط)</label><label><input type="checkbox" id="ppDoAmt" ${st.doAmt === false ? '' : 'checked'}> بقية بيانات المكوّن (مبلغ العقد، أوامر التغيير، الكلفة الكلية، تاريخ المباشرة، الإحداثيات، المدد)</label></div>
       <div class="ppbar"><span>مرتبط بالموقف: <b>${show.length}</b> — يحتاج تحديثاً: <b>${ch.length}</b> (محدَّد <b id="ppSel">${sel}</b>)${q ? ` — <span class="why">للتأكيد: ${q}</span>` : ''} — مطابق أصلاً: ${same.length}</span>
         <label><input type="checkbox" id="ppHi" ${st.hi === false ? '' : 'checked'}> تلوين الخلايا المحدَّثة بالأصفر</label><button type="button" class="btn" data-ppall="1">تحديد الكل</button><button type="button" class="btn" data-ppall="0">إلغاء التحديد</button></div>
-      <div class="ppw"><table><thead><tr><th></th><th>الورقة</th><th>الاضبارة</th><th>في ملف التخطيط (الشركة)</th><th>في الموقف (الشركة)</th><th>الفعلي (الفني)</th><th>المخطط</th><th>المبالغ وبقية البيانات (من الموقف)</th><th>الربط</th></tr></thead>
+      <div class="ppw"><table><thead><tr><th></th><th>الورقة</th><th>الاضبارة</th><th>في ملف IDMS (الشركة)</th><th>في الموقف (الشركة)</th><th>الفعلي (الفني)</th><th>المخطط</th><th>المبالغ وبقية البيانات (من الموقف)</th><th>الربط</th></tr></thead>
       <tbody>${ch.map(row).join('') || '<tr><td colspan="9">لا شيء يحتاج تحديثاً في الأوراق المحددة</td></tr>'}${same.map(row).join('')}</tbody></table></div>
-      <p class="sm" style="margin:2px 0">المشاريع غير الموجودة في ملف التخطيط لا تظهر هنا. المشروع الذي تؤكّده يُحفظ ربطه فيُعرف تلقائياً في المرة القادمة.</p>
+      <p class="sm" style="margin:2px 0">المشاريع غير الموجودة في ملف IDMS لا تظهر هنا. المشروع الذي تؤكّده يُحفظ ربطه فيُعرف تلقائياً في المرة القادمة.</p>
       <div class="ppbar"><button type="button" class="btn pri" id="ppGo">💾 حفظ نسخة محدَّثة</button><button type="button" class="btn" id="ppX">إغلاق</button></div></div>`;
   }
   document.addEventListener('change', e => {

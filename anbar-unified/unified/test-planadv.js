@@ -1,5 +1,5 @@
-// 2.20.5: ملف الحسابات (المالية) يغذّي السلف المرفوعة والمصروفة في ملف التخطيط (الخطة + المنافذ وإعادة الاستقرار) عند التصدير:
-//  يُكتب الأكبر من (الموقف العام، ملف الحسابات)، ولا يُكتب إن كان الرقم في ملف التخطيط أكبر أو مساوياً.
+// 2.20.5: ملف الحسابات (المالية) يغذّي السلف المرفوعة والمصروفة في ملف IDMS (الخطة + المنافذ وإعادة الاستقرار) عند التصدير:
+//  يُكتب الأكبر من (الموقف العام، ملف الحسابات)، ولا يُكتب إن كان الرقم في ملف IDMS أكبر أو مساوياً.
 // الاستعمال: UNI_TEST_OPPLAN_FILE=<ملف خطة المحافظة> xvfb-run -a node test-planadv.js   (ملف حقيقي — لا يُرفع للمستودع)
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const F = process.env.UNI_TEST_OPPLAN_FILE; if (!F || !fs.existsSync(F)) { console.log('SKIP: UNI_TEST_OPPLAN_FILE not set'); process.exit(0); }
@@ -24,13 +24,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   await pg.evaluate(() => window.PlanLink.load()); await sleep(800);
   const d = await pg.evaluate(async () => { const x = window.PlanLink.opData(await window.desktop.acRecs()); const g = fn => { const u = x.updates.find(u => u.fn === fn); return u ? { set: u.set, src: u.src } : null; }; return { a: g('7101'), b: g('7102'), c: g('7103') }; });
   ok('منافذ: ملف الحسابات أكبر من الملف والموقف ← تُكتب المرفوعة من ملف الحسابات', d.a && d.a.set.advRaised === Math.round(A.advRaised) + 25000000 && /ملف الحسابات/.test(d.a.src.advRaised), JSON.stringify(d.a));
-  ok('الخطة: الرقم في ملف التخطيط أكبر ← لا يُكتب (يبقى رقم الملف)', d.b && !('advPaid' in d.b.set), JSON.stringify(d.b && d.b.set));
+  ok('الخطة: الرقم في ملف IDMS أكبر ← لا يُكتب (يبقى رقم الملف)', d.b && !('advPaid' in d.b.set), JSON.stringify(d.b && d.b.set));
   ok('الخطة: خانة فارغة والموقف أكبر من ملف الحسابات ← تُكتب من الموقف', d.c && d.c.set.advRaised === 500000000 && d.c.src.advRaised === 'الموقف العام', JSON.stringify(d.c));
   const r = await pg.evaluate(async () => { const x = window.PlanLink.opData(await window.desktop.acRecs()); return window.desktop.plan.export(x.updates, { op: 'op', appends: x.appends, dash: false }); });
   ok('file saved', r && r.ok && fs.existsSync(r.file), JSON.stringify(r).slice(0, 200));
   if (r && r.ok) { const m2 = P.parse(fs.readFileSync(r.file), path.basename(r.file)); const at = c => m2.comps.find(x => x.sheet === c.sheet && x.row === c.row) || {};
     ok('في الملف المُصدَّر: مرفوعة المنافذ = رقم ملف الحسابات', Math.round(+at(A).advRaised) === Math.round(A.advRaised) + 25000000, at(A).advRaised);
-    ok('في الملف المُصدَّر: مصروفة الخطة بقيت كما في ملف التخطيط', Math.round(+at(B).advPaid) === Math.round(B.advPaid), at(B).advPaid + ' vs ' + B.advPaid);
+    ok('في الملف المُصدَّر: مصروفة الخطة بقيت كما في ملف IDMS', Math.round(+at(B).advPaid) === Math.round(B.advPaid), at(B).advPaid + ' vs ' + B.advPaid);
     ok('في الملف المُصدَّر: مرفوعة الخطة الفارغة = رقم الموقف', Math.round(+at(C).advRaised) === 500000000, at(C).advRaised); }
   const e = await app.evaluate(() => (global.__uniErrors || []).slice()); ok('no JavaScript errors', e.length === 0, e.join(' | ').slice(0, 300));
   await app.close();

@@ -68,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   const c4 = await pg.evaluate(() => document.getElementById('sh').innerText.replace(/\s+/g, ' '));
   ok('card: adopted percentages noted as from the resident monthly report', /معتمدة من التقرير الشهري/.test(c4) && /55%/.test(c4) && /11\/2026/.test(c4), c4.slice(0, 300));
 
-  /* مشاريع التخطيط */
+  /* مشاريع IDMS */
   await pg.evaluate(() => { document.getElementById('sheet').hidden = true; document.querySelector('nav button[data-v="pl"]').click(); }); await sleep(700);
   const pt = await T();
   ok('planning: summary cards (planning projects, components, «مكوّنات لجاننا» 1 of 4 situation projects, estimated / approved cost, spent)', /المشاريع التخطيطية 1/.test(pt) && /المكوّنات \(العقود\) 3/.test(pt) && /مكوّنات لجاننا 1/.test(pt) && /1 من 4 مشروعاً في الموقف/.test(pt) && /الكلفة المصادقة/.test(pt), pt.slice(0, 500));

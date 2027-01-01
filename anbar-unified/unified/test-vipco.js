@@ -101,10 +101,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok 
   const sit = await w.evaluate(() => { const P = AnbarReg._rowsToProjects([['رقم الاضبارة', 'اسم المشروع', 'الشركة المنفذة', 'المدير المفوض / الوكيل', 'هاتف الشركة', 'رقم الهاتف'], ['701', 'مشروع', 'شركة السلام', 'وكيل تجريبي', '07800000000', '07900000000']]); return P[0]; });
   ok('استيراد الموقف: عمود المدير المفوض/الوكيل وهاتف الشركة يُقرآن (وهاتف المقيم كما هو)', sit && sit.coManager === 'وكيل تجريبي' && sit.coPhone === '07800000000' && sit.phone === '07900000000', JSON.stringify(sit));
   ok('البرنامج: بطاقة المشروع (coOf) تأخذ من «الشركات» وإلا من عمود الموقف', await w.evaluate(() => AnbarReg.coOf({ contractor: 'الفرات' }).manager === 'مدير الفرات' && AnbarReg.coOf({ contractor: 'شركة مجهولة', coManager: 'و' }).manager === 'و'));
-  // مشاريع الشركة من ملف التخطيط والمنافذ (غير المرتبطة بالموقف) في تبويب الشركات بالبرنامج
+  // مشاريع الشركة من ملف IDMS والمنافذ (غير المرتبطة بالموقف) في تبويب الشركات بالبرنامج
   const pc = await w.evaluate(() => { window.__plTest.setModel({ projects: [], comps: [{ key: 'M1', kind: 'main', name: 'طريق أول', company: 'شركة الفرات للمقاولات العامة', contractNo: '', status: 'مستمر' }, { key: 'M2', kind: 'main', name: 'مكوّن للنخيل', company: 'النخيل', status: 'منجز' }, { key: 'M3', kind: 'main', name: 'مدمج', company: 'النخيل', status: 'مكون مدمج' }, { key: 'S1', kind: 's2', name: 'منفذ', company: 'شركة جديدة', status: 'مستمر' }, { key: 'D1', kind: 'main', name: 'جسـر ثالث.', company: 'شركة مكررة', contractNo: '77', status: 'مستمر', actPct: 84 }] });
     const D = AnbarCo.data(), g = n => D.find(c => c.k === AnbarReg.coKey(n)) || {}; return { f: [g('الفرات').projects.length, g('الفرات').nPl], n: [g('النخيل').projects.length, g('النخيل').nPl], j: [g('شركة جديدة').projects.length, g('شركة جديدة').nS2], d: (g('شركة مكررة').projects || []).length }; });
-  ok('البرنامج: الشركات تشمل ملف التخطيط والمنافذ بلا تكرار (المرتبط لا يُكرر، والمكرر باسم قريب وشركة أخرى لا يُكرر، والمدمج لا يُعد)', JSON.stringify(pc) === JSON.stringify({ f: [2, 0], n: [2, 1], j: [1, 1], d: 0 }), JSON.stringify(pc));
+  ok('البرنامج: الشركات تشمل ملف IDMS والمنافذ بلا تكرار (المرتبط لا يُكرر، والمكرر باسم قريب وشركة أخرى لا يُكرر، والمدمج لا يُعد)', JSON.stringify(pc) === JSON.stringify({ f: [2, 0], n: [2, 1], j: [1, 1], d: 0 }), JSON.stringify(pc));
   const xl = await w.evaluate(() => { const u = AnbarCo.book(); return u && u.length > 1000; });
   ok('البرنامج: تصدير قائمة الشركات Excel', xl);
   await app.close();

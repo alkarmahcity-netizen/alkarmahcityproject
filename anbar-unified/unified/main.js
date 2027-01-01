@@ -18,7 +18,7 @@ const { spawn } = require('child_process');
 
 const TOP = 52;                       // ارتفاع شريط التبويبات
 const FOOT = 28;                      // ارتفاع التذييل («إعداد المهندس سيف»)
-/* نسخة الاطلاع (viewer.js): ملف تشغيل مستقل («anbarViewer» في package.json عند البناء) — الموقف المركز والموقف العام ومشاريع التخطيط وصور المشاريع للعرض فقط.
+/* نسخة الاطلاع (viewer.js): ملف تشغيل مستقل («anbarViewer» في package.json عند البناء) — الموقف المركز والموقف العام ومشاريع IDMS وصور المشاريع للعرض فقط.
    لا أنظمة فيها ولا كلمات سر تفتحها، وكل قنوات الحفظ والاستيراد والنسخ والمزامنة تُرفض فيها. البرنامج الكامل لا يتأثر (VIEWER = false) */
 const VIEWER = !!process.env.UNI_VIEWER || (() => { try { return !!require('./package.json').anbarViewer; } catch (_) { return false; } })();
 /* نسخة اللجنة المركزية للمصادقة (zcremote.js): ملف تشغيل مستقل («anbarZc» في package.json عند البناء) — نافذة واحدة فيها تبويب اللجنة المركزية فقط،
@@ -111,7 +111,7 @@ function resolveDataDir() {
   for (const d of cands) if (writable(d)) return d;
   return app.getPath('userData');
 }
-const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'Workflow-Attachments.json' };   // wfa: مرفقات التبليغات (صور / PDF)   // pl: مشاريع التخطيط (ملف لجنة تحديث الخطة)   // ملفات بيانات بلا نافذة نظام (لوحة سير المعاملات)
+const EXTRA_DATA = { wf: 'Workflow-Data.json', pl: 'Planning-Data.json', wfa: 'Workflow-Attachments.json' };   // wfa: مرفقات التبليغات (صور / PDF)   // pl: مشاريع IDMS (ملف لجنة تحديث الخطة)   // ملفات بيانات بلا نافذة نظام (لوحة سير المعاملات)
 const dataFile = id => path.join(dataDir, APPS[id] ? APPS[id].data : EXTRA_DATA[id]);
 /* نسخة من الإعدادات (المزامنة وعنوان حاسبة القسم، ورابط ورمز التقارير الشهرية…) في ملف المستخدم على الحاسبة:
    تشغيل نسخة جديدة من مجلد آخر (مجلد بيانات جديد) يستعيدها بدل أن تضيع */
@@ -484,7 +484,7 @@ ipcMain.handle('finx:choose', async () => {
   let f = process.env.UNI_TEST_FIN_PICK || '';
   if (!f) { const r = await dialog.showOpenDialog(win, { title: 'اختر ملف بيانات برنامج الشؤون المالية (anbar-data.json أو نسخة احتياطية منه) أو ملف Excel «الموقف الشامل» الذي يُصدره', filters: [{ name: 'بيانات المالية (JSON أو Excel)', extensions: ['json', 'xlsx', 'xlsm'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
   const p = prefs(); p.financeFile = f; atomicWrite(prefsFile(), JSON.stringify(p)); audit.note('sit', 'finfile', 'ربط ملف بيانات برنامج الشؤون المالية: ' + f).catch(() => {}); finWatch(); return f; });
-/* مشاريع التخطيط: استيراد ملف لجنة تحديث الخطة، وتصديره محدَّثاً لمكوّناتنا (في عامل خلفي؛ الأصل يُحفظ في مجلد البيانات للتصدير) */
+/* مشاريع IDMS: استيراد ملف لجنة تحديث الخطة، وتصديره محدَّثاً لمكوّناتنا (في عامل خلفي؛ الأصل يُحفظ في مجلد البيانات للتصدير) */
 const { Worker } = require('worker_threads');
 function planWork(msg) { return new Promise((res, rej) => { const w = new Worker(path.join(__dirname, 'planning-worker.js')); w.once('message', m => { w.terminate(); m.ok ? res(m) : rej(new Error(m.error)); }); w.once('error', e => { w.terminate(); rej(e); }); w.postMessage(msg); }); }
 const planSrc = () => path.join(dataDir, 'planning', 'plan-source.xlsx');
@@ -496,28 +496,28 @@ ipcMain.handle('pl:import', async () => {
   let buf; try { buf = fs.readFileSync(f); } catch (e) { return { error: 'تعذّر فتح الملف: ' + e.message }; }
   let m; try { m = await planWork({ op: 'parse', buf, label: path.basename(f) }); } catch (e) { return { error: String(e.message || e) }; }
   const rec = { id: 'plan', updated: Date.now(), file: path.basename(f), importedAt: new Date().toISOString(), by: audit.who() || '', model: m.model };
-  /* 2.20.11: «الموقف المالي» المستورد يبقى بعد إعادة استيراد ملف التخطيط (يُتحقق من اسم المكوّن عند التطبيق) */
+  /* 2.20.11: «الموقف المالي» المستورد يبقى بعد إعادة استيراد ملف IDMS (يُتحقق من اسم المكوّن عند التطبيق) */
   try { const t0 = readData('pl'); const o0 = t0 ? JSON.parse(t0) : null; const r0 = o0 && Array.isArray(o0.records) ? o0.records.find(x => x && x.id === 'plan') : null; if (r0 && r0.fin) rec.fin = r0.fin; } catch (_) {}
   atomicWrite(dataFile('pl'), JSON.stringify({ app: 'anbar-planning', version: 1, records: [rec] }));
-  /* الملف المنظَّم لا يحل محل الملف الأصلي المحفوظ (يلزم الأصل لتصدير «ملف التخطيط المحدَّث») */
+  /* الملف المنظَّم لا يحل محل الملف الأصلي المحفوظ (يلزم الأصل لتصدير «ملف IDMS المحدَّث») */
   try { fs.mkdirSync(path.dirname(planSrc()), { recursive: true }); fs.writeFileSync(m.model.clean ? path.join(path.dirname(planSrc()), 'plan-clean.xlsx') : planSrc(), buf); } catch (_) {}
   if (sync) sync.changed(); planNote();
-  audit.note('pl', 'import', `استيراد ملف التخطيط «${path.basename(f)}»: ${m.model.projects.length} مشروعاً تخطيطياً، ${m.model.comps.length} مكوّناً`).catch(() => {});
+  audit.note('pl', 'import', `استيراد ملف IDMS «${path.basename(f)}»: ${m.model.projects.length} مشروعاً تخطيطياً، ${m.model.comps.length} مكوّناً`).catch(() => {});
   return { ok: true, file: rec.file, projects: m.model.projects.length, comps: m.model.comps.length, clean: !!m.model.clean, hasOriginal: fs.existsSync(planSrc()) };
 });
-/* 2.20.11: «💰 تغذية مالية من Excel» لمكوّنات ملف التخطيط (بما فيها المشاريع خارج الموقف العام): تُحفظ مع سجل التخطيط وتُزامَن معه.
-   الأرقام لا تُكتب في ملف التخطيط المحفوظ نفسه — تُطبَّق عند العرض والتصدير (الأكبر يُعتمد). */
-ipcMain.handle('pl:finSet', (_e, fin) => { try { const t = readData('pl'); const o = t ? JSON.parse(t) : null; const r = o && Array.isArray(o.records) ? o.records.find(x => x && x.id === 'plan') : null; if (!r) return { error: 'استورد ملف التخطيط أولاً' };
+/* 2.20.11: «💰 تغذية مالية من Excel» لمكوّنات ملف IDMS (بما فيها المشاريع خارج الموقف العام): تُحفظ مع سجل التخطيط وتُزامَن معه.
+   الأرقام لا تُكتب في ملف IDMS المحفوظ نفسه — تُطبَّق عند العرض والتصدير (الأكبر يُعتمد). */
+ipcMain.handle('pl:finSet', (_e, fin) => { try { const t = readData('pl'); const o = t ? JSON.parse(t) : null; const r = o && Array.isArray(o.records) ? o.records.find(x => x && x.id === 'plan') : null; if (!r) return { error: 'استورد ملف IDMS أولاً' };
   if (fin && typeof fin === 'object' && fin.by && typeof fin.by === 'object') r.fin = { src: String(fin.src || ''), at: String(fin.at || ''), by: fin.by }; else delete r.fin;
   r.updated = Date.now(); atomicWrite(dataFile('pl'), JSON.stringify(o)); if (sync) sync.changed(); planNote();
-  audit.note('pl', 'fin', r.fin ? `تغذية مالية لملف التخطيط من «${r.fin.src}»: ${Object.keys(r.fin.by).length} مكوّناً` : 'إزالة التغذية المالية لملف التخطيط').catch(() => {});
+  audit.note('pl', 'fin', r.fin ? `تغذية مالية لملف IDMS من «${r.fin.src}»: ${Object.keys(r.fin.by).length} مكوّناً` : 'إزالة التغذية المالية لملف IDMS').catch(() => {});
   return { ok: true, n: r.fin ? Object.keys(r.fin.by).length : 0 }; } catch (e) { return { error: String(e.message || e) }; } });
 /* «🔍 مقارنة ملفين وإخراج ملف مصحَّح»: الملف العام (الأول) + الملف المعدَّل (الثاني) ← الملف العام مصحَّحاً + «تدقيق المقارنة» (في عامل خلفي) */
 let cmpState = null;
 ipcMain.handle('pl:cmpOpen', async (_e, projects) => {
   const pick = async (title, env) => { if (process.env[env]) return process.env[env]; const r = await dialog.showOpenDialog(win, { title, filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }], properties: ['openFile'] }); return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]; };
-  const g = await pick('١ — اختر ملف التخطيط العام (خطة المحافظة: المشاريع ومكوّناتها)', 'UNI_TEST_CMP_GEN'); if (!g) return null;
-  const m = await pick('٢ — اختر ملف التخطيط المعدَّل (المحدَّث — ورقة Projects)', 'UNI_TEST_CMP_MOD'); if (!m) return null;
+  const g = await pick('١ — اختر ملف IDMS العام (خطة المحافظة: المشاريع ومكوّناتها)', 'UNI_TEST_CMP_GEN'); if (!g) return null;
+  const m = await pick('٢ — اختر ملف IDMS المعدَّل (المحدَّث — ورقة Projects)', 'UNI_TEST_CMP_MOD'); if (!m) return null;
   let gen, mod; try { gen = fs.readFileSync(g); mod = fs.readFileSync(m); } catch (e) { return { error: 'تعذّر فتح الملف: ' + e.message }; }
   let r; try { r = await planWork({ op: 'cmp', gen, genLabel: path.basename(g), mod, modLabel: path.basename(m), projects: Array.isArray(projects) ? projects : [] }); } catch (e) { return { error: String(e.message || e) }; }
   cmpState = { gen, mod, genFile: path.basename(g), modFile: path.basename(m), res: r.res };
@@ -533,24 +533,24 @@ ipcMain.handle('pl:cmpSave', async (_e, o) => {
   const src = base === 'mod' ? cmpState.modFile : cmpState.genFile, ext = base === 'mod' && /\.xlsm$/i.test(src) ? '.xlsm' : '.xlsx';
   const name = src.replace(/\.(xlsx|xlsm)$/i, '') + '-مصحح-' + new Date().toISOString().slice(0, 10) + ext;
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';
-  if (!out) { const d = await dialog.showSaveDialog(win, { title: 'حفظ ملف التخطيط المصحَّح', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: [ext.slice(1)] }] }); if (d.canceled || !d.filePath) return null; out = d.filePath; }
+  if (!out) { const d = await dialog.showSaveDialog(win, { title: 'حفظ ملف IDMS المصحَّح', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: [ext.slice(1)] }] }); if (d.canceled || !d.filePath) return null; out = d.filePath; }
   try { fs.writeFileSync(out, Buffer.from(r.buf)); } catch (e) { return { error: 'تعذّر حفظ الملف: ' + e.message }; }
   audit.note('pl', 'compare', `(الناتج: ${base === 'mod' ? 'الملف المعدَّل' : 'الملف العام'}) مقارنة «${cmpState.genFile}» بـ«${cmpState.modFile}»: صُحّحت ${r.cells} خلية، ${r.audit} سطر في «تدقيق المقارنة»`).catch(() => {});
   return { ok: true, file: out, cells: r.cells, audit: r.audit };
 });
-/* «ملف التخطيط المنظَّم»: ملف جديد مرتّب وموحّد مع ملاحظات جودة البيانات (لا يحتاج الملف الأصلي) */
+/* «ملف IDMS المنظَّم»: ملف جديد مرتّب وموحّد مع ملاحظات جودة البيانات (لا يحتاج الملف الأصلي) */
 ipcMain.handle('pl:clean', async (_e, eo) => {
   const lockPw = eo && eo.pw ? String(eo.pw) : ''; if (lockPw) { const r0 = checkMaster(lockPw); if (r0 !== true) return { error: r0 === 'wait' ? 'محاولات كثيرة — انتظر دقيقة' : 'كلمة سر المدير غير صحيحة' }; }
-  const t = readData('pl'); const o = t ? JSON.parse(t) : null; const rec = o && (o.records || []).find(x => x && x.id === 'plan'); if (!rec) return { error: 'استورد ملف التخطيط أولاً' };
+  const t = readData('pl'); const o = t ? JSON.parse(t) : null; const rec = o && (o.records || []).find(x => x && x.id === 'plan'); if (!rec) return { error: 'استورد ملف IDMS أولاً' };
   let res; try { res = await planWork({ op: 'clean', model: rec.model, opts: { lockPw } }); } catch (e) { return { error: String(e.message || e) }; }
   const name = String(rec.file || 'خطة.xlsx').replace(/\.(xlsx|xlsm)$/i, '') + '-منظم-' + new Date().toISOString().slice(0, 10) + '.xlsx';
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';
-  if (!out) { const r = await dialog.showSaveDialog(win, { title: 'حفظ ملف التخطيط المنظَّم', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
+  if (!out) { const r = await dialog.showSaveDialog(win, { title: 'حفظ ملف IDMS المنظَّم', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
   fs.writeFileSync(out, Buffer.from(res.buf));
-  audit.note('pl', 'clean', `تصدير ملف التخطيط المنظَّم: ${res.stats.comps} مكوّناً، ${res.stats.issues} ملاحظة جودة${lockPw ? ' (مقفل)' : ''}`).catch(() => {});
+  audit.note('pl', 'clean', `تصدير ملف IDMS المنظَّم: ${res.stats.comps} مكوّناً، ${res.stats.issues} ملاحظة جودة${lockPw ? ' (مقفل)' : ''}`).catch(() => {});
   return { ok: true, file: out, stats: res.stats, locked: !!lockPw };
 });
-/* سجلات شهادات الاستلام (الأولي، الجزئي، النهائي، النهائي الجزئي) — نسخة نظام الاستلام في مجلد البيانات؛ للقراءة فقط (مصدر لنواقص ملف التخطيط) */
+/* سجلات شهادات الاستلام (الأولي، الجزئي، النهائي، النهائي الجزئي) — نسخة نظام الاستلام في مجلد البيانات؛ للقراءة فقط (مصدر لنواقص ملف IDMS) */
 ipcMain.handle('ac:recsRead', e => { if (!win || e.sender !== win.webContents) return []; const out = [];
   try { const d = JSON.parse(fs.readFileSync(ACR_FILE(), 'utf8')) || {}; for (const t of ['pac', 'pap', 'fac', 'fpa', 'rac']) { let o = d[t]; if (typeof o === 'string') { try { o = JSON.parse(o); } catch (_) { o = null; } } if (!o || typeof o !== 'object') continue;
       for (const [serial, r] of Object.entries(o)) if (r && typeof r === 'object') out.push(Object.assign({}, r, { t, serial: String(r.serial || serial) })); } } catch (_) {}
@@ -558,13 +558,13 @@ ipcMain.handle('ac:recsRead', e => { if (!win || e.sender !== win.webContents) r
 ipcMain.handle('pl:export', async (_e, updates, eo) => {
   /* قفل لوحتي المعلومات وعناوين الجداول بكلمة سر المدير (تُتحقق هنا ولا تُحفظ) */
   const lockPw = eo && eo.pw ? String(eo.pw) : ''; if (lockPw) { const r0 = checkMaster(lockPw); if (r0 !== true) return { error: r0 === 'wait' ? 'محاولات كثيرة — انتظر دقيقة' : 'كلمة سر المدير غير صحيحة' }; }
-  const t = readData('pl'); const o = t ? JSON.parse(t) : null; const rec = o && (o.records || []).find(x => x && x.id === 'plan'); if (!rec) return { error: 'استورد ملف التخطيط أولاً' };
+  const t = readData('pl'); const o = t ? JSON.parse(t) : null; const rec = o && (o.records || []).find(x => x && x.id === 'plan'); if (!rec) return { error: 'استورد ملف IDMS أولاً' };
   let src = planSrc();
-  if (!fs.existsSync(src)) { const r = process.env.UNI_TEST_PLAN_FILE ? { canceled: false, filePaths: [process.env.UNI_TEST_PLAN_FILE] } : await dialog.showOpenDialog(win, { title: rec.model && rec.model.clean ? 'اختر ملف التخطيط الأصلي (ملف لجنة تحديث الخطة الذي صُدِّر منه «الملف المنظَّم»)' : `اختر ملف التخطيط الأصلي «${rec.file}» (لم يُحفظ على هذه الحاسبة)`, filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return null; src = r.filePaths[0]; if (rec.model && rec.model.clean) try { fs.mkdirSync(path.dirname(planSrc()), { recursive: true }); fs.copyFileSync(src, planSrc()); } catch (_) {} }
+  if (!fs.existsSync(src)) { const r = process.env.UNI_TEST_PLAN_FILE ? { canceled: false, filePaths: [process.env.UNI_TEST_PLAN_FILE] } : await dialog.showOpenDialog(win, { title: rec.model && rec.model.clean ? 'اختر ملف IDMS الأصلي (ملف لجنة تحديث الخطة الذي صُدِّر منه «الملف المنظَّم»)' : `اختر ملف IDMS الأصلي «${rec.file}» (لم يُحفظ على هذه الحاسبة)`, filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return null; src = r.filePaths[0]; if (rec.model && rec.model.clean) try { fs.mkdirSync(path.dirname(planSrc()), { recursive: true }); fs.copyFileSync(src, planSrc()); } catch (_) {} }
   let model = rec.model, ups = Array.isArray(updates) ? updates : [];
   if (model.clean) {   /* البيانات من «الملف المنظَّم»: التحديث يُكتب في الملف الأصلي بأرقام صفوفه («صف الأصل») */
-    let om; try { om = (await planWork({ op: 'parse', buf: fs.readFileSync(src), label: path.basename(src) })).model; } catch (e) { return { error: 'تعذّرت قراءة ملف التخطيط الأصلي: ' + String(e.message || e) }; }
-    if (om.clean) { try { fs.unlinkSync(planSrc()); } catch (_) {} return { error: 'الملف المختار هو «الملف المنظَّم» نفسه — اختر ملف التخطيط الأصلي (ملف لجنة تحديث الخطة) لتصدير نسخة محدَّثة منه' }; }
+    let om; try { om = (await planWork({ op: 'parse', buf: fs.readFileSync(src), label: path.basename(src) })).model; } catch (e) { return { error: 'تعذّرت قراءة ملف IDMS الأصلي: ' + String(e.message || e) }; }
+    if (om.clean) { try { fs.unlinkSync(planSrc()); } catch (_) {} return { error: 'الملف المختار هو «الملف المنظَّم» نفسه — اختر ملف IDMS الأصلي (ملف لجنة تحديث الخطة) لتصدير نسخة محدَّثة منه' }; }
     const byKind = {}; Object.entries(om.sheets).forEach(([n, m2]) => { if (!byKind[m2.kind]) byKind[m2.kind] = n; });
     ups = ups.map(u => Object.assign({}, u, { sheet: u.sheet === '__main__' ? byKind.main : u.sheet === '__s2__' ? byKind.s2 : u.sheet })).filter(u => u.sheet && u.row);
     if (eo && Array.isArray(eo.appends)) eo.appends = eo.appends.map(u => Object.assign({}, u, { sheet: u.sheet === '__main__' ? byKind.main : u.sheet === '__s2__' ? byKind.s2 : u.sheet })).filter(u => u.sheet);
@@ -576,20 +576,20 @@ ipcMain.handle('pl:export', async (_e, updates, eo) => {
   let res; try { res = await planWork({ op: 'export', buf: fs.readFileSync(src), model, updates: ups, opts: Object.assign({ lockPw, dash: !(eo && eo.dash === false) }, xo) }); } catch (e) { return { error: String(e.message || e) }; }
   const name = OP ? 'موقف الخطة التشغيلية-' + new Date().toISOString().slice(0, 10) + '.xlsx' : String(rec.file || 'خطة.xlsx').replace(/\.(xlsx|xlsm)$/i, '') + '-محدثة-' + new Date().toISOString().slice(0, 10) + '.xlsx';
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';
-  if (!out) { const r = await dialog.showSaveDialog(win, { title: OP ? 'حفظ موقف الخطة التشغيلية' : 'حفظ ملف التخطيط المحدَّث', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
+  if (!out) { const r = await dialog.showSaveDialog(win, { title: OP ? 'حفظ موقف الخطة التشغيلية' : 'حفظ ملف IDMS المحدَّث', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
   fs.writeFileSync(out, Buffer.from(res.buf));
   if (OP) { const ch = res.changes.filter(c => !/معادلة/.test(c.note || '')), added = new Set(ch.filter(c => /صف جديد/.test(c.note || '')).map(c => c.sheet + c.row)).size, df = (res.diffs || []).length;
     audit.note('pl', 'opplan', `تصدير «موقف الخطة التشغيلية»: ${ch.length} خلية مُلئت أو حُدّثت، ${added} مشروع أُضيف من الموقف، ${df} فرق للتدقيق`).catch(() => {});
     return { ok: true, file: out, changed: ch.length, added, diffs: df, skipped: res.changes.length - ch.length, rows: new Set(ch.map(c => c.sheet + c.row)).size }; }
   const n = res.changes.filter(c => !c.note).length, fx = res.changes.filter(c => c.note).length;
-  audit.note('pl', 'export', `تصدير ملف التخطيط المحدَّث: ${n} خلية حُدّثت${fx ? '، ' + fx + ' خلية معادلة لم تُمس' : ''}${res.dash && res.dash.added && res.dash.added.length ? '، مع ' + res.dash.added.join(' و') + (res.dash.locked ? ' (مقفلة)' : '') : ''}`).catch(() => {});
+  audit.note('pl', 'export', `تصدير ملف IDMS المحدَّث: ${n} خلية حُدّثت${fx ? '، ' + fx + ' خلية معادلة لم تُمس' : ''}${res.dash && res.dash.added && res.dash.added.length ? '، مع ' + res.dash.added.join(' و') + (res.dash.locked ? ' (مقفلة)' : '') : ''}`).catch(() => {});
   return { ok: true, file: out, changed: n, skipped: fx, rows: new Set(res.changes.filter(c => !c.note).map(c => c.sheet + c.row)).size, dash: res.dash || null };
 });
-/* «📊 تحديث نسب الإنجاز في ملف التخطيط»: ملف تخصيصات المحافظة — يُقرأ ويُربط بمشاريع الموقف في عامل خلفي، ويُحفظ نسخة جديدة تتغير فيها خلايا النسب فقط (الأصل لا يُمس) */
+/* «📊 تحديث نسب الإنجاز في ملف IDMS»: ملف تخصيصات المحافظة — يُقرأ ويُربط بمشاريع الموقف في عامل خلفي، ويُحفظ نسخة جديدة تتغير فيها خلايا النسب فقط (الأصل لا يُمس) */
 let ppState = null;
 ipcMain.handle('pp:open', async (_e, projects) => {
   let f = process.env.UNI_TEST_PP_FILE || '';
-  if (!f) { const r = await dialog.showOpenDialog(win, { title: 'اختر ملف التخطيط (Excel) لتحديث نسب الإنجاز الفعلي والمخطط فيه', filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
+  if (!f) { const r = await dialog.showOpenDialog(win, { title: 'اختر ملف IDMS (Excel) لتحديث نسب الإنجاز الفعلي والمخطط فيه', filters: [{ name: 'Excel', extensions: ['xlsx', 'xlsm'] }], properties: ['openFile'] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
   let buf; try { buf = fs.readFileSync(f); } catch (e) { return { error: 'تعذّر فتح الملف: ' + e.message }; }
   let m; try { m = await planWork({ op: 'ppParse', buf, label: path.basename(f), projects: Array.isArray(projects) ? projects : [], links: prefs().planPctLinks || {} }); } catch (e) { return { error: 'تعذّرت قراءة الملف: ' + String(e.message || e) }; }
   if (!m.model.sheets.length) return { error: 'لم يُعثر في الملف على ورقة فيها «اسم المشروع» و«نسبة الإنجاز الفني» و«نسبة الإنجاز المخطط»' };
@@ -597,17 +597,17 @@ ipcMain.handle('pp:open', async (_e, projects) => {
   return { ok: true, file: ppState.file, sheets: m.model.sheets.map(s => ({ name: s.name, rows: s.rows.length, letters: s.letters, head: s.head, old: s.old })), items: m.items };
 });
 ipcMain.handle('pp:save', async (_e, updates, eo) => {
-  if (!ppState) return { error: 'اختر ملف التخطيط أولاً' };
+  if (!ppState) return { error: 'اختر ملف IDMS أولاً' };
   const ups = Array.isArray(updates) ? updates : []; if (!ups.length) return { error: 'لم يُحدَّد مشروع للتحديث' };
   let res; try { res = await planWork({ op: 'ppExport', buf: ppState.buf, model: ppState.model, updates: ups, opts: { highlight: !(eo && eo.highlight === false) } }); } catch (e) { return { error: String(e.message || e) }; }
   const name = ppState.file.replace(/\.(xlsx|xlsm)$/i, '') + '-نسب-الانجاز-' + new Date().toISOString().slice(0, 10) + '.xlsx';
   let out = process.env.UNI_TEST_SAVE_DIR ? path.join(process.env.UNI_TEST_SAVE_DIR, name) : '';
-  if (!out) { const r = await dialog.showSaveDialog(win, { title: 'حفظ نسخة ملف التخطيط بنسب الإنجاز المحدَّثة', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
+  if (!out) { const r = await dialog.showSaveDialog(win, { title: 'حفظ نسخة ملف IDMS بنسب الإنجاز المحدَّثة', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
   try { fs.writeFileSync(out, Buffer.from(res.buf)); } catch (e) { return { error: 'تعذّر حفظ الملف: ' + e.message }; }
   /* تذكّر الربط المؤكَّد (اسم المشروع في الملف ← رقم الاضبارة) للمرات القادمة */
   try { const p = prefs(), L = p.planPctLinks || {}; ups.forEach(u => { if (u.key && u.fileNo) L[u.key] = String(u.fileNo); }); p.planPctLinks = L; atomicWrite(prefsFile(), JSON.stringify(p)); } catch (_) {}
   const n = res.changes.filter(c => !c.note).length, fx = res.changes.filter(c => c.note).length;
-  audit.note('sit', 'planpct', `تحديث نسب الإنجاز في ملف التخطيط «${ppState.file}»: ${n} خلية في ${new Set(res.changes.filter(c => !c.note).map(c => c.sheet + c.row)).size} صفاً${fx ? '، ' + fx + ' خلية معادلة لم تُغيَّر' : ''}`).catch(() => {});
+  audit.note('sit', 'planpct', `تحديث نسب الإنجاز في ملف IDMS «${ppState.file}»: ${n} خلية في ${new Set(res.changes.filter(c => !c.note).map(c => c.sheet + c.row)).size} صفاً${fx ? '، ' + fx + ' خلية معادلة لم تُغيَّر' : ''}`).catch(() => {});
   return { ok: true, file: out, changed: n, skipped: fx, rows: new Set(res.changes.filter(c => !c.note).map(c => c.sheet + c.row)).size };
 });
 ipcMain.handle('finx:link', (_e, fileNo, fid) => { fileNo = String(fileNo || ''); if (!fileNo) return false; const p = prefs(), L = p.financeLinks || {};
@@ -673,7 +673,7 @@ async function openManual() {
 ipcMain.handle('manual:open', () => openManual());
 ipcMain.handle('data:openFolder', () => { shell.openPath(dataDir); return true; });
 let regVer = 0;   // يزيد مع كل حفظ للموقف (من الواجهة أو من المزامنة)
-/* الكلفة المصادقة من ملف التخطيط لكل اضبارة مرتبطة (تحسبها صفحة التخطيط في الواجهة، وتقرؤها أوامر التغيير للعرض والمقارنة فقط) */
+/* الكلفة المصادقة من ملف IDMS لكل اضبارة مرتبطة (تحسبها صفحة التخطيط في الواجهة، وتقرؤها أوامر التغيير للعرض والمقارنة فقط) */
 let plAp = {};
 ipcMain.on('pl:apSet', (e, m) => { if (win && e.sender === win.webContents && m && typeof m === 'object') plAp = m; });
 ipcMain.on('pl:apGet', (e, fn) => { e.returnValue = (fn != null && plAp[String(fn)]) || null; });
@@ -1672,9 +1672,28 @@ let tg = null; const tgEnsure = () => (tg = tg || require('./telegram')({ file: 
   apps: () => ['ad', 'du', 'co', 'in', 'zc', 'lt'].map(id => { const t = readData(id); return t ? { sys: id, title: APPS[id].title, text: t } : null; }).filter(Boolean),
   remind: (kind, text) => { if (!win || win.isDestroyed()) return; win.webContents.send('tg:remind', { kind, n: kind === 'people' ? text : 0 });
     if (kind === 'people') { try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: '📲 إشعارات بانتظار الإرسال إلى واتساب', body: text + ' إشعار جديد (أمر إداري / استلام / أمر تغيير / مدة) — افتح البرنامج للإرسال' }); n.on('click', () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); win.webContents.send('tg:remind', { kind: 'open' }); } }); n.show(); } } catch (_) {} return; } /* النص لا يمر بالواجهة: يُجهَّز عند الضغط */
-    try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: kind === 'stop' ? '⛔ توقف مشروع — أرسله إلى واتساب' : '📋 الموقف اليومي جاهز للإرسال إلى واتساب', body: 'اضغط هنا: يُنسخ النص ويُفتح واتساب', silent: false }); n.on('click', () => { waOpen(text); if (kind === 'daily') tgEnsure().waSent(); }); n.show(); } } catch (_) {} } }));
+    try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: kind === 'stop' ? '⛔ توقف مشروع — أرسله إلى واتساب' : '📋 الموقف اليومي جاهز للإرسال إلى واتساب', body: 'اضغط هنا: يُنسخ النص ويُفتح واتساب', silent: false }); n.on('click', () => { waOpen(kind === 'daily' ? tgEnsure().waText(false) : text); if (kind === 'daily') tgEnsure().waSent(); if (win && !win.isDestroyed()) win.webContents.send('tg:remind', { kind: 'sent' }); }); n.show(); } } catch (_) {} } }));
 /* 2.39.0 واتساب: نسخ النص إلى الحافظة ثم فتح تطبيق واتساب (أو واتساب ويب إن لم يكن مثبتاً) — الإرسال يبقى بضغطة من المدير */
+/* 2.43.1 واتساب داخل البرنامج: نافذة واتساب ويب بجلسة مستقلة محفوظة (persist:wa) — تُربط بمسح رمز QR من الهاتف مرة واحدة،
+   وتفتح محادثة الشخص والنص مكتوب؛ الإرسال بضغطة من المستخدم. لا تُحمَّل إلا عند الحاجة، وتُغلق فتُحرَّر ذاكرتها (الربط يبقى). */
+let waWin = null; const WA_BASE = () => process.env.UNI_WA_WEB || 'https://web.whatsapp.com';
+const waHostOk = u => { try { const x = new URL(u); if (process.env.UNI_WA_WEB && u.startsWith(process.env.UNI_WA_WEB)) return true; return x.protocol === 'https:' && /(^|\.)(whatsapp\.com|whatsapp\.net)$/i.test(x.hostname); } catch (_) { return false; } };
+function waWinOpen(phone, text) {
+  const ph = /^9647\d{9}$/.test(String(phone || '')) ? String(phone) : '', t = String(text || '');
+  const url = WA_BASE() + (ph ? '/send?phone=' + ph + (t && encodeURIComponent(t).length < 6000 ? '&text=' + encodeURIComponent(t) : '') : '/');
+  if (!waWin || waWin.isDestroyed()) {
+    const ses = session.fromPartition('persist:wa');
+    if (!ses.__anbarWa) { ses.__anbarWa = 1; ses.setUserAgent(`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`);
+      ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'notifications' || perm === 'clipboard-sanitized-write')); }
+    waWin = new BrowserWindow({ width: 1180, height: 820, title: 'واتساب — نظام الشؤون الهندسية', autoHideMenuBar: true, webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+    waWin.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+    waWin.webContents.on('will-navigate', (e, u) => { if (!waHostOk(u)) { e.preventDefault(); if (/^https:\/\//.test(u)) shell.openExternal(u); } });
+    waWin.on('closed', () => { waWin = null; });
+  }
+  waWin.loadURL(url).catch(() => {}); waWin.show(); waWin.focus(); return 'inapp';
+}
 function waOpen(text, phone) { text = String(text || ''); try { require('electron').clipboard.writeText(text); } catch (_) {}
+  if (tg && tg.waIn()) return Promise.resolve(waWinOpen(phone, text));
   const u = encodeURIComponent(text), ph = /^9647\d{9}$/.test(String(phone || '')) ? String(phone) : '', q = (ph ? 'phone=' + ph + '&' : '') + (u.length < 1800 ? 'text=' + u : ''), url = 'whatsapp://send' + (q ? '?' + q.replace(/&$/, '') : '');
   return shell.openExternal(url).then(() => 'app', () => shell.openExternal(ph ? 'https://wa.me/' + ph : 'https://web.whatsapp.com/').then(() => 'web', () => 'none')); }
 const tgOk = e => !VIEWER && win && e.sender === win.webContents && finVisible();
@@ -1682,15 +1701,19 @@ ipcMain.handle('tg:state', e => (tgOk(e) ? tgEnsure().state() : null));
 ipcMain.handle('tg:token', async (e, t) => (tgOk(e) ? tgEnsure().setToken(t) : { error: 'للمدير فقط' }));
 ipcMain.handle('tg:link', (e, role) => (tgOk(e) ? tgEnsure().link(role) : { error: 'للمدير فقط' }));
 ipcMain.handle('tg:gchat', async (e, title, url, role) => (tgOk(e) ? tgEnsure().addGchat(title, url, role) : { error: 'للمدير فقط' }));
-ipcMain.handle('tg:wa', async (e, mgr) => { if (!tgOk(e)) return { error: 'للمدير فقط' }; const t = tgEnsure(), via = await waOpen(t.waText(!!mgr), mgr ? t.mgrPhone() : ''); if (!mgr) t.waSent(); return { ok: true, via, state: t.state() }; });
+/* 2.43.2: موقف اللجان (دون مبالغ) يُرسل من تذكير الموقف اليومي حتى والمبالغ محجوبة — كان يفشل بـ«تعذّر»؛ موقف المدير (مع المبالغ) يبقى للمدير */
+ipcMain.handle('tg:wa', async (e, mgr) => { if (mgr ? !tgOk(e) : (VIEWER || !win || e.sender !== win.webContents)) return { error: 'للمدير فقط' }; const t = tgEnsure(), via = await waOpen(t.waText(!!mgr), mgr ? t.mgrPhone() : ''); if (!mgr) t.waSent(); return { ok: true, via, state: tgOk(e) ? t.state() : null }; });
 ipcMain.handle('tg:mgrph', (e, p) => (tgOk(e) ? tgEnsure().setMgrPhone(p) : { error: 'للمدير فقط' }));
 ipcMain.handle('tg:recent', e => (tgOk(e) ? tgEnsure().recent(7) : { error: 'للمدير فقط' }));
 ipcMain.handle('tg:ppl', (e, on) => (tgOk(e) ? tgEnsure().setPpl(on) : null));
 ipcMain.handle('tg:qsend', async (e, id) => { if (!tgOk(e)) return { error: 'للمدير فقط' }; const t = tgEnsure(), q = t.qGet(String(id)); if (!q) return { error: 'غير موجود' };
   try { require('electron').clipboard.writeText(q.text); } catch (_) {} const u = 'whatsapp://send?phone=' + q.phone + '&text=' + encodeURIComponent(q.text);
-  const via = await shell.openExternal(u).then(() => 'app', () => shell.openExternal('https://wa.me/' + q.phone + '?text=' + encodeURIComponent(q.text)).then(() => 'web', () => 'none')); return { ok: true, via, state: t.qDone(String(id)) }; });
+  const via = t.waIn() ? waWinOpen(q.phone, q.text) : await shell.openExternal(u).then(() => 'app', () => shell.openExternal('https://wa.me/' + q.phone + '?text=' + encodeURIComponent(q.text)).then(() => 'web', () => 'none')); return { ok: true, via, state: t.qDone(String(id)) }; });
 ipcMain.handle('tg:qdrop', (e, id) => (tgOk(e) ? tgEnsure().qDone(String(id), true) : null));
 ipcMain.handle('tg:waon', (e, on) => (tgOk(e) ? tgEnsure().setWa(on) : null));
+ipcMain.handle('tg:wain', (e, on) => (tgOk(e) ? tgEnsure().setWaIn(on) : null));
+ipcMain.handle('tg:walogin', e => { if (!tgOk(e)) return { error: 'للمدير فقط' }; waWinOpen('', ''); return { ok: true }; });
+ipcMain.handle('tg:walogout', async e => { if (!tgOk(e)) return { error: 'للمدير فقط' }; try { if (waWin && !waWin.isDestroyed()) waWin.destroy(); await session.fromPartition('persist:wa').clearStorageData(); } catch (_) {} return { ok: true }; });
 ipcMain.handle('tg:unlink', (e, id) => (tgOk(e) ? tgEnsure().unlink(id) : null));
 ipcMain.handle('tg:hour', (e, h) => (tgOk(e) ? tgEnsure().setHour(h) : null));
 ipcMain.handle('tg:test', async e => (tgOk(e) ? tgEnsure().test().catch(err => ({ error: err.message })) : { error: 'للمدير فقط' }));

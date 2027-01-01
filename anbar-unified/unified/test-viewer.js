@@ -65,7 +65,7 @@ Image.new('RGB',(240,180),(30,120,60)).save(sys.argv[1],quality=80)" ${path.join
   const pb = await B.firstWindow(); await pb.waitForLoadState('domcontentloaded'); await sleep(2200);
   ok('viewer: first run asks for the link code', await pb.evaluate(() => window.desktop.viewer && !document.getElementById('vwOv').hidden && /رمز الربط/.test(document.getElementById('vwOv').textContent)));
   const vis = await pb.evaluate(() => [...document.querySelectorAll('.tab[data-go]')].filter(t => getComputedStyle(t).display !== 'none').map(t => t.dataset.go));
-  ok('viewer: only الرئيسية / مركز المتابعة / الموقف العام / مشاريع التخطيط tabs', JSON.stringify(vis.sort()) === JSON.stringify(['cc', 'home', 'pl', 'sit']), JSON.stringify(vis));
+  ok('viewer: only الرئيسية / مركز المتابعة / الموقف العام / مشاريع IDMS tabs', JSON.stringify(vis.sort()) === JSON.stringify(['cc', 'home', 'pl', 'sit']), JSON.stringify(vis));
   ok('viewer: tools bar shows only the update chip (no sync/backup/password/mail buttons)', await pb.evaluate(() => [...document.querySelectorAll('.bar .tools>*')].filter(t => getComputedStyle(t).display !== 'none').map(t => t.id).join() === 'vwChip'));
   ok('viewer: systems cannot be opened (co / ad / wf / log)', (await Promise.all(['co', 'ad', 'wf', 'log', 'calc'].map(id => pb.evaluate(id => window.desktop.go(id), id)))).every(r => r === false));
   await pb.evaluate(() => { document.getElementById('vwCode').value = 'AV1.wrongwrongwrong.AAAAAAAAAAAAAAAAAAAAAA'; document.getElementById('vwOk').click(); }); await sleep(1500);

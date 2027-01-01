@@ -1,5 +1,5 @@
 'use strict';
-/* مشاريع التخطيط: ملف Excel المشترك بين القسم الهندسي ولجنة تحديث الخطة.
+/* مشاريع IDMS: ملف Excel المشترك بين القسم الهندسي ولجنة تحديث الخطة.
    - القراءة: الورقة الرئيسية (المشروع التخطيطي بصف ترميز الباب/القسم/…/التسلسل، وتحته مكوّناته: كل مكوّن = مشروع/عقد عندنا)،
      وورقة «منافذ حدودية + إعادة استقرار» (كل صف مكوّن). الأعمدة تُعرف بعناوينها لا بمواقعها.
    - التصدير: نسخة من الملف نفسه بأوراقه ومعادلاته وروابطه وتنسيقه؛ تُحدَّث خلايا مكوّناتنا فقط من بيانات اللجان،
@@ -63,10 +63,12 @@ function colsOf(head, spec) {
   for (const [key, re, nth] of spec) { let k = 0; for (const c of ks) { if (re.test(RN(head[c]))) { k++; if (k === (nth || 1)) { if (!seen[c]) { cols[key] = c; seen[c] = key; } break; } } } }
   return cols;
 }
-function kindOf(I) { const h = Object.values(I.head || {}).map(RN); if (h.some(x => /^الباب$/.test(x)) && h.some(x => /^اسم المشروع$/.test(x))) return 'main'; if (h.some(x => /^نوع التمويل/.test(x)) && h.some(x => /^اسم المشروع/.test(x))) return 's2'; return ''; }
+/* 2.43.2: ورقة «إعادة الاستقرار» أو «المنافذ» المستقلة في ملف IDMS قد تخلو من عمود «نوع التمويل» (اسم الورقة هو التمويل) */
+const s2FundOfSheet = n => { const t = RN(String(n || '')); return /استقرار/.test(t) ? 'اعادة استقرار' : /منافذ|منفذ/.test(t) ? 'منافذ حدودية' : ''; };
+function kindOf(I, shName) { const h = Object.values(I.head || {}).map(RN); if (h.some(x => /^الباب$/.test(x)) && h.some(x => /^اسم المشروع$/.test(x))) return 'main'; if (s2FundOfSheet(shName) && h.some(x => /^اسم المشروع/.test(x)) && !h.some(x => /^نوع التمويل/.test(x))) return 's2'; if (h.some(x => /^نوع التمويل/.test(x)) && h.some(x => /^اسم المشروع/.test(x))) return 's2'; return ''; }
 
-/* «ملف التخطيط المنظَّم» (يُصدره البرنامج): ورقتا «المشاريع والمكوّنات» و«المنافذ وإعادة الاستقرار» — المشروع ثم مكوّناته،
-   والأعمدة بعناوين معروفة، و«صف الأصل» رقم صف المكوّن في ملف التخطيط الأصلي (فيبقى تصدير الملف الأصلي المحدَّث ممكناً). */
+/* «ملف IDMS المنظَّم» (يُصدره البرنامج): ورقتا «المشاريع والمكوّنات» و«المنافذ وإعادة الاستقرار» — المشروع ثم مكوّناته،
+   والأعمدة بعناوين معروفة، و«صف الأصل» رقم صف المكوّن في ملف IDMS الأصلي (فيبقى تصدير الملف الأصلي المحدَّث ممكناً). */
 const CLEAN_SHEETS = { main: '__main__', s2: '__s2__' };
 function parseClean(book, label) {
   const C = require('./planning-clean');
@@ -116,16 +118,21 @@ function parse(buf, label) {
   const val = (I, r, c) => { if (!c) return { t: '', f: false }; const row = I.rows.get(r); const cell = row && row.cells.find(x => x.c === c); return { t: cell ? T(cellText(book, cell)) : '', f: !!(cell && cell.f) }; };
   /* المرشّحات: لكل نوع تُختار الورقة التي فيها أكثر المكوّنات (ملف التخصيصات فيه عدة أوراق بالصيغة نفسها، والأولى AnnualAllocation بلا مكوّنات) */
   const cands = [];
-  for (const sh of book.sheets) { let I; try { I = sheetInfo(book, sh); } catch (_) { continue; } if (!I || I.hr == null) continue; const kind = kindOf(I); if (kind) cands.push({ sh, I, kind }); }
+  for (const sh of book.sheets) { let I; try { I = sheetInfo(book, sh); } catch (_) { continue; } if (!I || I.hr == null) continue; const kind = kindOf(I, sh.name); if (kind) cands.push({ sh, I, kind }); }
   const pick = {};
   for (const kind of ['main', 's2']) {
     const L = cands.filter(x => x.kind === kind); if (!L.length) continue;
     const cur = L.filter(x => !oldSheet(x.sh.name)), use = cur.length ? cur : L;
     if (use.length === 1) { pick[kind] = use[0]; continue; }
     const score = x => { const cols = colsOf(x.I.head, kind === 'main' ? MAIN : S2); if (!cols.name) return -1; let n = 0; for (const r of x.I.data) { const row = x.I.rows.get(r); if (!row) continue; if (row.cells.some(c => (c.c === cols.company || c.c === cols.contractNo) && T(cellText(book, c)))) n++; } return n; };
-    pick[kind] = use.map(x => ({ x, n: score(x) })).sort((a, b) => b.n - a.n)[0].x;
+    const sc = use.map(x => ({ x, n: score(x) })).sort((a, b) => b.n - a.n);
+    pick[kind] = sc[0].x;
+    /* 2.43.2: المنافذ وإعادة الاستقرار في أكثر من ورقة (ورقة لكل تمويل) ← تُقرأ كلها؛ المشروع المكرر بين ورقتين يُقرأ مرة */
+    if (kind === 's2') pick.s2more = sc.slice(1).filter(y => y.n > 0).map(y => y.x);
   }
-  for (const { sh, I, kind } of [pick.main, pick.s2].filter(Boolean)) {
+  const s2Seen = new Set(); let s2i = 0;
+  for (const { sh, I, kind } of [pick.main, pick.s2, ...(pick.s2more || [])].filter(Boolean)) {
+    const kp = kind === 's2' ? (s2i++ ? 'S' + s2i + '_' : 'S') : 'M';
     const spec = kind === 'main' ? MAIN : S2, cols = colsOf(I.head, spec);
     if (kind === 'main') { const alt = colsOf(I.head, MAIN_ALT), used = new Set(Object.values(cols)); for (const [k, c] of Object.entries(alt)) if (cols[k] == null && !used.has(c)) cols[k] = c; }
     if (!cols.name) continue;
@@ -159,7 +166,8 @@ function parse(buf, label) {
         if (!proj) continue;
         rec.key = 'M' + r; rec.proj = proj.key; rec.fund = fundNorm(rec.plan) || proj.plan; rec.ministry = proj.ministry; proj.comps.push(rec.key);
       } else {
-        rec.key = 'S' + r; rec.fund = fundNorm(rec.fund);
+        rec.key = kp + r; rec.fund = fundNorm(rec.fund) || fundNorm(s2FundOfSheet(sh.name));
+        { const dk = RN(name) + '|' + String(rec.contractNo || '').replace(/\D/g, ''); if (s2Seen.has(dk)) continue; s2Seen.add(dk); }
         const pk = 'F:' + (rec.fund || 'غير محدد'); let p = out.projects.find(x => x.key === pk);
         if (!p) { p = { key: pk, row: 0, code: '', name: (rec.fund || 'غير محدد') + ' — ' + sh.name, ministry: '', plan: rec.fund, virtual: true, comps: [] }; out.projects.push(p); }
         rec.proj = pk; p.comps.push(rec.key);
@@ -250,7 +258,7 @@ function exportBook(buf, model, updates, opts = {}) {
           xmlVal = { n: value }; shown = value.toLocaleString('en-US');
         } else {
           const s = T(value), a = RN(s).replace(/\s+/g, ''), b = RN(oldText).replace(/\s+/g, '');
-          if (a === b || (a && b && (b.includes(a) || a.includes(b)))) continue;   /* الاسم نفسه مختصراً أو مفصلاً: يبقى كما في ملف التخطيط */
+          if (a === b || (a && b && (b.includes(a) || a.includes(b)))) continue;   /* الاسم نفسه مختصراً أو مفصلاً: يبقى كما في ملف IDMS */
           xmlVal = { s }; shown = s;
         }
         const oldShown0 = !oldText ? '' : DATES.has(key) ? (dmyTxt(isoOf(oldText)) || oldText) : PCTS.includes(key) && oldNum != null ? (Math.round((meta.scale[key] === 'frac' && oldNum <= 1.5 ? oldNum * 100 : oldNum) * 100) / 100) + '%' : oldNum != null ? oldNum.toLocaleString('en-US') : oldText;
@@ -316,7 +324,7 @@ function exportBook(buf, model, updates, opts = {}) {
     z.set('xl/styles.xml', Buffer.from(styles, 'utf8'));
   }
   /* ورقة «التغييرات» */
-  if (FILL) addSheet(z, sheetNameFree(book, 'فروقات للتدقيق'), [['الورقة', 'الخلية', 'المشروع (المكوّن)', 'الحقل', 'في ملف التخطيط (لم يُغيَّر)', 'في البرنامج', 'المصدر']].concat(diffs.map(c => [c.sheet, c.ref, c.label, c.field, c.old, c.neu, c.src])));
+  if (FILL) addSheet(z, sheetNameFree(book, 'فروقات للتدقيق'), [['الورقة', 'الخلية', 'المشروع (المكوّن)', 'الحقل', 'في ملف IDMS (لم يُغيَّر)', 'في البرنامج', 'المصدر']].concat(diffs.map(c => [c.sheet, c.ref, c.label, c.field, c.old, c.neu, c.src])));
   addSheet(z, sheetNameFree(book, 'التغييرات ' + stamp.split('/').reverse().join('-')), [['الورقة', 'الخلية', 'المشروع (المكوّن)', 'الحقل', 'القيمة السابقة', 'القيمة الجديدة', 'ملاحظة']].concat(changes.map(c => [c.sheet, c.ref, c.label, c.field, c.old, c.neu, c.note])));
   /* لوحتا المعلومات (الخطة / المنافذ وإعادة الاستقرار) + توقيع القسم والقفل */
   let dash = null; if (opts.dash !== false) { try { dash = require('./planning-dash').addDash(z, book, model, updates, { lockPw: opts.lockPw, stamp: stamp.split('/').reverse().map(x => String(+x)).join('/') }); } catch (e) { dash = { error: String(e && e.message || e) }; } }

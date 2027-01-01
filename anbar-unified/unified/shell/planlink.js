@@ -1,8 +1,8 @@
-/* 📐 مشاريع التخطيط: ملف لجنة تحديث الخطة (Excel) داخل البرنامج.
+/* 📐 مشاريع IDMS: ملف لجنة تحديث الخطة (Excel) داخل البرنامج.
    - شجرة: المشروع التخطيطي (ترميزه ووزارته وكلفته التخمينية) وتحته مكوّناته؛ المكوّن المرتبط بموقف لجاننا يحمل رقم اضبارته.
    - لوحة معلومات خاصة بالتخطيط.
-   - نوع التمويل والجهة المستفيدة (الدائرة) من ملف التخطيط يُعتمدان في «الموقف العام» وتقاريره (PlanLink.apply).
-   - «⬇ تصدير ملف التخطيط المحدَّث»: نسخة من الملف الأصلي تُحدَّث فيها مكوّناتنا فقط من بيانات اللجان (لا تُمس خلايا المعادلات). */
+   - نوع التمويل والجهة المستفيدة (الدائرة) من ملف IDMS يُعتمدان في «الموقف العام» وتقاريره (PlanLink.apply).
+   - «⬇ تصدير ملف IDMS المحدَّث»: نسخة من الملف الأصلي تُحدَّث فيها مكوّناتنا فقط من بيانات اللجان (لا تُمس خلايا المعادلات). */
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
@@ -31,7 +31,7 @@ async function load(){if(!window.desktop||!window.desktop.plan)return null;try{R
   return R;}
 const model=()=>R&&R.model;
 /* «حيّ مع الموقف العام»: المكوّن المرتبط باضبارة في الموقف تُعرض قيمه (النسب، الحالة، المبالغ، التواريخ، المدد، الإحداثيات…) من الموقف العام،
-   وتتحدث تلقائياً عند تحديث الموقف. ملف التخطيط المحفوظ لا يتغير — ويُكتب فيه فقط عند «⬇ تصدير ملف التخطيط المحدَّث». */
+   وتتحدث تلقائياً عند تحديث الموقف. ملف IDMS المحفوظ لا يتغير — ويُكتب فيه فقط عند «⬇ تصدير ملف IDMS المحدَّث». */
 let V=null,vKey='';
 function liveSig(){if(!window.AnbarReg)return '';const S=AnbarReg.state();let h=0;const add=t=>{t=String(t==null?'':t);for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;};
   (S.projects||[]).forEach(p=>{add(p.fileNo);add(p.actualPct);add(p.planPct);add(p.status);add(p.total);add(p.orig);add(p.changeCost);add(p.start);add(p.dur);add(p.extra);add(p.contractor);add(p.contractNo);add(p.lat);add(p.lng);add(p.district);add(p.resident);});
@@ -71,7 +71,7 @@ function matchAll(){
 window.__plTest={setModel:m=>{R={model:m,updated:Date.now(),file:'test'};M=null;}};
 const projOf=key=>{const m=model();return m&&m.projects.find(p=>p.key===key);};
 
-/* نوع التمويل والجهة المستفيدة من ملف التخطيط في الموقف العام (نسخة للعرض والتقارير؛ سجل الموقف نفسه لا يُغيَّر) */
+/* نوع التمويل والجهة المستفيدة من ملف IDMS في الموقف العام (نسخة للعرض والتقارير؛ سجل الموقف نفسه لا يُغيَّر) */
 const AC=new Map();let acKey='';
 function apply(p){
   if(!p||!model())return p;const mm=matchAll();if(!mm)return p;if(acKey!==mKey){AC.clear();acKey=mKey;}
@@ -84,8 +84,8 @@ function apply(p){
 function section(p){
   if(!p||!p._plan)return '';const c=p._plan.c,pr=p._plan.p,d=(l,v)=>v===''||v==null?'':`<div><small>${l}</small><b>${v}</b></div>`;const FV=finVis();
   return `<h5>📐 في خطة المحافظة (ملف لجنة تحديث الخطة)</h5><div class="hint">مطابق للمكوّن «${esc(c.name)}» <span class="co">(${esc(p._plan.how)} — الورقة «${esc(c.sheet)}»، الصف ${c.row})</span></div>
-    <div class="dg">${d('المشروع التخطيطي',esc(pr.name||'—'))}${d('الترميز',esc(codeOf(pr)))}${d('نوع التمويل (ملف التخطيط)',esc(c.fund))}${d('الجهة المستفيدة (الدائرة)',esc(c.directorate||'—'))}${d('الوزارة',esc(c.ministry||pr.ministry||''))}
-    ${d('في موقف اللجنة',`التمويل: ${esc(p._orig.fund||'—')} — الجهة: ${esc(p._orig.sector||'—')}`)}${FV&&has(pr.cost)?d('الكلفة التخمينية للمشروع',money(pr.cost)):''}${FV&&has(c.approved)?d('الكلفة المصادقة (المكوّن)',money(c.approved)):''}${FV&&has(pr.approved)?d('الكلفة المصادقة (المشروع التخطيطي)',money(pr.approved)):''}${FV&&has(c.spent)?d('مجموع المصروف (التخطيط)',money(c.spent)):''}${has(c.actPct)?d('الإنجاز الفني (التخطيط)',num(c.actPct)+'%'):''}${c.status?d('الحالة في ملف التخطيط',esc(c.status)):''}</div>`;}
+    <div class="dg">${d('المشروع التخطيطي',esc(pr.name||'—'))}${d('الترميز',esc(codeOf(pr)))}${d('نوع التمويل (ملف IDMS)',esc(c.fund))}${d('الجهة المستفيدة (الدائرة)',esc(c.directorate||'—'))}${d('الوزارة',esc(c.ministry||pr.ministry||''))}
+    ${d('في موقف اللجنة',`التمويل: ${esc(p._orig.fund||'—')} — الجهة: ${esc(p._orig.sector||'—')}`)}${FV&&has(pr.cost)?d('الكلفة التخمينية للمشروع',money(pr.cost)):''}${FV&&has(c.approved)?d('الكلفة المصادقة (المكوّن)',money(c.approved)):''}${FV&&has(pr.approved)?d('الكلفة المصادقة (المشروع التخطيطي)',money(pr.approved)):''}${FV&&has(c.spent)?d('مجموع المصروف (التخطيط)',money(c.spent)):''}${has(c.actPct)?d('الإنجاز الفني (التخطيط)',num(c.actPct)+'%'):''}${c.status?d('الحالة في ملف IDMS',esc(c.status)):''}</div>`;}
 
 /* ---------- الصفحة ---------- */
 function filtered(){const m=view(),mm=matchAll()||{byComp:{}};const q=T(ui.q);
@@ -100,7 +100,7 @@ function kpis(){const m=view(),mm=matchAll()||{byComp:{},byFn:{}},FV=finVis();
   const split=m.comps.filter(c=>stK(c.status)==='split').length;
   return k('المشاريع التخطيطية',real.length,`${m.projects.filter(p=>p.virtual).length?'+ '+m.projects.filter(p=>p.virtual).length+' مجموعة منافذ / إعادة استقرار — ':''}${split?split+' مكوّن مقسّم أو مدمج':''}`)
     +k('المكوّنات (العقود)',m.comps.length,Object.keys(STL).filter(x=>cnt[x]).map(x=>`<span style="color:${STC[x]}">${STL[x]} ${cnt[x]}</span>`).join(' · '))
-    +k('مكوّنات لجاننا',ours,`${regM} من ${regN} مشروعاً في الموقف مرتبط بملف التخطيط${regN>regM?` — <a href="#" data-plgaps="1" style="color:#b33;font-weight:700">${regN-regM} غير مرتبط: لماذا؟</a>`:''}`,'#2563a8')
+    +k('مكوّنات لجاننا',ours,`${regM} من ${regN} مشروعاً في الموقف مرتبط بملف IDMS${regN>regM?` — <a href="#" data-plgaps="1" style="color:#b33;font-weight:700">${regN-regM} غير مرتبط: لماذا؟</a>`:''}`,'#2563a8')
     +kf('الكلفة التخمينية (المشاريع التخطيطية)',`<span title="${money(cost)}">${compact(cost)}</span>`,money(cost)+' دينار','#b08a2e')
     +(()=>{const ap=real.reduce((s,p)=>s+num(p.approved),0);return ap>0?kf('الكلفة المصادقة (المشاريع التخطيطية)',`<span title="${money(ap)}">${compact(ap)}</span>`,money(ap)+' دينار','#7c3aed'):'';})()
     +kf('مجموع المصروف (المكوّنات)',`<span title="${money(spent)}">${compact(spent)}</span>`,cost?((spent/cost*100).toFixed(1)+'% من الكلفة التخمينية'):'','#2f8a45');}
@@ -150,7 +150,7 @@ function s2View(){const L=s2Rows(),FV=finVis(),n={both:0,file:0,sit:0,held:0};L.
 function body(){return ui.sec==='s2'?s2View():tree();}
 function render(){
   const pg=$('pg-pl');if(!pg||pg.hidden)return;const m=view();
-  $('plState').innerHTML=!window.desktop||!window.desktop.plan?'غير متاح في هذه النسخة':m?`${m.clean?'«الملف المنظَّم»: ':'الملف: '}<b>${esc(R.file)}</b> — استُورد ${esc(dmy(String(R.importedAt||'').slice(0,10)))}${R.by?' بواسطة '+esc(R.by):''} — ${m.projects.length} مشروعاً تخطيطياً، ${m.comps.length} مكوّناً${(()=>{const mm=matchAll();const n=mm?Object.keys(mm.byComp).length:0;return n?` — <b style="color:#2563a8">${n} مكوّناً مرتبطاً بالموقف العام تُعرض قيمه من الموقف وتتحدث معه</b>`:'';})()}${R.hasSource?'':' — <span style="color:#b42318">الملف الأصلي ليس على هذه الحاسبة: سيُطلب عند التصدير</span>'}`:'لم يُستورد ملف التخطيط بعد. اضغط «📥 استيراد ملف التخطيط».';
+  $('plState').innerHTML=!window.desktop||!window.desktop.plan?'غير متاح في هذه النسخة':m?`${m.clean?'«الملف المنظَّم»: ':'الملف: '}<b>${esc(R.file)}</b> — استُورد ${esc(dmy(String(R.importedAt||'').slice(0,10)))}${R.by?' بواسطة '+esc(R.by):''} — ${m.projects.length} مشروعاً تخطيطياً، ${m.comps.length} مكوّناً${(()=>{const mm=matchAll();const n=mm?Object.keys(mm.byComp).length:0;return n?` — <b style="color:#2563a8">${n} مكوّناً مرتبطاً بالموقف العام تُعرض قيمه من الموقف وتتحدث معه</b>`:'';})()}${R.hasSource?'':' — <span style="color:#b42318">الملف الأصلي ليس على هذه الحاسبة: سيُطلب عند التصدير</span>'}`:'لم يُستورد ملف IDMS بعد. اضغط «📥 استيراد ملف IDMS».';
   $('plExp').disabled=!m;if($('plOp'))$('plOp').disabled=!m;if($('plXl'))$('plXl').disabled=!m;
   if(!m){$('plKpis').innerHTML='';$('plCharts').innerHTML='';$('plTree').innerHTML='';return;}
   $('plKpis').innerHTML=kpis();$('plCharts').innerHTML=charts();
@@ -162,17 +162,17 @@ function render(){
   if($('plXl'))$('plXl').disabled=!m;
   $('plTree').innerHTML=body();try{document.querySelectorAll('[data-plsec]').forEach(b=>b.classList.toggle('pri',b.dataset.plsec===(ui.sec||'main')));}catch(_){}}
 async function doImport(){const r=await window.desktop.plan.import();if(!r)return;if(r.error){alert(r.error);return;}await load();render();
-  const mm=matchAll();if(window.flash)window.flash(`استُورد ${r.clean?'«الملف المنظَّم»':'ملف التخطيط'}: ${r.projects} مشروعاً تخطيطياً، ${r.comps} مكوّناً — ${mm?Object.keys(mm.byFn).length:0} مشروعاً من الموقف ارتبط به${r.clean&&!r.hasOriginal?' (لتصدير ملف التخطيط الأصلي محدَّثاً سيُطلب منك الملف الأصلي مرة واحدة)':''}`);try{window.SitRender&&window.SitRender();}catch(_){}}
-/* 2.20.5: السلف المرفوعة والمصروفة في ملف التخطيط (الخطة، والمنافذ وإعادة الاستقرار) تُغذّى أيضاً من ملف الحسابات (المالية) المستورد:
-   يُكتب الأكبر من (الموقف العام، ملف الحسابات)، ولا يُكتب إن كان الرقم الموجود في ملف التخطيط أكبر أو مساوياً (السلف تتراكم: الأكبر هو الأحدث غالباً).
-   لا يغيّر الموقف العام ولا نظام السلف ولا عدّاد محاضرها — يخص ملف التخطيط المُصدَّر فقط. */
+  const mm=matchAll();if(window.flash)window.flash(`استُورد ${r.clean?'«الملف المنظَّم»':'ملف IDMS'}: ${r.projects} مشروعاً تخطيطياً، ${r.comps} مكوّناً — ${mm?Object.keys(mm.byFn).length:0} مشروعاً من الموقف ارتبط به${r.clean&&!r.hasOriginal?' (لتصدير ملف IDMS الأصلي محدَّثاً سيُطلب منك الملف الأصلي مرة واحدة)':''}`);try{window.SitRender&&window.SitRender();}catch(_){}}
+/* 2.20.5: السلف المرفوعة والمصروفة في ملف IDMS (الخطة، والمنافذ وإعادة الاستقرار) تُغذّى أيضاً من ملف الحسابات (المالية) المستورد:
+   يُكتب الأكبر من (الموقف العام، ملف الحسابات)، ولا يُكتب إن كان الرقم الموجود في ملف IDMS أكبر أو مساوياً (السلف تتراكم: الأكبر هو الأحدث غالباً).
+   لا يغيّر الموقف العام ولا نظام السلف ولا عدّاد محاضرها — يخص ملف IDMS المُصدَّر فقط. */
 function advBest(p,c,k){if(!p)return null;let m={};try{m=(window.AnbarReg&&AnbarReg.getMeta(String(p.fileNo)))||{};}catch(_){}
   const fk=k==='advRaised'?'finRaised':'finPaid',fin=m[fk]!=null&&m[fk]!==''&&+m.finV>=2&&num(m[fk])>0?num(m[fk]):null,sit=num(p[k])>0?num(p[k]):null,cur=c&&has(c[k])&&num(c[k])>0?num(c[k]):null;
   const L=[[sit,'الموقف العام'],[fin,'ملف الحسابات'+(m.finSrc?' «'+m.finSrc+'»':'')]].filter(x=>x[0]!=null);if(!L.length)return null;
   const best=L.reduce((a,b)=>b[0]>a[0]?b:a);if(cur!=null&&cur>=best[0])return null;return best;}
 window.PlanAdvBest=advBest;
 /* 2.20.11: «💰 تغذية مالية (Excel)» — أرقام ملف الموقف المالي لكل مكوّن (R.fin.by[مفتاح المكوّن]) ومنها مكوّنات خارج الموقف العام.
-   يُعتمد الرقم الأكبر: لا يُكتب رقم المالية إن كان رقم ملف التخطيط أو الموقف العام أكبر أو مساوياً. يتحقق من اسم المكوّن (ملف تخطيط أُعيد استيراده). */
+   يُعتمد الرقم الأكبر: لا يُكتب رقم المالية إن كان رقم ملف IDMS أو الموقف العام أكبر أو مساوياً. يتحقق من اسم المكوّن (ملف تخطيط أُعيد استيراده). */
 const FIN_K=['contract','contractAfter','approved','spent','advRaised','advPaid'];
 function finOf(c){const F=R&&R.fin;if(!F||!F.by||!c)return null;const x=F.by[c.key];if(!x||!x.v)return null;if(x.nm&&flat(x.nm)!==flat(c.name)&&dice(flat(x.nm),flat(c.name))<0.85)return null;return x.v;}
 function finMerge(list){const m=model();if(!m||!R||!R.fin)return list;const by=new Map(list.map(u=>[u.key,u])),lab='الموقف المالي'+(R.fin.src?' «'+R.fin.src+'»':'');
@@ -247,13 +247,13 @@ function opData(acRecs){const m=model(),mm=matchAll();if(!m||!mm)return null;con
     appends.push({sheet:s2Sheet,fn,label:`${p.name} (اضبارة ${fn})`,set:f.set,src:f.src});});
   return {updates,appends,held,acN:(acRecs||[]).length,acLinked:Object.keys(AC).length};}
 async function doOpExport(){let ac=[];try{ac=window.desktop.acRecs?await window.desktop.acRecs():[];}catch(_){}
-  const d=opData(ac);if(!d){alert('استورد ملف التخطيط أولاً');return;}
-  if(!confirm(`📋 موقف الخطة التشغيلية\n\n• ${d.updates.length} مكوّناً مرتبطاً بالموقف: تُملأ خاناته الفارغة من الموقف العام وشهادات الاستلام (${d.acLinked} مشروعاً له شهادة) ونظام المدد.\n• نسب الإنجاز والحالة تُكتب دائماً.\n• القيمة الموجودة المختلفة لا تُستبدل: تُسجَّل في ورقة «فروقات للتدقيق».\n• ${d.appends.length} مشروع منافذ / إعادة استقرار في الموقف وليس في الملف: يُضاف صفاً جديداً${d.held.length?`\n• ${d.held.length} مشروعاً مشكوكاً في ربطه لا يُضاف (راجعه في قسم «المنافذ وإعادة الاستقرار»)`:''}.\n\nملف التخطيط الأصلي لا يتغير — يُحفظ ملف جديد. متابعة؟`))return;
+  const d=opData(ac);if(!d){alert('استورد ملف IDMS أولاً');return;}
+  if(!confirm(`📋 موقف الخطة التشغيلية\n\n• ${d.updates.length} مكوّناً مرتبطاً بالموقف: تُملأ خاناته الفارغة من الموقف العام وشهادات الاستلام (${d.acLinked} مشروعاً له شهادة) ونظام المدد.\n• نسب الإنجاز والحالة تُكتب دائماً.\n• القيمة الموجودة المختلفة لا تُستبدل: تُسجَّل في ورقة «فروقات للتدقيق».\n• ${d.appends.length} مشروع منافذ / إعادة استقرار في الموقف وليس في الملف: يُضاف صفاً جديداً${d.held.length?`\n• ${d.held.length} مشروعاً مشكوكاً في ربطه لا يُضاف (راجعه في قسم «المنافذ وإعادة الاستقرار»)`:''}.\n\nملف IDMS الأصلي لا يتغير — يُحفظ ملف جديد. متابعة؟`))return;
   let o={op:'op',appends:d.appends,dash:false},r=await window.desktop.plan.export(d.updates,o);
   if(!r)return;if(r.error){alert(r.error);return;}
   if(window.flash)window.flash(`حُفظ «موقف الخطة التشغيلية»: ${r.changed} خلية، ${r.added} مشروع جديد، ${r.diffs} فرق للتدقيق`);
   try{if(window.desktop.showFile&&confirm(`حُفظ الملف:\n${r.file}\n\n${r.changed} خلية مُلئت أو حُدّثت (بالأصفر)، و${r.added} مشروع أُضيف من الموقف، و${r.diffs} فرقاً في ورقة «فروقات للتدقيق».\n\nفتح مكان الملف؟`))window.desktop.showFile(r.file);}catch(_){}}
-/* مشاريع الموقف غير المرتبطة بملف التخطيط: السبب وأقرب مكوّن، وتوزيعها حسب نوع التمويل في الموقف */
+/* مشاريع الموقف غير المرتبطة بملف IDMS: السبب وأقرب مكوّن، وتوزيعها حسب نوع التمويل في الموقف */
 function gaps(){const mm=matchAll();if(!mm)return null;const S=AnbarReg.state();
   const L=S.projects.filter(p=>!mm.byFn[String(p.fileNo)]).map(p=>{const fn=String(p.fileNo),w=mm.why[fn]||{k:'none'};let near=null;
     if(w.k==='none'){const nt=toks(p.name),ct=toks(p.contractor);let best=0;mm.C.forEach(x=>{const s=jac(nt,x.nt)+jac(ct,x.ct)*0.5;if(s>best){best=s;near=x.c;}});if(best<0.2)near=null;}
@@ -264,23 +264,23 @@ function gaps(){const mm=matchAll();if(!mm)return null;const S=AnbarReg.state();
 function gapsDlg(){const g=gaps();if(!g)return;const old=document.getElementById('plGapOv');if(old)old.remove();
   const cn=c=>c?`«${esc(c.name)}» <span class="co">(${esc(c.sheet)}، الصف ${c.row}${c.contractNo?'، عقد '+esc(c.contractNo):''}${c.company?'، '+esc(c.company):''})</span>`:'';
   const why=x=>x.w.k==='tie'?`يشبه مكوّنين بالدرجة نفسها فلم يُختر أحدهما: ${cn(x.w.a)} و${cn(x.w.b)}`:x.w.k==='taken'?`أقرب مكوّن ${cn(x.w.a)} مرتبط باضبارة أخرى أقرب إليه (${esc(x.w.by)}) — قد يكون المشروعان مكرّرين في الموقف أو مكوّنين لعقد واحد`
-    :`لا يوجد في ملف التخطيط رقم العقد نفسه ولا اسم مشابه${x.near?` — أقرب اسم: ${cn(x.near)}`:' — غالباً غير مدرج في ملف التخطيط (مثل مشاريع لا تموّلها الخطة)'}`;
+    :`لا يوجد في ملف IDMS رقم العقد نفسه ولا اسم مشابه${x.near?` — أقرب اسم: ${cn(x.near)}`:' — غالباً غير مدرج في ملف IDMS (مثل مشاريع لا تموّلها الخطة)'}`;
   const F=Object.keys(g.by).sort((a,b)=>(g.by[b].n-g.by[b].ok)-(g.by[a].n-g.by[a].ok)||g.by[b].n-g.by[a].n);
   const ov=document.createElement('div');ov.className='ov';ov.id='plGapOv';
-  ov.innerHTML=`<div class="dlg" style="max-width:900px;max-height:86vh;overflow:auto"><h3>مشاريع الموقف غير المرتبطة بملف التخطيط (${g.L.length})</h3>
+  ov.innerHTML=`<div class="dlg" style="max-width:900px;max-height:86vh;overflow:auto"><h3>مشاريع الموقف غير المرتبطة بملف IDMS (${g.L.length})</h3>
    <p class="hint">الربط تلقائي: رقم العقد مع الشركة أو الاسم، ثم تشابه اسم المشروع والشركة. المشروع الذي لا يُربط يبقى بنوع تمويله وجهته من موقف اللجنة.</p>
    <h4>حسب نوع التمويل في موقف اللجان</h4><table><thead><tr><th>نوع التمويل</th><th>في الموقف</th><th>مرتبط بالتخطيط</th><th>غير مرتبط</th></tr></thead><tbody>${F.map(f=>{const o=g.by[f];return `<tr><td>${esc(f)}</td><td class="n">${o.n}</td><td class="n">${o.ok}</td><td class="n"${o.n>o.ok?' style="color:#b33;font-weight:700"':''}>${o.n-o.ok}</td></tr>`;}).join('')}</tbody></table>
    <h4>المشاريع وسبب عدم الربط</h4><table><thead><tr><th>الاضبارة</th><th>المشروع</th><th>العقد / الشركة</th><th>التمويل</th><th>السبب</th></tr></thead><tbody>${g.L.map(x=>`<tr><td><button class="btn sm" data-plopen="${esc(x.fn)}">${esc(x.fn)}</button></td><td>${esc(x.p.name)}</td><td>${esc(x.p.contractNo||'—')}<div class="co">${esc(x.p.contractor||'')}</div></td><td>${esc(g.fund(x.p))}</td><td style="font-size:12.5px">${why(x)}</td></tr>`).join('')||'<tr><td colspan="5">كل مشاريع الموقف مرتبطة</td></tr>'}</tbody></table>
-   <p class="hint">للعلاج: صحّح رقم العقد أو اسم المشروع/الشركة في موقف اللجنة أو في ملف التخطيط ثم أعد الاستيراد؛ والمشاريع غير المدرجة في الخطة تبقى خارجها.</p>
+   <p class="hint">للعلاج: صحّح رقم العقد أو اسم المشروع/الشركة في موقف اللجنة أو في ملف IDMS ثم أعد الاستيراد؛ والمشاريع غير المدرجة في الخطة تبقى خارجها.</p>
    <div style="text-align:left"><button class="btn" data-plgx="1">إغلاق</button></div></div>`;
   document.body.appendChild(ov);ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-plgx]'))ov.remove();else if(e.target.closest('[data-plopen]'))ov.remove();});}
 /* نافذة التصدير: لوحتا المعلومات + توقيع القسم + القفل بكلمة سر المدير */
 function exportDlg(n,mode){return new Promise(res=>{const ov=document.createElement('div');ov.className='ov';ov.id='plExpOv';
-  ov.innerHTML=`<div class="dlg" style="max-width:520px"><h3>${mode==='clean'?'🧹 ملف التخطيط المنظَّم':'⬇ تصدير ملف التخطيط المحدَّث'}</h3>
-   ${mode==='clean'?`<p>ملف Excel جديد مبني من ملف التخطيط بعد قراءته (الأصل لا يُمس): «الملخص»، «المشاريع والمكوّنات» (المشروع ثم مكوّناته، والأعمدة في مجموعات: التعريف، العقد، المالية، المدد، الإنجاز، الكادر والموقع)، «المنافذ وإعادة الاستقرار»، «ملاحظات جودة البيانات» بأرقام صفوف الأصل، و«دليل التوحيد».</p>
+  ov.innerHTML=`<div class="dlg" style="max-width:520px"><h3>${mode==='clean'?'🧹 ملف IDMS المنظَّم':'⬇ تصدير ملف IDMS المحدَّث'}</h3>
+   ${mode==='clean'?`<p>ملف Excel جديد مبني من ملف IDMS بعد قراءته (الأصل لا يُمس): «الملخص»، «المشاريع والمكوّنات» (المشروع ثم مكوّناته، والأعمدة في مجموعات: التعريف، العقد، المالية، المدد، الإنجاز، الكادر والموقع)، «المنافذ وإعادة الاستقرار»، «ملاحظات جودة البيانات» بأرقام صفوف الأصل، و«دليل التوحيد».</p>
    <p>الحالة من قائمة موحّدة، و«استحداث / مكوّن مقسم / مدمج» في عمود «الاستحداث والمكونات المقسمة»، ونسبة إنجاز المشروع = معدل نسب مكوّناته.</p>
    <input type="checkbox" id="plxDash" checked hidden>
-   <label style="display:block;margin:8px 0"><input type="checkbox" id="plxLock" checked> قفل الملف (قراءة وتصفية فقط) وتوقيع «إعداد قسم الشؤون الهندسية — ديوان محافظة الانبار»</label>`:`<p>${n?`تُحدَّث خلايا <b>${n}</b> مكوّناً من مشاريعنا (ملوّنة بالأصفر) مع ورقة «التغييرات».`:'لا توجد مشاريع من الموقف مرتبطة بملف التخطيط: يُصدَّر الملف كما هو مع اللوحتين.'}</p>
+   <label style="display:block;margin:8px 0"><input type="checkbox" id="plxLock" checked> قفل الملف (قراءة وتصفية فقط) وتوقيع «إعداد قسم الشؤون الهندسية — ديوان محافظة الانبار»</label>`:`<p>${n?`تُحدَّث خلايا <b>${n}</b> مكوّناً من مشاريعنا (ملوّنة بالأصفر) مع ورقة «التغييرات».`:'لا توجد مشاريع من الموقف مرتبطة بملف IDMS: يُصدَّر الملف كما هو مع اللوحتين.'}</p>
    <label style="display:block;margin:8px 0"><input type="checkbox" id="plxDash" checked> إضافة لوحتي المعلومات التفاعليتين: «لوحة الخطة» و«لوحة المنافذ وإعادة الاستقرار» (مرتبطتان بالجدول الأصلي)</label>
    <label style="display:block;margin:8px 0"><input type="checkbox" id="plxLock" checked> قفل لوحتي المعلومات فقط بكلمة سر المدير — جداول التخطيط الأصلية وبياناتها غير مقفلة (التوقيع «إعداد قسم الشؤون الهندسية — ديوان محافظة الانبار» يبقى في صف العنوان)</label>`}
    <label class="ml" id="plxPwL">كلمة سر المدير (تصبح كلمة سر فك القفل في Excel)<input id="plxPw" type="password" autocomplete="off"></label>
@@ -296,18 +296,18 @@ function exportDlg(n,mode){return new Promise(res=>{const ov=document.createElem
 async function doClean(){let o=await exportDlg(0,'clean');if(!o)return;let r=await window.desktop.plan.clean(o);
   while(r&&r.error&&/كلمة سر المدير|محاولات/.test(r.error)){alert(r.error);o=await exportDlg(0,'clean');if(!o)return;r=await window.desktop.plan.clean(o);}
   if(!r)return;if(r.error){alert(r.error);return;}
-  if(window.flash)window.flash(`حُفظ ملف التخطيط المنظَّم: ${r.stats.comps} مكوّناً، ${r.stats.issues} ملاحظة جودة بيانات`);
+  if(window.flash)window.flash(`حُفظ ملف IDMS المنظَّم: ${r.stats.comps} مكوّناً، ${r.stats.issues} ملاحظة جودة بيانات`);
   try{if(window.desktop.showFile&&confirm(`حُفظ الملف:\n${r.file}\n\n${r.stats.comps} مكوّناً مرتبة تحت مشاريعها، و${r.stats.issues} ملاحظة في ورقة «ملاحظات جودة البيانات»${r.locked?' (الملف مقفل بكلمة سر المدير)':''}.\n\nفتح مجلد الملف؟`))window.desktop.showFile(r.file);}catch(_){}}
 async function doExport(){const u=updates();
   let o=await exportDlg(u.length);if(!o)return;
   let r=await window.desktop.plan.export(u,o);
   while(r&&r.error&&/كلمة سر المدير|محاولات/.test(r.error)){alert(r.error);o=await exportDlg(u.length);if(!o)return;r=await window.desktop.plan.export(u,o);}
   if(!r)return;if(r.error){alert(r.error);return;}
-  if(window.flash)window.flash(`حُفظ ملف التخطيط المحدَّث: ${r.changed} خلية في ${r.rows} مكوّناً${r.skipped?` — ${r.skipped} خلية معادلة (رابط) لم تُمس`:''}`);
+  if(window.flash)window.flash(`حُفظ ملف IDMS المحدَّث: ${r.changed} خلية في ${r.rows} مكوّناً${r.skipped?` — ${r.skipped} خلية معادلة (رابط) لم تُمس`:''}`);
   try{if(window.desktop.showFile&&confirm(`حُفظ الملف:\n${r.file}\n\n${r.changed} خلية حُدّثت (ملوّنة بالأصفر) في ${r.rows} مكوّناً، وورقة «التغييرات» فيها القديم والجديد.${r.dash&&r.dash.added&&r.dash.added.length?`\nأُضيفت: ${r.dash.added.join(' و')}${r.dash.locked?' (مقفلة بكلمة سر المدير)':''}.`:''}\n\nفتح مجلد الملف؟`))window.desktop.showFile(r.file);}catch(_){}}
 
 /* 2.20.9: «📊 تصدير Excel»: ورقة «الخطة» (المشروع التخطيطي ثم مكوّناته) وورقة «المنافذ وإعادة الاستقرار» — بالفلاتر الظاهرة الآن.
-   المبالغ تُحجب إن كانت محجوبة في البرنامج (قفل المبالغ المالية). لا يمس ملف التخطيط ولا الموقف العام. */
+   المبالغ تُحجب إن كانت محجوبة في البرنامج (قفل المبالغ المالية). لا يمس ملف IDMS ولا الموقف العام. */
 function xlBook(){const X=window.XLW&&XLW.S;if(!X)return null;const m=view(),mm=matchAll()||{byComp:{}},FV=finVis(),today=new Date().toLocaleDateString('en-GB');
   const N=v=>has(v)&&isFinite(num(v))?{v:num(v),s:X.int}:null,Pc=v=>has(v)?{v:Math.round(num(v)*10)/10,s:X.pct}:null,Tx=v=>v===''||v==null?null:{v:String(v),s:X.txt},M=v=>FV?N(v):(has(v)?{v:'🔒',s:X.txt}:null);
   const stopOf=fn=>{const p=stopP(fn);return p?AnbarStops.total(p):null;};
@@ -322,12 +322,12 @@ function xlBook(){const X=window.XLW&&XLW.S;if(!X)return null;const m=view(),mm=
     main=sheet('الخطة','مشاريع الخطة ومكوّناتها (ملف لجنة تحديث الخطة، حيّ مع الموقف العام)',H,[5,36,13,20,44,26,10,9,16,24,12,14,9,9,16,16,16,16,16,10,20],body,'main');
     as('s2');const H2=['ت','المصدر','الاضبارة','اسم المشروع','الشركة','رقم العقد','التمويل','القضاء','الجهة المستفيدة','الحالة','المخطط %','الإنجاز الفني %','مبلغ العقد','مبلغ العقد بعد أوامر التغيير','السلف المرفوعة','السلف المصروفة','مدة التوقف (يوم)','المهندس المقيم'];
     const b2=s2Rows().map((r,k)=>{const c=r.c||{},p=r.p||{};return [{v:k+1,s:X.int},Tx(S2SRC[r.src]),Tx(r.fn),Tx(c.name||p.name),Tx(c.company||p.contractor),Tx(c.contractNo||p.contractNo),Tx(s2Fund(r)),Tx(s2Dist(r)),Tx(c.directorate||p.sector),Tx(s2St(r)),Pc(has(p.planPct)?p.planPct:c.planPct),Pc(has(p.actualPct)?p.actualPct:c.actPct),M(has(c.contract)?c.contract:p.orig),M(has(c.contractAfter)?c.contractAfter:p.total),M(has(c.advRaised)?c.advRaised:p.advRaised),M(has(c.advPaid)?c.advPaid:p.advPaid),N(stopOf(r.fn)),Tx(c.resident||p.resident)];});
-    s2=sheet('المنافذ وإعادة الاستقرار','مشاريع المنافذ الحدودية وإعادة الاستقرار (ملف التخطيط + الموقف العام)',H2,[5,13,9,48,28,10,16,12,24,14,9,9,16,18,16,16,10,20],b2,'s2');}
+    s2=sheet('المنافذ وإعادة الاستقرار','مشاريع المنافذ الحدودية وإعادة الاستقرار (ملف IDMS + الموقف العام)',H2,[5,13,9,48,28,10,16,12,24,14,9,9,16,18,16,16,10,20],b2,'s2');}
   finally{Object.assign(ui,{plan:keep.plan,st:keep.st,dist:keep.dist,min:keep.min,src:keep.src,ours:keep.ours,q:keep.q});ui.sec=sv;}
   const first=ui.sec==='s2'?[s2,main]:[main,s2];
-  return {buf:XLW.book(first,{title:'مشاريع التخطيط',author:'قسم الشؤون الهندسية — محافظة الأنبار'}),n:[main.rows.length-4,s2.rows.length-4]};}
-async function doXl(){if(!model()){alert('استورد ملف التخطيط أولاً');return;}const b=xlBook();if(!b){alert('تعذّر إنشاء ملف Excel');return;}
-  const name='مشاريع التخطيط والمنافذ-'+new Date().toISOString().slice(0,10)+'.xlsx';
+  return {buf:XLW.book(first,{title:'مشاريع IDMS',author:'قسم الشؤون الهندسية — محافظة الأنبار'}),n:[main.rows.length-4,s2.rows.length-4]};}
+async function doXl(){if(!model()){alert('استورد ملف IDMS أولاً');return;}const b=xlBook();if(!b){alert('تعذّر إنشاء ملف Excel');return;}
+  const name='مشاريع IDMS والمنافذ-'+new Date().toISOString().slice(0,10)+'.xlsx';
   if(window.desktop&&window.desktop.saveFile){const r=await window.desktop.saveFile(name,b.buf);if(r==='ok'&&window.flash)window.flash(`حُفظ ملف Excel: الخطة ${b.n[0]} مكوّناً، المنافذ وإعادة الاستقرار ${b.n[1]} مشروعاً`);else if(r==='error'&&window.flash)window.flash('تعذّر حفظ الملف',true);}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b.buf]));a.download=name;a.click();}}
 /* الأحداث */

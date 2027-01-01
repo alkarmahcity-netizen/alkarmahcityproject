@@ -13171,7 +13171,18 @@ function snapCommittee(p){const c=p&&p.querySelector('.cmt'),img=p&&p.querySelec
     if(m.fontBoundingBoxAscent!=null&&m.actualBoundingBoxAscent!=null){const fA=m.fontBoundingBoxAscent,fD=m.fontBoundingBoxDescent;glyphTop=cr.top+(lh-(fA+fD))/2+(fA-m.actualBoundingBoxAscent);}}catch(_){}
   /* إزاحة مرئية فقط (position:relative): لا يتغير تخطيط الصفحة ولا حساب الصفحات ولا الطباعة */
   c.style.position='relative';c.style.top=(inkB+1*MM-glyphTop).toFixed(2)+'px';}
-function overflows(p){p.style.minHeight='';const pageH=297*MM;if(p.scrollHeight>pageH+MM)return true;const cb=p.querySelector('.ccb');if(!cb)return false;
+/* 2.43.2: تصادم نص التوقيع مع «صورة عنه إلى» المنزّلة أسفل الصفحة — مستطيل التوقيع يتداخل أفقياً مع عمود «صورة عنه إلى»
+   (13–92 ملم مقابل 78–196)، فيُقاس بأسطر النص الفعلية لا بالمستطيل. يُرجع مقدار التداخل الرأسي بالبكسل (0 = لا تصادم) */
+function sgHit(p){const cb=p.querySelector('.ccb'),sg=p.querySelector('.sgs')||p.querySelector('.sig');if(!cb||!sg)return 0;
+  const rs=e=>{const g=document.createRange();g.selectNodeContents(e);return [...g.getClientRects()].filter(x=>x.width>1&&x.height>1);},pad=1.5*MM,A=rs(sg),B=rs(cb);let d=0;
+  for(const a of A)for(const b of B)if(a.left<b.right+pad&&a.right>b.left-pad&&a.bottom>b.top-pad&&a.top<b.bottom+pad)d=Math.max(d,a.bottom-(b.top-pad));return d;}
+function sgClamp(p){const o=PO();p.style.setProperty('--sgg',o.sgGap);window.__sgEff=o.sgGap;const d=sgHit(p);if(!d)return;
+  const v=Math.max(3,Math.floor((o.sgGap-d/MM)*2)/2);p.style.setProperty('--sgg',v);window.__sgEff=v;}
+/* بعد الملاءمة (تصغير الخط مثلاً) يُعاد للتوقيع أكبر قدر من مسافته المطلوبة يتسع دون تصادم — بحث ثنائي بخطوة 0.5 ملم */
+function sgRelax(p){const full=PO().sgGap;let lo=window.__sgEff;if(lo==null||lo>=full)return;const mh=p.style.minHeight,t=v=>{p.style.setProperty('--sgg',v);return !overflows(p);};
+  if(t(full))lo=full;else{let hi=full;while(hi-lo>0.5){const m=Math.round((lo+hi))/2;if(m<=lo||m>=hi)break;if(t(m))lo=m;else hi=m;}}
+  p.style.setProperty('--sgg',lo);window.__sgEff=lo;p.style.minHeight=mh;}
+function overflows(p){p.style.minHeight='';const pageH=297*MM;if(p.scrollHeight>pageH+MM)return true;const cb=p.querySelector('.ccb');if(!cb)return false;if(sgHit(p))return true;
   const ct=cb.getBoundingClientRect().top,pt=p.getBoundingClientRect().top;
   return [...p.querySelectorAll('.body,.close,.att,.mg,.to,.subj,.aft,.greet,.rbox')].some(e=>e.getBoundingClientRect().bottom>ct-2*MM)||(p.querySelector('.aft')||p.querySelector('.sgs')||p.querySelector('.sig')).getBoundingClientRect().bottom>pt+pageH-12*MM;}
 /* ملاءمة لعدد صفحات محدد (لكل كتاب: r.fitPages = 1..4): بحث ثنائي على مقياس واحد يكبّر/يصغّر الخطوط وتباعد أسطر المتن معاً،
@@ -13209,6 +13220,7 @@ function fitTarget(p,N){const setS=x=>{p.style.setProperty('--k',x.toFixed(3));p
 function fitPage(p){const T0=performance.now();{const pg=p.closest('#pages');if(pg)pg.style.transform='';}   // القياس بلا تصغير المعاينة (كان تصغير معاينة سابقة يجعل الكتاب يبدو أقصر بنحو 3% فيُطبع أطول من المحسوب)
   p.style.setProperty('--k',1);p.style.setProperty('--cgk',1);p.style.setProperty('--lhk',1);p.style.setProperty('--cck',1);FITK=1;FITL=1;FITMSG='';FITCC=1;
   const NT=(()=>{try{const r=R();return r?Math.min(4,Math.max(0,+r.fitPages||0)):0;}catch(_){return 0;}})();
+  sgClamp(p);   /* 2.43.2: المسافة قبل التوقيع تُقلَّص بقدر ما يلزم فقط كي لا يصل التوقيع إلى «صورة عنه إلى» */
   if(NT){fitTarget(p,NT);}else
   if(PO().fit){let k=1,g=1;const K=v=>p.style.setProperty('--k',(k=v).toFixed(2)),G=v=>p.style.setProperty('--cgk',(g=v).toFixed(2));
     while(overflows(p)&&k>0.88)K(k-0.02);while(overflows(p)&&g>0.5)G(g-0.1);while(overflows(p)&&k>0.7)K(k-0.02);while(overflows(p)&&g>0.25)G(g-0.05);
@@ -13223,7 +13235,9 @@ function fitPage(p){const T0=performance.now();{const pg=p.closest('#pages');if(
     FITK=k;}
   /* إن بقي الكتاب أطول من صفحة: الصفحة بطول عدد صحيح من صفحات A4 لتنزل «صورة عنه إلى» إلى أسفل الصفحة الأخيرة */
   let n=1;if(NT||overflows(p)){n=Math.max(NT?1:2,printPages(p).n);}
+  if(n>1){p.style.minHeight=(n*297)+'mm';sgClamp(p);}else sgRelax(p);   /* 2.43.2: عدة صفحات ← «صورة عنه إلى» أسفل الأخيرة فيُقاس التصادم هناك */
   p.style.minHeight=(n*297)+'mm';LASTN=n;window.__fit={k:FITK,l:+FITL.toFixed(2),msg:FITMSG,n,target:NT,tries:NT?window.__fitTries||0:0,last:bodyOnLast(p,n),ms:Math.round(performance.now()-T0)};{const fi=document.getElementById('fitInfo');if(fi){fi.textContent=NT?(FITMSG?'⚠':`${A(Math.round(FITK*100))}%`):'';fi.title=NT?(FITMSG||`${n===1?'صفحة واحدة':n===2?'صفحتان':A(n)+' صفحات'} — الخط ${A(Math.round(FITK*100))}% وتباعد الأسطر ${A(Math.round(FITL*100))}%`):'';if(NT&&FITMSG&&FITMSG!==window.__lastFitMsg)flash(FITMSG,true);window.__lastFitMsg=NT?FITMSG:"";if(fi)fi.classList.toggle('warn',!!FITMSG);}}
+  {const lab=document.getElementById('pov-sgMm'),o=PO(),e=window.__sgEff;if(lab)lab.textContent=o.sgMm+' ملم'+(e!=null&&e<o.sgGap?` — طُبّق ${e} ملم لأن التوقيع يصل إلى «صورة عنه إلى»`:'');}
   p.querySelectorAll('.wm.c').forEach(x=>x.remove());const wm=p.querySelector('.wm');if(wm)for(let i=1;i<n;i++){const c=wm.cloneNode();c.classList.add('c');c.style.setProperty('--wmy',(i*297+148.5)+'mm');p.appendChild(c);}}
 /* «الإبقاء مع التالي»: إن بقيت الخاتمة والتوقيع وحدهما في الصفحة الأخيرة تُنقل آخر فقرة من المتن إلى بدايتها
    (هامش علوي يتجاوز حدّ الصفحة السابقة بقواعد printPages نفسها؛ وعند الطباعة يُلغى الهامش عند بداية الصفحة الجديدة) */

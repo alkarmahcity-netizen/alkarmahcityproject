@@ -1,6 +1,6 @@
 /* 2.37.0 «⟐ خريطة الترابط» و«شريط الترابط» — للمدير فقط (بعد كلمة سر المدير، أو على حاسبة المدير المعتمدة «إظهار المبالغ دائماً»).
    تقرأ فقط ما في البرنامج أصلاً: ملخصات الأنظمة في الموقف (أوقاتها وعدد مشاريعها)، وفروق الموقف مع كل نظام (نفس «تحقق الترابط» في الموقف العام)،
-   ومطابقة ملف التخطيط وملف الحسابات. لا تكتب شيئاً ولا تغيّر الترابط نفسه؛ الترابط يعمل للجميع كما هو. */
+   ومطابقة ملف IDMS وملف الحسابات. لا تكتب شيئاً ولا تغيّر الترابط نفسه؛ الترابط يعمل للجميع كما هو. */
 (function(){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,9 +12,21 @@ const ago=t=>{if(!t)return '—';const d=new Date(t),now=new Date(),m=Math.round
 const STALE=30*864e5;
 /* العقد: [المعرّف، الاسم، الوصف، x، y] — الموقف العام في المركز */
 const N={reg:['الموقف العام','الموقف الشهري',500,385],co:['أوامر التغيير','',330,95],du:['المدد والتوقف','',500,95],ad:['لجنة السلف','',670,95],
-  ac:['الاستلام','محاضر وشهادات',150,190],pl:['مشاريع التخطيط','الخطة التشغيلية',850,190],fin:['المالية','ملف الحسابات',150,385],cc:['مركز المتابعة','الخريطة والأقضية',850,385],
-  in:['التأمينات','',330,680],fu:['مطالعة المتابعة','',670,680]};
-const SYSN={co:'أوامر التغيير',du:'المدد',ad:'السلف',ac:'الاستلام',in:'التأمينات',fu:'مطالعة المتابعة',fin:'المالية'};
+  ac:['الاستلام','محاضر وشهادات',150,190],pl:['مشاريع IDMS','ملف IDMS',850,190],fin:['المالية','ملف الحسابات',150,385],cc:['مركز المتابعة','الخريطة والأقضية',850,385],
+  in:['التأمينات','',330,680],fu:['مطالعة المتابعة','',670,680],mr:['تقارير المقيم الشهرية','دوائر المهندس المقيم',500,680]};
+const SYSN={mr:'تقارير المقيم',co:'أوامر التغيير',du:'المدد',ad:'السلف',ac:'الاستلام',in:'التأمينات',fu:'مطالعة المتابعة',fin:'المالية'};
+/* 2.43.4: تقارير دوائر المهندس المقيم الشهرية ⇄ الموقف العام — من سلسلة الإنجاز الشهرية المربوطة بالاضبارة (mr:hist، للقراءة فقط).
+   تُقرأ مرة كل دقيقة على الأكثر وفقط والخريطة أو الشريط ظاهر */
+let MRH=null,MRHt=0,MRHbusy=false;
+function mrLoad(){if(MRHbusy||!D.mrHist||(MRH&&Date.now()-MRHt<60000))return;MRHbusy=true;Promise.resolve().then(()=>D.mrHist()).then(h=>{MRH=h||{};},()=>{MRH=MRH||{};}).then(()=>{MRHt=Date.now();MRHbusy=false;try{render();bars();}catch(_){}});}
+const mEnd=m=>{const x=/^(\d{4})-(\d{2})/.exec(String(m||''));return x?new Date(+x[1],+x[2],0,12).getTime():0;};
+const mTxt=m=>{const x=/^(\d{4})-(\d{2})/.exec(String(m||''));return x?(+x[2])+'/'+x[1]:String(m||'');};
+function mrEdge(P){const e={id:'mr',a:'mr',b:'reg',two:true,n:0,at:0,iss:[],what:'نسب الإنجاز الفعلي والمخطط من آخر تقرير شهري للمهندس المقيم ⇄ الموقف العام (مطابقة بالاضبارة)، وسلسلتها الشهرية ← الرسم المساحي في الموقف'};
+  if(!D.mrHist){e.nodata=true;e.lbl='غير متاح';return e;}if(!MRH){mrLoad();e.nodata=true;e.lbl='جارِ القراءة…';return e;}mrLoad();
+  const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[%,،\s]/g,''));return isFinite(x)?x:null;};let lastM='';
+  P.forEach(p=>{const H=MRH[String(p.fileNo)];if(!H||!H.length)return;e.n++;const L=H[H.length-1];if(String(L.m)>lastM)lastM=String(L.m);const t=mEnd(L.m);if(t>e.at)e.at=t;
+    const a=num(L.a),s=num(p.actualPct);if(a!=null&&s!=null&&Math.abs(a-s)>=1)e.iss.push({fn:String(p.fileNo),name:p.name||'',t:`الفعلي في تقرير ${mTxt(L.m)}: ${a}% — في الموقف: ${s}%`});});
+  e.lbl=e.n?e.n+' مشروعاً · آخر تقرير '+mTxt(lastM):'لا تقارير مربوطة';return e;}
 /* قياس كل خط من بيانات البرنامج الحالية */
 function measure(){const out={edges:[],moves:[],when:Date.now()};if(!window.AnbarReg)return out;const S=AnbarReg.state(),P=S.projects,byFn={};P.forEach(p=>byFn[String(p.fileNo)]=p);
   const iss={};const tot=p=>{const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[,،\s]/g,''));return isFinite(x)?x:0;};return n(p.total)||n(p.orig);};
@@ -27,12 +39,13 @@ function measure(){const out={edges:[],moves:[],when:Date.now()};if(!window.Anba
   {const st=T(S.projectsAt)||T(S.updated);out.edges.push({id:'cc',a:'reg',b:'cc',n:P.length,at:st,iss:[],lbl:P.length+' مشروعاً · مباشر',what:'كل مشاريع الموقف وإحداثياتها ونسبها ← مركز المتابعة'});
     let mm=null,g=null;try{mm=window.PlanLink&&PlanLink.matchAll();g=mm&&PlanLink.gaps();}catch(_){}
     const np=mm?Object.keys(mm.byFn||{}).length:0;
-    out.edges.push({id:'pl',a:'reg',b:'pl',n:np,at:st,iss:g?g.L.map(x=>({fn:x.fn,name:x.p.name||'',t:'غير مطابق في ملف التخطيط'+(x.w&&x.w.k&&x.w.k!=='none'?'':' — لا مشروع مقابل')})):[],
-      lbl:mm?np+' مشروعاً مطابقاً':'افتح «مشاريع التخطيط» لقراءة الملف',nodata:!mm,what:'بيانات المشروع ونسبه وسلفه من الموقف ← ملف الخطة التشغيلية (ملء النواقص)'});
+    out.edges.push({id:'pl',a:'reg',b:'pl',n:np,at:st,iss:g?g.L.map(x=>({fn:x.fn,name:x.p.name||'',t:'غير مطابق في ملف IDMS'+(x.w&&x.w.k&&x.w.k!=='none'?'':' — لا مشروع مقابل')})):[],
+      lbl:mm?np+' مشروعاً مطابقاً'+(()=>{const v=Object.values(mm.byFn||{}),b=v.filter(h=>h&&h.c&&h.c.kind==='s2').length;return b?` (الخطة ${v.length-b} · المنافذ وإعادة الاستقرار ${b})`:'';})():'افتح «مشاريع IDMS» لقراءة الملف',nodata:!mm,what:'بيانات المشروع ونسبه وسلفه من الموقف ← ملف IDMS: الخطة التشغيلية والمنافذ وإعادة الاستقرار (ملء النواقص)'});
     let na=0,aat=0;if(mm)Object.keys(mm.byFn||{}).forEach(fn=>{const x=S.links[fn]&&S.links[fn].ac;if(x&&x.records&&x.records.length){na++;const t=T(x.at);if(t>aat)aat=t;}});
     out.edges.push({id:'acpl',a:'ac',b:'pl',n:na,at:aat,iss:[],lbl:mm?na+' مشروعاً':'—',nodata:!mm,what:'محاضر الاستلام وتواريخها ← موقف الخطة التشغيلية'});
-    out.edges.push({id:'finpl',a:'fin',b:'pl',n:0,at:0,iss:[],lbl:'',faint:true,what:'السلف المصروفة من ملف الحسابات ← ملف التخطيط'});}
-  out.edges.forEach(e=>{e.st=e.nodata||(!e.n&&!e.faint)?'none':e.iss.length?'warn':e.at&&Date.now()-e.at>STALE?'bad':'ok';});
+    out.edges.push({id:'finpl',a:'fin',b:'pl',n:0,at:0,iss:[],lbl:'',faint:true,what:'السلف المصروفة من ملف الحسابات ← ملف IDMS'});}
+  out.edges.push(mrEdge(P));
+  out.edges.forEach(e=>{e.st=e.nodata||(!e.n&&!e.faint)?'none':e.iss.length?'warn':e.at&&Date.now()-e.at>(e.id==='mr'?2*STALE:STALE)?'bad':'ok';});
   out.moves.sort((x,y)=>y.t-x.t);out.moves=out.moves.slice(0,8);return out;}
 let last=null,prevSig={},selE='co',pulseT=0;
 const sigOf=e=>e.n+'|'+e.at+'|'+e.iss.length;
@@ -52,8 +65,8 @@ function panel(m){const e=m.edges.find(x=>x.id===selE)||m.edges[0];if(!e)return 
   return `<h3>${esc(N[e.a][0])} ${e.two?'⇄':'←'} ${esc(N[e.b][0])}</h3><div class="lksub">${esc(e.what||'')}</div>
    <div class="lkkv"><div><b>${e.n||0}</b><span>مشروعاً في هذا الربط</span></div><div><b>${esc(ago(e.at))}</b><span>آخر تحديث</span></div><div><b class="${e.iss.length?'w':''}">${e.iss.length}</b><span>اختلافات تحتاج مراجعة</span></div><div><b>${Math.max(0,(e.n||0)-new Set(e.iss.map(x=>x.fn)).size)}</b><span>متطابق</span></div></div>
    <span class="lkst ${e.st}">${lab}</span>
-   ${I.length?`<div class="lkrows">${I.map(x=>`<div><b>${esc(x.fn)}</b><span>${esc(x.name)}<small>${esc(x.t)}</small></span><button class="btn sm" data-lkopen="${esc(x.fn)}" data-lkpg="${e.id==='pl'?'pl':'sit'}">فتح</button></div>`).join('')}${e.iss.length>I.length?`<p class="lkmu">و${e.iss.length-I.length} غيرها…</p>`:''}</div>`:`<p class="lkmu">${e.nodata?'لم يُقرأ ملف التخطيط بعد في هذه الجلسة — افتح «مشاريع التخطيط» مرة ثم عد.':'لا اختلافات في هذا الربط.'}</p>`}
-   <div class="lkact">${e.id==='pl'||e.id==='acpl'?'<button class="btn pri" data-lkgo="pl">فتح مشاريع التخطيط</button>':''}<button class="btn" data-lkgo="sit">فتح الموقف العام</button>${e.id==='cc'?'<button class="btn" data-lkgo="cc">فتح مركز المتابعة</button>':''}</div>
+   ${I.length?`<div class="lkrows">${I.map(x=>`<div><b>${esc(x.fn)}</b><span>${esc(x.name)}<small>${esc(x.t)}</small></span><button class="btn sm" data-lkopen="${esc(x.fn)}" data-lkpg="${e.id==='pl'?'pl':'sit'}">فتح</button></div>`).join('')}${e.iss.length>I.length?`<p class="lkmu">و${e.iss.length-I.length} غيرها…</p>`:''}</div>`:`<p class="lkmu">${e.nodata?(e.id==='mr'?'لم تُقرأ التقارير الشهرية بعد — انتظر لحظة أو افتح «التقارير الشهرية».':'لم يُقرأ ملف IDMS بعد في هذه الجلسة — افتح «مشاريع IDMS» مرة ثم عد.'):'لا اختلافات في هذا الربط.'}</p>`}
+   <div class="lkact">${e.id==='pl'||e.id==='acpl'?'<button class="btn pri" data-lkgo="pl">فتح مشاريع IDMS</button>':''}<button class="btn" data-lkgo="sit">فتح الموقف العام</button>${e.id==='cc'?'<button class="btn" data-lkgo="cc">فتح مركز المتابعة</button>':''}${e.id==='mr'?'<button class="btn pri" data-lkgo="mr">فتح التقارير الشهرية</button>':''}</div>
    <h4>آخر الحركات</h4><div class="lkrows tl">${m.moves.map(x=>`<div><b>${esc(ago(x.t))}</b><span>${esc(SYSN[x.s]||x.s)} ← الموقف العام<small>${esc(x.fn)} — ${esc(x.name)}</small></span></div>`).join('')||'<p class="lkmu">لا حركات مسجّلة بعد</p>'}</div>`;}
 function render(){const pg=$('pg-lk');if(!pg||pg.hidden)return;if(!vis()){pg.innerHTML='<div class="wrap"><p class="lkmu">🔒 خريطة الترابط للمدير فقط.</p></div>';return;}
   const m=measure();m.edges.forEach(e=>{const s=sigOf(e);if(prevSig[e.id]!=null&&prevSig[e.id]!==s)e.pulse=true;prevSig[e.id]=s;});last=m;
@@ -61,8 +74,8 @@ function render(){const pg=$('pg-lk');if(!pg||pg.hidden)return;if(!vis()){pg.inn
    <div class="lkhr">${D.tg?'<button class="btn" data-tgopen title="إشعارات يومية للمدير والقسم واللجان في مساحات Google Chat">🔔 الإشعارات (واتساب / Google Chat)</button>':''}<div class="lklg"><span><i class="ok"></i>محدَّث ومتطابق</span><span><i class="warn"></i>فيه اختلاف</span><span><i class="bad"></i>لم يُحدَّث منذ مدة</span><span><i class="none"></i>لا بيانات</span></div></div></div>
    <div class="lkbody"><div class="lkmap">${svg(m)}</div><aside class="lkpan" id="lkPan">${panel(m)}</aside></div></div>`;
   clearTimeout(pulseT);pulseT=setTimeout(()=>document.querySelectorAll('#pg-lk .lke.pulse').forEach(g=>g.classList.remove('pulse')),3200);}
-/* شريط الترابط أعلى الموقف العام ومشاريع التخطيط ومركز المتابعة — للمدير فقط */
-const BAR={sit:{src:['co','du','ad','ac','fin'],out:['pl','cc']},pl:{src:['pl','acpl','fin'],out:[]},cc:{src:['cc'],out:[]}};
+/* شريط الترابط أعلى الموقف العام ومشاريع IDMS ومركز المتابعة — للمدير فقط */
+const BAR={sit:{src:['co','du','ad','ac','fin','mr'],out:['pl','cc']},pl:{src:['pl','acpl','fin'],out:[]},cc:{src:['cc'],out:[]}};
 function bars(){const v=vis();const showing=Object.keys(BAR).some(k=>$('pg-'+k)&&!$('pg-'+k).hidden);if(v&&!showing)return;const m=v?measure():null;   /* يُقاس فقط والصفحة ظاهرة: لا عمل في الخلفية */
   Object.entries(BAR).forEach(([pg,cfg])=>{const host=$('pg-'+pg);if(!host)return;let b=host.querySelector(':scope > .lkbar, :scope .lkbar[data-pg]');
     if(!v){if(b)b.remove();return;}

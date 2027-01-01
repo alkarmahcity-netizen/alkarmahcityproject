@@ -1,5 +1,5 @@
 'use strict';
-/* «ملف التخطيط المنظَّم»: ملف Excel جديد مبني من قراءة البرنامج لملف التخطيط (الأصل لا يُمس):
+/* «ملف IDMS المنظَّم»: ملف Excel جديد مبني من قراءة البرنامج لملف IDMS (الأصل لا يُمس):
    - المشروع التخطيطي ثم مكوّناته تحته، والأعمدة في مجموعات منطقية (التعريف، العقد، المالية، المدد، الإنجاز، الكادر والموقع، أخرى).
    - قيم موحّدة: الحالة من قائمة ثابتة، النسب مئوية، المبالغ أرقام، أسماء الأقضية والتمويل مصحّحة.
    - «الاستحداث والمكونات المقسمة» عمود مستقل (استحداث 2023، مكون مقسم، مكون مدمج) بدل خلطها بالحالة.
@@ -105,7 +105,7 @@ function build(model, opts = {}) {
   /* ورقة جدول */
   const tableSheet = (title, name, groups, projects, tab) => {
     const cols = groups.flatMap(g => g[1]); const W = cols.length, L = XLW.colL(W - 1);
-    const rows = [[{ v: title, s: S.title }], [{ v: CREDIT, s: S.sub }], [{ v: `نسبة إنجاز المشروع = معدل نسب إنجاز مكوّناته · الحالة من قائمة موحّدة · «نص الحالة في الأصل» و«صف الأصل» للرجوع إلى ملف التخطيط · تاريخ الإصدار ${stamp}`, s: S.wrap }]];
+    const rows = [[{ v: title, s: S.title }], [{ v: CREDIT, s: S.sub }], [{ v: `نسبة إنجاز المشروع = معدل نسب إنجاز مكوّناته · الحالة من قائمة موحّدة · «نص الحالة في الأصل» و«صف الأصل» للرجوع إلى ملف IDMS · تاريخ الإصدار ${stamp}`, s: S.wrap }]];
     const merges = [`A1:${L}1`, `A2:${L}2`, `A3:${L}3`];
     const gr = []; let c0 = 0; groups.forEach(([g, cs]) => { gr[c0] = { v: g, s: S.grp }; for (let i = 1; i < cs.length; i++) gr[c0 + i] = { v: '', s: S.grp }; if (cs.length > 1) merges.push(`${XLW.colL(c0)}4:${XLW.colL(c0 + cs.length - 1)}4`); c0 += cs.length; });
     rows.push(gr); rows.push(cols.map(c => ({ v: c[1], s: S.head })));
@@ -128,7 +128,7 @@ function build(model, opts = {}) {
   const all = comps, X1 = S;
   const sumOf = (L, k) => L.reduce((s, c) => s + (isNum(c[k]) ? c[k] : 0), 0);
   const capOf = c => isNum(c.contractAfter) ? c.contractAfter : isNum(c.contract) ? c.contract : 0;
-  const sm = [[{ v: 'ملف التخطيط المنظَّم — الملخص', s: X1.title }], [{ v: CREDIT, s: X1.sub }], [{ v: `مبني من ملف «${model.file || 'التخطيط'}» · تاريخ الإصدار ${stamp}`, s: X1.wrap }], []];
+  const sm = [[{ v: 'ملف IDMS المنظَّم — الملخص', s: X1.title }], [{ v: CREDIT, s: X1.sub }], [{ v: `مبني من ملف «${model.file || 'التخطيط'}» · تاريخ الإصدار ${stamp}`, s: X1.wrap }], []];
   const kp = [['المشاريع التخطيطية (الخطة)', mainP.filter(p => p.comps && p.comps.length).length], ['مكوّنات الخطة', comps.filter(c => c.kind === 'main').length], ['مشاريع المنافذ وإعادة الاستقرار', comps.filter(c => c.kind !== 'main').length], ['مبلغ العقود بعد أوامر التغيير', all.reduce((s, c) => s + capOf(c), 0)], ['المصروف', sumOf(all, 'spent')], ['السلف المصروفة', sumOf(all, 'advPaid')], ['معدل الإنجاز الفعلي %', avg(all.map(c => isNum(c.actPct) ? c.actPct : c.tech))], ['ملاحظات جودة البيانات', issues.length]];
   sm.push([{ v: 'المؤشر', s: X1.head }, { v: 'القيمة', s: X1.head }]); kp.forEach(([l, v]) => sm.push([{ v: l, s: X1.kpiL }, { v: v == null ? '' : v, s: /معدل/.test(l) ? X1.kpiP : X1.kpiV }]));
   const bars = [];
@@ -147,7 +147,7 @@ function build(model, opts = {}) {
   if (comps.some(c => c.kind !== 'main')) sheets.push(tableSheet('المنافذ الحدودية وإعادة الاستقرار', 'المنافذ وإعادة الاستقرار', GROUPS_S2, s2P, 'FF2F5D8A'));
   /* ملاحظات الجودة */
   const FL = { contract: 'مبلغ العقد', contractAfter: 'مبلغ العقد بعد التغيير', spent: 'المصروف', advPaid: 'السلف المصروفة', advRaised: 'السلف المرفوعة', planPct: 'نسبة الإنجاز المخطط', actPct: 'نسبة الإنجاز الفعلي', tech: 'نسبة الإنجاز الفني', dur: 'المدة', ext: 'المدة المضافة', cost: 'الكلفة التخمينية', referral: 'مبلغ الإحالة', coSum: 'أوامر التغيير', coCount: 'عدد أوامر التغيير', advPromo: 'السلف المروّجة', supSpent: 'مصروف الإشراف', commit: 'الالتزامات', remain: 'المتبقي' };
-  const qr = [[{ v: 'ملاحظات جودة البيانات في ملف التخطيط', s: S.title }], [{ v: CREDIT, s: S.sub }], [{ v: `${issues.length} ملاحظة — كل ملاحظة برقم صفها في ملف التخطيط الأصلي ليُصحَّح هناك`, s: S.wrap }],
+  const qr = [[{ v: 'ملاحظات جودة البيانات في ملف IDMS', s: S.title }], [{ v: CREDIT, s: S.sub }], [{ v: `${issues.length} ملاحظة — كل ملاحظة برقم صفها في ملف IDMS الأصلي ليُصحَّح هناك`, s: S.wrap }],
     ['ت', 'الجدول', 'صف الأصل', 'المشروع / المكوّن', 'الحقل', 'الملاحظة', 'القيمة في الأصل'].map(h => ({ v: h, s: S.head }))];
   issues.forEach((x, i) => qr.push([{ v: i + 1, s: S.int }, { v: x[0], s: S.txt }, { v: x[1], s: S.int }, { v: x[2], s: S.txt }, { v: FL[x[3]] || x[3], s: S.txt }, { v: x[4], s: S.txt }, { v: x[5], s: S.txt }]));
   const typ = new Map(); issues.forEach(x => typ.set(x[4].replace(/\d+(\.\d+)?%/, 'ن%').replace(/«[^»]*»/g, '«…»'), (typ.get(x[4].replace(/\d+(\.\d+)?%/, 'ن%').replace(/«[^»]*»/g, '«…»')) || 0) + 1));
@@ -156,7 +156,7 @@ function build(model, opts = {}) {
   const mr = [[{ v: 'دليل التوحيد: القيمة في الأصل ← القيمة الموحّدة', s: S.title }], [{ v: CREDIT, s: S.sub }], ['الحقل', 'القيمة في الأصل', 'القيمة الموحّدة', 'عدد المرات'].map(h => ({ v: h, s: S.head }))];
   [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ar') || b[1] - a[1]).forEach(([k, n]) => { const [f, a, b] = k.split('\u0001'); mr.push([{ v: f, s: S.txt }, { v: a, s: S.txt }, { v: b, s: S.txt }, { v: n, s: S.int }]); });
   sheets.push({ name: 'دليل التوحيد', tab: 'FF7F7F7F', cols: [22, 50, 34, 10], rows: mr, merges: ['A1:D1', 'A2:D2'], freeze: 3, filter: `A3:D${mr.length}`, titles: '3', footer: CREDIT });
-  let buf = XLW.book(sheets, { title: 'ملف التخطيط المنظَّم', author: 'قسم الشؤون الهندسية — ديوان محافظة الانبار' });
+  let buf = XLW.book(sheets, { title: 'ملف IDMS المنظَّم', author: 'قسم الشؤون الهندسية — ديوان محافظة الانبار' });
   /* القفل بكلمة سر المدير: قراءة وتصفية فقط */
   if (opts.lockPw) {
     const prot = require('./planning-dash')._pwHash(opts.lockPw), z = unzip(Buffer.from(buf));

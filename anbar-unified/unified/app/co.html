@@ -14764,7 +14764,7 @@ function doPrint(){if(!canIssue())return;persist();doRender();setTimeout(()=>{tr
 function apHint(r){try{const P=r.project||{},cur=+P.approved||0,L=[];
   const m=window.AnbarReg&&AnbarReg.matchProject?AnbarReg.matchProject(P.fileNo,P.name,P.contractNo):null,fn=m?m.fileNo:P.fileNo;
   const pl=fn&&window.desktop&&window.desktop.plApproved?window.desktop.plApproved(fn):null;
-  if(pl&&+pl.v>0)L.push({v:+pl.v,t:'ملف التخطيط ('+pl.src+(pl.name?' «'+pl.name+'»':'')+')'});
+  if(pl&&+pl.v>0)L.push({v:+pl.v,t:'ملف IDMS ('+pl.src+(pl.name?' «'+pl.name+'»':'')+')'});
   if(m&&+m.approvedCost>0)L.push({v:+m.approvedCost,t:'الموقف العام (اضبارة '+m.fileNo+')'});
   if(!L.length)return '';
   return `<div class="fld full" id="apHint" style="font-size:12.5px;line-height:1.9;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:6px 10px">${L.map(x=>`<div>الكلفة المصادقة في ${esc(x.t)}: <b>${fmt(x.v)}</b> دينار ${cur===x.v?'<span style="color:#15803d">✓ مطابقة</span>':`${cur?`<span style="color:#b42318">⚠ تختلف عن المُدخل بـ ${fmt(Math.abs(cur-x.v))}</span> `:''}<button class="btn sm" type="button" data-act="apUse" data-v="${x.v}">اعتمادها</button>`}</div>`).join('')}</div>`;}catch(_){return '';}}

@@ -1,6 +1,6 @@
 /* global openOv, closeOv */
-/* «🔍 مقارنة ملفين وإخراج ملف مصحَّح» (تبويب مشاريع التخطيط):
-   الأول ملف التخطيط العام، والثاني ملف التخطيط المعدَّل. نافذة مراجعة: الحقول المختلفة (مع عددها، وتُختار للتصحيح)،
+/* «🔍 مقارنة ملفين وإخراج ملف مصحَّح» (تبويب مشاريع IDMS):
+   الأول ملف IDMS العام، والثاني ملف IDMS المعدَّل. نافذة مراجعة: الحقول المختلفة (مع عددها، وتُختار للتصحيح)،
    جدول الفروقات، والمكوّنات «للتأكيد» و«في العام فقط» و«في المعدَّل فقط»؛ ثم ملف واحد + «تدقيق المقارنة».
    الملف الناتج (الافتراضي): الملف المعدَّل نفسه — تُملأ خلاياه الفارغة من الملف العام، والقيم المختلفة لا تُغيَّر إلا إن اختيرت.
    أو: الملف العام مصحَّحاً من المعدَّل (الطريقة السابقة). */
@@ -21,7 +21,7 @@
   const ov = () => { let o = $('cmpOv'); if (!o) { o = document.createElement('div'); o.className = 'ov'; o.id = 'cmpOv'; o.hidden = true; document.body.appendChild(o); } return o; };
   const close = () => { if (typeof closeOv === 'function') closeOv('cmpOv'); else ov().hidden = true; };
   async function open() {
-    fl('اختر الملف الأول (ملف التخطيط العام) ثم الثاني (الملف المعدَّل)… المقارنة تستغرق ثوانيَ للملفات الكبيرة');
+    fl('اختر الملف الأول (ملف IDMS العام) ثم الثاني (الملف المعدَّل)… المقارنة تستغرق ثوانيَ للملفات الكبيرة');
     let P = []; try { P = (window.AnbarReg && AnbarReg.state().projects || []).map(p => ({ fileNo: p.fileNo, name: p.name, contractor: p.contractor, contractNo: p.contractNo, start: p.start, dur: p.dur, extra: p.extra, orig: p.orig, total: p.total, changeCost: p.changeCost, planPct: p.planPct, actualPct: p.actualPct, lat: p.lat, lng: p.lng })); } catch (_) {}
     const r = await D.plan.cmpOpen(P); if (!r) return; if (r.error) { fl(r.error, true); return; }
     st = r; st.r0 = r; st.on = {}; st.tab = 'diff'; st.ff = ''; st.base = 'mod'; st.fill = {}; st.dOn = {};
@@ -56,13 +56,13 @@
       : tables();
     const baseBar = `<div class="cbar" style="background:#eef7f1;border-radius:10px;padding:6px 10px"><b>الملف الناتج:</b><label><input type="radio" name="cmpBase" value="mod" ${st.base === 'mod' ? 'checked' : ''}> <b>الملف المعدَّل</b> — نفس ملف «${esc(r.modFile)}» تُملأ خلاياه الفارغة من العام</label><label><input type="radio" name="cmpBase" value="gen" ${st.base === 'gen' ? 'checked' : ''}> الملف العام «${esc(r.genFile)}» مصحَّحاً من المعدَّل</label></div>`;
     if (st.base === 'mod') {
-      ov().innerHTML = `<div class="dlg"><h3>🔍 مقارنة ملف التخطيط العام بالملف المعدَّل</h3>
+      ov().innerHTML = `<div class="dlg"><h3>🔍 مقارنة ملف IDMS العام بالملف المعدَّل</h3>
       <p class="sm" style="margin:0">الأول (العام): <b>${esc(r.genFile)}</b> — ${r.comps} مكوّناً. الثاني (المعدَّل): <b>${esc(r.modFile)}</b> — ورقة «${esc(r.modSheet)}»، ${r.modRows} صف مكوّن.</p>
       ${baseBar}${drawMod()}
       <div class="cbar"><button class="btn pri" id="cmpGo">💾 إخراج الملف المعدَّل المحدَّث</button><button class="btn" id="cmpX">إغلاق</button></div></div>`;
       return;
     }
-    ov().innerHTML = `<div class="dlg"><h3>🔍 مقارنة ملف التخطيط العام بالملف المعدَّل</h3>
+    ov().innerHTML = `<div class="dlg"><h3>🔍 مقارنة ملف IDMS العام بالملف المعدَّل</h3>
       <p class="sm" style="margin:0">الأول (العام): <b>${esc(r.genFile)}</b> — ${r.comps} مكوّناً (منها ${r.s2} في «منافذ حدودية + إعادة استقرار»). الثاني (المعدَّل): <b>${esc(r.modFile)}</b> — ورقة «${esc(r.modSheet)}»، ${r.modRows} صف مكوّن.
       الناتج <b>ملف واحد</b>: نسخة من الملف العام (أوراقه ومعادلاته وتنسيقه كما هي) تُصحَّح فيها الحقول المختارة من المعدَّل، مع ورقة «التغييرات» وورقة «تدقيق المقارنة». لا تُكتب قيمة فارغة، ولا تُغيَّر خلية فيها معادلة، والمشكوك في مطابقته لا يُصحَّح. <b>المكوّن الذي لا يقابله صف في المعدَّل</b> (ومنه مكوّنات إعادة الاستقرار والمنافذ) يُطابَق ويُصحَّح من <b>الموقف العام</b> (${r.statusN} مشروعاً)${r.statusN ? '' : ' — <span style="color:#b42318">الموقف العام فارغ: استورده لتشمل المطابقة هذه المكوّنات</span>'}.</p>
       ${baseBar}

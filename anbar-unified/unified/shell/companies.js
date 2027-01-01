@@ -14,7 +14,7 @@
   const RO = () => document.body.classList.contains('viewer');
   let Q = '', OPEN = '', ONLY = '';
 
-  /* مكوّنات ملف التخطيط + المنافذ وإعادة الاستقرار غير المرتبطة بمشروع في الموقف (المرتبط يُعدّ مرة واحدة من الموقف)؛ المقسّم/المدمج لا يُعدّ */
+  /* مكوّنات ملف IDMS + المنافذ وإعادة الاستقرار غير المرتبطة بمشروع في الموقف (المرتبط يُعدّ مرة واحدة من الموقف)؛ المقسّم/المدمج لا يُعدّ */
   let plAsk = false;
   const pctOf = v => { let n = num(v); if (n > 0 && n <= 1.0001 && !/%/.test(String(v))) n *= 100; return Math.max(0, Math.min(100, n)); };
   function plExtra() {
@@ -76,10 +76,10 @@
       <div class="kpis"><div class="kpi ekf${ONLY === '' ? ' on' : ''}" data-cof=""><b>${all.length}</b><span>شركة في الموقف</span></div><div class="kpi ekf${ONLY === 'have' ? ' on' : ''}" data-cof="have"><b>${withC}</b><span>حُمّل لها المدير أو الهاتف</span></div><div class="kpi ekf${ONLY === 'miss' ? ' on' : ''}" data-cof="miss"><b>${all.length - withC}</b><span>لم يُحمَّل بعد</span></div></div>
       <div class="filters"><input id="coQ" placeholder="بحث: اسم الشركة، المدير المفوض، الهاتف، اسم المشروع أو رقم الاضبارة..." value="${esc(Q)}"></div>
       <div class="tw"><table class="cot"><thead><tr><th>الشركة</th><th>المشاريع</th><th>الجارية</th><th>الكلفة الكلية</th><th>معدل الإنجاز</th><th>المدير المفوض</th><th>رقم الهاتف</th></tr></thead><tbody>
-      ${L.length ? L.slice(0, 600).map(c => `<tr data-cok="${esc(c.k)}"><td class="con"><b>${esc(c.name)}</b>${c.nPl || c.nS2 ? `<div class="coalt">الموقف ${c.nSit}${c.nPl ? ` · ملف التخطيط ${c.nPl}` : ''}${c.nS2 ? ` · المنافذ وإعادة الاستقرار ${c.nS2}` : ''}</div>` : ''}${c.alt.length ? `<div class="coalt">${esc(c.alt.slice(0, 3).join(' • '))}${c.alt.length > 3 ? ' …' : ''}</div>` : ''}</td>
+      ${L.length ? L.slice(0, 600).map(c => `<tr data-cok="${esc(c.k)}"><td class="con"><b>${esc(c.name)}</b>${c.nPl || c.nS2 ? `<div class="coalt">الموقف ${c.nSit}${c.nPl ? ` · ملف IDMS ${c.nPl}` : ''}${c.nS2 ? ` · المنافذ وإعادة الاستقرار ${c.nS2}` : ''}</div>` : ''}${c.alt.length ? `<div class="coalt">${esc(c.alt.slice(0, 3).join(' • '))}${c.alt.length > 3 ? ' …' : ''}</div>` : ''}</td>
         <td><button class="btn sm" data-coo="${esc(c.k)}">${c.projects.length} ${OPEN === c.k ? '▲' : '▼'}</button></td><td>${c.act}</td><td>${money(c.cost)}</td><td>${c.avg == null ? '—' : Math.round(c.avg * 10) / 10 + '%'}</td>
         <td><input class="coin" data-cf="manager" value="${esc(c.manager)}" placeholder="لم يُحمَّل بعد"${ro ? ' disabled' : ''}></td><td><input class="coin" data-cf="phone" dir="ltr" value="${esc(c.phone)}" placeholder="—"${ro ? ' disabled' : ''}></td></tr>
-        ${OPEN === c.k ? `<tr class="coprj"><td colspan="7">${c.projects.map(p => `<div><b>${esc(p.fileNo ? 'اضبارة ' + p.fileNo : p._src === 's2' ? '🛂 المنافذ وإعادة الاستقرار:' : p._src === 'pl' ? '📐 ملف التخطيط:' : '')}</b> ${esc(p.name || '')} <small>— ${esc([p.district, p.status].filter(Boolean).join(' — '))}${has(p.actualPct) ? ' — الإنجاز ' + Math.round(num(p.actualPct) * 10) / 10 + '%' : ''}</small></div>`).join('') || '<div>لا مشاريع لها في الموقف الحالي</div>'}</td></tr>` : ''}`).join('')
+        ${OPEN === c.k ? `<tr class="coprj"><td colspan="7">${c.projects.map(p => `<div><b>${esc(p.fileNo ? 'اضبارة ' + p.fileNo : p._src === 's2' ? '🛂 المنافذ وإعادة الاستقرار:' : p._src === 'pl' ? '📐 ملف IDMS:' : '')}</b> ${esc(p.name || '')} <small>— ${esc([p.district, p.status].filter(Boolean).join(' — '))}${has(p.actualPct) ? ' — الإنجاز ' + Math.round(num(p.actualPct) * 10) / 10 + '%' : ''}</small></div>`).join('') || '<div>لا مشاريع لها في الموقف الحالي</div>'}</td></tr>` : ''}`).join('')
         : `<tr><td colspan="7" class="empty">${all.length ? 'لا نتائج للبحث' : 'لم يُستورد الموقف بعد، أو لا يوجد فيه حقل الشركة'}</td></tr>`}</tbody></table></div></div>`;
     const qi = $('coQ'); qi.oninput = () => { Q = qi.value; clearTimeout(render.t); render.t = setTimeout(() => { render(); const i = $('coQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   }

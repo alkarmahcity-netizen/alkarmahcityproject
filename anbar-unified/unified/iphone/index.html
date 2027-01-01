@@ -232,7 +232,7 @@ function kpis(L,X){X=X||[];const n=L.length,nx=X.length,N=n+nx,xs=X.filter(x=>x.
   const chg=sum(p=>p.changeCost),orig=sum(p=>p.orig),cost=L.reduce((s,p)=>s+tot(p),0),r=sum(p=>p.advRaised),pd=sum(p=>p.advPaid);
   const avg=k=>{const W=L.filter(p=>has(p[k]));return W.length?W.reduce((s,p)=>s+num(p[k]),0)/W.length:0;},aA=avg('actualPct'),aP=avg('planPct');
   const K=(ic,l,v,sm,c,full)=>`<div class="k${full?' wide':''}"><span>${ic} ${l}</span><b${c?` style="color:${c}"`:''}>${v}</b>${sm?`<small>${sm}</small>`:''}</div>`;
-  return `<div class="kp"><div class="k wide"><span>🏢 ${PKG&&PKG.pl?'إجمالي المشاريع':'مشروع في الموقف'}</span><b>${N}</b>${PKG&&PKG.pl?`<small class="src">الموقف ${n} · ملف التخطيط (خارج الموقف) ${nx-xs} · المنافذ وإعادة الاستقرار (خارج الموقف) ${xs}</small>`:''}<div class="stb">${KN.filter(([k])=>cnt[k]).map(([k])=>`<i style="width:${cnt[k]/N*100}%;background:${KC[k]}"></i>`).join('')}</div>
+  return `<div class="kp"><div class="k wide"><span>🏢 ${PKG&&PKG.pl?'إجمالي المشاريع':'مشروع في الموقف'}</span><b>${N}</b>${PKG&&PKG.pl?`<small class="src">الموقف ${n} · ملف IDMS (خارج الموقف) ${nx-xs} · المنافذ وإعادة الاستقرار (خارج الموقف) ${xs}</small>`:''}<div class="stb">${KN.filter(([k])=>cnt[k]).map(([k])=>`<i style="width:${cnt[k]/N*100}%;background:${KC[k]}"></i>`).join('')}</div>
    <div class="lg">${KN.filter(([k])=>cnt[k]).map(([k,l])=>`<span><i style="background:${KC[k]}"></i>${l} ${cnt[k]}</span>`).join('')}</div><small>مشاريع الخطة الحالية = الكلي ${N} − المنجز ${cnt.ok||0} = <b style="font-size:13px">${N-(cnt.ok||0)}</b></small></div>
    ${K('📝','مبالغ أوامر التغيير (دينار)',compact(chg),`${L.filter(p=>num(p.changeCost)).length} مشروع بأوامر تغيير — ${orig?pc(chg/orig*100):0}% من الكلفة الأصلية`,'#a15c00')}
    ${K('💵','إجمالي كلفة العقود (دينار)',compact(cost),`أوامر التغيير: ${chg>=0?'+':''}${compact(chg)}`)}
@@ -267,7 +267,7 @@ function dist(){const G={};P().forEach(p=>{const d=p.district||'غير محدد'
     <div class="m" style="display:flex;gap:8px;align-items:center;margin-top:7px">${bar(r.a,r.pl,r.a>=70?'#2f8a45':r.a>=50?'#2563a8':r.a>=30?'#d19a1a':'#c0392b')}<b>${pc(r.a)}%</b></div>
     <div class="s">المخطط ${pc(r.pl)}% — الكلفة ${compact(r.cost)}${r.c.bad?` — <span style="color:#c0392b">متوقف ${r.c.bad}</span>`:''}${r.c.warn2?` — <span style="color:#c2570c">متلكئ ${r.c.warn2}</span>`:''}</div></button>`).join('')
    +(stop.length||lag.length?`<div class="sec" style="margin:4px 0 10px"><h3>⚠ إنذارات</h3>${stop.concat(lag).slice(0,40).map(p=>`<div class="comp" data-fn="${esc(p.fileNo)}" style="cursor:pointer">${chip(p.status)} <b>${esc(p.name)}</b> <small style="color:#6b7a72">${esc(p.district||'')}</small></div>`).join('')}</div>`:'');}
-/* ---------- مشاريع التخطيط — كما في صفحة «مشاريع التخطيط» في البرنامج (عرض فقط):
+/* ---------- مشاريع IDMS — كما في صفحة «مشاريع IDMS» في البرنامج (عرض فقط):
    شجرة المشروع التخطيطي ومكوّناته، والمكوّن المرتبط بموقف اللجان (بقواعد الربط نفسها) يُعرض بقيم الموقف الحية مع رقم اضبارته ومدة توقفه،
    وقسم «المنافذ وإعادة الاستقرار» (صفوف الملف + مشاريع الموقف بهذا التمويل، كل مشروع مرة واحدة) ---------- */
 const PT=s=>String(s==null?'':s).replace(/[ً-ْـ]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
@@ -279,7 +279,7 @@ const pdig=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.
 const pn1=v=>(String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/)||[''])[0].replace(/^0+/,'');
 const pflat=s=>PT(s).replace(/\s+/g,'');
 function pdice(a,b){if(!a||!b)return 0;if(a===b)return 1;const g=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const t=s.substr(i,2);m.set(t,(m.get(t)||0)+1);}return m;},A=g(a),B=g(b);let x=0;A.forEach((v,k)=>{x+=Math.min(v,B.get(k)||0);});return 2*x/Math.max(1,a.length+b.length-2);}
-/* أعداد المشاريع: الموقف + مكوّنات ملف التخطيط + المنافذ وإعادة الاستقرار التي ليست في الموقف (غير مرتبطة بأي اضبارة)، فلا يُعدّ مشروع مرتين.
+/* أعداد المشاريع: الموقف + مكوّنات ملف IDMS + المنافذ وإعادة الاستقرار التي ليست في الموقف (غير مرتبطة بأي اضبارة)، فلا يُعدّ مشروع مرتين.
    المكوّن «المقسّم / المدمج» جزء من مكوّن آخر فلا يُعدّ. تُضاف الى الأعداد فقط (المبالغ والنسب تبقى من الموقف) */
 const PLXK={ok:'ok',blue:'blue',warn2:'warn2',bad:'bad',cut:'bad'};
 /* تكرار بالاسم (احتياط بعد الربط): مكوّن غير مرتبط اسمه يطابق مشروعاً في الموقف — غير مرتبط: 85% فأكثر أو 70% والشركة نفسها؛ مرتبط بمكوّن آخر (المشروع مكرر في الملف): 90% — وبالأرقام والمرحلة نفسها ⇒ المشروع نفسه، يُعدّ مرة واحدة من الموقف */
@@ -293,7 +293,7 @@ function plX(){const m=PKG&&PKG.pl;/* key/pct/cost/contractNo: لعرض مشار
   return PKG._px=m.comps.filter(c=>c&&!mm.byComp[c.key]&&!dup.has(c.key)&&plStK(c.status)!=='split').map(c=>({name:c.name,contractor:c.company,district:c.district,status:c.status,k:PLXK[plStK(c.status)]||'none',s2:c.kind==='s2'||isS2(c.fund),fund:c.kind==='s2'&&!has(c.fund)?'المنافذ الحدودية':c.fund,key:c.key,contractNo:c.contractNo,pct:has(c.actPct)?pctOf(c.actPct):null,cost:num(c.contractAfter)||num(c.contract)}));}
 function plXf(){const q=F.q.trim();if(F.k==='tlk'||F.k==='stop'||F.z)return [];   /* القطاع من عمود الموقف فقط */return plX().filter(x=>(!F.d||normD(x.district)===F.d)&&(!F.f||fundProg(x.fund)===F.f)&&(!F.k||x.k===F.k)&&(!q||[x.name,x.contractor,x.district].some(v=>String(v||'').includes(q))));}
 
-/* ربط مكوّنات ملف التخطيط بمشاريع الموقف — القواعد نفسها في البرنامج (رقم العقد + الاسم 90% + الشركة، ثم رقم العقد مع الشركة أو الاسم، ثم الاسم) */
+/* ربط مكوّنات ملف IDMS بمشاريع الموقف — القواعد نفسها في البرنامج (رقم العقد + الاسم 90% + الشركة، ثم رقم العقد مع الشركة أو الاسم، ثم الاسم) */
 function plMatch(){const m=PKG&&PKG.pl;if(!m||!Array.isArray(m.comps))return {byFn:{},byComp:{}};if(PKG._mm)return PKG._mm;
   const C=m.comps.map(c=>({c,nt:ptoks(c.name),ct:ptoks(c.company),cn:pdig(c.contractNo)})),byC=new Map(),inv=new Map(),byN1=new Map();
   C.forEach(x=>{if(x.cn)(byC.get(x.cn)||byC.set(x.cn,[]).get(x.cn)).push(x);x.nt.forEach(t=>(inv.get(t)||inv.set(t,[]).get(t)).push(x));const k=pn1(x.c.contractNo);if(k)(byN1.get(k)||byN1.set(k,[]).get(k)).push(x);});
@@ -326,14 +326,14 @@ function compHtml(c){const fn=c._fn,p=c._p;
    ${has(c.actPct)?`<div class="m">${bar(pctOf(c.actPct),has(c.planPct)?pctOf(c.planPct):null,PSTC[plStK(c.status)])}<b>${pc(pctOf(c.actPct))}%</b></div>`:''}
    <small style="color:#6b7a72;line-height:1.7">${esc([c.company,c.contractNo&&'عقد '+c.contractNo,c.fund,c.directorate,String(c.district||'').trim(),c.resident&&'المقيم: '+c.resident].filter(Boolean).join(' — '))}</small>
    <small style="display:block;color:#6b7a72">${[has(c.contractAfter||c.contract)?'مبلغ العقد '+compact(c.contractAfter||c.contract):'',has(c.approved)?'المصادقة '+compact(c.approved):'',has(c.spent)?'المصروف '+compact(c.spent):''].filter(Boolean).join(' — ')}</small></div>`;}
-function plan(){const m=PKG.pl;if(!m||!Array.isArray(m.projects)){$('main').innerHTML='<div class="empty">لم تصل بيانات مشاريع التخطيط من حاسبة القسم بعد.</div>';return;}
+function plan(){const m=PKG.pl;if(!m||!Array.isArray(m.projects)){$('main').innerHTML='<div class="empty">لم تصل بيانات مشاريع IDMS من حاسبة القسم بعد.</div>';return;}
   const mm=plMatch(),comps=(m.comps||[]).map(plLive),CM=new Map(comps.map(c=>[c.key,c])),q=PT(plQ),F2=PLF;
   const real=m.projects.filter(p=>!p.virtual),cost=real.reduce((s,p)=>s+num(p.cost),0),ap=real.reduce((s,p)=>s+num(p.approved),0),spent=comps.reduce((s,c)=>s+num(c.spent),0);
   const cnt={};comps.forEach(c=>{const k=plStK(c.status);cnt[k]=(cnt[k]||0)+1;});const ours=Object.keys(mm.byComp).length,regN=P0().length,regM=Object.keys(mm.byFn).length;
   const K=(ic,l,v,sm,c,full)=>`<div class="k${full?' wide':''}"><span>${ic} ${l}</span><b${c?` style="color:${c}"`:''}>${v}</b>${sm?`<small>${sm}</small>`:''}</div>`;
   const kp=`<div class="kp">${K('📐','المشاريع التخطيطية',real.length,m.projects.length>real.length?'+ '+(m.projects.length-real.length)+' مجموعة منافذ / إعادة استقرار':'')}
     ${K('🧩','المكوّنات (العقود)',comps.length,Object.keys(PSTL).filter(x=>cnt[x]).map(x=>`<span style="color:${PSTC[x]}">${PSTL[x]} ${cnt[x]}</span>`).join(' · '),'',1)}
-    ${K('🔗','مكوّنات لجاننا',ours,`${regM} من ${regN} مشروعاً في الموقف مرتبط بملف التخطيط`,'#2563a8')}
+    ${K('🔗','مكوّنات لجاننا',ours,`${regM} من ${regN} مشروعاً في الموقف مرتبط بملف IDMS`,'#2563a8')}
     ${K('💰','الكلفة التخمينية',compact(cost),'المشاريع التخطيطية','#b08a2e')}${ap>0?K('✅','الكلفة المصادقة',compact(ap),'','#7c3aed'):''}
     ${K('👛','مجموع المصروف',compact(spent),cost?pc(spent/cost*100)+'% من الكلفة التخمينية':'','#2f8a45')}</div>`;
   const vals=f=>[...new Set(comps.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -495,7 +495,7 @@ function coMerge(items){var sig=items.map(function(x){return x.k+':'+x.w;}).join
     var x=0;for(var t in a.g)if(b.g[t])x+=Math.min(a.g[t],b.g[t]);if(2*x/(a.n+b.n)>=0.9){var ra=find(a.k),rb=find(b.k);if(ra!==rb)U[ra]=rb;}}}
   var best={};Object.keys(U).forEach(function(k){var r=find(k),o=best[r];if(!o||W[k]>W[o]||(W[k]===W[o]&&NL[k]>NL[o]))best[r]=k;});
   var m={};Object.keys(U).forEach(function(k){m[k]=best[find(k)];});CO_MC.sig=sig;CO_MC.m=m;return m;}
-/* مشاريع الشركة: من الموقف + مكوّنات ملف التخطيط + المنافذ وإعادة الاستقرار غير المرتبطة بالموقف (plX)، فالمشروع المكرر يُعدّ مرة واحدة (من الموقف) */
+/* مشاريع الشركة: من الموقف + مكوّنات ملف IDMS + المنافذ وإعادة الاستقرار غير المرتبطة بالموقف (plX)، فالمشروع المكرر يُعدّ مرة واحدة (من الموقف) */
 function coData(){const CM=((PKG&&PKG.R)||{}).companies||{},G=new Map(),add=(nm,it)=>{if(!has(nm))return;const k=CK(nm);if(!k)return;let g=G.get(k);if(!g){g={k,names:{},items:[]};G.set(k,g);}const n=String(nm).trim();g.names[n]=(g.names[n]||0)+1;g.items.push(it);};
   P().forEach(p=>add(p.contractor,{src:'sit',fn:p.fileNo,name:p.name,status:p.status,k:stKind(p.status),district:p.district,pct:has(p.actualPct)?num(p.actualPct):null,cost:num(p.total)||num(p.orig)}));
   plX().forEach(x=>add(x.contractor,{src:x.s2?'s2':'pl',name:x.name,status:x.status,k:x.k,district:x.district,pct:x.pct,cost:x.cost,contractNo:x.contractNo}));
@@ -507,18 +507,18 @@ function coData(){const CM=((PKG&&PKG.R)||{}).companies||{},G=new Map(),add=(nm,
     return {k:g.k,name,alt:Object.keys(g.names).filter(x=>x!==name&&x!==name0),projects:act.concat(g.items.filter(x=>x.k==='ok')),act:act.length,done:g.items.length-act.length,nSit:src('sit'),nPl:src('pl'),nS2:src('s2'),
       cost:g.items.reduce((a,x)=>a+(x.cost||0),0),avg:pr.length?pr.reduce((a,x)=>a+x.pct,0)/pr.length:null,manager:c.manager||'',phone:c.phone||''};});}
 const VIP_VER='2.19.52';
-/* مصادر تبويب الشركات: هل وصل ملف التخطيط، وكم مكوّناً فيه، المرتبط بالموقف، وما لا اسم شركة له (لا يُنسب الى شركة) */
-function coSrc(){const m=PKG&&PKG.pl;if(!m||!Array.isArray(m.comps))return `<div class="cosrc bad">⚠ ملف التخطيط (ومعه المنافذ وإعادة الاستقرار) لم يصل الى هذه الصفحة — فالشركات من الموقف فقط. افتح «📐 مشاريع التخطيط» في البرنامج على حاسبة القسم ثم انشر نسخة الاطلاع. <small>إصدار الصفحة ${VIP_VER}</small></div>`;
+/* مصادر تبويب الشركات: هل وصل ملف IDMS، وكم مكوّناً فيه، المرتبط بالموقف، وما لا اسم شركة له (لا يُنسب الى شركة) */
+function coSrc(){const m=PKG&&PKG.pl;if(!m||!Array.isArray(m.comps))return `<div class="cosrc bad">⚠ ملف IDMS (ومعه المنافذ وإعادة الاستقرار) لم يصل الى هذه الصفحة — فالشركات من الموقف فقط. افتح «📐 مشاريع IDMS» في البرنامج على حاسبة القسم ثم انشر نسخة الاطلاع. <small>إصدار الصفحة ${VIP_VER}</small></div>`;
   const mm=plMatch(),X0=plX(),C=m.comps,lk=C.filter(c=>mm.byComp[c.key]).length+(PKG._pxDup||0),sp=C.filter(c=>!mm.byComp[c.key]&&plStK(c.status)==='split').length,X=plX(),nc=X.filter(x=>!has(x.contractor)).length;
-  return `<div class="cosrc">المصادر: الموقف ${P().length} مشروع · ملف التخطيط ${C.length} مكوّن${m.file?' («'+esc(m.file)+'»)':''}: ${lk} مرتبط بالموقف (يُعدّ مرة واحدة)، ${X.length-nc} خارج الموقف أُضيف لشركاته${nc?`، ${nc} بلا اسم شركة في الملف`:''}${sp?`، ${sp} مقسّم/مدمج لا يُعدّ`:''}. <small>إصدار الصفحة ${VIP_VER}</small></div>`;}
+  return `<div class="cosrc">المصادر: الموقف ${P().length} مشروع · ملف IDMS ${C.length} مكوّن${m.file?' («'+esc(m.file)+'»)':''}: ${lk} مرتبط بالموقف (يُعدّ مرة واحدة)، ${X.length-nc} خارج الموقف أُضيف لشركاته${nc?`، ${nc} بلا اسم شركة في الملف`:''}${sp?`، ${sp} مقسّم/مدمج لا يُعدّ`:''}. <small>إصدار الصفحة ${VIP_VER}</small></div>`;}
 function cmp(){const q=RN(coQ).trim(),A=coData(),L=A.filter(c=>!q||[c.name,c.manager,c.phone].concat(c.alt).some(v=>RN(v).includes(q))||(q.length>2&&c.projects.some(x=>RN(x.name).includes(q)))).sort((a,b)=>b.projects.length-a.projects.length||a.name.localeCompare(b.name,'ar'));
   const tel=v=>`<a class="cotel" href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">📞 ${esc(v)}</a>`,mny=v=>v>=1e9?(v/1e9).toFixed(2)+' مليار':v>=1e6?(v/1e6).toFixed(1)+' مليون':v?Math.round(v).toLocaleString('en-US'):'—';
   $('main').innerHTML=`<div class="flt"><input id="coq" type="search" placeholder="🔍 ابحث عن الشركة (أو اسم مشروعها)" value="${esc(coQ)}"></div><div class="cnt">${L.length} شركة${q?'':' — الأكثر مشاريع أولاً'}</div>${coSrc()}`
    +(L.length?L.slice(0,300).map(c=>`<details class="eng co"${coOpen===c.k||L.length===1?' open':''} data-cok="${esc(c.k)}"><summary><div class="t"><span>🏢 ${esc(c.name)}</span><em>${c.projects.length} مشروع</em></div>
-     ${c.nPl||c.nS2?`<div class="s">الموقف ${c.nSit}${c.nPl?` · ملف التخطيط ${c.nPl}`:''}${c.nS2?` · المنافذ وإعادة الاستقرار ${c.nS2}`:''}</div>`:''}<div class="s">جارية ${c.act}${c.done?` — منجزة ${c.done}`:''} — الكلفة ${mny(c.cost)}${c.avg==null?'':` — معدل الإنجاز ${pc(c.avg)}%`}</div>
+     ${c.nPl||c.nS2?`<div class="s">الموقف ${c.nSit}${c.nPl?` · ملف IDMS ${c.nPl}`:''}${c.nS2?` · المنافذ وإعادة الاستقرار ${c.nS2}`:''}</div>`:''}<div class="s">جارية ${c.act}${c.done?` — منجزة ${c.done}`:''} — الكلفة ${mny(c.cost)}${c.avg==null?'':` — معدل الإنجاز ${pc(c.avg)}%`}</div>
      <div class="s com">👔 المدير المفوض: ${has(c.manager)?`<b>${esc(c.manager)}</b>`:'<i>لم يُحمَّل بعد</i>'}</div><div class="s">${has(c.phone)?tel(c.phone):'📞 <i>رقم الهاتف لم يُحمَّل بعد</i>'}</div></summary>
      ${c.projects.map(x=>x.src==='sit'?`<div class="ep" data-fn="${esc(x.fn)}">${chip(x.status)} <b>${esc(x.name)}</b><br><small style="color:#6b7a72">${esc([x.fn&&'اضبارة '+x.fn,x.district].filter(Boolean).join(' — '))} — الإنجاز ${x.pct==null?'—':pc(x.pct)+'%'}</small></div>`
-       :`<div class="ep px">${pchip(x.status)} <b>${esc(x.name)}</b> <span class="pxs">${x.src==='s2'?'🛂 المنافذ وإعادة الاستقرار':'📐 ملف التخطيط'}</span><br><small style="color:#6b7a72">${esc([x.contractNo&&'عقد '+x.contractNo,String(x.district||'').trim()].filter(Boolean).join(' — '))}${x.pct==null?'':' — الإنجاز '+pc(x.pct)+'%'}</small></div>`).join('')}</details>`).join('')
+       :`<div class="ep px">${pchip(x.status)} <b>${esc(x.name)}</b> <span class="pxs">${x.src==='s2'?'🛂 المنافذ وإعادة الاستقرار':'📐 ملف IDMS'}</span><br><small style="color:#6b7a72">${esc([x.contractNo&&'عقد '+x.contractNo,String(x.district||'').trim()].filter(Boolean).join(' — '))}${x.pct==null?'':' — الإنجاز '+pc(x.pct)+'%'}</small></div>`).join('')}</details>`).join('')
      :`<div class="empty">${A.length?'لا توجد شركة بهذا الاسم':'لا توجد أسماء شركات في الموقف'}</div>`);
   $('coq').oninput=e=>{coQ=e.target.value;clearTimeout(cmp.t);cmp.t=setTimeout(()=>{cmp();const i=$('coq');i.focus();i.setSelectionRange(i.value.length,i.value.length);},350);};
   document.querySelectorAll('details.co').forEach(d=>d.ontoggle=()=>{if(d.open)coOpen=d.dataset.cok;else if(coOpen===d.dataset.cok)coOpen='';});}

@@ -1,4 +1,4 @@
-// 2.20.9: قسم «المنافذ وإعادة الاستقرار» في مشاريع التخطيط: فلاتر (التمويل، الحالة، القضاء، المصدر، مكوّنات لجاننا) وتصدير Excel للخطة والمنافذ بالتصفية الظاهرة.
+// 2.20.9: قسم «المنافذ وإعادة الاستقرار» في مشاريع IDMS: فلاتر (التمويل، الحالة، القضاء، المصدر، مكوّنات لجاننا) وتصدير Excel للخطة والمنافذ بالتصفية الظاهرة.
 // الاستعمال: UNI_TEST_OPPLAN_FILE=<ملف خطة المحافظة> xvfb-run -a node test-plxl.js   (ملف حقيقي — لا يُرفع للمستودع)
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os'); const { execFileSync } = require('child_process');
 const F = process.env.UNI_TEST_OPPLAN_FILE; if (!F || !fs.existsSync(F)) { console.log('SKIP: UNI_TEST_OPPLAN_FILE not set'); process.exit(0); }

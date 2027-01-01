@@ -1,4 +1,4 @@
-// فترات التوقف (سجل التوقفات في الموقف) تظهر في السلف وأوامر التغيير والمدد ومشاريع التخطيط؛ المشروع المتوقف بلا استئناف: لا ترويج سلفة ولا أمر تغيير إلا بالتخطي — دون مساس العدادات
+// فترات التوقف (سجل التوقفات في الموقف) تظهر في السلف وأوامر التغيير والمدد ومشاريع IDMS؛ المشروع المتوقف بلا استئناف: لا ترويج سلفة ولا أمر تغيير إلا بالتخطي — دون مساس العدادات
 const { _electron: electron } = require('playwright'); const fs = require('fs'), path = require('path'), os = require('os');
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
 (async () => { const T = fs.mkdtempSync(path.join(os.tmpdir(), 'stsys-')); const mk = n => { const d = path.join(T, n); fs.mkdirSync(d); return d; };

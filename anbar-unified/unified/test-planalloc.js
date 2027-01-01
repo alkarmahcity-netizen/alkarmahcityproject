@@ -1,4 +1,4 @@
-// اختبار «مشاريع التخطيط» مع ملف التخصيصات (ورقة Projects) و«حيّ مع الموقف العام»:
+// اختبار «مشاريع IDMS» مع ملف التخصيصات (ورقة Projects) و«حيّ مع الموقف العام»:
 //  • الاستيراد يختار ورقة Projects (لا AnnualAllocation ولا أوراق السنوات السابقة) ويقرأ حقولها.
 //  • المكوّن المرتبط باضبارة في الموقف العام تُعرض قيمه من الموقف (الفعلي، المخطط، الحالة، المبالغ) بعلامة «↻ من الموقف».
 //  • عند تحديث الموقف العام تتحدث الصفحة تلقائياً دون إعادة استيراد.
@@ -22,7 +22,7 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   const pg = await app.firstWindow(); await pg.waitForLoadState('domcontentloaded'); await sleep(1500);
   await pg.evaluate(() => window.desktop.go('pl')); await sleep(800);
   const imp = await pg.evaluate(() => window.desktop.plan.import());
-  ok('importing the allocations file into «مشاريع التخطيط» works', imp && imp.ok && imp.comps === m.comps.length, JSON.stringify(imp));
+  ok('importing the allocations file into «مشاريع IDMS» works', imp && imp.ok && imp.comps === m.comps.length, JSON.stringify(imp));
   await pg.evaluate(() => window.PlanLink.load().then(() => window.PlanLink.render())); await sleep(800);
   const v1 = await pg.evaluate(k => { const c = window.PlanLink.view().comps.find(x => x.key === k); return c && { a: c.actPct, p: c.planPct, st: c.status, ca: c.contractAfter, live: c._live, fn: c._fn }; }, c0.key);
   ok('the linked component shows the GENERAL STATUS values (actual 77, planned 81, status متلكئ, amount after change 1,250,000) marked as live', v1 && v1.a === 77 && v1.p === 81 && v1.st === 'متلكئ' && v1.ca === 1250000 && v1.fn === '9001' && v1.live.includes('actPct'), JSON.stringify(v1) + ' file actPct=' + c0.actPct);
@@ -39,10 +39,10 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   await pg.evaluate(() => { window.desktop.go('sit'); }); await sleep(1000); await pg.evaluate(() => window.SitOpen('9001')); await sleep(500);
   const dt = await pg.evaluate(() => document.getElementById('drawer').textContent.replace(/\s+/g, ' '));
   const apTxt = Math.round(c0.approved).toLocaleString('en-US');
-  ok('general status → project info shows «الكلفة المصادقة» from the planning file', dt.includes('الكلفة المصادقة' + apTxt) && /من ملف التخطيط/.test(dt), dt.slice(dt.indexOf('الكلفة والمدة'), dt.indexOf('الكلفة والمدة') + 250) + ' expected ' + apTxt);
+  ok('general status → project info shows «الكلفة المصادقة» from the planning file', dt.includes('الكلفة المصادقة' + apTxt) && /من ملف IDMS/.test(dt), dt.slice(dt.indexOf('الكلفة والمدة'), dt.indexOf('الكلفة والمدة') + 250) + ' expected ' + apTxt);
   await pg.evaluate(() => window.desktop.go('pl')); await sleep(600);
   const ex = await pg.evaluate(() => window.PlanLink.updates().find(u => u.fn === '9001'));
-  ok('«⬇ تصدير ملف التخطيط المحدَّث» uses the same live values (actual 88)', ex && ex.set.actPct === 88, JSON.stringify(ex && ex.set));
+  ok('«⬇ تصدير ملف IDMS المحدَّث» uses the same live values (actual 88)', ex && ex.set.actPct === 88, JSON.stringify(ex && ex.set));
   // الكلفة المصادقة في صفحة التخطيط (عمود ومؤشر) وفي أوامر التغيير
   await pg.evaluate(() => { const c = document.getElementById('plOurs'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(400);
   const th = await pg.evaluate(() => [...document.querySelectorAll('#plTree th')].map(x => x.textContent));
@@ -55,7 +55,7 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'PASS' : 'FAIL', n, d]);
   await co(`(()=>{window.confirm=()=>true;document.querySelector('[data-act=new]').click();return 1})()`); await sleep(1200);
   await co(`(()=>{const r=R();r.project.fileNo='9001';r.project.approved=1000;touch();renderForm();return 1})()`); await sleep(500);
   const h1 = await co(`(document.getElementById('apHint')||{}).textContent||''`);
-  ok('change orders: next to «المبلغ المصادق عليه» the planning approved cost is shown with the difference', h1.includes(apTxt) && /ملف التخطيط/.test(h1) && /تختلف/.test(h1), h1);
+  ok('change orders: next to «المبلغ المصادق عليه» the planning approved cost is shown with the difference', h1.includes(apTxt) && /ملف IDMS/.test(h1) && /تختلف/.test(h1), h1);
   await co(`(()=>{document.querySelector('#apHint [data-act=apUse]').click();return 1})()`); await sleep(500);
   ok('«اعتمادها» puts it in the field and it shows as matching', (await co(`R().project.approved`)) === Math.round(c0.approved) || (await co(`R().project.approved`)) === c0.approved, String(await co(`R().project.approved`)));
   ok('…and shows ✓ مطابقة', /مطابقة/.test(await co(`(document.getElementById('apHint')||{}).textContent||''`)));
